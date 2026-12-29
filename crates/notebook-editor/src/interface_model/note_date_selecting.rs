@@ -124,7 +124,7 @@ impl Action {
             | Self::Press { .. }
             | Self::SelectMisspelledWord(_)
             | Self::MakeReplacements { .. }
-            | Self::ReleasePress
+            | Self::ReleasePress { .. }
             | Self::DragSelection(_)
             | Self::MoveNoteDateEnds(_)
             | Self::ToggleCheckedAt(_)

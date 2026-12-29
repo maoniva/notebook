@@ -107,10 +107,12 @@ impl NotebookShell {
     pub(super) fn follow_pointer_with_selection_head(&mut self, time: HostTime) -> bool {
         let selection = self.selection();
         let viewport_height = self.viewport_height();
-        let Some(action) = self.placing_caret().and_then(|placing| {
-            self.pointer_selecting
-                .selection_under_pointer(selection, &placing, viewport_height)
-        }) else {
+        let mut selecting = std::mem::take(&mut self.pointer_selecting);
+        let action = self.placing_caret().and_then(|placing| {
+            selecting.selection_under_pointer(selection, &placing, viewport_height)
+        });
+        self.pointer_selecting = selecting;
+        let Some(action) = action else {
             return false;
         };
         self.end_composition_for_own_change();

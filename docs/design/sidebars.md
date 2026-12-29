@@ -318,10 +318,12 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
   today. A row's key is a hash of its note's id, so its `ControlId` stays the same wherever the row is.
 - **The marked row** is the row of the note being read, worked out each frame and after each event (#1083):
   - **The note the person went to**: by a press on its row, by opening a search hit, or by acting at the selection head
-    in it, which is a click, a move or an extending of the selection, or an edit there. A selection that reaches over
-    several notes goes to its head's, a dragged one as the button is let go too. So using the caret's note again after
-    a scroll marks it again. An action by its name or its key goes there only when it did something and the viewport
-    shows some of the note's text afterwards, since a few, such as selecting the whole note, bring nothing into view.
+    in it, which is a click, a move or an extending of the selection, an edit there, or a format turned on or off for
+    what is typed next. A selection that reaches over several notes goes to its head's, a dragged one as the button is
+    let go too; letting go of a click that dragged nothing goes nowhere. So using the caret's note again after a scroll
+    marks it again. Typing that is refused, as over a note date selected alone, goes to no note. An action by its name
+    or its key goes there only when it did something and the viewport shows some of the note's text afterwards, since a
+    few, such as selecting the whole note, bring nothing into view (`Action::goes_to_note_of_selection_head`).
     It stays the note being read until the person scrolls the notebook view, also when they only push it on past its
     end, and though the notebook cannot scroll its text to the top. A push past the start moves nothing and leaves it,
     since the note at the start can be reached by scrolling. What the app does by itself goes to no note and scrolls

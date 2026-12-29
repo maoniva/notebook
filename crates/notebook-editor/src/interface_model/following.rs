@@ -4,6 +4,21 @@ use super::Action;
 use super::replacements::CaretAfterReplacements;
 use crate::NamedAction;
 
+/// When an action goes to the note the selection head is in afterwards
+/// ([`Action::goes_to_note_of_selection_head`]), which makes that the note being read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GoesToNote {
+    /// By no means.
+    Never,
+    /// Each time, as a click where the caret already is does.
+    Always,
+    /// When it changes something or asks for something, and not when it is refused.
+    WhenItDoesSomething,
+    /// When it does something and the viewport shows some of the note's text afterwards, since a few of the actions by
+    /// name or key, such as selecting the whole note, bring nothing into view.
+    WhenItDoesSomethingInView,
+}
+
 impl Action {
     /// Whether the action may give a change to the settings, before which the app notes the place in the notebook
     /// view to keep should the text size change.
@@ -16,21 +31,21 @@ impl Action {
         }
     }
 
-    /// Whether the person acts at the selection head with the action, by placing, moving or extending the selection or
-    /// by changing its text, so that the note the head is in afterwards is one they went to. A move or a correction the
-    /// app makes by an action of its own, such as the caret's at launch, is none, and neither is an action that names
-    /// its note itself, as [`Action::GoToNote`] does.
+    /// When the person goes, by the action, to the note the selection head is in afterwards. They go to none by a move
+    /// or a correction the app makes by an action of its own, such as placing the caret at launch, nor by letting go of
+    /// a press that dragged nothing. An action that names its note itself, as [`Action::GoToNote`] does, is not for
+    /// this to say.
     #[must_use]
-    pub const fn is_made_at_selection_head(&self) -> bool {
+    pub const fn goes_to_note_of_selection_head(&self) -> GoesToNote {
         match self {
             Self::Press { .. }
             | Self::SelectMisspelledWord(_)
-            | Self::ReleasePress
+            | Self::ReleasePress { after_drag: true }
             | Self::DragSelection(_)
-            | Self::SelectFromPlatform(_)
             | Self::EditMenuWanted {
                 after_tap_in_place: true,
-            }
+            } => GoesToNote::Always,
+            Self::SelectFromPlatform(_)
             | Self::Type { .. }
             | Self::Compose { .. }
             | Self::MakeReplacements {
@@ -38,8 +53,8 @@ impl Action {
                 ..
             }
             | Self::PasteArrived(_)
-            | Self::CutWritten(_) => true,
-            Self::Named(named) | Self::NamedByKey(named) => named.is_made_at_selection_head(),
+            | Self::CutWritten(_) => GoesToNote::WhenItDoesSomething,
+            Self::Named(named) | Self::NamedByKey(named) => named.goes_to_note_of_selection_head(),
             Self::MakeReplacements {
                 caret: CaretAfterReplacements::KeptInText,
                 ..
@@ -47,6 +62,7 @@ impl Action {
             | Self::EditMenuWanted {
                 after_tap_in_place: false,
             }
+            | Self::ReleasePress { after_drag: false }
             | Self::PlaceCaretAtLaunch(_)
             | Self::FocusWindow(_)
             | Self::ShowToolbar
@@ -77,7 +93,7 @@ impl Action {
             | Self::CloseSettingsPane
             | Self::EditCustomNoteDateFormat(_)
             | Self::SetSetting { .. }
-            | Self::ResetAppearance => false,
+            | Self::ResetAppearance => GoesToNote::Never,
         }
     }
 
@@ -108,7 +124,7 @@ impl Action {
             | Self::Press { .. }
             | Self::SelectMisspelledWord(_)
             | Self::MakeReplacements { .. }
-            | Self::ReleasePress
+            | Self::ReleasePress { .. }
             | Self::DragSelection(_)
             | Self::MoveNoteDateEnds(_)
             | Self::ToggleCheckedAt(_)
@@ -149,7 +165,7 @@ impl Action {
                 button: PointerButton::Secondary,
                 ..
             }
-            | Self::ReleasePress
+            | Self::ReleasePress { .. }
             | Self::EditMenuWanted { .. }
             | Self::EndPlatformSelectionDrag => true,
             Self::Press { .. }
@@ -197,7 +213,7 @@ impl Action {
 }
 
 impl NamedAction {
-    const fn is_made_at_selection_head(self) -> bool {
+    const fn goes_to_note_of_selection_head(self) -> GoesToNote {
         match self {
             Self::Move(_)
             | Self::Extend(_)
@@ -219,7 +235,7 @@ impl NamedAction {
             | Self::Indent
             | Self::Outdent
             | Self::MoveBlocks(_)
-            | Self::NewNote => true,
+            | Self::NewNote => GoesToNote::WhenItDoesSomethingInView,
             Self::Copy
             | Self::CopyAsMarkdown
             | Self::Cancel
@@ -234,7 +250,7 @@ impl NamedAction {
             | Self::ToggleSettingsPane
             | Self::ToggleCheckSpelling
             | Self::ToggleCorrectSpelling
-            | Self::ToggleCapitalizeSentences => false,
+            | Self::ToggleCapitalizeSentences => GoesToNote::Never,
         }
     }
 }

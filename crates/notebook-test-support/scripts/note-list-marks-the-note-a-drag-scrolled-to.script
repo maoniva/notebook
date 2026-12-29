@@ -35,5 +35,6 @@ refresh
 expect list row "Echo" is marked
 scroll 1000 pixels up at 700 200
 refresh
+expect list row "Bravo" is marked
 wait 1000 ms
 refresh

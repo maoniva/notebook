@@ -48,6 +48,7 @@ pub use ask::{Ask, PasteStyle, Pasted, TextInputChange};
 pub use chrome::{ChromeLevel, ChromeRegion, ChromeRegionSight, ChromeShowing};
 pub use composing::Composition;
 pub use fields::InterfaceFields;
+pub use following::GoesToNote;
 pub use loaded_notebook::{LoadedNotebook, NoteBlockCount, StepPatch};
 pub use platform_selection_drag::PlatformSelectionDrag;
 pub use read_first::{BlockInNote, ReadFirst};
@@ -135,7 +136,10 @@ pub enum Action {
     SelectMisspelledWord(TextSelection),
     /// The press that began selecting is released. It shows the toolbar when the selection holds characters, and is
     /// taken only then.
-    ReleasePress,
+    ReleasePress {
+        /// It moved the selection head since it was pressed.
+        after_drag: bool,
+    },
     /// Moves the selection head as a drag after a press moves the pointer, or scrolls the text under it.
     DragSelection(Selection),
     /// Moves the selection's ends at note dates after a remote change put other blocks first in their notes.
@@ -453,7 +457,7 @@ impl InterfaceModel {
             Action::HideToolbar => self.set_toolbar(ToolbarShowing::Hidden),
             Action::Press { selection, button } => self.press(selection, button, applying),
             Action::SelectMisspelledWord(word) => self.select_misspelled_word(word, applying),
-            Action::ReleasePress => self.release_press(),
+            Action::ReleasePress { .. } => self.release_press(),
             Action::DragSelection(selection) => self.drag_selection(selection),
             Action::MoveNoteDateEnds(moved) => self.move_note_date_ends(moved, applying),
             Action::ToggleCheckedAt(item) => self.toggle_checked_at(item, applying)?,

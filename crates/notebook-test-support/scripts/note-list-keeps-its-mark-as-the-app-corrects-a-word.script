@@ -1,0 +1,46 @@
+# A correction the app makes by itself, once the person has scrolled away from the word, goes to no note.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "Echo"
+test host only
+host linux desktop with a spell checker
+app area 1200 by 800
+launched at 2026-12-25 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+platform replacement corrected words on
+spell checker holds answers
+window gains focus
+refresh
+wait 400 ms
+refresh
+spell checker answers
+click list row "Delta"
+refresh
+wait 1000 ms
+refresh
+spell checker answers
+press keys for move to note end
+type " teh "
+refresh
+expect list row "Delta teh" is marked
+scroll 9000 pixels down at 700 200
+refresh
+expect list row "Echo" is marked
+spell checker answers
+spell checker answers
+spell checker answers
+spell checker answers
+refresh
+expect note 4 blocks body "Delta the "
+expect list row "Echo" is marked
+wait 1000 ms
+refresh

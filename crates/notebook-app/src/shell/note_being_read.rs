@@ -1,5 +1,5 @@
 use host_contract::{HostRequest, HostTime};
-use notebook_editor::Action;
+use notebook_editor::{Action, Applied, Ask, GoesToNote};
 use notebook_model::NoteId;
 
 use super::NotebookShell;
@@ -15,14 +15,19 @@ impl NotebookShell {
             .or_else(|| view.note_at_reading_line())
     }
 
-    pub(super) fn go_to_note_acted_in(&mut self, before: &Watched, did_anything: bool) {
-        let action = &before.action;
-        let selection_changed = self.model.selection() != before.model.selection();
-        let is_repeated_by_platform =
-            matches!(action, Action::SelectFromPlatform(_)) && !selection_changed;
-        if !action.is_made_at_selection_head() || is_repeated_by_platform {
-            return;
-        }
+    pub(super) fn did_something_for_person(&self, applied: &Applied, before: &Watched) -> bool {
+        let typing_format = self.model.fields().typing_format;
+        !applied.changes.is_empty()
+            || applied
+                .asks
+                .iter()
+                .any(|ask| !matches!(ask, Ask::TellTextInputAfterTyping))
+            || self.model.selection() != before.model.selection()
+            || self.model.composition() != before.model.composition()
+            || (typing_format.is_some() && typing_format != before.model.fields().typing_format)
+    }
+
+    pub(super) fn mark_note_acted_in(&mut self, action: &Action, did_something: bool) {
         let Some(note) = self
             .model
             .text_selection()
@@ -30,9 +35,14 @@ impl NotebookShell {
         else {
             return;
         };
-        let may_leave_note_off_screen = action.named().is_some();
-        let goes_to_note = !may_leave_note_off_screen
-            || ((did_anything || selection_changed) && self.viewport_shows_text_of(note));
+        let goes_to_note = match action.goes_to_note_of_selection_head() {
+            GoesToNote::Never => false,
+            GoesToNote::Always => true,
+            GoesToNote::WhenItDoesSomething => did_something,
+            GoesToNote::WhenItDoesSomethingInView => {
+                did_something && self.viewport_shows_text_of(note)
+            }
+        };
         if goes_to_note && self.notebook_view_scrolling.note_gone_to() != Some(note) {
             self.notebook_view_scrolling.remember_note_gone_to(note);
             self.requests.push(HostRequest::Frame);
