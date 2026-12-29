@@ -2,7 +2,7 @@ use geometry::{Point, Rect, Size};
 use interface_kit::{ListLook, ListRows, Property, Role, RowSwipe, View, list, shown_when};
 use reactive_values::{Derived, Readable, WorkerState, derived};
 
-use super::heading::heading;
+use super::heading::note_list_heading;
 use super::note_row::found_rows;
 use super::views::{NoteListLook, NoteListProps, placed_at, whole_area};
 use super::{DELETE_NOTE, NOTE_LIST_SCROLLER, NoteRow};
@@ -66,7 +66,7 @@ impl NoteListLook {
 
 fn finger_list<A: Clone + 'static>(props: NoteListProps<A>) -> View<A> {
     rows_list(props, props.rows, &interface_kit::ControlSizes::FINGER)
-        .headed_by(heading(props.look))
+        .headed_by(note_list_heading(props.look))
 }
 
 fn mouse_list<A: Clone + 'static>(props: NoteListProps<A>) -> View<A> {
@@ -79,7 +79,7 @@ fn finger_found_list<A: Clone + 'static>(props: NoteListProps<A>) -> View<A> {
         rows_found(props),
         &interface_kit::ControlSizes::FINGER,
     )
-    .headed_by(heading(props.look))
+    .headed_by(note_list_heading(props.look))
 }
 
 fn mouse_found_list<A: Clone + 'static>(props: NoteListProps<A>) -> View<A> {

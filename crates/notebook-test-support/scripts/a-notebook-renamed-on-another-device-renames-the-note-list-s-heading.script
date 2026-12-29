@@ -31,5 +31,3 @@ on Phone: expect heading "Travel" at 24 10, 67 by 28
 on Phone: expect no heading "Journal"
 on Mac: wait 400 ms
 on Mac: refresh
-on Phone: wait 400 ms
-on Phone: refresh

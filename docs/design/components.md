@@ -814,9 +814,11 @@ while it still draws over the siblings before it in the tree: the notes sidebar'
 the note list's rows on a phone's strip, and comes before the list in the focus order.
 
 As built (#564): `.described_where_shown()` describes a described view at the part of its rectangle that the views
-around it leave showing, the app area cut by each clipping view and scroll view around it, its drawn rectangle, placed
-on a whole device pixel, cut by that area as laid out (so not for a view inside a layer drawn elsewhere, such as a
-scroll view's content), and not at all while that part has no width or height. The strip's sidebar panes are each a view
+around it leave showing, the app area cut by each clipping view and scroll view around it, and not at all while that
+part has no width or height. Its drawn rectangle is cut by that area as laid out. Offsets, a scroll's among them, move
+both alike, so it holds in a scroll view's content too, as for the note list's heading (#1099): the two differ only by
+rounding, at most half a device pixel for the view and for each layer around it. A group that is scaled or turned is
+described and cut as if it were neither. The strip's sidebar panes are each a view
 described so, a group with the id and label the shell gave them before, so a pane panned partly out of sight is
 described where it shows. On the strip the views inside a sidebar's pane are now parts of its group, such as the info
 sidebar's Note Actions menu, calendar and dialog, which beside the notebook view are parts of nothing; and the info

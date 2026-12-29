@@ -71,6 +71,17 @@ pub fn strip_room_above_rows(covered_top: f32) -> f32 {
         + STRIP_ROWS_BELOW_HEADER_BUTTON
 }
 
+/// How far below the sidebar's top the middle of the header's button lies on a phone's strip that keeps
+/// `room_above_rows` clear, which [`strip_room_above_rows`] gives.
+pub fn strip_header_button_middle(room_above_rows: f32) -> f32 {
+    room_above_rows - STRIP_ROWS_BELOW_HEADER_BUTTON - STRIP_HEADER_BUTTON_SIDE / 2.0
+}
+
+/// How far the header's button starts from the leading side of a phone's strip `content_width` wide.
+pub fn strip_header_button_left(content_width: f32) -> f32 {
+    content_width - STRIP_HEADER_SIDE_ROOM - STRIP_HEADER_BUTTON_SIDE
+}
+
 /// The top of the notes sidebar: the place its view draws the note list filter button at, and the button's menu.
 ///
 /// The button is level with the button that opens the sidebar, and slides with the sidebar. It opens a menu of the
@@ -119,7 +130,7 @@ impl NotesSidebarHeader {
         let side = STRIP_HEADER_BUTTON_SIDE;
         self.note_list_filter = Some(shown_button(
             Point::new(
-                content.origin.x + content.size.width - STRIP_HEADER_SIDE_ROOM - side,
+                content.origin.x + strip_header_button_left(content.size.width),
                 content.origin.y + covered_top + STRIP_HEADER_BUTTON_BELOW_COVERED_TOP,
             ),
             shown,

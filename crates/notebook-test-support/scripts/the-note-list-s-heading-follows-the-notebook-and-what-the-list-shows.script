@@ -1,6 +1,6 @@
 # The heading of the iPhone's note list is the current notebook's name, or "Recently Deleted" while the list shows that.
 # It follows a renaming and a change of notebook at once, keeps the notebook's name while searching, also when the search
-# finds nothing, and heads an empty notebook too.
+# finds nothing, and heads a notebook that opens with only a blank note too.
 
 notebook "Journal"
 note

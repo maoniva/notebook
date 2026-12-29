@@ -85,6 +85,18 @@ impl NoteListLook {
         Self::hidden(&Theme::LIGHT)
     }
 
+    pub(super) fn words_shown(
+        &self,
+        words: Option<&(SidebarWords, Rect)>,
+        ink: Colour,
+    ) -> WordsShown {
+        WordsShown {
+            words: words.cloned(),
+            ink,
+            highlight: self.theme.label_highlight,
+        }
+    }
+
     pub(super) fn is_finger_sized(&self) -> bool {
         self.theme.sizes == interface_kit::ControlSizes::FINGER
     }
@@ -387,19 +399,15 @@ fn draw_row_action(shown: &ActionShown, context: &DrawContext, display_list: &mu
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct WordsShown {
-    pub(super) words: Option<(SidebarWords, Rect)>,
-    pub(super) ink: Colour,
-    pub(super) highlight: Colour,
+    words: Option<(SidebarWords, Rect)>,
+    ink: Colour,
+    highlight: Colour,
 }
 
 fn first_empty_words<A: 'static>(look: Derived<NoteListLook>) -> View<A> {
     words_view(
         derived("note list empty words", move || {
-            look.with(|look| WordsShown {
-                words: look.empty_words.first().cloned(),
-                ink: look.theme.secondary_ink,
-                highlight: look.theme.label_highlight,
-            })
+            look.with(|look| look.words_shown(look.empty_words.first(), look.theme.secondary_ink))
         }),
         Role::Text,
     )
@@ -409,11 +417,7 @@ fn first_empty_words<A: 'static>(look: Derived<NoteListLook>) -> View<A> {
 fn second_empty_words<A: 'static>(look: Derived<NoteListLook>) -> View<A> {
     words_view(
         derived("note list empty hint", move || {
-            look.with(|look| WordsShown {
-                words: look.empty_words.get(1).cloned(),
-                ink: look.theme.secondary_ink,
-                highlight: look.theme.label_highlight,
-            })
+            look.with(|look| look.words_shown(look.empty_words.get(1), look.theme.secondary_ink))
         }),
         Role::Text,
     )

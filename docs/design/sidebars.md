@@ -704,7 +704,8 @@ control of the notes sidebar takes a finger's sizes, and so do its menus:
   row lies lower for it. It is on the button's line and level with it, starts where the rows' words do, 24 in, and is 22
   on 28 at weight 700 in the ink. A name too long for the line is cut with an ellipsis, 12 or more before the button, and
   described in full, as a heading. It is part of what scrolls: it goes with the rows, under the status bar's fade, and
-  comes back with them, a pull past the top too, and fades in no other way. While the list shows Recently Deleted it
+  comes back with them, a pull past the top too, and fades in no other way. At rest the top of its letters lies in the last part of that
+  fade, which reaches 1.5 × T and is faint there. While the list shows Recently Deleted it
   says that. While searching it keeps the notebook's name, since the search is of that notebook, and an empty list shows
   it as any other. It takes no press, so a tap, a scroll and a pan that start on it do what they do on the bare list.
   The switcher at the foot shows the name as well.

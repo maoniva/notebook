@@ -149,7 +149,7 @@ pub struct NoteList {
     theme: Theme,
     hint: &'static str,
     place: Option<NoteListPlace>,
-    heading: Option<heading::Heading>,
+    heading: Option<heading::NoteListHeading>,
     count: usize,
     shows_deleted: bool,
     searched: bool,
