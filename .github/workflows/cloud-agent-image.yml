@@ -79,6 +79,7 @@ jobs:
           echo "pulled in $seconds s" | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$seconds" -lt 300 ]
       - name: Compile the tests, and only the workspace's own crates
+        shell: bash
         run: |
           start=$(date +%s)
           tools/cloud-agent.sh run true
