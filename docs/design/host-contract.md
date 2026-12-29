@@ -979,8 +979,8 @@ HostRequest::CloseMenu(RequestId)
 - **A press that is down as the menu opens ends with a pointer `Cancel`**, since the platform follows it into the menu
   from then on: UIKit takes the app's touch away, and `AppKit` keeps the mouse's release. The app takes the
   `Cancel` as the end of its press, as it takes any other. The app keeps deciding when a press or a hold opens a menu.
-- **The app plays no haptic for a menu**, also not for one a held finger opens, so that none comes twice where the platform
-  plays its own.
+- **The app plays no haptic for a menu**, also not for one a held finger opens, so that none comes twice should
+  the platform play its own. Whether iOS does is not known, since a simulator plays none (#1075).
 - **`CloseMenu`** closes a menu whose opener is gone, such as a note row a sync removed. The request is still answered, with
   `chosen: None`. A menu that waits to open is then never opened. One for a menu that closed already does nothing, since the
   two can cross, and the app ignores a reply about a menu whose opener is gone.
