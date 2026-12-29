@@ -39,9 +39,9 @@ impl NotebookShell {
         }
     }
 
-    pub(super) fn follow_room_for_last_header(&mut self, time: HostTime) {
-        let room = self.room_for_last_header_now();
-        if std::mem::replace(&mut self.sidebars.room_for_last_header, room) == room {
+    pub(super) fn follow_room_for_last_note_info_header(&mut self, time: HostTime) {
+        let room = self.room_for_last_note_info_header_now();
+        if std::mem::replace(&mut self.sidebars.room_for_last_note_info_header, room) == room {
             return;
         }
         let room_below_last_note = self.room_below_last_note();
@@ -51,7 +51,7 @@ impl NotebookShell {
         }
     }
 
-    fn room_for_last_header_now(&self) -> u32 {
+    fn room_for_last_note_info_header_now(&self) -> u32 {
         let shows_on_strip = self.sidebars_on_strip() && self.model.open_sidebars().info;
         self.host_state
             .as_ref()

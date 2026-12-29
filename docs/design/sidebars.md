@@ -241,8 +241,9 @@ ring, the menus and the dialogs over it. The sections below say what each part s
 
 - **What it holds**, in the order it draws: the paper that backs it on a phone's strip; the note list, which is the
   kit's list of rows by key with four lists of which one shows, the notebook's notes or the notes found, each for a
-  mouse or a finger; the paper the list fades into at its foot, and the notes sidebar controls over it; and the Note List Filter button,
-  which draws its own circle under it on the strip. The whole fades with the chrome through its group numbers.
+  mouse or a finger; the paper the list fades into at its foot, and the notes sidebar controls over it; and the Note
+  List Filter button, which draws its own circle under it on the strip. The whole fades with the chrome through its
+  group numbers.
 - **Its props**, `NotesSidebarProps`: reactive values that `notebook-app` stamps after each action, event and frame's
   advance; the derived values it makes from such values, which are the looks (`NotesSidebarLook`, with the note list
   filter button, whether it sits in a circle, whether the note list shows Recently Deleted, whether the note list
@@ -586,7 +587,8 @@ their places from the sidebar's content, and the switcher takes the width the tw
 - **They take every press on them**, a right click too, so a note row under one opens no menu through it.
 - **The note list fades under them** beside the notebook view: the paper is drawn over it from clear 24 above the
   controls to whole at their foot, and whole below it. On a phone's strip it fades at the screen's bottom instead ("The
-  iPhone: a strip of three", "The edges"), so its rows show beside, between and under the controls, whose own fill sets them off.
+  iPhone: a strip of three", "The edges"), so its rows show beside, between and under the controls, whose own fill sets
+  them off.
 - **Search mode.** A press on the search button, or `StartSearch`, turns it on. The button grows into the search field
   over 250 ms, easing out as a cubic, until it ends where the switcher ended. The switcher is squeezed and fades out in
   front of it, and New Note's + turns by 45° into the X of Close Search. Close Search, Escape in an empty field, New
@@ -769,8 +771,8 @@ control of the notes sidebar takes a finger's sizes, and so do its menus:
   the keyboard shows. Its rows scroll under the button and the controls, and fade behind the status bar and at the
   screen's bottom as the notebook view does.
 - **The note list filter button** is a floating circle 44 across, with New Note's shadow, fill and hairline
-  (`draw_floating_glass`), and with the on fill over them while Recently Deleted shows. It lies with its trailing edge 12 in from
-  the sidebar's, at T + 2, and stays there as the list scrolls.
+  (`draw_floating_glass`), and with the on fill over them while Recently Deleted shows. It lies with its trailing edge
+  12 in from the sidebar's, at T + 2, and stays there as the list scrolls.
 - **The current notebook's name heads the list** (#1099), in the room the button leaves empty above the first row, so no
   row lies lower for it. It is on the button's line and level with it, starts where the rows' words do, 24 in, and is 22
   on 28 at weight 700 in the ink. A name too long for the line is cut with an ellipsis, 12 or more before the button,
@@ -1134,16 +1136,16 @@ the sidebar's chrome:
 - **They are mounted only while the sidebar shows**, so that a closed one adds one view to a frame's walks and not one
   for each control. The switches are mounted together, and on a host with no checker of spelling they too add one view.
 - **They are the kit's floating controls** (`FloatingControlDrawing`, with the theme's `FloatingControlSizes`): the
-  shadow, see-through fill and hairline of the notes sidebar's, filled with the on fill while a switch is on and with the held fill
-  while pressed.
+  shadow, see-through fill and hairline of the notes sidebar's, filled with the on fill while a switch is on and with
+  the held fill while pressed.
 - **The headers fade under them** beside the notebook view: the paper is drawn over the headers from clear 24 above the
   buttons to whole at the buttons' foot, and whole below it. On a phone's strip they fade at the screen's bottom as the
   notebook view does ("The edges"), so they show beside, between and under the buttons.
 - **The last header scrolls clear above them** on a phone's strip, however close the notes are (#1091). While the info
-  sidebar is open, the notebook view keeps as much room below the last note as the note list keeps below its last row:
-  from the foot to 24 above the buttons, which is less than the last note's bottom margin at most note spacings and adds
-  nothing there. Opening the sidebar moves no text, and as it closes the room goes as it does for a platform sheet
-  (`docs/design/scroll-view.md`).
+  sidebar is open, the notebook view keeps room below the last note as tall as a header above the buttons' top, since a
+  note of one small line is less tall than its header. The last note's bottom margin is taller at most note spacings,
+  and nothing is added there. Opening the sidebar moves no text, and as it closes the room goes as it does for a
+  platform sheet (`docs/design/scroll-view.md`).
 - **Spell Check** shows on a host with a checker of spelling (`HostAbilities::spell_checker`), so Linux shows Appearance
   alone. It is a button whose state is on while spelling is checked, and names the menu bar's action, `"check
   spelling"`, so the button and the Edit menu's item are one setting, `check_spelling`

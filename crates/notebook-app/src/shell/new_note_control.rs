@@ -27,7 +27,8 @@ struct ShownControl {
 impl NotebookShell {
     /// The height of the notebook view, or `None` until it is open: every note view and note separator, and the
     /// room kept below the last note for an on-screen keyboard, for a platform sheet over the notebook, for the
-    /// last header on the strip or for the new note control, which adds nothing to it where the last note's bottom margin holds the control.
+    /// last note info header on the strip or for the new note control, which adds nothing to it where the last note's
+    /// bottom margin holds the control.
     ///
     /// A host sees the frames but not the geometry of the notebook view, so this is how a script sees what room is
     /// kept.
@@ -49,7 +50,7 @@ impl NotebookShell {
         self.keyboard_room
             .max(control_room)
             .max(sheet_room)
-            .max(self.sidebars.room_for_last_header)
+            .max(self.sidebars.room_for_last_note_info_header)
     }
 
     pub(super) fn open_new_note_control(&mut self, state: &HostState) {

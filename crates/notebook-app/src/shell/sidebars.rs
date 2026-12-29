@@ -45,7 +45,7 @@ pub struct ShownSidebars {
     pub(super) info_sidebar_look: notebook_info_sidebar::InfoSidebarLook,
     pub(super) note_actions: Option<notebook_info_sidebar::NoteActionsOverlay>,
     pub(super) pressed_switch_label: Option<notebook_info_sidebar::PressedSwitchLabel>,
-    pub(super) room_for_last_header: u32,
+    pub(super) room_for_last_note_info_header: u32,
     pub(super) settings_pane_after_slide: super::info_sidebar_controls::SettingsPaneAfterSlide,
     pub(super) note_actions_asks: Option<notebook_notes_sidebar::NoteDialogAsks>,
     pub(super) chrome: super::chrome_fading::ChromeFading,
@@ -291,7 +291,7 @@ impl NotebookShell {
             panels.advance(time);
         }
         self.follow_text_column();
-        self.follow_room_for_last_header(time);
+        self.follow_room_for_last_note_info_header(time);
         self.open_settings_pane_once_the_strip_rests(time);
     }
 

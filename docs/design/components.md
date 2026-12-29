@@ -1415,17 +1415,17 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
 A floating control (#958) is a button over a sidebar's foot, such as one of the info sidebar controls or, since #956,
 the search and New Note buttons of the notes sidebar controls. It is round, or a capsule with its picture in the round
 part at its leading end where it is wider than tall, as the search button is while it shrinks back from the field. The
-notebook switcher beside them is none: it is a capsule with a name that draws itself with the same `draw_floating_glass`.
-`FloatingControlDrawing` draws it from its view's corner: a bar's shadow and hairline round the theme's `floating_control_fill` (`draw_floating_glass`), the on
-fill while it is a switch that is on or the held fill while a press holds it, and its picture, turned by an angle
-where the control turns into another, as New Note's + does into an X. `FloatingControlSizes`, a part of the theme's
-sizes, holds its size, picture, gap and rooms for a finger and for a mouse. How far above it the fade begins,
-and the room between it and the last row scrolled clear of it, are the same for both, so they are its constants, which a
-comparison of two themes does not read. Where the controls lie is the
+notebook switcher beside them is none: it is a capsule with a name that draws itself with the same
+`draw_floating_glass`. `FloatingControlDrawing` draws it from its view's corner: a bar's shadow and hairline round the
+theme's `floating_control_fill` (`draw_floating_glass`), the on fill while it is a switch that is on or the held fill
+while a press holds it, and its picture, turned by an angle where the control turns into another, as New Note's + does
+into an X. `FloatingControlSizes`, a part of the theme's sizes, holds its size, picture, gap and rooms for a finger and
+for a mouse. How far above it the fade begins, and the room between it and the last row scrolled clear of it, are the
+same for both, so they are its constants, which a comparison of two themes does not read. Where the controls lie is the
 sidebar's (`docs/design/sidebars.md`, "The notes sidebar controls" and "The info sidebar controls").
 
-`ControlsFade` is the paper what lies under the controls fades into, by its `FootFade`: from clear above them to whole at
-their foot, or, on a phone's strip, over the screen's bottom by the `BottomFade` the notebook view has there too.
+`ControlsFade` is the paper what lies under the controls fades into, by its `FootFade`: from clear above them to whole
+at their foot, or, on a phone's strip, over the screen's bottom by the `BottomFade` the notebook view has there too.
 
 ## A header button
 

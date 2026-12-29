@@ -1,8 +1,9 @@
 use drawing::Colour;
 use geometry::{Point, Rect, Size};
-use interface_kit::{ControlsFade, FloatingControlSizes, FootFade, Picture, PictureStep, Theme};
+use interface_kit::{ControlsFade, FootFade, Picture, PictureStep, Theme};
 
 use crate::pressed_switch_label::pressed_switch_label_size;
+use crate::theme::HEADER_HEIGHT;
 
 const LETTER_WITH_A_CHECK_MARK: Picture = Picture {
     steps: &[
@@ -140,12 +141,13 @@ pub struct InfoSidebarControls {
 }
 
 impl InfoSidebarControls {
-    /// The room below the last note that lets its header be scrolled clear of the controls.
+    /// The room below the last note that lets its note info header, which may reach further down than the note, be
+    /// scrolled clear of the controls.
     #[must_use]
     pub fn room_below_last_note(&self, theme: &Theme) -> f32 {
         self.above_foot(theme)
             + f32::from(theme.sizes.floating_control.control_size)
-            + FloatingControlSizes::ROOM_ABOVE
+            + HEADER_HEIGHT
     }
 
     pub(crate) fn is_on(&self, control: InfoSidebarControl) -> bool {
