@@ -23,6 +23,10 @@ const PIXELS_LEFT_BETWEEN_CORNERS: f32 = 0.001;
 /// graphics card's scissor wherever its edges fall, a clip narrower than half a device pixel among them, and compiles
 /// no program for them, which a sidebar sliding shut would otherwise ask for at a new place on most frames, and Metal
 /// compiled on the main thread on the Mac (#497).
+///
+/// A clip whose corners take half its shorter side is rounded by a hair less. Skia rounds its sides apart from its
+/// radii on the way to device pixels, and shortens the radii of single corners where two no longer fit their side,
+/// for which Ganesh compiles another program on some frames as a capsule changes its size (#1121).
 pub fn draw_display_list(
     canvas: &Canvas,
     kept_for_drawing: &mut KeptForDrawing,
@@ -60,10 +64,8 @@ fn draw_items(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, display_li
                 width,
                 colour,
             } => {
-                canvas.draw_rrect(
-                    rounded_rect(*rect, *corner_radius),
-                    &stroke_paint(*width, *colour),
-                );
+                let edge = rounded_rect(*rect, *corner_radius);
+                canvas.draw_rrect(edge, &stroke_paint(*width, *colour));
             }
             DisplayItem::StrokePath {
                 path,
@@ -262,9 +264,6 @@ pub fn clip_to(canvas: &Canvas, rect: Rect, corner_radius: f32) {
     }
 }
 
-/// `corner_radius`, or a hair less than half `rect`'s shorter side where it is that half. Skia rounds the rectangle's
-/// sides apart from its radii on the way to device pixels, and shortens the radii of single corners where two no longer
-/// fit their side, which then takes another program of the graphics card.
 fn with_one_radius_at_every_corner(rect: Rect, corner_radius: f32) -> f32 {
     corner_radius.min(rect.size.width.min(rect.size.height) / 2.0 - PIXELS_LEFT_BETWEEN_CORNERS)
 }

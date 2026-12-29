@@ -6,13 +6,15 @@
 # point, in the middle one of the distances from where the keyboard reaches it, and at most 10 points off in the others.
 # The same again with Reduce Motion. At full speed it is at most 60 points off: the simulator shows the keyboard up to
 # twice between two frames of the app's, and in one refresh the keyboard goes up to 45 points. The app's frame log says
-# that it is told of the keyboard at each refresh of a move, but for a few on a busy Mac. The foot is measured down the
+# that it is told of the keyboard soon after a move is announced and at each refresh of it, but for a few on a busy Mac,
+# and at full speed that no frame of a move takes over 50 ms to draw. The foot is measured down the
 # middle of Close Search, which stands level with the field, and where New Note stands once the search is closed; as a hit
 # opens it slides out from under the measure, so that move is recorded for looking at and only its frame log is checked.
-# The owner accepted these distances on 29 December 2026. The first Close Search at full speed can still fail its own, when
-# drawing one frame stalls (#1121).
-# Full speed is recorded last, in the third launch, so it is not the first opening after an install, whose frames draw
-# slowest (#1121). The last tap, on the opened note's text, gives the app a text input for its final state.
+# The owner accepted these distances on 29 December 2026.
+# The app readies the graphics card as the one shipped does. Full speed is recorded first, so install the app afresh
+# before each run: the first opening after an install is the one that has most to ready (#1121). The last tap, on the
+# opened note's text, gives the app a text input for its final state, and brings the keyboard up once more, with no
+# search field to measure.
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 40 times, in the simulator
 # of an iPhone 17 Pro, whose places the touches and the measuring go by. It needs `ffmpeg`. The last line says whether
 # every check is as expected. The pictures are for looking at: the list's last rows above the field, and a hit opened.
@@ -23,7 +25,7 @@ name="s58-search-field-on-the-keyboard"
 out="$SCENARIO_RESULTS/$name"
 rm -rf "$out"
 mkdir -p "$out"
-export SCENARIO_KEYBOARD_DOWN=1 SIMCTL_CHILD_NOTEBOOK_FRAME_LOG=1
+export SCENARIO_KEYBOARD_DOWN=1 SIMCTL_CHILD_NOTEBOOK_FRAME_LOG=1 SIMCTL_CHILD_NOTEBOOK_FIRST_USE=warm-up
 errors="$HOME/Library/Caches/notebook-ios-scenarios-$name"
 export SCENARIO_STDERR="$errors"
 set_slow_motion() {
@@ -60,13 +62,12 @@ record() {
   mv "$errors-app.txt" "$out/$pass/log.txt"
 }
 set_reduce_motion false
+set_slow_motion 0
+record full-speed 2
 set_slow_motion 1
 record slowed 6
 set_reduce_motion true
 record slowed-reduced-motion 6
-set_reduce_motion false
-set_slow_motion 0
-record full-speed 2
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import os, re, subprocess, sys
 
@@ -81,6 +82,8 @@ MOVE_THAT_SLIDES_THE_FIELD_AWAY = "opening a hit"
 STILL_BETWEEN_MOVES_IN_SECONDS = 1
 FARTHEST_OFF = {"full-speed": 60, "slowed": 10, "slowed-reduced-motion": 10}
 LONGEST_BETWEEN_REFRESHES_READ_IN_MS, LATE_ALLOWED_IN_A_MOVE, LATE_ALLOWED_SHARE = 25, 2, 0.05
+LONGEST_UNTOLD_IN_MS, LONGEST_DRAWING_IN_MS, DRAWN_AFTER_A_MOVE_IN_MS = 100, 50, 500
+MOVES_ANNOUNCED = [*MOVES, "a tap on the opened note"]
 
 
 def output_of(*command):
@@ -142,19 +145,41 @@ def whole_moves(moves):
     return whole
 
 
-def late_refreshes(log):
-    late, told_last = [], None
+class Announced:
+    def __init__(self, at, seconds):
+        self.at, self.told_last, self.ends = at, at, at + seconds * 1000
+        self.told = self.late = 0
+        self.longest_untold = self.longest_drawing = 0.0
+
+    def tell(self, at):
+        untold = at - self.told_last
+        self.late += self.told > 0 and untold > LONGEST_BETWEEN_REFRESHES_READ_IN_MS
+        self.longest_untold = max(self.longest_untold, untold)
+        self.told, self.told_last = self.told + 1, at
+
+    def followed(self):
+        return (self.told > 0 and self.longest_untold <= LONGEST_UNTOLD_IN_MS
+                and self.late <= max(LATE_ALLOWED_IN_A_MOVE, LATE_ALLOWED_SHARE * self.told))
+
+    def __repr__(self):
+        return f"{self.late} of {self.told} late, at most {self.longest_untold:.0f} ms apart"
+
+
+def announced_moves(log):
+    moves, moving = [], None
     for line in open(log, errors="replace"):
         since_start = re.search(r"since_start_ms=([\d.]+)", line)
-        if line.startswith("keyboard move announced") and "seconds=" in line:
-            late.append([0, 0])
-            told_last = None
-        elif line.startswith("keyboard moved") and late:
-            told = float(since_start[1])
-            late[-1][1] += 1
-            late[-1][0] += told_last is not None and told - told_last > LONGEST_BETWEEN_REFRESHES_READ_IN_MS
-            told_last = told
-    return late
+        if line.startswith("keyboard move announced"):
+            seconds = re.search(r" seconds=([\d.]+)", line)
+            moving = Announced(float(since_start[1]), float(seconds[1])) if seconds else None
+            moves += [moving] if moving else []
+        elif line.startswith("keyboard moved") and moving:
+            moving.tell(float(since_start[1]))
+        elif (drawing := re.search(r"^frame \d+ presented: .* draw_ms=([\d.]+)", line)) and moves:
+            started = float(since_start[1]) - float(drawing[1])
+            if started <= moves[-1].ends + DRAWN_AFTER_A_MOVE_IN_MS:
+                moves[-1].longest_drawing = max(moves[-1].longest_drawing, float(drawing[1]))
+    return moves
 
 
 checks = []
@@ -171,7 +196,8 @@ for recording in ("full-speed", "slowed", "slowed-reduced-motion"):
         for number, move in enumerate(moves):
             for time, top, foot in move:
                 print(number, time, top, foot, foot and round(top - foot, 1), file=measured)
-    check(f"{recording}: the keyboard makes all {len(MOVES)} moves", len(moves) >= len(MOVES), len(moves))
+    check(f"{recording}: the keyboard makes {len(MOVES)} moves with the field or New Note there to measure",
+          len(moves) == len(MOVES), len(moves))
     for what, move in zip(MOVES, moves):
         reached = [(top, foot) for _, top, foot in move if top <= FOOT_AT_REST + ABOVE_KEYBOARD]
         gaps = sorted(round(top - foot, 1) for top, foot in reached if foot)
@@ -185,8 +211,12 @@ for recording in ("full-speed", "slowed", "slowed-reduced-motion"):
         if recording == "full-speed":
             continue
         check(f"{recording}, {what}: as far above the keyboard as at rest", bool(gaps) and abs(gaps[len(gaps) // 2] - ABOVE_KEYBOARD) <= 1, seen)
-    late = late_refreshes(os.path.join(out, recording, "log.txt"))
-    check(f"{recording}: the app is told of the keyboard at each refresh of a move, but for a few",
-          bool(late) and all(missed <= max(LATE_ALLOWED_IN_A_MOVE, LATE_ALLOWED_SHARE * told) for missed, told in late), late)
+    announced = announced_moves(os.path.join(out, recording, "log.txt"))
+    check(f"{recording}: the app hears of {len(MOVES_ANNOUNCED)} moves", len(announced) == len(MOVES_ANNOUNCED), len(announced))
+    for what, move in zip(MOVES_ANNOUNCED, announced):
+        check(f"{recording}, {what}: the app is told of the keyboard at each refresh, but for a few", move.followed(), move)
+        if recording == "full-speed":
+            check(f"{recording}, {what}: no frame takes over {LONGEST_DRAWING_IN_MS} ms to draw",
+                  move.longest_drawing <= LONGEST_DRAWING_IN_MS, f"at most {move.longest_drawing:.1f} ms")
 print("ALL AS EXPECTED" if all(checks) else "NOT AS EXPECTED")
 PY
