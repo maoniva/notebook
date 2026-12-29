@@ -12,7 +12,8 @@
 # opens it slides out from under the measure, so that move is recorded for looking at and only its frame log is checked.
 # The owner accepted these distances on 29 December 2026.
 # The app readies the graphics card as the one shipped does. Full speed is recorded first, so install the app afresh
-# before each run: the first opening after an install is the one that has most to ready (#1121). The last tap, on the
+# before each run: the first opening after an install is the one that has most to ready (#1121). The list is scrolled to
+# its end before the last search, so that the tap on a hit lands on a row and not between two. The last tap, on the
 # opened note's text, gives the app a text input for its final state, and brings the keyboard up once more, with no
 # search field to measure.
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 40 times, in the simulator
@@ -70,8 +71,9 @@ record() {
   bash "$here/drive.sh" "$out/$pass" app sleep:1 "drag:0.05,0.4,0.2,10,450,330,450" sleep:2 \
     "tap:$search" "sleep:$rest" shot:risen "tap:$close_search" "sleep:$rest" shot:closed "tap:$search" "sleep:$rest" \
     "tap:$next_keyboard" "sleep:$rest" shot:emoji "tap:$next_keyboard" "sleep:$rest" "soft:rust" "sleep:$rest" \
-    "drag:0.05,0.4,0.2,200,300,200,450" "sleep:$rest" shot:scrolled "tap:200,803" "sleep:$rest" \
-    "tap:200,300" "sleep:$rest" shot:hit "tap:200,400" "sleep:$rest" >/dev/null
+    "drag:0.05,0.4,0.2,200,300,200,450" "sleep:$rest" shot:scrolled \
+    "drag:0.05,0.4,0.2,200,600,200,250" "sleep:$rest" "tap:200,803" "sleep:$rest" \
+    "tap:200,330" "sleep:$rest" shot:hit "tap:200,400" "sleep:$rest" >/dev/null
   kill -INT "$video"
   wait "$video" || true
   video=""
