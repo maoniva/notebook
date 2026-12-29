@@ -13,14 +13,16 @@ launched at 2026-12-29 09:00:00
 refresh
 expect no scroller "note list"
 
-# The strip follows the finger from 112 on.
+# The strip follows the finger from 112 on. The note list's scroller is first set with the frame that first shows the
+# notes sidebar.
 finger down at 100 300
 wait 16 ms
 finger moves to 112 300
 wait 16 ms
 finger moves to 113.5 300
-expect scroller region notebook 1.5 0 400 800
+expect no scroller "note list"
 refresh
+expect scroller region notebook 1.5 0 400 800
 expect scroller region "note list" 0 0 1.5 800
 
 # Two moves before the next frame.
@@ -41,7 +43,6 @@ wait 16 ms
 finger moves to 114.25 300
 expect scroller region notebook 2.25 0 400 800
 expect scroller region "note list" 0 0 2.25 800
-refresh
 
 # Let go at rest, the strip settles on the notebook view, and the note list's scroller goes with its sidebar.
 wait 100 ms
