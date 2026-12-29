@@ -191,9 +191,9 @@ something else, such as the note list, drops nothing. Fingers resting on a track
 answer that comes when the word is no longer laid out opens no menu.
 
 While the menu is open, a change of that text from another device carries the word over as "Where misspelled words are
-kept" says, and the selection with it, so the word stays selected and a suggestion goes over it. The menu closes when
-the word goes, and at any action that moves the selection elsewhere.
-`Failed` opens the menu with "No Suggestions".
+kept" says, and the selection with it, its anchor at the end it was at, so the word stays selected and a suggestion
+goes over it. The menu closes when the word goes, and at any action that moves the selection elsewhere. `Failed` opens
+the menu with "No Suggestions".
 
 **The shell holds the toolbar back** from that right-click until the menu has closed or been dropped, and afterwards
 for as long as the word stays selected, as for any word a right-click selected. The model holds nothing for it: the

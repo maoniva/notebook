@@ -1004,8 +1004,9 @@ HostRequest::CloseMenu(RequestId)
   Mac opens such a menu with `popUpContextMenu`, so that `AppKit` adds what it adds to a text view's: AutoFill, and
   Services while text is selected. The content view gives a service the selected text as plain text
   (`validRequestorForSendType:returnType:`), and puts what the service gives back over the selection by
-  `replace_range_as_own_step`. A choice among `AppKit`'s own items is told as nothing chosen. Every other host takes it as
-  `Point`.
+  `replace_range_as_own_step`. Services in the Mac's own menus reach the selection of a focused text field of the
+  app's the same way, since it is the document's selection too. A choice among `AppKit`'s own items is told as nothing
+  chosen. Every other host takes it as `Point`.
 - **A menu from text** is never asked for: the kit draws it on every host (`docs/design/components.md`, "The menu").
 - **A host whose `menus` is `Drawn`** gets no `ShowMenu`, and the kit draws the menu.
 
@@ -1029,7 +1030,7 @@ HostRequest::CloseMenu(RequestId)
 | `Close` | Close the window, after `CloseRequested` |
 | `ShowSheet { height }`, `CloseSheet` | Show a platform sheet for views of the app, and close it (`docs/design/platform-sheet.md`). Sent only to a host whose `sheets` is `Shown`. |
 | `ShowEditMenu` | Show the platform's edit menu at the selection, without cut, copy, paste and select all. Sent only to a host whose `edit_menu` is `OnRequest` (below, and `docs/design/toolbar.md`). |
-| `LookUp(TextToLookUp)` | Show the platform's panel of what it knows of a text, such as its definition: `text`, where it starts on its first line's baseline (`baseline_start`) and `text_size`, since the Mac draws the text again, lit, over the app's. Sent only to a host whose `text_look_up` is `Panel`. |
+| `LookUp(TextToLookUp)` | Show the platform's panel of what it knows of a text, such as its definition: `text`, where it starts on its first line's baseline (`baseline_start`), or where the pointer was pressed when that lies outside the app area, and `text_size`, since the Mac draws the text again, lit, over the app's. Sent only to a host whose `text_look_up` is `Panel`. |
 | `SetMenuBar(MenuBar)` | As under "The menu bar" |
 | `CloseMenu(RequestId)` | Close the menu this `ShowMenu` asked for (under "Menus the platform shows"). Its reply still comes. |
 | `SetAppearance(AppearanceAsked)` | As under "The appearance the platform draws in" |

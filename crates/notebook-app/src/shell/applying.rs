@@ -371,6 +371,7 @@ impl NotebookShell {
         if self.model.selection() != before.model.selection() {
             self.pointers_down.mouse_buttons.follow_changed_selection();
             self.forget_menus_over_text();
+            self.stop_holding_toolbar_back();
         }
         let toolbar = self.model.toolbar();
         let toolbar_before = before.model.toolbar();

@@ -1,9 +1,10 @@
 use geometry::{Point, Rect};
 use host_contract::{
-    EventOutcome, HostRequest, HostTime, Menus, RequestId, ServiceRequest, ServiceResult,
+    EventOutcome, HostRequest, HostTime, Menus, PointerButton, RequestId, ServiceRequest,
+    ServiceResult,
 };
 use interface_kit::{ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown};
-use notebook_editor::{Action, NamedAction, PasteStyle, ToolbarShowing};
+use notebook_editor::{Action, NamedAction, PasteStyle, RightClicked, ToolbarShowing};
 
 use super::NotebookShell;
 use super::clipboard::formats_that_allow_paste;
@@ -54,15 +55,15 @@ impl NotebookShell {
         let toolbar_showed = self.model.toolbar() == ToolbarShowing::Shown;
         let selection = self.selection();
         let mut selecting = std::mem::take(&mut self.pointer_selecting);
-        let action = self
+        let right_clicked = self
             .placing_caret()
             .and_then(|placing| selecting.press_secondary(point, selection, &placing));
         self.pointer_selecting = selecting;
-        let Some(action) = action else {
+        let Some(right_clicked) = right_clicked else {
             return EventOutcome::Ignored;
         };
-        let keeps_selection = action == Action::HideToolbar;
-        self.select_for_context_menu(action, misspelled, time);
+        let keeps_selection = right_clicked == RightClicked::OnSelection;
+        self.select_for_context_menu(right_clicked, misspelled, time);
         self.focus_the_notebook_view_by_pointer();
         if !keeps_selection {
             self.hold_toolbar_back_over_selection();
@@ -79,17 +80,26 @@ impl NotebookShell {
 
     fn select_for_context_menu(
         &mut self,
-        action: Action,
+        right_clicked: RightClicked,
         misspelled: Option<PressedWord>,
         time: HostTime,
     ) {
-        if action == Action::HideToolbar {
-            self.apply_action(action, time);
-            if let Some(word) = misspelled.filter(|word| self.is_selected(word)) {
-                self.ask_for_spellings_of(word);
+        match right_clicked {
+            RightClicked::OnSelection => {
+                self.apply_action(Action::HideToolbar, time);
+                if let Some(word) = misspelled.filter(|word| self.is_selected(word)) {
+                    self.ask_for_spellings_of(word);
+                }
             }
-        } else if !misspelled.is_some_and(|word| self.select_misspelled_word(word, time)) {
-            self.apply_action(action, time);
+            RightClicked::Elsewhere(selection) => {
+                if !misspelled.is_some_and(|word| self.select_misspelled_word(word, time)) {
+                    let press = Action::Press {
+                        selection,
+                        button: PointerButton::Secondary,
+                    };
+                    self.apply_action(press, time);
+                }
+            }
         }
     }
 

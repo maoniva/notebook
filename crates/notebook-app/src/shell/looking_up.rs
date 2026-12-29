@@ -1,11 +1,10 @@
-use geometry::Point;
+use geometry::{Point, Rect};
 use host_contract::{HostRequest, TextInputDocument, TextLookUp, TextToLookUp};
 use notebook_drawing::BlockLayout;
 use notebook_model::TextPosition;
 
 use super::NotebookShell;
-
-const MOST_CHARACTERS_IN_A_LABEL: usize = 24;
+use crate::settings::MOST_CHARACTERS_IN_LOOK_UP_LABEL;
 
 impl NotebookShell {
     pub(super) fn look_up_label(&self) -> Option<String> {
@@ -53,15 +52,12 @@ impl NotebookShell {
     }
 
     fn app_area_holds(&self, point: Point) -> bool {
-        self.host_state_is(|host| {
-            (0.0..host.area.size.width).contains(&point.x)
-                && (0.0..host.area.size.height).contains(&point.y)
-        })
+        self.host_state_is(|host| Rect::new(Point::new(0.0, 0.0), host.area.size).contains(point))
     }
 }
 
 fn shortened(text: &str) -> String {
-    match text.char_indices().nth(MOST_CHARACTERS_IN_A_LABEL) {
+    match text.char_indices().nth(MOST_CHARACTERS_IN_LOOK_UP_LABEL) {
         Some((end, _)) => format!("{}…", text[..end].trim_end()),
         None => text.to_owned(),
     }

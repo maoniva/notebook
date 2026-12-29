@@ -1448,7 +1448,7 @@ pub struct MenuContent<K> { pub id: ControlId, pub label: String, pub items: Vec
 pub struct MenuShown<K> { pub content: MenuContent<K>, pub from: MenuFrom, pub opened_by: MenuOpenedBy }
 pub struct MenuEvents<K, A> { pub chosen: fn(K) -> A, pub closed: fn() -> A }
 
-pub enum MenuFrom { Control(Rect), Text(Rect), Point(Point) }
+pub enum MenuFrom { Control(Rect), Text(Rect), Point(Point), PointOverText(Point) }
 pub enum MenuOpenedBy { Key, Press, Release }    // only a press still down may be let go on an item to choose it
 ```
 

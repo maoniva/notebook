@@ -215,7 +215,8 @@ toolbar. The iPhone has no such menu.
      `text_look_up` is `Panel`. It sends `HostRequest::LookUp`, and the Mac shows its own panel at the text;
   3. Cut, Copy, Copy as Markdown, Paste, and Paste and Match Style, from the table the menu bar's Edit menu is made
      from. Each runs the same named action, and is dimmed where it can do nothing. One check of the clipboard, asked
-     before the menu opens, decides both pastes;
+     before the menu opens, decides both pastes: it asks for what Paste takes, and Notebook, the one writer of its own
+     format, always writes plain text beside it, which is what Paste and Match Style takes;
   4. what macOS adds itself, which is AutoFill and Services (`docs/design/host-contract.md`, "Menus the platform
      shows").
 - **Who shows it.** On a host whose `menus` is `Platform` it is the platform's own, at the pointer. The kit draws it

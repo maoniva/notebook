@@ -545,6 +545,7 @@ Every call of `library.end_undo_step()`, with the `ContentChange` that replaces 
 | Layouts, the kept frame, what the last frame drew, the far read, the frame's layout amount | The shell | Caches |
 | The input stretch, where the viewport was when the platform last heard, whether text input started | The shell's text input document | What the platform has been told, which the document keeps in step with the model |
 | The misspelled words of the blocks near the viewport, with the text each was found in, the requests about them, when each text last changed, the menu open on one of them or the suggestions it waits for, and the text just typed with the requests to replace in it | The shell's `Spelling` | Derived from the text by the platform's checker, as a layout is, and set by no action (`docs/design/spelling.md`) |
+| The context menu open or awaited: where it was right-clicked, what the clipboard check it waits for said, and whether the toolbar comes back when it closes | The shell's `ContextMenu` | It lasts from a right-click until its menu closes, and no rule of the model reads it (`docs/design/toolbar.md`, "The context menu") |
 | The note the selection head was in | The shell | A cache, for reading the selection back after its blocks are let go of |
 | Wakes, a paste or cut waiting on the clipboard, service ids, requests for the host | The shell | Pending work |
 | The host state, fonts, the launch time, the ids' seed, the platform's body text size a script chose | The shell | What the app is given |
@@ -662,14 +663,15 @@ what it depends on:
   input then. Since Phase 4.1 (#783) the size is a setting, not a field of the model ("Settings" below).
 - **The toolbar with a mouse (#99).** `Press` holds the rules for a press: a primary press that leaves a caret hides
   the toolbar and one that selects characters leaves it as it was, and a secondary press
-  selects the word under it or puts a caret there and hides it. `PointerSelecting` gives `HideToolbar` for a secondary
-  press on the selection, which keeps the selection. The context menu it opens is the shell's
-  (`docs/design/toolbar.md`, "The context menu"). `ReleasePress`, which `PointerSelecting` gives when a press is released, shows the
-  toolbar when the selection holds characters. A mouse move with no button held is not an action yet, so the shell
-  applies `ShowToolbar` for it while a selection holds characters and is not the one Escape last hid the toolbar
-  over, which the shell keeps, but for a move after a remote change ended a drag (`docs/design/toolbar.md`, "When it
-  shows with a mouse"); a toolbar hidden any other way shows again on the next mouse move. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`,
-  which hides the toolbar.
+  selects the word under it or puts a caret there and hides it. `PointerSelecting` says whether a secondary
+  press lay on the selection, which then stays, with `HideToolbar` alone applied. The context menu it opens is the
+  shell's (`docs/design/toolbar.md`, "The context menu"). `ReleasePress`, which `PointerSelecting` gives when a press
+  is released, shows the toolbar when the selection holds characters. A mouse move with no button held is not an
+  action yet, so the shell applies `ShowToolbar` for it while a selection holds characters and is not the one Escape
+  last hid the toolbar over, which the shell keeps, but for a move after a remote change ended a drag
+  (`docs/design/toolbar.md`, "When it shows with a mouse"); a toolbar hidden any other way shows again on the next
+  mouse move. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`, which hides the
+  toolbar.
 - **The shell's follow-ups.** The caret's blink restarts and a frame is asked for whenever an action asks
   `TellTextInput`, and only then, so that a move that leaves the caret where it was restarts the blink as before. The
   shell waits for storage before a named action that reads beside the selection, as `load_blocks_beside` did. Since

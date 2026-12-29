@@ -40,6 +40,7 @@ pub(super) struct PressedWord {
 pub(super) struct SpellingMenu {
     pressed: PressedWord,
     block_text: String,
+    selected_backward: bool,
     stage: SpellingMenuStage,
 }
 
@@ -124,9 +125,12 @@ impl NotebookShell {
             text: block_text.clone(),
             word: word.clone(),
         });
+        let backward = selection_of(*block, &block_text, word).map(turned_round);
+        let selected_backward = backward.is_some() && self.model.text_selection() == backward;
         self.spelling.menu = Some(SpellingMenu {
             pressed,
             block_text,
+            selected_backward,
             stage: SpellingMenuStage::AwaitsSuggestions(id),
         });
     }
@@ -136,9 +140,9 @@ impl NotebookShell {
             .loaded_block(pressed.block)
             .and_then(|block| selection_of(pressed.block, block.text(), &pressed.word));
         word.is_some_and(|word| {
-            self.model.text_selection().is_some_and(|selection| {
-                selection == word || (selection.anchor, selection.head) == (word.head, word.anchor)
-            })
+            self.model
+                .text_selection()
+                .is_some_and(|selection| selection == word || selection == turned_round(word))
         })
     }
 
@@ -329,7 +333,13 @@ impl NotebookShell {
             return;
         };
         let PressedWord { block, word, .. } = &menu.pressed;
-        let carried = selection_of(*block, &menu.block_text, word);
+        let carried = selection_of(*block, &menu.block_text, word).map(|word| {
+            if menu.selected_backward {
+                turned_round(word)
+            } else {
+                word
+            }
+        });
         if let Some(carried) = carried
             && self.model.text_selection() != Some(carried)
         {
@@ -427,6 +437,13 @@ fn selection_of(block: BlockId, text: &str, word: &Range<usize>) -> Option<TextS
         anchor: position(word.start)?,
         head: position(word.end)?,
     })
+}
+
+const fn turned_round(selection: TextSelection) -> TextSelection {
+    TextSelection {
+        anchor: selection.head,
+        head: selection.anchor,
+    }
 }
 
 fn goes_on_to_something_else(kind: &HostEventKind) -> bool {

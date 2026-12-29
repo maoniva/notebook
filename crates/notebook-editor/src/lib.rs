@@ -97,7 +97,7 @@ pub use list_marker_reach::{LIST_MARKER_REACH_FOR_FINGER, list_marker_hit_area};
 pub use misspelled_words::{MisspelledWords, carried_over};
 pub use new_note_pull::{NewNotePull, PullChange};
 pub use note_date_hold::{NOTE_DATE_HOLD, NOTE_DATE_HOLD_SLOP, NoteDateHold};
-pub use pointer_selecting::{PointerSelecting, SelectingPress, TextUnitsAt};
+pub use pointer_selecting::{PointerSelecting, RightClicked, SelectingPress, TextUnitsAt};
 pub use text_commands::action_for_text_command;
 pub use typed_text::{ReplaceablePlace, StretchOfBlock, TypedChange, TypedText};
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};

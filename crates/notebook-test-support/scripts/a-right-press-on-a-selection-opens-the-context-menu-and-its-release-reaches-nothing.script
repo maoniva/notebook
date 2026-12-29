@@ -1,5 +1,6 @@
 # A press of the secondary button on a selection of note text opens the context menu over it with no toolbar, and the
-# release reaches nothing: it is ignored, chooses no item and leaves the selection and the menu as they were.
+# release reaches no text: the open menu takes it, and it chooses no item and leaves the selection and the menu as
+# they were.
 #
 # The note is that of toolbar-shows-with-a-mouse: the toolbar over a selection on its line floats at 241 222.
 
@@ -29,6 +30,7 @@ refresh
 expect menu "Edit" at 398 279, 180 by 140
 expect no toolbar
 right release at 398 279
+expect handled
 refresh
 expect selection from note 1 block 1 offset 34 to note 1 block 1 offset 30
 expect menu "Edit" at 398 279, 180 by 140

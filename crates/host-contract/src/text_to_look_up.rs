@@ -7,7 +7,8 @@ use geometry::Point;
 pub struct TextToLookUp {
     /// The text, with no white space around it.
     pub text: String,
-    /// Where the text starts on its first line's baseline, in the app area.
+    /// Where the text starts on its first line's baseline, in the app area, or where the pointer was pressed when that
+    /// lies outside the area.
     pub baseline_start: Point,
     /// The size it is drawn at, in pixels.
     pub text_size: u16,

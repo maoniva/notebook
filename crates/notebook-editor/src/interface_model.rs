@@ -130,8 +130,8 @@ pub enum Action {
         /// The button pressed.
         button: PointerButton,
     },
-    /// A right-click on an underlined misspelled word, whose spelling menu the app opens: selects the word and hides the
-    /// toolbar.
+    /// A right-click on an underlined misspelled word, over which the app opens the context menu, or a finger's tap on a
+    /// misspelled word, over which it opens the spelling menu: selects the word and hides the toolbar.
     SelectMisspelledWord(TextSelection),
     /// The press that began selecting is released. It shows the toolbar when the selection holds characters, and is
     /// taken only then.

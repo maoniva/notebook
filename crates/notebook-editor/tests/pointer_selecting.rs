@@ -3,7 +3,9 @@ use std::time::Duration;
 
 use geometry::Point;
 use host_contract::{HostTime, ModifierKey, Modifiers, PointerButton};
-use notebook_editor::{Action, PointerSelecting, SelectingBy, SelectingPress, TextUnitsAt};
+use notebook_editor::{
+    Action, PointerSelecting, RightClicked, SelectingBy, SelectingPress, TextUnitsAt,
+};
 use notebook_model::{
     BlockId, Id, Selection, SelectionEnd, TextOffset, TextPosition, TextSelection, Time,
 };
@@ -260,7 +262,7 @@ fn a_move_after_the_release_gives_nothing() {
     );
 }
 
-fn right_click_at(x: f32, selection: Selection) -> Option<Action> {
+fn right_click_at(x: f32, selection: Selection) -> Option<RightClicked> {
     PointerSelecting::default().press_secondary(
         Point::new(x, 10.0),
         Some(selection),
@@ -268,22 +270,15 @@ fn right_click_at(x: f32, selection: Selection) -> Option<Action> {
     )
 }
 
-const fn secondary_press_of(selection: Selection) -> Action {
-    Action::Press {
-        selection,
-        button: PointerButton::Secondary,
-    }
-}
-
 #[test]
 fn a_right_click_on_a_word_outside_the_selection_selects_the_word() {
     assert_eq!(
         right_click_at(92.0, from_to(4, 7)),
-        Some(secondary_press_of(from_to(8, 13)))
+        Some(RightClicked::Elsewhere(from_to(8, 13)))
     );
     assert_eq!(
         right_click_at(52.0, from_to(5, 5)),
-        Some(secondary_press_of(from_to(4, 7)))
+        Some(RightClicked::Elsewhere(from_to(4, 7)))
     );
 }
 
@@ -291,27 +286,27 @@ fn a_right_click_on_a_word_outside_the_selection_selects_the_word() {
 fn a_right_click_beside_the_words_puts_a_caret_there() {
     assert_eq!(
         right_click_at(72.0, from_to(0, 3)),
-        Some(secondary_press_of(from_to(7, 7)))
+        Some(RightClicked::Elsewhere(from_to(7, 7)))
     );
     assert_eq!(
         right_click_at(300.0, from_to(0, 3)),
-        Some(secondary_press_of(from_to(13, 13)))
+        Some(RightClicked::Elsewhere(from_to(13, 13)))
     );
 }
 
 #[test]
-fn a_right_click_on_a_selection_of_characters_keeps_it_and_hides_the_toolbar() {
+fn a_right_click_on_a_selection_of_characters_keeps_it() {
     assert_eq!(
         right_click_at(52.0, from_to(7, 4)),
-        Some(Action::HideToolbar)
+        Some(RightClicked::OnSelection)
     );
     assert_eq!(
         right_click_at(41.0, from_to(4, 7)),
-        Some(Action::HideToolbar)
+        Some(RightClicked::OnSelection)
     );
     assert_eq!(
         right_click_at(69.0, from_to(4, 7)),
-        Some(Action::HideToolbar)
+        Some(RightClicked::OnSelection)
     );
 }
 
@@ -319,15 +314,15 @@ fn a_right_click_on_a_selection_of_characters_keeps_it_and_hides_the_toolbar() {
 fn a_right_click_right_beside_a_selection_does_not_count_as_on_it() {
     assert_eq!(
         right_click_at(38.0, from_to(4, 7)),
-        Some(secondary_press_of(from_to(4, 4)))
+        Some(RightClicked::Elsewhere(from_to(4, 4)))
     );
     assert_eq!(
         right_click_at(71.0, from_to(4, 7)),
-        Some(secondary_press_of(from_to(7, 7)))
+        Some(RightClicked::Elsewhere(from_to(7, 7)))
     );
     assert_eq!(
         right_click_at(300.0, from_to(8, 13)),
-        Some(secondary_press_of(from_to(13, 13)))
+        Some(RightClicked::Elsewhere(from_to(13, 13)))
     );
 }
 

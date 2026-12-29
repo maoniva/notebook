@@ -38,6 +38,15 @@ pub struct SelectingPress {
     pub double_click_interval: Duration,
 }
 
+/// Where a right-click on text lay, which says whether the selection stays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RightClicked {
+    /// On the selection, which stays.
+    OnSelection,
+    /// Elsewhere, with what it selects.
+    Elsewhere(Selection),
+}
+
 /// Selecting with the pointer, from a press and the drag after it.
 ///
 /// It counts presses into single, double and triple clicks, and drags by characters, words or blocks from the unit
@@ -186,28 +195,25 @@ impl PointerSelecting {
     }
 
     /// A press of the secondary button, a right-click, at `point` while the selection is `selection`. On a selection
-    /// that holds characters or a note date it gives [`Action::HideToolbar`], keeping the selection; elsewhere a
-    /// secondary [`Action::Press`] of the word or the note date there, or of a caret where neither is. It forgets the
-    /// clicks counted, and gives `None` where there is no text under the pointer.
+    /// that holds characters or a note date it keeps the selection; elsewhere it selects the word or the note date
+    /// there, or puts a caret where neither is. It forgets the clicks counted, and gives `None` where there is no text
+    /// under the pointer.
     pub fn press_secondary(
         &mut self,
         point: Point,
         selection: Option<Selection>,
         units: &impl TextUnitsAt,
-    ) -> Option<Action> {
+    ) -> Option<RightClicked> {
         let caret = units.text_unit_at(point, SelectingBy::Character)?;
         self.click_counting.forget();
         if selection.is_some_and(|selection| lies_at(selection, caret.start, point, units)) {
-            return Some(Action::HideToolbar);
+            return Some(RightClicked::OnSelection);
         }
         let pressed = units.word_drawn_at(point).unwrap_or(caret);
-        Some(Action::Press {
-            selection: Selection {
-                anchor: pressed.start,
-                head: pressed.end,
-            },
-            button: PointerButton::Secondary,
-        })
+        Some(RightClicked::Elsewhere(Selection {
+            anchor: pressed.start,
+            head: pressed.end,
+        }))
     }
 
     /// Forgets the clicks counted, so that the next press is a single click.
