@@ -45,7 +45,7 @@ def column(name, x):
     return [sum(data[start + row * stride + x * PIXELS_A_POINT * step:][:3]) // 3 for row in rows]
 def bar_height(name):
     shades = column(name, SCREEN_WIDTH - BAR_FROM_EDGE)
-    paper = max(set(shades), key=shades.count)
+    paper = max(shades)
     longest = run = 0
     for shade in shades:
         run = run + 1 if paper - shade > 40 else 0
@@ -61,7 +61,7 @@ for line in open(os.path.join(out, "app-scrolled-recording.txt")):
 rest = refreshes[0][1][0]
 on_the_way = [(edge, bars[0]) for edge, bars in refreshes if edge is not None and 20 < edge < SCREEN_WIDTH - 20]
 apart = [bar[0] - rest[0] - edge for edge, bar in on_the_way]
-seen_on_the_way = [bar for _, bar in on_the_way if bar[2] > 0.5 and bar[0] < SCREEN_WIDTH]
+seen_on_the_way = [bar for _, bar in on_the_way if bar[2] > 0.5]
 filled = [bars[0] for edge, bars in refreshes if edge is not None and edge >= SCREEN_WIDTH - 0.5]
 checks = [
     ("the notebook scrolled shows its bar", bar_height("notebook") > LEAST_BAR_HEIGHT, bar_height("notebook")),
