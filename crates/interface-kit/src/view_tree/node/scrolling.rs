@@ -31,6 +31,7 @@ pub struct NodeScroller {
     pull: Cell<ScrollerPull>,
     in_sight: Cell<Rect>,
     content_length: Cell<f64>,
+    room_below_rows: Cell<f64>,
 }
 
 impl NodeScroller {
@@ -52,6 +53,7 @@ impl NodeScroller {
             pull: Cell::new(ScrollerPull::Scrolls),
             in_sight: Cell::new(Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0))),
             content_length: Cell::new(0.0),
+            room_below_rows: Cell::new(0.0),
         }
     }
 
@@ -197,6 +199,19 @@ impl NodeScroller {
         kit_scroller.drain_requests(requests);
     }
 
+    fn is_at_rest_at_its_end(&self) -> bool {
+        self.is_settled() && self.kit_scroller.borrow().is_at_end_past_start()
+    }
+
+    fn follow_room_below_rows(&self, room: f32, was_at_its_end: bool) {
+        let room = f64::from(room);
+        let added = room - self.room_below_rows.replace(room);
+        if was_at_its_end && added > 0.0 {
+            let end = self.kit_scroller.borrow().farthest_offset();
+            self.jump_to(end);
+        }
+    }
+
     fn place(&self, region: Rect, covered_foot: f32) {
         self.kit_scroller.borrow_mut().place(KitScrollerPlace {
             region,
@@ -308,7 +323,12 @@ impl<A: Clone + 'static> Node<A> {
             match self.rect.overlap(shown) {
                 Some(region) => {
                     let opening_offset = scroller.take_opening_offset();
+                    let was_at_its_end = scroller.is_at_rest_at_its_end();
                     scroller.place(region, host_state.height_under_covered_foot(region));
+                    if let Some(list) = &self.list {
+                        let room_below = list.parts.sizes.sizes().room_below;
+                        scroller.follow_room_below_rows(room_below, was_at_its_end);
+                    }
                     if let (Some(offset), Some(list)) = (opening_offset, &self.list) {
                         list.open_at(offset, scroller, self.rect.size);
                     }

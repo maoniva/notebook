@@ -38,7 +38,7 @@ pub struct ShownSidebars {
     pub(super) notebook_switcher: Option<notebook_notes_sidebar::NotebookSwitcher>,
     pub(super) notes_header: Option<notebook_notes_sidebar::NotesSidebarHeader>,
     pub(super) controls: Option<notebook_notes_sidebar::NotesSidebarControls>,
-    pub(super) controls_moving: super::notes_sidebar_controls::ControlsMoving,
+    pub(super) search_button_growing: super::notes_sidebar_controls::SearchButtonGrowing,
     laid_out_column: Option<TextColumn>,
     pub(super) info: Option<notebook_info_sidebar::InfoSidebar>,
     pub(super) info_sidebar_notes: Vec<notebook_info_sidebar::HeaderNote>,
@@ -233,9 +233,11 @@ impl NotebookShell {
         self.make_note_list(time);
     }
 
-    pub(super) fn follow_room_with_sidebars(&self, state: &HostState, time: HostTime) {
-        if let Some(panels) = self.sidebars.started_side_panels() {
-            panels.lay_out(room(state), time);
+    pub(super) fn follow_room_with_sidebars(&mut self, state: &HostState, time: HostTime) {
+        if let Some(panels) = self.sidebars.started_side_panels()
+            && panels.lay_out(room(state), time)
+        {
+            self.keep_sidebars_for_saving();
         }
         self.follow_room_with_strip(state);
     }
