@@ -221,7 +221,7 @@ impl NotebookShell {
             });
             self.scroller_move = Some(ScrollerMove::Jump);
             if let Some(note) = self.note_of_block(block) {
-                self.notebook_view_scrolling.go_to_note(note);
+                self.notebook_view_scrolling.remember_note_gone_to(note);
             }
         }
         self.requests.push(HostRequest::Frame);

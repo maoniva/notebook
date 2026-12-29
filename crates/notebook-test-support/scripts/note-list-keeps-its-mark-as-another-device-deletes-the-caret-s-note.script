@@ -1,5 +1,5 @@
-# When another device deletes the note the caret is in, far from the viewport, the caret moves to a block on screen, which
-# is no move of the person's: the note being read stays marked.
+# When another device deletes the note the caret is in, far from the viewport, the caret moves to a block on screen,
+# which is no move of the person's: the note being read stays marked.
 devices A B
 notebook "Journal"
 note

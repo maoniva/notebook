@@ -1,5 +1,5 @@
-# On the Mac the row of the note a press went to stays marked while the platform's scroller reveals what the app asked it
-# to, and until the person scrolls the notebook view, also when they only push it on past its end.
+# On the Mac the row of the note a press went to stays marked while the platform's scroller reveals what the app asked
+# it to, and until the person scrolls the notebook view, also when they only push it on past its end.
 note
   body "Alpha"
 note

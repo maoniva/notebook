@@ -1,5 +1,5 @@
-# The row of the note a press on the note list went to stays marked while that note is typed in, until the caret moves to
-# another note, which is then the marked one, though the notebook view did not scroll.
+# The row of the note a press on the note list went to stays marked while that note is typed in, until the caret moves
+# to another note, which is then the marked one, though the notebook view did not scroll.
 note
   body "Alpha"
 note

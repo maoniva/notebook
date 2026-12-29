@@ -332,7 +332,8 @@ _Avoid_: Selected note, active note
 
 **Reading line**:
 The height in the notebook view that says which note a scrolled notebook is at: the first whose blocks end below it. It
-is the top of the viewport, and goes down to the last note's last line as the viewport nears the notebook's end.
+is the top of the viewport. Where the last notes are too short for the last one to reach that, it goes down to the last
+note's last line as the viewport nears the notebook's end.
 _Avoid_: Scroll line, focus line
 
 **Text size**:

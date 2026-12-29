@@ -128,7 +128,7 @@ impl NotebookShell {
         self.place_notes_header(place, shows);
         let bands = self.note_list_bands();
         let now = self.wall_time(self.last_event_time);
-        let note_read = self.row_of_note_being_read();
+        let row_read = self.row_of_note_being_read();
         let search_found = self.search_found();
         let rows = sample_notes.map_or_else(
             || {
@@ -165,7 +165,7 @@ impl NotebookShell {
             &self.sidebars.time_zone,
             &mut self.fonts,
         );
-        note_list.follow_note_read(note_read, rows)
+        note_list.follow_note_read(row_read, rows)
     }
 
     fn notebook_scroller_comes_first(&self) -> bool {

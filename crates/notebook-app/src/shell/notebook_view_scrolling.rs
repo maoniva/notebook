@@ -56,8 +56,12 @@ impl NotebookViewScrolling {
         self.note_gone_to
     }
 
-    pub(super) const fn go_to_note(&mut self, note: NoteId) {
+    pub(super) const fn remember_note_gone_to(&mut self, note: NoteId) {
         self.note_gone_to = Some(note);
+    }
+
+    pub(super) const fn put_back_note_gone_to(&mut self, before: Option<NoteId>) {
+        self.note_gone_to = before;
     }
 
     pub(super) const fn forget_note_gone_to(&mut self) {

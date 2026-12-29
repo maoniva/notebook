@@ -320,7 +320,7 @@ impl NotebookShell {
         for ask in applied.asks {
             self.carry_out_ask(ask, time);
         }
-        self.go_to_note_acted_in(before);
+        self.go_to_note_acted_in(before, asked_anything);
         if applied.taken {
             EventOutcome::Handled
         } else {
@@ -421,7 +421,7 @@ impl NotebookShell {
                 {
                     view.scroll_to(offset);
                     self.scroller_move = Some(ScrollerMove::Jump);
-                    self.notebook_view_scrolling.go_to_note(note);
+                    self.notebook_view_scrolling.remember_note_gone_to(note);
                 }
             }
             Ask::WriteClipboard { content, cut } => self.write_clipboard(content, cut),
