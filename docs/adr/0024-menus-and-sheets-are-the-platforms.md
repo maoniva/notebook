@@ -6,12 +6,12 @@ holds the app's own views. The owner decided this on 26 December 2026, because m
 platform's matter more to them than menus that are the same everywhere. It narrows ADR 0009 and ADR 0021: the kit stays
 our own and goes on drawing every other control, the toolbar and its more menu among them, and Linux's menus.
 
-The Mac's menus (#966, #967) and iOS's (#968) are built, through the host ability `menus`
-(`docs/design/host-contract.md`, "Menus the platform shows"). The iPhone's menu of a misspelled word (#961), which came
-after the decision, stays the kit's: iOS opens a menu over what it opens from, which hid the word. The sheet is built
-(`docs/design/platform-sheet.md`), and the settings pane lies in it on the iPhone (#973). Both prototypes the iOS half waited on are
-done: iOS opens its own menus from our drawn buttons and rows (`docs/research/ios-native-menus.md`), and the sheet's
-findings are in `docs/research/ios-native-sheet.md`.
+The Mac's menus (#966, #967) and iOS's (#968), the one a held note row opens among them (#969), are built, through the
+host ability `menus` (`docs/design/host-contract.md`, "Menus the platform shows"). The iPhone's menu of a misspelled
+word (#961), which came after the decision, stays the kit's: iOS opens a menu over what it opens from, which hid the
+word. The sheet is built (`docs/design/platform-sheet.md`), and the settings pane lies in it on the iPhone (#973). Both
+prototypes the iOS half waited on are done: iOS opens its own menus from our drawn buttons and rows
+(`docs/research/ios-native-menus.md`), and the sheet's findings are in `docs/research/ios-native-sheet.md`.
 
 - **A menu** is already described as data. The app hands that to a host that says it shows menus (ADR 0006), and hears
   what was chosen.

@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::ptr;
 use std::time::Duration;
 
+use geometry::Point;
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
@@ -15,11 +16,15 @@ use objc2_foundation::{NSObject, NSObjectProtocol, NSPoint, NSRunLoop, NSRunLoop
 use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
 
 use super::keep_in_sight;
+use super::menu_window_watch::MenuWindowWatch;
 use super::scroll_playing::knob_middle;
 use super::trace_steps::play;
-use crate::scroll_trace::{FrameContents, ScrollTrace, ScrollTraceEntry};
+use crate::scroll_trace::{
+    FrameContents, FrameMenu, MenuInput, MenuMoment, ScrollTrace, ScrollTraceEntry,
+};
 use crate::scroll_trace::{RefreshPlay, ScrollInputStep, ScrollPlayback, ScrollTraceOptions};
 use host_apple::FinishedFrame;
+use host_contract::Menus;
 use host_macos::parts::phase_of;
 use host_shared::FrameLog;
 
@@ -45,6 +50,16 @@ pub(super) struct Tracing {
     pub(super) commit_observers: Vec<CFRetained<CFRunLoopObserver>>,
     pub(super) turn_started_s: Option<f64>,
     pub(super) frame_log: Option<FrameLog>,
+    pub(super) menu: TracedMenu,
+}
+
+pub(super) struct TracedMenu {
+    pub(super) shown_by: Menus,
+    asked: bool,
+    pub(super) button_middle: Option<Point>,
+    drawn_by_the_kit: bool,
+    committed_by_the_kit: bool,
+    window_watch: Option<MenuWindowWatch>,
 }
 
 thread_local! {
@@ -118,6 +133,8 @@ pub fn start(
     .into_iter()
     .filter_map(|(activities, order, callout)| add_loop_observer(activities, order, callout))
     .collect();
+    let opens_menus = options.scroll.contains(&ScrollInputStep::MenuButtonClick);
+    let watches_for_windows = opens_menus && options.menus == Menus::Platform;
     let tracing = Tracing {
         started_s: CACurrentMediaTime(),
         trace: ScrollTrace::default(),
@@ -136,6 +153,14 @@ pub fn start(
         commit_observers,
         turn_started_s: None,
         frame_log,
+        menu: TracedMenu {
+            shown_by: options.menus,
+            asked: false,
+            button_middle: None,
+            drawn_by_the_kit: false,
+            committed_by_the_kit: false,
+            window_watch: watches_for_windows.then(MenuWindowWatch::start),
+        },
     };
     TRACING.with_borrow_mut(|slot| *slot = Some(tracing));
 }
@@ -155,6 +180,7 @@ pub fn finish() -> std::io::Result<Option<PathBuf>> {
     for observer in tracing.commit_observers.drain(..) {
         observer.invalidate();
     }
+    tracing.take_moments_of_menu_windows();
     std::fs::write(&tracing.trace_file, tracing.trace.to_text())?;
     Ok(Some(tracing.trace_file))
 }
@@ -234,6 +260,14 @@ pub fn note_frame_contents(contents: FrameContents) {
             bounce: contents.bounce,
             kept: contents.kept,
         });
+    });
+}
+
+/// Notes what the frame the app just drew showed of its menu, if a trace is being recorded.
+pub fn note_frame_menu(menu: FrameMenu) {
+    with_tracing(|tracing| {
+        tracing.menu.button_middle = menu.button_middle;
+        tracing.menu.drawn_by_the_kit = menu.shows;
     });
 }
 
@@ -330,6 +364,60 @@ impl Tracing {
         }
     }
 
+    pub(super) fn note_menu_asked(&mut self) {
+        self.menu.asked = true;
+        self.note_menu_input(MenuInput::Asked);
+    }
+
+    pub(super) fn note_menu_dismissed(&mut self) -> bool {
+        let was_asked = std::mem::take(&mut self.menu.asked);
+        if was_asked {
+            self.note_menu_input(MenuInput::Dismissed);
+        }
+        was_asked
+    }
+
+    fn note_menu_input(&mut self, input: MenuInput) {
+        let moment = match input {
+            MenuInput::Asked => MenuMoment::Asked,
+            MenuInput::Dismissed => MenuMoment::Dismissed,
+        };
+        let at_ms = self.ms_now();
+        self.trace
+            .entries
+            .push(ScrollTraceEntry::Menu { at_ms, moment });
+        if let Some(watch) = &self.menu.window_watch {
+            watch.input_given(input);
+        }
+    }
+
+    fn note_committed_menu(&mut self, at_ms: f64) {
+        let shows = self.menu.drawn_by_the_kit;
+        if std::mem::replace(&mut self.menu.committed_by_the_kit, shows) == shows {
+            return;
+        }
+        let moment = if shows {
+            MenuMoment::Shown
+        } else {
+            MenuMoment::Gone
+        };
+        self.trace
+            .entries
+            .push(ScrollTraceEntry::Menu { at_ms, moment });
+    }
+
+    fn take_moments_of_menu_windows(&mut self) {
+        let Some(watch) = self.menu.window_watch.take() else {
+            return;
+        };
+        for (at_s, moment) in watch.finish() {
+            let at_ms = self.ms_at(at_s);
+            self.trace
+                .entries
+                .push(ScrollTraceEntry::Menu { at_ms, moment });
+        }
+    }
+
     fn note_extent(&mut self, at_ms: f64) {
         let extent = self
             .scroll_view
@@ -356,6 +444,7 @@ impl Tracing {
         self.drawn_since_commit = false;
         let now_s = CACurrentMediaTime();
         let at_ms = self.ms_at(now_s);
+        self.note_committed_menu(at_ms);
         let took_ms = turn_started_s.map_or(0.0, |started_s| {
             (now_s - started_s) * MILLISECONDS_IN_A_SECOND
         });

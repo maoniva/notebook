@@ -1,7 +1,7 @@
 use geometry::Point;
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostAbilities, HostEvent, HostRequest,
-    HostState, HostTime, TextInputDocument, ThreadWaker, WindowPlace,
+    App, EventOutcome, Frame, FrameRequest, HitKind, HostAbilities, HostEvent, HostEventKind,
+    HostRequest, HostState, HostTime, Menus, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use notebook_app::{DriftLog, NotebookApp};
 
@@ -34,12 +34,25 @@ pub trait FrameWatch {
 pub struct WatchedApp<W> {
     notebook: WatchedNotebook,
     watch: W,
+    draws_its_menus: bool,
 }
 
 impl<W: FrameWatch> WatchedApp<W> {
     /// Runs `notebook`, telling `watch` of each frame it draws.
     pub const fn new(notebook: WatchedNotebook, watch: W) -> Self {
-        Self { notebook, watch }
+        Self {
+            notebook,
+            watch,
+            draws_its_menus: false,
+        }
+    }
+
+    /// Has the kit draw the app's menus also where the platform shows its own, to measure the two side by side on one
+    /// host: the app is told of a host with every ability of the real one but that.
+    #[must_use]
+    pub const fn drawing_its_menus(mut self) -> Self {
+        self.draws_its_menus = true;
+        self
     }
 
     /// The app.
@@ -68,7 +81,13 @@ impl<W: FrameWatch> WatchedApp<W> {
 }
 
 impl<W: FrameWatch> App for WatchedApp<W> {
-    fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
+    fn handle_event(&mut self, mut event: HostEvent) -> EventOutcome {
+        if self.draws_its_menus
+            && let HostEventKind::Started(state) | HostEventKind::StateChanged(state) =
+                &mut event.kind
+        {
+            state.abilities.menus = Menus::Drawn;
+        }
         self.running_mut().handle_event(event)
     }
 

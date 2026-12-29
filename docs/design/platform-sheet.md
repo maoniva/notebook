@@ -230,7 +230,7 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   field after a drag put the keyboard away. `s48-keyboard-over-the-sheet.sh` checks that the app hears of the keyboard
   in the sheet area alone, that the field stays above it, that the notebook stays where it is and where the floating
   caret goes. `s49-selecting-in-the-sheet.sh` checks the double tap, the handles, scrolling at the edges, the edit menu
-  and the paste control. `s51-settings-pane-in-the-sheet.sh` checks the settings pane in it.
+  and the paste control. `s52-settings-pane-in-the-sheet.sh` checks the settings pane in it.
 
 ## On the test host
 

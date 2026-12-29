@@ -1,0 +1,18 @@
+refresh 0.000 every 10.000
+refresh 10.000 every 10.000
+menu 12.000 asked
+refresh 50.000 every 10.000
+menu 52.000 shown
+refresh 60.000 every 10.000
+menu 61.000 dismissed
+refresh 70.000 every 10.000
+refresh 80.000 every 10.000
+menu 85.000 gone
+refresh 90.000 every 10.000
+menu 91.000 asked
+refresh 100.000 every 10.000
+menu 105.000 shown
+refresh 110.000 every 10.000
+menu 111.000 dismissed
+refresh 120.000 every 10.000
+menu 123.000 gone
