@@ -1,9 +1,9 @@
-# The notebook switcher sits at the foot of the notes sidebar, 12 in from its sides and 10 above its foot, 28 tall:
-# a menu button labelled with the current notebook's name, whose value is its note count. Its menu opens above it,
-# where there is room, and lists every notebook by name with a check mark on the current one. Choosing another
-# notebook opens it in one step, with no frame between: its note list, and the notebook view at its viewport anchor,
-# here the end of its newest note since none was saved, with the caret placed as at launch. Going back opens the
-# first notebook at the place it was left, its first block, with the caret at its start.
+# The notebook switcher sits at the foot of the notes sidebar, between the search button and New Note: a menu button
+# labelled with the current notebook's name. Its menu opens above it, where there is room, and lists every notebook by
+# name with a check mark on the current one. Choosing another notebook opens it in one step, with no frame between:
+# its note list, and the notebook view at its viewport anchor, here the end of its newest note since none was saved,
+# with the caret placed as at launch. Going back opens the first notebook at the place it was left, its first block,
+# with the caret at its start.
 notebook "Journal"
 note
   body "Monday"
@@ -83,7 +83,7 @@ sidebars at first launch of the app
 
 refresh
 expect menu button "Journal" in group "Notes Sidebar" at 60 754, 130 by 36
-expect menu button "Journal" reads "2 notes"
+expect menu button "Journal" is plain
 expect list "Note List" counts 2 rows
 press keys for "move to notebook start"
 refresh
@@ -94,7 +94,7 @@ click menu button "Journal"
 expect handled
 refresh
 expect menu button "Journal" is expanded
-expect menu "Journal" in menu button "Journal" at 60 599, 180 by 151
+expect menu "Journal" in menu button "Journal" at 60 571, 180 by 179
 expect menu "Journal" holds menu item "Journal" on, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
 
 click menu item "Work"
@@ -102,7 +102,7 @@ expect handled
 refresh
 expect frame
 expect paper in place of blocks 0 pixels
-expect menu button "Work" reads "3 notes"
+expect menu button "Work" is plain
 expect list "Note List" counts 3 rows
 expect list "Note List" holds list row "Plan the launch", list row "Call the printer", list row "Order paper" marked
 expect caret at note 3 block 1 offset 11
@@ -114,7 +114,8 @@ refresh
 expect menu "Work" holds menu item "Journal", menu item "Work" on, menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
 click menu item "Journal"
 refresh
-expect menu button "Journal" reads "2 notes"
+expect menu button "Journal" is plain
+expect list "Note List" counts 2 rows
 expect note 1 blocks body "Monday"
 expect viewport anchor at note 1 block 1, 346 pixels below the viewport top
 expect caret at note 1 block 1 offset 0

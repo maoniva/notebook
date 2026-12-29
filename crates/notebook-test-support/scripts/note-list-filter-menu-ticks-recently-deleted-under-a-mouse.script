@@ -88,7 +88,6 @@ wait 300 ms
 refresh
 expect list "Note List" holds list row "Bravo", list row "Charlie", list row "Alpha"
 expect list row "Alpha" reads "Jan 5"
-expect menu button "Notebook written in a script" reads "3 deleted notes"
 
 # Emptied, it offers no Delete All…, and the tick turns it off.
 click menu button "Note List Filter"

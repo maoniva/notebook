@@ -31,7 +31,8 @@ click menu item "Delete Notebook…"
 refresh
 click button "Delete"
 refresh
-expect menu button "Journal" reads "1 note"
+expect menu button "Journal" is plain
+expect list "Note List" counts 1 rows
 expect library notebooks "Journal" with 1 note
 expect setting line_height 18000
 expect no synced settings notebook "Work"

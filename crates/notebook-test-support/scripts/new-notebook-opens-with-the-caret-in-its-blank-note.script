@@ -40,7 +40,7 @@ expect button "Create" is plain
 press key return
 refresh
 expect no dialog "New Notebook"
-expect menu button "Travel" reads "1 note"
+expect menu button "Travel" is plain
 expect list "Note List" holds list row "New Note" marked
 expect caret at note 1 block 1 offset 0
 expect focus on text area "Notebook"

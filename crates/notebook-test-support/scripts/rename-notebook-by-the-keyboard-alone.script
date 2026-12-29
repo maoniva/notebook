@@ -44,7 +44,7 @@ expect dialog "Rename Notebook" is modal
 press key return
 refresh
 expect no dialog "Rename Notebook"
-expect menu button "My Diary" reads "1 note"
+expect list "Note List" counts 1 rows
 expect menu button "My Diary" is focused
 wait 300 ms
 refresh
