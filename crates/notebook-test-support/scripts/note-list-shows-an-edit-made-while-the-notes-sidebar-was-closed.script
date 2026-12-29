@@ -1,5 +1,5 @@
 # A note edited while the notes sidebar is closed has its new note preview in its row on the first frame the
-# sidebar shows again, as it slides open, marked as the note being read, and the notebook switcher counts its notes.
+# sidebar shows again, as it slides open, marked as the note being read.
 note
   body "Groceries"
 note
@@ -25,7 +25,6 @@ wait 100 ms
 refresh
 expect notes sidebar shown 0 0 161 by 800 progress 0.64
 expect list "Note List" holds list row "Milk Groceries" marked, list row "Errands"
-expect menu button "Notebook written in a script" reads "2 notes"
 
 wait 500 ms
 refresh

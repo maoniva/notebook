@@ -36,7 +36,8 @@ refresh
 click at 800 700
 refresh
 expect no menu "Journal"
-expect menu button "Journal" reads "2 notes"
+expect menu button "Journal" is plain
+expect list "Note List" counts 2 rows
 
 click menu button "Journal"
 refresh
@@ -44,13 +45,14 @@ click menu item "Work"
 expect handled
 refresh
 expect no menu "Journal"
-expect menu button "Work" reads "1 note"
+expect menu button "Work" is plain
 expect list "Note List" holds list row "Plan the launch" marked
 click menu button "Work"
 refresh
 click menu item "Journal"
 refresh
-expect menu button "Journal" reads "2 notes"
+expect menu button "Journal" is plain
+expect list "Note List" counts 2 rows
 
 click menu button "Note List Filter"
 refresh

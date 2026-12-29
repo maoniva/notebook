@@ -41,7 +41,8 @@ expect no menu "Tuesday"
 expect list "Note List" holds list row "Monday", list row "Wednesday" marked
 expect note count 2
 expect caret at note 2 block 1 offset 0
-expect menu button "Journal" reads "2 notes"
+expect menu button "Journal" is plain
+expect list "Note List" counts 2 rows
 expect library notebooks "Journal" with 2 notes, "Work" with 3 notes
 
 click menu button "Journal"
@@ -49,7 +50,7 @@ refresh
 click menu item "Work"
 refresh
 expect list "Note List" holds list row "Tuesday", list row "Plan the launch", list row "Order paper" marked
-expect menu button "Work" reads "3 notes"
+expect menu button "Work" is plain
 expect note 1 blocks small heading "Tuesday", bullet "Buy paper" bold 0 to 3, bullet indent 1 "From the shop" italic 5 to 13, checkbox checked "Call the printer"
 expect note 1 created at 2026-01-01 01:00:00.000
 expect note 1 modified at 2026-01-01 01:00:00.000

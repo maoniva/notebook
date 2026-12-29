@@ -4,7 +4,8 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{App, HostEvent, HostEventKind, ScrollerName};
 use interface_kit::{
-    ControlSizes, DrawContext, KitApp, KitParts, ListLook, ListRows, RowReveal, View, column, list,
+    ControlSizes, DrawContext, KitApp, KitParts, ListLook, ListRows, RevealPace, RowReveal, View,
+    column, list,
 };
 use reactive_values::{Reactive, Readable, set_time_limit_clock};
 
@@ -45,6 +46,7 @@ fn opening_values(left: &LeftList) -> OpeningValues {
             Some(RowReveal {
                 key: u64::from(left.marked),
                 asked: 1,
+                pace: RevealPace::Eased,
             }),
         ),
         offset,

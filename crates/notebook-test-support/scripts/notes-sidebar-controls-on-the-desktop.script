@@ -1,9 +1,8 @@
 # On the desktop the controls over the foot of the notes sidebar are smaller: circles 36 across, 16 in from the
-# sidebar's sides and 10 above its foot, with the notebook switcher 8 from each. They hold the notebook's name over its
-# count, so they are taller than the info sidebar's. The note list runs under them to the sidebar's foot. A press on
-# search grows the button into the search field, and New Note's + turns into the X that closes it. In a sidebar 230
-# wide, as narrow as it goes, the switcher is narrower and cuts its notebook's name shorter, and the controls keep
-# their gaps.
+# sidebar's sides and 10 above its foot, with the notebook switcher 8 from each. The note list runs under them to the
+# sidebar's foot. A press on search grows the button into the search field, and New Note's + turns into the X that
+# closes it. In a sidebar 230 wide, as narrow as it goes, the switcher is narrower and cuts its notebook's name
+# shorter, and the controls keep their gaps.
 notebook "Notebook of a text that runs on and on"
 note
   body "Groceries"
@@ -22,7 +21,8 @@ expect list "Note List" in group "Notes Sidebar" at 0 42, 250 by 758
 expect list row 1 at 8 46, 234 by 52
 expect button "Search" at 16 754, 36 by 36
 expect menu button "Notebook of a text that runs on and on" at 60 754, 130 by 36
-expect menu button "Notebook of a text that runs on and on" reads "3 notes"
+expect menu button "Notebook of a text that runs on and on" is plain
+expect list "Note List" counts 3 rows
 expect button "New Note" at 198 754, 36 by 36
 expect group "Notes Sidebar" holds menu button "Note List Filter", list "Note List", button "Search", menu button "Notebook of a text that runs on and on", button "New Note"
 expect frame like notes-sidebar-controls-on-the-desktop
@@ -65,4 +65,4 @@ expect notes sidebar shown 0 0 230 by 800 progress 1
 expect button "Search" at 16 754, 36 by 36
 expect menu button "Notebook of a text that runs on and on" at 60 754, 110 by 36
 expect button "New Note" in group "Notes Sidebar" at 178 754, 36 by 36
-expect drawn in 60 754 110 by 36 fill paper 0 0 1200 by 800, fill paper 0 0 230 by 800, fill fading up paper 0 730 230 by 60, shadow row shadow 60 754 110 by 36 radius 18 drop 6 blur 16, rounded rect row fill 60 754 110 by 36 radius 18, stroke row edge 60 754 110 by 36 width 1, text ink 75.14 760.54 55.04 by 9.61 "Inter Regular" opsz 14 wght 600 size 13 baseline 770, text secondary ink 74.67 776.89 37.47 by 8.24 "Inter Regular" size 11 baseline 785, stroke secondary ink 147.06 767.81 5.88 by 8.38 width 0.88 and no others
+expect drawn in 60 754 110 by 36 fill paper 0 0 1200 by 800, fill paper 0 0 230 by 800, fill fading up paper 0 730 230 by 60, shadow row shadow 60 754 110 by 36 radius 18 drop 6 blur 16, rounded rect row fill 60 754 110 by 36 radius 18, stroke row edge 60 754 110 by 36 width 1, text ink 75.14 767.54 55.04 by 9.61 "Inter Regular" opsz 14 wght 600 size 13 baseline 777, stroke secondary ink 147.06 767.81 5.88 by 8.38 width 0.88 and no others
