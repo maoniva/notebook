@@ -82,6 +82,7 @@ refresh
 refresh
 spell checker holds answers
 right click at 200 300
+clipboard answers
 expect no menu "teh"
 expect viewport offset 3151
 wait 16 ms

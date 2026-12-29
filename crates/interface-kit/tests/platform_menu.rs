@@ -127,6 +127,20 @@ fn a_context_menu_is_handed_over_with_the_point_it_opens_at() {
 }
 
 #[test]
+fn a_context_menu_over_selected_text_says_so_to_the_platform() {
+    let mut app = open_on(
+        MenuFrom::PointOverText(Point::new(70.0, 90.0)),
+        showing_platform_menus(),
+        false,
+    );
+
+    assert_eq!(
+        menu_asked_for(&mut app).1.anchor,
+        MenuAnchor::PointOverText(Point::new(70.0, 90.0))
+    );
+}
+
+#[test]
 fn a_menu_from_text_is_the_kits_below_the_text_on_a_host_that_shows_menus_too() {
     let mut app = open_on(MenuFrom::Text(BUTTON), showing_platform_menus(), false);
 

@@ -18,6 +18,7 @@ on B: refresh
 on B: press key up
 on B: press keys for move to line start
 on A: right click at 160 262
+on A: clipboard answers
 on B: type "Now "
 on B: wait 800 ms
 sync all
@@ -28,9 +29,10 @@ on A: refresh
 on A: expect no menu "recieve"
 
 on A: right click at 210 262
+on A: clipboard answers
 on A: spell checker answers
 on A: refresh
-on A: expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+on A: expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 on B: type "that "
 on B: wait 800 ms
 sync all
@@ -46,7 +48,7 @@ on B: wait 800 ms
 sync all
 on A: refresh
 on A: expect note 1 blocks body "Now I recieve teh post", body "Next"
-on A: expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+on A: expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 on A: expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 13
 on B: type "that "
 on B: wait 800 ms
@@ -69,9 +71,10 @@ on A: spell checker answers
 on A: refresh
 on A: expect misspelled words underlined "teh" at 277.92,272.33 width 22.67
 on A: right click at 290 262
+on A: clipboard answers
 on A: spell checker answers
 on A: refresh
-on A: expect menu "teh" holds menu item "the", menu item "ten", menu item "Learn Spelling", menu item "Ignore Spelling"
+on A: expect menu "teh" holds menu item "the", menu item "ten", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 on B: press keys for move to line end
 on B: press key left
 on B: press key left

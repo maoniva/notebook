@@ -204,6 +204,10 @@ impl NotebookShell {
         }
     }
 
+    pub(super) fn position_in_input(&self, offset: usize) -> Option<TextPosition> {
+        self.input_text().text_position(InputOffset(offset))
+    }
+
     fn input_range_positions(&self, range: InputRange) -> Option<TextRange> {
         let input = self.input_text();
         Some(TextRange {

@@ -16,7 +16,7 @@ use notebook_info_sidebar::{HeaderNote, InfoSidebarLook};
 use notebook_model::Time;
 use notebook_notes_sidebar::NotesFound;
 use notebook_store::Storage;
-use notebook_toolbar::{SpellingChoicesValues, toolbar_views};
+use notebook_toolbar::{SpellingBarValues, toolbar_views};
 use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
@@ -28,6 +28,7 @@ use toolbar_values::ToolbarValues;
 pub use value_stamps::KeptValuesChangedAt;
 
 mod app_news;
+mod context_menu_value;
 mod covered_top_value;
 mod host_values;
 mod new_note_control_view;
@@ -63,7 +64,8 @@ struct RootValues {
     notes_found: Worker<NotesFound>,
     info_sidebar_look: Reactive<InfoSidebarLook>,
     info_sidebar_notes: Reactive<Vec<HeaderNote>>,
-    spelling_choices: SpellingChoicesValues,
+    context_menu: context_menu_value::ContextMenuValue,
+    spelling_bar: SpellingBarValues,
     warm_up_dialog: warm_up_dialog::WarmUpDialogValue,
     host: host_values::HostValues,
     strip: strip_values::StripValues,
@@ -111,7 +113,8 @@ fn make_values(shell: &SharedShell) -> RootValues {
             "info sidebar notes",
             shell.borrow().info_sidebar_notes().to_vec(),
         ),
-        spelling_choices: SpellingChoicesValues::not_shown(),
+        context_menu: context_menu_value::ContextMenuValue::new(),
+        spelling_bar: SpellingBarValues::not_shown(),
         warm_up_dialog: warm_up_dialog::WarmUpDialogValue::new(),
         host,
         strip,
@@ -161,6 +164,8 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
             shell.borrow_mut().choose_in_notes_sidebar_menu(item);
         }
         AppNews::NotesSidebarMenuClosed => shell.borrow_mut().forget_notes_sidebar_menus(),
+        AppNews::ContextMenuChose(item) => shell.borrow_mut().choose_in_context_menu(item),
+        AppNews::ContextMenuClosed => shell.borrow_mut().close_context_menu(),
         AppNews::SpellingMenuChose(item) => shell.borrow_mut().choose_in_spelling_menu(item),
         AppNews::SpellingMenuClosed => shell.borrow_mut().forget_spelling_menu(),
         AppNews::NotesSidebarDialogAnswered(answer) => {
@@ -245,7 +250,8 @@ fn root(values: &RootValues) -> View<AppNews> {
         height: Length::Fill,
         ..Style::COLUMN
     });
-    let views = values.spelling_choices.menu_and_bar_over(
+    let views = values.context_menu.menu_over(views);
+    let views = values.spelling_bar.bar_over(
         views,
         MenuEvents {
             chosen: AppNews::SpellingMenuChose,
@@ -399,7 +405,7 @@ impl App for NotebookApp {
             })
             .unwrap_or(event);
         let event = (self.shell.borrow_mut()).with_primary_button_while_spelling_bar_is_open(event);
-        self.shell.borrow_mut().leave_spelling_choices_at(&event);
+        self.shell.borrow_mut().leave_menus_over_text_at(&event);
         self.shell
             .borrow_mut()
             .follow_finger_with_easing_text(&event);

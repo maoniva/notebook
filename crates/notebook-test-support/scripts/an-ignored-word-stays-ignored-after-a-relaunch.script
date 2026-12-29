@@ -14,6 +14,7 @@ refresh
 refresh
 expect misspelled words underlined "recieve" at 137.35,272.33 width 54.67, "teh" at 200.7,272.33 width 22.67, "recieve" at 172.94,306.33 width 54.67, "teh" at 236.29,306.33 width 22.67
 right click at 160 262
+clipboard answers
 refresh
 click menu item "Ignore Spelling"
 refresh
