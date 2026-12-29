@@ -181,7 +181,7 @@ impl NotebookShell {
             return 0.0;
         };
         let strip_shift = self.strip_places().map_or(0, |_| {
-            let own_column = crate::environment::TextColumn {
+            let own_column = notebook_drawing::TextColumn {
                 left: 0.0,
                 ..self.text_column(state)
             };

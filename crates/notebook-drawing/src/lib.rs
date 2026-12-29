@@ -18,6 +18,7 @@ mod note_date;
 mod note_separator_look;
 mod notes_shift;
 mod share_of_alpha;
+mod text_column;
 mod theme;
 mod type_settings;
 mod viewport;
@@ -33,6 +34,7 @@ pub use note_date::{
 };
 pub use note_separator_look::NoteSeparatorLook;
 pub use notes_shift::NotesShift;
+pub use text_column::{TextColumn, TextColumnSides};
 pub use theme::{
     COMPOSING_UNDERLINES, ComposingUnderlineSizes, DEFAULT_SIDE_MARGIN, DEFAULT_TEXT_SIZE,
     DEFAULT_TEXT_WIDTH, FOUND_WORD_OVERHANG, INFO_SIDEBAR_WIDTHS, KindTypography,

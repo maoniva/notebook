@@ -5,7 +5,7 @@ use host_contract::{
 };
 use notebook_drawing::{
     DEFAULT_SIDE_MARGIN, DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, NOTE_VIEW_MARGINS,
-    NoteDateTypeSettings, NoteSeparatorLook, TypeSettings, Typography,
+    NoteDateTypeSettings, NoteSeparatorLook, TextColumnSides, TypeSettings, Typography,
 };
 use notebook_editor::Action;
 use notebook_model::{NotebookId, SettingValue};
@@ -18,7 +18,6 @@ use notebook_view::{NoteSpacing, NoteViewMargins, ViewportAnchor};
 use text_layout::FontFamily;
 
 use super::NotebookShell;
-use crate::environment::TextColumnSides;
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct ShellSettings {
@@ -113,7 +112,7 @@ impl NotebookShell {
             .as_ref()
             .filter(|_| state.abilities.primary_pointer == PointerKind::Finger)
             .map_or(DEFAULT_SIDE_MARGIN, |in_effect| in_effect.side_margin);
-        TextColumnSides::of(state, side_margin)
+        TextColumnSides::clear_of(state.area.covered, side_margin)
     }
 
     pub(crate) const fn settings_in_effect(&self) -> Option<&SettingsInEffect> {
