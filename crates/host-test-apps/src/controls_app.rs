@@ -5,7 +5,7 @@ use host_contract::{
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
-    RowReveal, SliderChange, View,
+    RevealPace, RowReveal, SliderChange, View,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 use std::collections::BTreeMap;
@@ -274,7 +274,11 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
         ControlsAction::RowPressed(key) => {
             model.marked_row = Some(key);
             let asked = model.revealed_row.map_or(0, |revealed| revealed.asked + 1);
-            model.revealed_row = Some(RowReveal { key, asked });
+            model.revealed_row = Some(RowReveal {
+                key,
+                asked,
+                pace: RevealPace::Eased,
+            });
         }
         ControlsAction::RowActionPressed(key, action) => {
             let label = match action {

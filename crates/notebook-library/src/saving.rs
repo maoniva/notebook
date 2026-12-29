@@ -120,6 +120,10 @@ impl Saving {
         self.saved_sidebars.unwrap_or_default()
     }
 
+    pub fn sidebars_to_keep(&self) -> SavedSidebars {
+        self.sidebars.unwrap_or_else(|| self.saved_sidebars())
+    }
+
     pub const fn keep_sidebars(&mut self, sidebars: SavedSidebars) {
         self.sidebars = Some(sidebars);
     }
@@ -165,6 +169,16 @@ impl Saving {
         self.unsaved.put_note_outside(put);
         self.saved_heights.remove(&put.id);
         self.last_edit = Some(time);
+    }
+
+    /// The notebook of each note put in a notebook other than the open one, moved or copied there, that no save sent
+    /// yet: one for each note.
+    pub fn notebooks_of_unsaved_notes_outside(&self) -> Vec<NotebookId> {
+        let outside = self.unsaved.notes_outside.iter();
+        outside
+            .filter(|put| put.deleted.is_none())
+            .map(|put| put.notebook)
+            .collect()
     }
 
     pub fn keep_blocks_put(&mut self, blocks: &[NoteBlock], time: Time) {
@@ -229,6 +243,16 @@ impl Saving {
                     .any(|(_, put)| put.as_ref().is_some_and(|put| put.note == note))
         };
         holds_in(&self.unsaved) || self.sent.iter().any(|(_, sent)| holds_in(&sent.changes))
+    }
+
+    /// Whether a note put outside the open notebook's notes is unsaved, or sent and not answered yet, as one moved to
+    /// another notebook or deleted is.
+    pub fn holds_a_note_outside(&self) -> bool {
+        !self.unsaved.notes_outside.is_empty()
+            || self
+                .sent
+                .iter()
+                .any(|(_, sent)| !sent.changes.notes_outside.is_empty())
     }
 
     /// Whether any notebook is put or removed unsaved, or sent and not answered yet, as a rename, a new notebook or

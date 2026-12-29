@@ -25,7 +25,8 @@ click button "Delete"
 refresh
 wait 300 ms
 refresh
-expect menu button "Work" reads "1 note"
+expect menu button "Work" is plain
+expect list "Note List" counts 1 rows
 
 click menu button "Work"
 click menu item "Delete Notebook…"

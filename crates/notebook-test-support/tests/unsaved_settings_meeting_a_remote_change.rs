@@ -8,22 +8,14 @@ use notebook_store::{
 };
 use notebook_test_support::{NoReceipt, ScratchFolder};
 
-use crate::support::{library_opened_again, library_opened_with};
+use crate::support::{library_opened_again, library_opened_with, notebook_to_put};
 
 fn journal() -> NotebookToPut {
-    NotebookToPut {
-        id: NotebookId::new(Id::from_bytes([1; 16])),
-        name: "Journal".to_owned(),
-        created: Time::from_unix_millis(1),
-    }
+    notebook_to_put(1, "Journal")
 }
 
 fn work() -> NotebookToPut {
-    NotebookToPut {
-        id: NotebookId::new(Id::from_bytes([2; 16])),
-        name: "Work".to_owned(),
-        created: Time::from_unix_millis(2),
-    }
+    notebook_to_put(2, "Work")
 }
 
 const LAUNCHED: Time = Time::from_unix_millis(2);

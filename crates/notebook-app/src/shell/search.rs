@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use geometry::Rect;
 use host_contract::{HostRequest, ScrollerMove};
-use interface_kit::{FieldEnd, FocusCause};
+use interface_kit::{FieldEnd, FocusCause, RevealPace};
 use notebook_drawing::FoundWordDrawn;
 use notebook_editor::{Action, BlockInNote, SearchHitPlace, SearchMode};
 use notebook_model::{BlockId, NoteId, NoteOrder, NotebookId, TextOffset, TextPosition};
@@ -18,6 +18,7 @@ use reactive_values::{Readable, WorkRequest, Worker, WorkerState};
 
 use super::NotebookShell;
 use super::following_focus::NOTEBOOK_VIEW;
+use super::note_list::NoteListAwaits;
 
 /// What the search is asked to find: the search text in the open notebook, in the note order, asked again each time
 /// the notes may have changed under it, such as after a save.
@@ -126,6 +127,7 @@ impl NotebookShell {
     /// field gives up the focus, and leaves search mode when there is no search text, with the list left under the
     /// finger.
     pub fn follow_drag_of_note_list(&mut self) {
+        self.sidebars.note_list_awaits = NoteListAwaits::Nothing;
         if !self.primary_pointer_is_a_finger()
             || self.model.search_mode() == SearchMode::Off
             || self.dialog_or_settings_pane_shows()
@@ -154,7 +156,7 @@ impl NotebookShell {
             && !self.search.leaving_search_keeps_note_list_in_place
             && let Some(note_list) = self.sidebars.note_list.as_mut()
         {
-            note_list.reveal_marked_row();
+            note_list.reveal_marked_row(RevealPace::Eased);
         }
         self.requests.push(HostRequest::Frame);
     }

@@ -59,10 +59,10 @@ fn the_app_warms_up_with_each_sidebar_sliding_open_wholly_open_and_sliding_shut_
         notes_open[8..],
         [
             19.142_578, 18.537_11, 19.142_578, 18.537_11, 19.142_578, 18.537_11, 18.736_328,
-            18.537_11, 74.736_33, 74.644_53
+            18.537_11, 74.736_33
         ]
     );
-    assert_eq!(notes_closing[8..], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+    assert_eq!(notes_closing[8..], [0.0, 0.0, 0.0, 0.0, 0.0]);
     assert_eq!(
         (
             narrowest_fill_at_the_left_edge(&views[9]),

@@ -19,7 +19,6 @@ sidebars at first launch of the app
 
 refresh
 expect list "Note List" counts 3 rows
-expect menu button "Notebook written in a script" reads "3 notes"
 expect button "Search" in group "Notes Sidebar" at 16 754, 36 by 36
 
 click button "Search"
