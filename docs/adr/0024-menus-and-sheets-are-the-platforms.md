@@ -22,9 +22,13 @@ prototypes the iOS half waited on are done: iOS opens its own menus from our dra
 - **A dialog** is already described as data too. On 28 December 2026 the owner asked for the app's dialogs to be the
   platform's own alerts on both platforms, those that ask for a notebook's name among them. The app hands a dialog to a
   host that says it shows alerts, as it does a menu, and hears which button was pressed and the text typed
-  (`docs/design/host-contract.md`, "Alerts the platform shows"). The dialog with a calendar in it stays the kit's,
-  since an alert holds none, and so do Linux's dialogs. The iPhone shows the alerts (#1107), and so
+  (`docs/design/host-contract.md`, "Alerts the platform shows"). Linux's dialogs stay the kit's. The iPhone shows the alerts (#1107), and so
   does the Mac (#1108).
+- **A note's written day** is set on the iPhone in iOS's own calendar, as the owner asked on 28 December 2026 (#1097).
+  An alert holds no calendar, so it has a host ability of its own: the app hands the host the day to open on and hears
+  the day set (`docs/design/host-contract.md`, "Day pickers the platform shows"). The app and the test host have it; the
+  iPhone's host still shows the kit's calendar in a dialog. The Mac and Linux keep the kit's calendar beside the note,
+  which the owner chose.
 - **A sheet** is a native container for our own drawing. The host contract gains a second area with its own drawing,
   scrollers and input. The controls inside stay the kit's, so that they are the same as on the Mac.
   A prototype held with the keyboard down, given one rule: the sheet's own pan is refused once a finger has gone across.

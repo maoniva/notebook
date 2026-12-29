@@ -1361,6 +1361,8 @@ by the ticket that builds it.
   while it has a field, and sends `answered` with the button pressed, the field's text and the day.
 - **The calendar** (#339): `calendar(shown, CalendarEvents { set, cancelled })` shows a calendar in a panel from a
   property of a `CalendarShown`, opened once when mounted, and sends `set(day)` or `cancelled()`.
+- **The day picker** (#1097): `day_picker(shown, DayPickerEvents { set, cancelled })` hands a `DayPickerShown`, what the
+  day is for and the day it opens on, to a host whose `day_pickers` is `Platform`, and sends the same.
 
 ## The list
 
@@ -2004,6 +2006,9 @@ pub struct CalendarContent {
 
 - **With a finger** it is a dialog's body (`DialogBody::Calendar`): the dialog's title names what the day is for,
   its buttons are Cancel and Set, Return presses Set and Escape Cancel, and the focus starts on the calendar.
+- **On a host whose day pickers are the platform's** (`HostAbilities::day_pickers`) the calendar is not shown: the opener
+  opens a `day_picker` view in its place, which draws and describes nothing and holds no text input. While it is open it is
+  modal, as a dialog the platform shows is (`docs/design/host-contract.md`, "Day pickers the platform shows").
 - **With a mouse** it is the calendar, then 12, then Cancel and Set as a dialog's buttons, in a
   panel with the menu's fill, hairline, shadow and corners of radius 14, with 12 between its edge and what it
   holds, 220 wide. It opens from a control and is placed as a menu is. It dims nothing. Like a menu it is offered

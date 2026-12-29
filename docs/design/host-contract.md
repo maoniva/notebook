@@ -901,6 +901,7 @@ Phase 1 needs two services, the clipboard and haptics, and Phase 3 adds the key 
 | `LearnSpelling { word }` | `SpellingLearned` | The word is put in the person's own dictionary. Sent only to a host whose `spell_checker` is `FindsAndReplaces`. Every `FindMisspelledWords` sent after it knows of it. |
 | `ShowMenu(PlatformMenu)` | `MenuClosed { chosen: Option<usize> }` | A menu of the platform's, answered when it closes. Sent only to a host whose `menus` is `Platform` or `PlatformWithButtonRows` (under "Menus the platform shows"). |
 | `ShowAlert(Box<PlatformAlert>)` | `AlertAnswered(AlertAnswer)` | An alert of the platform's, answered when it closes. Sent only to a host whose `alerts` is `Platform` (under "Alerts the platform shows"). |
+| `ShowDayPicker(PlatformDayPicker)` | `DayPicked(Option<DaysSinceEpoch>)` | A day picker of the platform's, answered when it closes. Sent only to a host whose `day_pickers` is `Platform` (under "Day pickers the platform shows"). |
 
 ```
 ClipboardContent        { representations: Vec<ClipboardRepresentation> }
@@ -1138,7 +1139,8 @@ HostRequest::CloseAlert(RequestId)
 - **It follows the app's own appearance**, as asked with `SetAppearance`, and shows over a platform sheet, which stays
   open behind it.
 - **The warm-up waits** while an alert waits or is open, as for a menu (`AppActivity::platform_menu_or_alert_open`).
-- **A dialog that holds a calendar** is never asked for: the kit draws it on every host (`docs/not-yet.md`). So it does
+- **A dialog that holds a calendar** is never asked for: the kit draws it on every host whose day pickers are not the
+  platform's (under "Day pickers the platform shows"). So it does
   one with no `Cancel` button, which an alert that closed with no button pressed would leave unanswered.
 
 | | Linux desktop | macOS | iOS | Test host |
@@ -1147,6 +1149,42 @@ HostRequest::CloseAlert(RequestId)
 | The field | | one `NSTextField` as the alert's `accessoryView`, in its single-line mode, so that a line break pasted becomes a space, as in the kit's. The host also follows its editor's selection, since `AppKit` tells of no change made by composing text or by undo | the alert's own, from `addTextFieldWithConfigurationHandler:`, with no capitals, correction or spelling of the platform's, as the kit's | its text, and whether it is all selected |
 | The problem with the text | | in place of the alert's message, and the alert grows to hold it | in place of the alert's message | kept for a script to read |
 | `CloseAlert` | | ends the sheet, as a press of `Cancel` does | closes it with no animation, so that a sheet the app closes in the same call can go too | closed at once |
+
+### Day pickers the platform shows
+
+On the iPhone the owner asked for a note's written day to be set in iOS's own calendar (#1097, ADR 0024). An alert holds
+no calendar, so a host has a second ability for it. On a host whose `day_pickers` is `Platform` the app opens the kit's
+`day_picker` view (`docs/design/components.md`, "The calendar"), which draws nothing and hands the host what it shows:
+
+```
+ServiceRequest::ShowDayPicker(PlatformDayPicker)
+PlatformDayPicker { label: String, day: DaysSinceEpoch }
+DaysSinceEpoch(i32)
+ServiceResult::DayPicked(Option<DaysSinceEpoch>)
+HostRequest::CloseDayPicker(RequestId)
+```
+
+- **It is a service**, answered when the picker closes: with the day it showed when the person pressed Done, or with
+  `None` when they pressed Cancel or dragged it down, or when the app closed it. A day tapped is told to nobody before
+  Done. `Failed(Unavailable)`, the reply for a picker the host cannot place, counts as `None`.
+- **A day has no time and no time zone.** It is counted from 1 January 1970 by the Gregorian calendar, whatever calendar
+  the person's region uses to show it. The host turns the day tapped into that count, so that it is the same day in any
+  time zone, around midnight and where the clocks change.
+- **Any day can be picked**, as in the kit's calendar, so the picker has no limits. The platform marks today itself and
+  takes the week's first day and the names from the person's region.
+- **It opens and closes by the rules of an alert** (above): after the host's call has returned, with wakes, replies and
+  frames going on meanwhile; with no pointer or key reaching the app and the app taking no text input, for which it sends
+  `Stop` in the call it asks in or before; a press that is down ends with a pointer `Cancel`; and it follows the
+  app's own appearance. `CloseDayPicker` works as `CloseAlert` does, and comes before a `Start` of text input in the same call.
+- **One menu, alert or day picker is open at a time.** A day picker asked for while a menu or an alert is open opens
+  once that closed, and when several are asked for in one call the menu opens first, then the alert, then the picker.
+- **The warm-up waits** while a day picker waits or is open, as for an alert.
+- **It is no platform sheet** (`docs/design/platform-sheet.md`), though iOS shows it in one: the app draws nothing in
+  it, so it has no area of the app's.
+
+| | Linux desktop | macOS | iOS | Test host |
+|---|---|---|---|---|
+| `day_pickers` | `Drawn` | `Drawn`: the owner chose the kit's calendar beside the note | `Drawn` until its host shows a `UIDatePicker` (`docs/not-yet.md`) | either; a script's host line says which |
 
 ### Requests that are not services
 
@@ -1166,6 +1204,7 @@ HostRequest::CloseAlert(RequestId)
 | `SetMenuBar(MenuBar)` | As under "The menu bar" |
 | `CloseMenu(RequestId)` | Close the menu this `ShowMenu` asked for (under "Menus the platform shows"). Its reply still comes. |
 | `CloseAlert(RequestId)` | Close the alert this `ShowAlert` asked for (under "Alerts the platform shows"). Its reply still comes. |
+| `CloseDayPicker(RequestId)` | Close the day picker this `ShowDayPicker` asked for (under "Day pickers the platform shows") |
 | `AlertFieldChecked(RequestId, AlertFieldCheck)` | What the app says of the text in an alert's field, in answer to `AlertTextChanged` (under "Alerts the platform shows") |
 | `SetAppearance(AppearanceAsked)` | As under "The appearance the platform draws in" |
 
@@ -1335,6 +1374,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `menus: Menus` | `Drawn`, `Platform`, `PlatformWithButtonRows` | `Drawn` | `Platform` | `PlatformWithButtonRows` | When not `Drawn`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu from text (under "Menus the platform shows") |
 | `held_rows: HeldRows` | `TimedByApp`, `LiftedByPlatform` | `TimedByApp` | `TimedByApp` | `LiftedByPlatform`: a `UIContextMenuInteraction` | When `LiftedByPlatform`, a list times no finger's hold itself, and opens a row's menu when the host says the row is lifted (under "Rows the platform lifts") |
 | `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Platform` | When `Platform`, the kit's dialog view draws nothing and asks for the alert with `ShowAlert`, but for a dialog that holds a calendar (under "Alerts the platform shows") |
+| `day_pickers: DayPickers` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Drawn` so far (`docs/not-yet.md`) | When `Platform`, the app asks for a note's written day with `ShowDayPicker` in place of the kit's calendar (under "Day pickers the platform shows") |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself in the app area, only beside a field in the platform sheet, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
 | `text_look_up: TextLookUp` | `None`, `Panel` | `None` | `Panel`: `showDefinitionForAttributedString:atPoint:` | `None` | When `Panel`, the context menu offers Look Up, which sends `LookUp` (`docs/design/toolbar.md`, "The context menu") |
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
@@ -1886,6 +1926,7 @@ pub struct HostAbilities {
     pub sheets: Sheets,                         // NotShown, Shown
     pub menus: Menus,                           // Drawn, Platform
     pub alerts: Alerts,                         // Drawn, Platform
+    pub day_pickers: DayPickers,                // Drawn, Platform
     pub spell_checker: SpellChecker,            // None, FindsAndSuggests, FindsAndReplaces
 }
 pub struct Preferences {
@@ -1918,6 +1959,7 @@ pub enum HostRequest {
     CloseSheet,
     CloseMenu(RequestId),
     CloseAlert(RequestId),
+    CloseDayPicker(RequestId),
     AlertFieldChecked(RequestId, AlertFieldCheck),
     Close,
 }
@@ -1980,6 +2022,10 @@ against the same promises a real host keeps:
   field, whose caret stays at the end. One asked for while a menu or another alert is open opens once that closed. A
   press of a disabled button panics, as does a `ShowAlert` on a state whose `alerts` is `Drawn`, a changed text the app
   does not check, and text input that is started as an alert opens or while it is open.
+- **Day pickers of the platform's:** on a state whose `day_pickers` is `Platform` it holds the day picker a
+  `ShowDayPicker` asked for as open, with the day picked in it, until the test presses Done or gives it up, or the app
+  sends `CloseDayPicker`. It takes every pointer and key meanwhile and does nothing with them. It panics as for alerts:
+  on a `ShowDayPicker` where `day_pickers` is `Drawn`, and on text input started as one opens or while it is open.
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a unit
   boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a service request
   id is never used twice, `Close` comes only after `CloseRequested`, a change made through the document is never

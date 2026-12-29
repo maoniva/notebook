@@ -421,6 +421,7 @@ impl<A: App> ScrollerHost<A> {
                 HostRequest::SetMenuBar(menu_bar) => self.platform.set_menu_bar(menu_bar),
                 HostRequest::ShowSheet { height } => self.sheet.show(height),
                 HostRequest::CloseSheet => self.sheet.close(),
+                HostRequest::CloseDayPicker(_) => {}
             }
         }
     }

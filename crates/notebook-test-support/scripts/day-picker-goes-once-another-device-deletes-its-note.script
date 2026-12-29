@@ -1,0 +1,45 @@
+# On the iPhone the platform's day picker goes when another device deletes the note it was opened for, and sets no day on
+# the note that takes its place. The notebook view then has its text input again, with the keyboard down as before.
+devices Phone Mac
+notebook "Journal"
+note
+  body "Alpha"
+note
+  body "Bravo"
+host ios showing the platform's menus and alerts and day picker
+host of Mac macos desktop signed for the keychain
+app area 400 by 800
+app area of Mac 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+on Mac: refresh
+on Phone: refresh
+on Phone: finger pans 200 pixels left at 300 400
+on Phone: wait 1000 ms
+on Phone: refresh
+on Phone: tap menu button "Note Actions"
+on Phone: refresh
+on Phone: tap menu item "Set Written Date"
+on Phone: refresh
+on Phone: expect text input requests start, changed geometry, stop, start, changed geometry, stop
+on Phone: expect day picker "Written Date" on 2026-01-01
+on Mac: right click list row "Bravo"
+on Mac: click menu item "Delete"
+on Mac: refresh
+on Mac: click button "Delete"
+on Mac: refresh
+on Mac: wait 800 ms
+on Mac: refresh
+sync Mac
+sync Phone
+on Phone: refresh
+on Phone: wait 400 ms
+on Phone: refresh
+on Phone: expect no day picker
+on Phone: expect text input requests start
+on Phone: expect note count 1
+on Phone: expect note 1 blocks body "Alpha"
+on Phone: expect group "Note Dates" holds button "Created", button "Edited", menu button "Note Actions"
+on Phone: wait 1000 ms
+on Phone: refresh

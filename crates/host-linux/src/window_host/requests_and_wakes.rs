@@ -62,6 +62,7 @@ impl<A: App> WindowHost<A> {
                 | HostRequest::SetMenuBar(_)
                 | HostRequest::CloseMenu(_)
                 | HostRequest::CloseAlert(_)
+                | HostRequest::CloseDayPicker(_)
                 | HostRequest::AlertFieldChecked(..)
                 | HostRequest::SetWindowButtonsOpacity(_)
                 | HostRequest::SetWindowEdgeOpacity(_)

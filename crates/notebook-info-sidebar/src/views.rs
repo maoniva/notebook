@@ -245,7 +245,7 @@ fn note_actions_button<A: Clone + 'static>(
     let expanded = derived("note actions expanded", move || {
         look.with(|look| {
             (look.note_actions.as_ref())
-                .is_some_and(|open| open.note == note && !open.shows.is_dialog())
+                .is_some_and(|open| open.note == note && !open.shows.is_over_everything())
         })
     });
     with_note_actions(

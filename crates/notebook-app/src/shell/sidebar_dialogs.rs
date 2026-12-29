@@ -17,7 +17,8 @@ impl NotebookShell {
 
     pub(super) fn sidebar_dialog_shows(&self) -> bool {
         self.sidebars.notes_sidebar_dialog.is_some()
-            || (self.sidebars.note_actions.as_ref()).is_some_and(|open| open.shows.is_dialog())
+            || (self.sidebars.note_actions.as_ref())
+                .is_some_and(|open| open.shows.is_over_everything())
     }
 
     pub(super) fn open_dialog_about_current_notebook(

@@ -109,7 +109,10 @@ impl<A: App> TestHost<A> {
         loop {
             if let Some(id) = self.platform_alerts.shown.next_to_close() {
                 self.close_alert_the_app_gave_up(id);
-            } else if self.platform_menu().is_none() && self.platform_alerts.shown.open_next() {
+            } else if self.platform_menu().is_none()
+                && self.platform_day_picker().is_none()
+                && self.platform_alerts.shown.open_next()
+            {
                 self.follow_opened_alert();
             } else {
                 return;

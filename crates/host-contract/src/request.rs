@@ -4,8 +4,8 @@ use std::time::Duration;
 use geometry::Size;
 
 use crate::{
-    AlertAnswer, AlertFieldCheck, Appearance, HostTime, MenuBar, PlatformAlert, PlatformMenu,
-    Scroller, ScrollerName, TextToLookUp,
+    AlertAnswer, AlertFieldCheck, Appearance, ClipboardContent, DaysSinceEpoch, HostTime, MenuBar,
+    PlatformAlert, PlatformDayPicker, PlatformMenu, Scroller, ScrollerName, TextToLookUp,
 };
 
 /// Something the app asks of the host. The host takes requests after every call it makes to the app.
@@ -90,6 +90,9 @@ pub enum HostRequest {
     /// What the app says of the text in this alert's field, in answer to each
     /// [`HostEventKind::AlertTextChanged`](crate::HostEventKind::AlertTextChanged).
     AlertFieldChecked(RequestId, AlertFieldCheck),
+    /// Close the day picker this [`ServiceRequest::ShowDayPicker`] asked for, by the rules of
+    /// [`CloseMenu`](Self::CloseMenu).
+    CloseDayPicker(RequestId),
 }
 
 /// The appearance the app asks the host to draw what the platform draws in.
@@ -312,6 +315,10 @@ pub enum ServiceRequest {
     /// [`ServiceResult::AlertAnswered`] when the alert closes. It is boxed, since a request is as large as its largest
     /// kind and an alert is twice the size of any other.
     ShowAlert(Box<PlatformAlert>),
+    /// Show a day picker of the platform's, once the call that made this request has returned. Asked only of a host whose
+    /// [`HostAbilities::day_pickers`](crate::HostAbilities) is [`DayPickers::Platform`](crate::DayPickers::Platform).
+    /// Answered with [`ServiceResult::DayPicked`] when it closes.
+    ShowDayPicker(PlatformDayPicker),
 }
 
 /// Which misspelled words of text just typed the platform may correct. Every other kind of replacement comes all the
@@ -432,6 +439,8 @@ pub enum ServiceResult {
     },
     /// The alert closed.
     AlertAnswered(AlertAnswer),
+    /// The day picker closed, with the day it showed when the person pressed Done, or `None` when they gave it up.
+    DayPicked(Option<DaysSinceEpoch>),
     /// The service did nothing.
     Failed(ServiceFailure),
 }
@@ -443,54 +452,4 @@ pub enum ServiceFailure {
     Refused,
     /// The platform has no such service.
     Unavailable,
-}
-
-/// The name of plain text in UTF-8 among a clipboard's representations, which every host turns into its platform's
-/// plain text.
-pub const PLAIN_TEXT_FORMAT: &str = "text/plain;charset=utf-8";
-
-/// What the clipboard holds, or what the app puts on it: the same content in one or more named formats.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub struct ClipboardContent {
-    /// Each format the content is in, once each.
-    pub representations: Vec<ClipboardRepresentation>,
-}
-
-impl ClipboardContent {
-    /// The bytes of the representation named `format`, if the content is in that format.
-    #[must_use]
-    pub fn representation(&self, format: &str) -> Option<&[u8]> {
-        self.representations
-            .iter()
-            .find(|representation| representation.format == format)
-            .map(|representation| representation.bytes.as_slice())
-    }
-
-    /// The plain text representation, if there is one and it is UTF-8.
-    #[must_use]
-    pub fn plain_text(&self) -> Option<&str> {
-        self.representation(PLAIN_TEXT_FORMAT)
-            .and_then(|bytes| std::str::from_utf8(bytes).ok())
-    }
-}
-
-/// The content of a clipboard in one format.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ClipboardRepresentation {
-    /// The format's name: [`PLAIN_TEXT_FORMAT`], another MIME type, or an app's own name such as
-    /// `com.example.app.fragment`.
-    pub format: String,
-    /// The content in that format.
-    pub bytes: Vec<u8>,
-}
-
-impl ClipboardRepresentation {
-    /// Plain text, as [`PLAIN_TEXT_FORMAT`].
-    #[must_use]
-    pub fn plain_text(text: &str) -> Self {
-        Self {
-            format: PLAIN_TEXT_FORMAT.to_owned(),
-            bytes: text.as_bytes().to_vec(),
-        }
-    }
 }

@@ -1,0 +1,45 @@
+# The app sent to the background and back leaves the iPhone's day picker open and answering, and coming back after five
+# minutes closes it with whatever else was open and shows the notebook view at a new note, as it does with a dialog.
+note
+  body "Alpha"
+host ios showing the platform's menus and alerts and day picker
+app area 400 by 800
+launched at 2026-01-06 12:00:00
+
+refresh
+expect text input requests start, changed geometry
+finger pans 200 pixels left at 300 400
+wait 1000 ms
+refresh
+tap menu button "Note Actions"
+refresh
+tap menu item "Set Written Date"
+refresh
+app goes to background
+app comes to foreground
+refresh
+expect day picker "Written Date" on 2026-01-01
+person picks day 2025-12-20
+person presses done in day picker
+refresh
+expect no day picker
+expect button "Written" in group "Note Dates" reads "Dec 20, 2025"
+
+tap menu button "Note Actions"
+refresh
+tap menu item "Set Written Date"
+refresh
+expect day picker "Written Date" on 2025-12-20
+app goes to background
+device sleeps for 300000 ms
+app comes to foreground
+refresh
+wait 1000 ms
+refresh
+expect no day picker
+expect strip offset 0
+expect note count 2
+expect caret at note 2 block 1 offset 0
+type "Eggs"
+refresh
+expect note 2 blocks body "Eggs"

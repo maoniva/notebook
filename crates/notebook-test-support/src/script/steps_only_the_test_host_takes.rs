@@ -29,6 +29,7 @@ impl Step {
     /// - It is a finger's touch: `finger` and `second finger`, `tap at`, `tap <control>` and
     ///   `finger down on <control>`. No driven window passes a touch.
     /// - It is the person dismissing a platform sheet, or a keyboard over one. No driven window shows one.
+    /// - It is what the person does in a day picker of the platform's. No driven window shows one.
     ///
     /// A repeat of steps, or a step on one device, is one only the test host takes when a step inside it is.
     pub fn only_the_test_host_takes(&self) -> bool {
@@ -65,6 +66,7 @@ impl Step {
             Self::RepeatUntilNoFrame(steps) | Self::RepeatRounds(_, steps) => {
                 steps.iter().any(Self::only_the_test_host_takes)
             }
+            Self::DayPicker(step) => !step.is_expectation(),
             Self::On { step, .. } => step.only_the_test_host_takes(),
             Self::Touch(step) => match step {
                 TouchStep::Finger { .. } | TouchStep::Tap(_) => true,

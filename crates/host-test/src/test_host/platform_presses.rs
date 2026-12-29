@@ -3,9 +3,10 @@ use host_contract::{App, HostEventKind, PointerEvent, PointerPhase};
 use super::TestHost;
 
 impl<A: App> TestHost<A> {
-    pub(super) fn open_menu_or_alert_takes_pointer(&mut self, pointer: &PointerEvent) -> bool {
+    pub(super) fn shown_by_platform_takes_pointer(&mut self, pointer: &PointerEvent) -> bool {
         let menu_is_open = self.platform_menu().is_some();
-        if !menu_is_open && self.platform_alert().is_none() {
+        if !menu_is_open && self.platform_alert().is_none() && self.platform_day_picker().is_none()
+        {
             return self.presses.follow_and_say_if_taken(pointer);
         }
         if pointer.phase == PointerPhase::Down {

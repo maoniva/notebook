@@ -29,6 +29,7 @@ pub fn linux_desktop_state(size: Size) -> HostState {
             edit_menu: EditMenu::None,
             menus: host_contract::Menus::Drawn,
             alerts: host_contract::Alerts::Drawn,
+            day_pickers: host_contract::DayPickers::Drawn,
             paste_control: host_contract::PasteControl::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::DeviceOnly,

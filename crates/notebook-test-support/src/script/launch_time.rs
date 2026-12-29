@@ -22,6 +22,13 @@ pub fn utc_time(date: &str, time: &str) -> Result<Time, String> {
     Ok(Time::from_unix_millis(seconds_since_1970 * 1_000 + millis))
 }
 
+/// How many days after 1 January 1970 `date` (`yyyy-mm-dd`) is.
+pub fn days_since_epoch(date: &str) -> Result<i32, String> {
+    let midnight = utc_time(date, "00:00:00")?.unix_millis();
+    i32::try_from(midnight.div_euclid(SECONDS_PER_DAY * 1_000))
+        .map_err(|error| format!("the day {date} is out of range: {error}"))
+}
+
 fn parts(text: &str, separator: char, ranges: [(i64, i64); 3]) -> Option<[i64; 3]> {
     let mut values = [0; 3];
     let mut pieces = text.split(separator);

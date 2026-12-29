@@ -24,6 +24,7 @@ impl Step {
             Self::Sheet(step) => {
                 !matches!(step, SheetStep::PersonDismisses | SheetStep::Keyboard(_))
             }
+            Self::DayPicker(step) => step.is_expectation(),
             Self::Described(step) => described_step_is_expectation(step),
             Self::Spelling(step) => spelling_step_is_expectation(step),
             Self::Sync(step) => sync_step_is_expectation(step),

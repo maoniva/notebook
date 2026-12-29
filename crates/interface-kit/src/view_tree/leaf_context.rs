@@ -72,13 +72,17 @@ impl<A> KitRequests<A> {
     }
 
     pub(crate) fn drain_host_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        self.put_closed_alerts_first();
+        self.put_closed_alerts_and_day_pickers_first();
         requests.append(&mut self.host_requests);
     }
 
-    fn put_closed_alerts_first(&mut self) {
-        self.host_requests
-            .sort_by_key(|request| !matches!(request, HostRequest::CloseAlert(_)));
+    fn put_closed_alerts_and_day_pickers_first(&mut self) {
+        self.host_requests.sort_by_key(|request| {
+            !matches!(
+                request,
+                HostRequest::CloseAlert(_) | HostRequest::CloseDayPicker(_)
+            )
+        });
     }
 
     pub(crate) fn ask_for(
