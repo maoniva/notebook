@@ -212,7 +212,7 @@ impl SwitcherLook {
         ControlStates::NONE.with_if(ControlState::Expanded, self.menu_open)
     }
 
-    /// Adds the capsule to a display list: the controls' shadow, fill and hairline, the name, and the chevrons.
+    /// Adds the capsule to a display list: the controls' shadow and fill, the name, and the chevrons.
     /// As the search field grows over its room the name is cut off and it fades, and it is gone once no more than a
     /// circle is left of it.
     pub fn draw(&self, display_list: &mut DisplayList) {

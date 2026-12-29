@@ -592,7 +592,8 @@ their places from the sidebar's content, and the switcher takes the width the tw
 - **Why 36 on the desktop**, where the info sidebar's are 28: the switcher held two lines, the notebook's name over
   its count, when #956 chose it, and the three are one height. Whether they go to 28 now is
   put off (`docs/open-questions/0031-height-of-the-notes-sidebar-controls-on-the-desktop.md`).
-- **They look alike**, each with the shadow and hairline of a bar round a see-through fill (`draw_floating_glass`).
+- **They look alike**, each with the shadow of a bar round a see-through fill and no hairline (`draw_floating_glass`;
+  `docs/design/components.md`, "A floating control").
   The fill is a bar's, at 98% in place of 92%, since the rows under them are not faded and at 92% showed through the
   words of the switcher and the search field. The search
   button, New Note and Close Search are the kit's floating controls (`FloatingControlDrawing`), with the held fill
@@ -784,7 +785,7 @@ control of the notes sidebar takes a finger's sizes, and so do its menus:
   Its first row starts T + 54 down, 8 below the note list filter button, and its last ends B + 84 up, or K + 82 while
   the keyboard shows. Its rows scroll under the button and the controls, and fade behind the status bar and at the
   screen's bottom as the notebook view does.
-- **The note list filter button** is a floating circle 44 across, with New Note's shadow, fill and hairline
+- **The note list filter button** is a floating circle 44 across, with New Note's shadow and fill and no hairline
   (`draw_floating_glass`), and with the on fill over them while Recently Deleted shows. It lies with its trailing edge
   12 in from the sidebar's, at T + 2, and stays there as the list scrolls.
 - **The current notebook's name heads the list** (#1099), in the room the button leaves empty above the first row, so no
@@ -1151,8 +1152,8 @@ the sidebar's chrome:
 - **They are mounted only while the sidebar shows**, so that a closed one adds one view to a frame's walks and not one
   for each control. The switches are mounted together, and on a host with no checker of spelling they too add one view.
 - **They are the kit's floating controls** (`FloatingControlDrawing`, with the theme's `FloatingControlSizes`): the
-  shadow, see-through fill and hairline of the notes sidebar's, filled with the on fill while a switch is on and with
-  the held fill while pressed.
+  shadow and see-through fill of the notes sidebar's, with no hairline, filled with the on fill while a switch is on
+  and with the held fill while pressed.
 - **The note info headers show beside, between and under them**, down to the window's bottom with no fade beside the
   notebook view.
   On a phone's strip they fade at the screen's bottom as the notebook view does ("The edges").

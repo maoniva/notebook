@@ -59,7 +59,7 @@ fn a_capsule_draws_its_edge_as_a_stroked_rounded_rectangle() {
         on: false,
         held: false,
     }
-    .draw(&Theme::LIGHT, &mut display_list);
+    .draw_with_hairline(&Theme::LIGHT, &mut display_list);
     let edges: Vec<DisplayItem> = display_list
         .items()
         .iter()

@@ -81,7 +81,7 @@ fn tick<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPaneProps)
                 on: false,
                 held: context.held(),
             }
-            .draw(theme, display_list);
+            .draw_with_hairline(theme, display_list);
         })
         .hit_kind(HitKind::Control)
         .on_release(SettingsPaneAction::Close.into())

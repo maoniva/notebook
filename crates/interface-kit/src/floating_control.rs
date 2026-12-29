@@ -1,7 +1,7 @@
 use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect, Size, Turn};
 
-use crate::bar_drawing::draw_floating_glass;
+use crate::bar_drawing::{draw_floating_glass, draw_floating_glass_with_edge};
 use crate::{Picture, Theme};
 
 /// The sizes of the round controls that float over a sidebar's foot, in pixels, for one kind of pointer.
@@ -38,12 +38,26 @@ pub struct FloatingControlDrawing {
 }
 
 impl FloatingControlDrawing {
-    /// Adds it to a display list: its shadow, fill and hairline, the fill of its state, and its picture in the theme's
-    /// ink.
+    /// Adds it to a display list as a control over a sidebar: its shadow and fill, its hairline where the theme gives
+    /// such a control one, the fill of its state, and its picture in the theme's ink.
     pub fn draw(&self, theme: &Theme, display_list: &mut DisplayList) {
+        draw_floating_glass(theme, self.place(), display_list);
+        self.draw_state_and_picture(theme, display_list);
+    }
+
+    /// Adds it to a display list as [`Self::draw`] does, with a hairline whatever the theme gives the controls over a
+    /// sidebar.
+    pub fn draw_with_hairline(&self, theme: &Theme, display_list: &mut DisplayList) {
+        draw_floating_glass_with_edge(theme, self.place(), theme.row_edge, display_list);
+        self.draw_state_and_picture(theme, display_list);
+    }
+
+    const fn place(&self) -> Rect {
+        Rect::new(Point::new(0.0, 0.0), self.size)
+    }
+
+    fn draw_state_and_picture(&self, theme: &Theme, display_list: &mut DisplayList) {
         let height = self.size.height;
-        let place = Rect::new(Point::new(0.0, 0.0), self.size);
-        draw_floating_glass(theme, place, display_list);
         let state_fill = if self.held {
             Some(theme.held_fill)
         } else if self.on {
@@ -53,7 +67,7 @@ impl FloatingControlDrawing {
         };
         if let Some(colour) = state_fill {
             display_list.push(DisplayItem::FillRoundedRect {
-                rect: place,
+                rect: self.place(),
                 corner_radius: height / 2.0,
                 colour,
             });

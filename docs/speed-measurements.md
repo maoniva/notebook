@@ -2591,7 +2591,9 @@ one is longer because Metal's compiler has to start again is a guess.
 - **The hairline of a capsule was a path.** The notebook switcher and the search field change their width in every
   frame, so each frame had a new path. Skia draws a path 163 to 324 device pixels wide from a distance field it keeps in
   an atlas, with a program nothing else needs, and the new paths filled the atlas until it took a second page, for which
-  every program that reads it is compiled again. The hairline is now `StrokeRoundedRect`, which needs no path.
+  every program that reads it is compiled again. The hairline is now `StrokeRoundedRect`, which needs no path. The
+  controls over a sidebar have since lost their hairline (#1102), but a search field that marks a problem, and the
+  bars, keep it.
 - **The switcher's name was cut by a clip whose corners were not all alike.** On some frames rounding left two corners'
   radii longer than their side, Skia shortened them, and Ganesh compiled another program for the clip. The corners are
   now a thousandth of a point shorter than half the side.
