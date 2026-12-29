@@ -5,7 +5,7 @@ use host_contract::{
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout};
 
-use crate::calendar::{Calendar, CalendarContent, CalendarDay, CalendarPlace};
+use crate::calendar::{Calendar, CalendarContent, CalendarDay};
 use crate::one_line::width_of;
 use crate::{BarAppearance, ControlId, Theme};
 
@@ -279,14 +279,8 @@ impl CalendarPanel {
             return;
         }
         let id = self.calendar.id();
-        self.calendar.describe(
-            CalendarPlace {
-                parent: None,
-                rect: self.rect,
-            },
-            self.stop == PanelStop::Calendar,
-            descriptions,
-        );
+        self.calendar
+            .describe(self.rect, self.stop == PanelStop::Calendar, descriptions);
         for (index, (button, part)) in self.buttons.iter().zip([CANCEL_PART, SET_PART]).enumerate()
         {
             descriptions.push(crate::ControlDescription {

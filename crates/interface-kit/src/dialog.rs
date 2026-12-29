@@ -5,7 +5,6 @@ use host_contract::{
 };
 use text_layout::{Fonts, ParagraphLayout};
 
-use crate::calendar::{Calendar, CalendarContent, CalendarDay};
 use crate::text_field::{FieldClipboard, FieldHost, TextField};
 use crate::{ControlId, Fade, FieldEnd, TextFieldLook, TextFieldShape, Theme};
 
@@ -33,8 +32,6 @@ pub enum DialogBody {
         /// What a person would call it.
         label: String,
     },
-    /// A calendar, which takes the keys first while it has the focus, as with a finger the calendar is shown.
-    Calendar(Box<CalendarContent>),
 }
 
 /// What kind of button a dialog's button is, which says how it looks and which keys press it.
@@ -95,7 +92,6 @@ pub struct DialogResponse {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum DialogPart {
     Field,
-    Calendar,
     Button(usize),
 }
 
@@ -130,7 +126,6 @@ pub struct Dialog {
     message: Option<String>,
     buttons: Vec<DialogButton>,
     field: Option<TextField>,
-    calendar: Option<Calendar>,
     opened_with: String,
     theme: Theme,
     placed: Option<Placed>,
@@ -152,18 +147,10 @@ impl Dialog {
     pub fn show(content: DialogContent, theme: &Theme, time: HostTime) -> Self {
         let opened_with = match &content.body {
             DialogBody::TextField { text, .. } => text.clone(),
-            DialogBody::Nothing | DialogBody::Calendar(_) => String::new(),
-        };
-        let calendar = match &content.body {
-            DialogBody::Calendar(calendar) => Some(Calendar::new((**calendar).clone(), theme)),
-            _ => None,
+            DialogBody::Nothing => String::new(),
         };
         let field = field_of(content.body, content.id, theme);
-        let focused = if calendar.is_some() {
-            DialogPart::Calendar
-        } else {
-            first_focus(field.is_some(), &content.buttons)
-        };
+        let focused = first_focus(field.is_some(), &content.buttons);
         let mut fade = Fade::default();
         fade.show(true, time, theme.control_fade);
         Self {
@@ -172,7 +159,6 @@ impl Dialog {
             message: content.message,
             buttons: content.buttons,
             field,
-            calendar,
             opened_with,
             theme: *theme,
             placed: None,
@@ -192,12 +178,6 @@ impl Dialog {
     #[must_use]
     pub fn text(&self) -> Option<&str> {
         self.field.as_ref().map(TextField::text)
-    }
-
-    /// The day its calendar has chosen, or `None` when it has none.
-    #[must_use]
-    pub fn chosen_day(&self) -> Option<CalendarDay> {
-        self.calendar.as_ref().map(Calendar::chosen)
     }
 
     /// Says what is wrong with the text in its field, shown on the line under it.
@@ -300,9 +280,6 @@ impl Dialog {
             HostEventKind::Pointer(pointer) => {
                 let mut response = self.take_pointer_on_field(event, host);
                 if !response.taken {
-                    response = self.take_pointer_on_calendar(pointer);
-                }
-                if !response.taken {
                     response = self.take_pointer(pointer.phase, pointer.position);
                 }
                 response.taken = true;
@@ -356,21 +333,6 @@ impl Dialog {
             return DialogResponse::default();
         }
         self.take_on_field(event, host)
-    }
-
-    fn take_pointer_on_calendar(&mut self, pointer: &PointerEvent) -> DialogResponse {
-        let Some(calendar) = self.calendar.as_mut() else {
-            return DialogResponse::default();
-        };
-        if pointer.phase == PointerPhase::Down && calendar.rect().contains(pointer.position) {
-            self.focused = DialogPart::Calendar;
-        }
-        let response = calendar.handle_pointer(pointer);
-        DialogResponse {
-            taken: response.taken,
-            redraw: response.redraw,
-            ..DialogResponse::default()
-        }
     }
 
     fn take_on_field(&mut self, event: &HostEvent, host: FieldHost) -> DialogResponse {

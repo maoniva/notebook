@@ -1,14 +1,12 @@
 use geometry::Rect;
 use interface_kit::{
     CalendarContent, CalendarDay, CalendarShown, CalendarWords, ControlId, DayPickerShown,
-    DialogBody, DialogButton, DialogButtonKind, DialogContent, MenuContent, MenuFrom, MenuItem,
-    MenuOpenedBy, MenuShown, Weekday,
+    DialogContent, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Weekday,
 };
 use notebook_model::{NoteId, Time, TimeZone, date_with_year_words, written_day_with_year_words};
 
 const NOTE_ACTIONS_MENU: ControlId = ControlId::new("note actions menu", 0);
 const WRITTEN_DATE_CALENDAR: ControlId = ControlId::new("written date calendar", 0);
-const WRITTEN_DATE_DIALOG: ControlId = ControlId::new("written date dialog", 0);
 const NOTE_ACTIONS_LABEL: &str = "Note Actions";
 const WRITTEN_DATE_LABEL: &str = "Written Date";
 const CALENDAR_WORDS: CalendarWords = CalendarWords {
@@ -73,10 +71,7 @@ pub enum NoteActionsItem {
 }
 
 /// What shows over a note header's Note Actions button: its menu, the calendar or the platform's day picker of its
-/// written day, or a dialog.
-///
-/// The dialog is the one that sets the written day with a finger where the kit draws it, or the one that asks before the note is
-/// deleted.
+/// written day, or the dialog that asks before the note is deleted.
 #[derive(Clone, Debug, PartialEq)]
 pub enum NoteActionsShows {
     /// The menu.
@@ -181,44 +176,7 @@ impl NoteActionsOverlay {
             }),
         }
     }
-
-    /// The calendar of the note `opening` names in a dialog titled "Written Date", with Cancel and Set, as a finger
-    /// shows it.
-    #[must_use]
-    pub fn written_date_dialog(opening: &NoteActionsOpening, dates: NoteDates) -> Self {
-        let content = DialogContent {
-            id: WRITTEN_DATE_DIALOG,
-            title: WRITTEN_DATE_LABEL.to_owned(),
-            message: None,
-            body: DialogBody::Calendar(Box::new(written_date_calendar(
-                dates,
-                opening.now,
-                &opening.time_zone,
-            ))),
-            buttons: vec![
-                DialogButton {
-                    key: WRITTEN_DATE_CANCEL,
-                    label: "Cancel".to_owned(),
-                    kind: DialogButtonKind::Cancel,
-                },
-                DialogButton {
-                    key: WRITTEN_DATE_SET,
-                    label: "Set".to_owned(),
-                    kind: DialogButtonKind::Default,
-                },
-            ],
-        };
-        Self {
-            note: opening.note,
-            shows: NoteActionsShows::Dialog(content),
-        }
-    }
 }
-
-/// The key of the written date dialog's Cancel button.
-pub const WRITTEN_DATE_CANCEL: u32 = 0;
-/// The key of the written date dialog's Set button.
-pub const WRITTEN_DATE_SET: u32 = 1;
 
 /// The calendar of a note's written day, titled "Written Date".
 ///

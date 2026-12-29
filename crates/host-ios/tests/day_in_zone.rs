@@ -45,18 +45,18 @@ fn a_day_opens_at_its_own_noon_in_the_person_s_zone() {
     assert_noon(
         THE_28_OF_DECEMBER_2026,
         kiritimati,
-        THE_28_OF_DECEMBER_2026_AT_NOON_IN_LONDON - 14.0 * HOUR,
+        14.0_f64.mul_add(-HOUR, THE_28_OF_DECEMBER_2026_AT_NOON_IN_LONDON),
     );
     assert_noon(
         THE_28_OF_DECEMBER_2026,
         baker_island,
-        THE_28_OF_DECEMBER_2026_AT_NOON_IN_LONDON + 12.0 * HOUR,
+        12.0_f64.mul_add(HOUR, THE_28_OF_DECEMBER_2026_AT_NOON_IN_LONDON),
     );
 }
 
 #[test]
 fn a_time_just_before_midnight_and_one_at_midnight_are_the_days_the_person_s_zone_says() {
-    let midnight_in_kiritimati = THE_28_OF_DECEMBER_2026_AT_NOON_IN_LONDON - 26.0 * HOUR;
+    let midnight_in_kiritimati = 26.0_f64.mul_add(-HOUR, THE_28_OF_DECEMBER_2026_AT_NOON_IN_LONDON);
 
     assert_eq!(
         day_at(midnight_in_kiritimati - 1.0, kiritimati),
@@ -84,7 +84,7 @@ fn a_day_whose_midnight_the_clocks_skip_begins_as_they_change() {
     assert_noon(
         THE_6_OF_SEPTEMBER_2026,
         santiago_in_2026,
-        CLOCKS_FORWARD_AT_MIDNIGHT_IN_SANTIAGO + 11.0 * HOUR,
+        11.0_f64.mul_add(HOUR, CLOCKS_FORWARD_AT_MIDNIGHT_IN_SANTIAGO),
     );
 }
 

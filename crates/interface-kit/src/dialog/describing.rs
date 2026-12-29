@@ -2,7 +2,6 @@ use geometry::{Point, Rect, Size, pixels_from_whole_u32};
 use text_layout::ParagraphLayout;
 
 use super::{Dialog, DialogButtonKind, DialogPart};
-use crate::calendar::CalendarPlace;
 use crate::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Role,
 };
@@ -38,16 +37,6 @@ impl Dialog {
         }
         if let Some(field) = self.field.as_ref() {
             field.describe(Some(self.id), self.problem.as_deref(), descriptions);
-        }
-        if let Some(calendar) = self.calendar.as_ref() {
-            calendar.describe(
-                CalendarPlace {
-                    parent: Some(self.id),
-                    rect: calendar.rect(),
-                },
-                self.focused == DialogPart::Calendar,
-                descriptions,
-            );
         }
         for (index, placed_button) in self.placed_buttons.iter().enumerate() {
             let states = ControlStates::NONE

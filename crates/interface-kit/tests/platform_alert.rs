@@ -7,10 +7,9 @@ use host_contract::{
     ServiceResult, TextInputRequest,
 };
 use interface_kit::{
-    CalendarContent, CalendarDay, CalendarWords, ControlId, DescribesControls, DialogAnswer,
-    DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogEvents, KitApp, KitParts,
-    Role, TextFieldEvents, TextFieldLook, TextFieldShape, View, Weekday, column, dialog_checking,
-    text_field,
+    ControlId, DescribesControls, DialogAnswer, DialogBody, DialogButton, DialogButtonKind,
+    DialogContent, DialogEvents, KitApp, KitParts, Role, TextFieldEvents, TextFieldLook,
+    TextFieldShape, View, column, dialog_checking, text_field,
 };
 use reactive_values::{Reactive, Readable, derived, set_time_limit_clock};
 
@@ -33,7 +32,6 @@ enum Asks {
     Name,
     Deletion,
     NothingToCancel,
-    Day,
 }
 
 #[derive(Debug)]
@@ -97,12 +95,6 @@ fn content(asks: Asks) -> DialogContent {
             DialogBody::Nothing,
             button(CONFIRM, "OK", DialogButtonKind::Default),
         ),
-        Asks::Day => (
-            "Picked On",
-            None,
-            DialogBody::Calendar(Box::new(a_calendar())),
-            button(CONFIRM, "Set", DialogButtonKind::Default),
-        ),
     };
     DialogContent {
         id: ControlId::new("fruit dialog", 0),
@@ -113,25 +105,6 @@ fn content(asks: Asks) -> DialogContent {
             Asks::NothingToCancel => vec![confirm],
             _ => vec![cancel, confirm],
         },
-    }
-}
-
-fn a_calendar() -> CalendarContent {
-    let day = CalendarDay {
-        year: 2026,
-        month: 12,
-        day: 29,
-    };
-    CalendarContent {
-        id: ControlId::new("picked on", 0),
-        label: "Picked On".to_owned(),
-        words: CalendarWords {
-            months: ["Month"; 12],
-            weekdays: ["Day"; 7],
-            week_starts_on: Weekday::Sunday,
-        },
-        chosen: day,
-        today: day,
     }
 }
 
@@ -301,7 +274,6 @@ fn answered(button: u32, text: Option<&str>) -> DialogAnswer {
     DialogAnswer {
         button,
         text: text.map(str::to_owned),
-        day: None,
     }
 }
 
@@ -491,14 +463,6 @@ fn an_alert_whose_opener_closes_it_is_closed_by_the_host_and_its_late_reply_answ
     assert_eq!(alert_requests(&mut app), [HostRequest::CloseAlert(id)]);
     answer(&mut app, id, Some(1), None);
     assert_eq!(answers(&app), []);
-}
-
-#[test]
-fn a_dialog_that_holds_a_calendar_is_the_kits_on_a_host_that_shows_alerts_too() {
-    let mut app = asking(Asks::Day);
-
-    assert_eq!(alert_requests(&mut app), []);
-    assert!(shows_a_dialog(&app));
 }
 
 #[test]

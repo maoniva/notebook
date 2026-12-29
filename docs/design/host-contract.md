@@ -1139,9 +1139,7 @@ HostRequest::CloseAlert(RequestId)
 - **It follows the app's own appearance**, as asked with `SetAppearance`, and shows over a platform sheet, which stays
   open behind it.
 - **The warm-up waits** while an alert waits or is open, as for a menu (`AppActivity::shown_by_platform_open`).
-- **A dialog that holds a calendar** is never asked for: the kit draws it on every host whose day pickers are not the
-  platform's (under "Day pickers the platform shows").
-- **A dialog with no `Cancel` button** is never asked for either: the kit draws it on every host, since an alert that
+- **A dialog with no `Cancel` button** is never asked for: the kit draws it on every host, since an alert that
   closed with no button pressed would leave it unanswered.
 
 | | Linux desktop | macOS | iOS | Test host |
@@ -1166,11 +1164,13 @@ HostRequest::CloseDayPicker(RequestId)
 ```
 
 - **It is a service**, answered when the picker closes: with the day it showed when the person pressed Done, or with
-  `None` when they pressed Cancel or dragged it down, or when the app closed it. A day tapped is told to nobody before
+  `None` when they pressed Cancel, dragged it down or pressed outside it, or when the app closed it. A day tapped is told to nobody before
   Done. `Failed(Unavailable)`, the reply for a picker the host cannot place, counts as `None`.
 - **A day has no time and no time zone.** It is counted from 1 January 1970 by the Gregorian calendar, whatever calendar
   the person's region uses to show it. The host turns the day tapped into that count, so that it is the same day in any
-  time zone, around midnight and where the clocks change.
+  time zone, around midnight and where the clocks change. `host-ios` works in the time zone the picker opened in, also
+  if the device's changes meanwhile: it gives the platform the noon of the day to open on and counts the day of the
+  moment the platform gives back by that zone's offset then (`day_in_zone.rs`).
 - **Any day can be picked**, as in the kit's calendar, so the picker has no limits. The platform marks today itself and
   takes the week's first day and the names from the person's region.
 - **It opens and closes by the rules of an alert** (above): after the host's call has returned, with wakes, replies and
@@ -1185,7 +1185,7 @@ HostRequest::CloseDayPicker(RequestId)
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
-| `day_pickers` | `Drawn` | `Drawn`: the owner chose the kit's calendar beside the note | `Drawn` until its host shows a `UIDatePicker` (`docs/not-yet.md`) | either; a script's host line says which |
+| `day_pickers` | `Drawn` | `Drawn`: the owner chose the kit's calendar beside the note | `Platform`: a `UIDatePicker` in its inline style in a sheet as tall as six weeks need, under a bar with the label, Cancel and Done. The month and the year change by a swipe, the arrows or the platform's wheels. `CloseDayPicker` closes it with no animation, as an alert | either; a script's host line says which |
 
 ### Requests that are not services
 
@@ -1374,8 +1374,8 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which a focused text field of the kit's takes as Paste, in the app area or the platform sheet, and which the app otherwise takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
 | `menus: Menus` | `Drawn`, `Platform`, `PlatformWithButtonRows` | `Drawn` | `Platform` | `PlatformWithButtonRows` | When not `Drawn`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu from text (under "Menus the platform shows") |
 | `held_rows: HeldRows` | `TimedByApp`, `LiftedByPlatform` | `TimedByApp` | `TimedByApp` | `LiftedByPlatform`: a `UIContextMenuInteraction` | When `LiftedByPlatform`, a list times no finger's hold itself, and opens a row's menu when the host says the row is lifted (under "Rows the platform lifts") |
-| `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Platform` | When `Platform`, the kit's dialog view draws nothing and asks for the alert with `ShowAlert`, but for a dialog that holds a calendar (under "Alerts the platform shows") |
-| `day_pickers: DayPickers` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Drawn` so far (`docs/not-yet.md`) | When `Platform`, the app asks for a note's written day with `ShowDayPicker` in place of the kit's calendar (under "Day pickers the platform shows") |
+| `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Platform` | When `Platform`, the kit's dialog view draws nothing and asks for the alert with `ShowAlert`, but for a dialog with no `Cancel` button (under "Alerts the platform shows") |
+| `day_pickers: DayPickers` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform` | When `Platform`, the app asks for a note's written day with `ShowDayPicker` in place of the kit's calendar (under "Day pickers the platform shows") |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself in the app area, only beside a field in the platform sheet, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
 | `text_look_up: TextLookUp` | `None`, `Panel` | `None` | `Panel`: `showDefinitionForAttributedString:atPoint:` | `None` | When `Panel`, the context menu offers Look Up, which sends `LookUp` (`docs/design/toolbar.md`, "The context menu") |
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |

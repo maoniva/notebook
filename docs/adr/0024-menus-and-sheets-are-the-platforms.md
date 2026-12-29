@@ -26,9 +26,9 @@ prototypes the iOS half waited on are done: iOS opens its own menus from our dra
   does the Mac (#1108).
 - **A note's written day** is set on the iPhone in iOS's own calendar, as the owner asked on 28 December 2026 (#1097).
   An alert holds no calendar, so it has a host ability of its own: the app hands the host the day to open on and hears
-  the day set (`docs/design/host-contract.md`, "Day pickers the platform shows"). The app and the test host have it; the
-  iPhone's host still shows the kit's calendar in a dialog. The Mac and Linux keep the kit's calendar beside the note,
-  which the owner chose.
+  the day set (`docs/design/host-contract.md`, "Day pickers the platform shows"). The
+  iPhone shows a `UIDatePicker` in a small sheet, with Cancel and Done (#1152), and the kit has no calendar in a dialog
+  any more. The Mac and Linux keep the kit's calendar beside the note, which the owner chose.
 - **A sheet** is a native container for our own drawing. The host contract gains a second area with its own drawing,
   scrollers and input. The controls inside stay the kit's, so that they are the same as on the Mac.
   A prototype held with the keyboard down, given one rule: the sheet's own pan is refused once a finger has gone across.

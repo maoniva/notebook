@@ -7,8 +7,8 @@
 # UIKit puts together from the item's title and subtitle. With one notebook a tap on Delete does nothing. A tap
 # outside closes the filter's menu and does nothing else, though it falls on a row of the note list, which would close
 # the sidebar and go to its note. The search field keeps the keyboard, its text and its caret while the filter's menu
-# opens and closes. New opens the alert that asks for a name, "Set Written Date" its calendar, over which nothing but
-# the dialog lies under a finger, and a date format chosen in the settings pane's sheet is saved. Only the app runs
+# opens and closes. New opens the alert that asks for a name, "Set Written Date" iOS's own calendar, over which
+# nothing of the app's lies under a finger, and a date format chosen in the settings pane's sheet is saved. Only the app runs
 # it, on a library made by `generate-library` with `--text note.txt` given 20 times, so that rows of the note list lie
 # under the taps, in the simulator of an iPhone 17 Pro, where the buttons lie under theirs. The last line says whether
 # every check is as expected; the pictures are for looking at, dark.png among them, a menu of the app in dark while
@@ -40,7 +40,7 @@ show_note_dates_in_a_copy_at "$out/note-dates-shown.sqlite"
 to_info_sidebar="timeddrag:0.02,0.15,0,330,128,30,128"
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 kinds:info-sidebar \
   "tap:380,96" sleep:1.5 everylabel:actions shot:actions \
-  "label:Set Written Date" sleep:1.5 everylabel:actions-chosen kinds:written-date shot:written-date "tap:243,630" sleep:1 >/dev/null
+  "label:Set Written Date" sleep:1.5 everylabel:actions-chosen kinds:written-date shot:written-date "tap:64,408" sleep:1 >/dev/null
 to_the_settings_end="drag:0.05,0.4,0.2,90,830,90,570"
 today="$(date +%F)"
 today_in_words="$(date "+%B %-d, %Y")"
@@ -112,7 +112,7 @@ checks = [
     ("Note Actions holds its items in the app's order", in_order(actions_menu, NOTE_ACTIONS), actions_menu),
     ("it opens over its button, downwards", opens_over(actions_menu, ACTIONS) and actions_menu[-1][2] > ACTIONS[3], actions_menu),
     ("Set Written Date closes it", items("actions-chosen", NOTE_ACTIONS) == [], items("actions-chosen", NOTE_ACTIONS)),
-    ("and opens the dialog", kinds("written-date") == {"Control"} != kinds("info-sidebar"), kinds("written-date")),
+    ("and opens the calendar, over the app", kinds("written-date") == {"Control"} != kinds("info-sidebar"), kinds("written-date")),
     ("the date format's menu holds its items in the app's order", in_order(format_menu, FORMATS), format_menu),
     ("it opens over its row", opens_over(format_menu, FORMAT), format_menu),
     ("a format chosen closes it", items("format-chosen", FORMATS) == [], items("format-chosen", FORMATS)),

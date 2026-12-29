@@ -1,9 +1,8 @@
-use host_contract::{DayPickers, HostRequest, HostTime, PointerKind};
+use host_contract::{DayPickers, HostRequest, HostTime};
 use interface_kit::{CalendarDay, DialogAnswer, MenuOpenedBy};
 use notebook_editor::Action;
 use notebook_info_sidebar::{
     NoteActionsItem, NoteActionsOpening, NoteActionsOverlay, NoteActionsShows, NoteDates,
-    WRITTEN_DATE_SET,
 };
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{NoteDialogAsks, NotesSidebarDialog, NotesSidebarDialogAnswer};
@@ -96,17 +95,15 @@ impl NotebookShell {
 
     /// Carries out the answer of the dialog of a note's actions, which closes it.
     pub fn answer_note_actions_dialog(&mut self, answer: &DialogAnswer) {
-        let Some(open) = self.sidebars.note_actions.take() else {
+        if self.sidebars.note_actions.take().is_none() {
             return;
-        };
+        }
         let time = self.last_event_time;
         if let Some(asks) = self.sidebars.note_actions_asks.take() {
             let dialog = NotesSidebarDialog::note(asks);
             if let Some(NotesSidebarDialogAnswer::Note(Some(asks))) = dialog.answer_of(answer) {
                 self.carry_out_note_dialog(&asks, time);
             }
-        } else if let Some(day) = answer.day.filter(|_| answer.button == WRITTEN_DATE_SET) {
-            self.set_written_day(open.note, Some(day.days_since_epoch()), time);
         }
         self.take_typing_back();
         self.requests.push(HostRequest::Frame);
@@ -187,10 +184,6 @@ impl NotebookShell {
             OpenedActions::Calendar if state.abilities.day_pickers == DayPickers::Platform => {
                 self.end_composition_and_stop_text_input();
                 NoteActionsOverlay::day_picker(&opening, dates)
-            }
-            OpenedActions::Calendar if state.abilities.primary_pointer == PointerKind::Finger => {
-                self.end_composition_and_stop_text_input();
-                NoteActionsOverlay::written_date_dialog(&opening, dates)
             }
             OpenedActions::Calendar => NoteActionsOverlay::calendar(&opening, dates),
         };
