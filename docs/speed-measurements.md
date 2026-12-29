@@ -2533,6 +2533,29 @@ Where runs differ, the worst is given.
   again and opens #870 if it is missed there. Every budget had held in three runs at `39cd512e2` the day before.
 - `tools/compare-scrolling-mac.sh` held but in a drag of the scroll bar ("Scrolling on the Mac", below).
 
+### A finger on the info sidebar's buttons in the simulator
+
+On 29 December 2026 (#1089), on the M1 Mac in the iOS 26.5 simulator's iPhone 17 Pro, `s56-finger-answers` of
+`tools/ios-scenarios/` on the large generated library, one finger held 0.3 s on each button, before and after the app
+took its fingers from the platform's gestures over the text. New Note, whose answer felt right, lies over the note
+list, where those gestures are not. "Told" is from the platform's window hearing of the finger to the app hearing of
+it, and "answered" from there to the next frame, or to iOS being asked for the menu.
+
+| | Told of the lift, before | Answered | Told of the lift, after | Answered |
+|---|---|---|---|---|
+| Spell Check | 301.3 ms | 20.8 ms | 0.2 ms | 5.9 ms |
+| Auto-Caps | 301.2 ms | 21.1 ms | 0.6 ms | 7.0 ms |
+| Note Actions, its menu | 301.2 ms | 1.2 ms | 0.5 ms | 7.0 ms |
+| New Note | 0.5 ms | 11.1 ms | 0.3 ms | 4.6 ms |
+
+- The finger going down was never late: told within 2.8 ms and drawn held within 11.6 ms more, before and after.
+- The wait for a second tap was the whole delay. Whatever a switch sets going, such as saving it
+  or checking the text, its frame came within 7.0 ms of the app hearing of the lift.
+- A library of 20 notes gave 300.6 to 301.9 ms before.
+- A simulator is not a phone. The wait is that of UIKit's own gestures, so a real iPhone is expected to have had it too. The time from the
+  glass to the app and from the frame to the glass was not measured on one, nor how soon iOS shows the menu it is asked
+  for.
+
 ## Frame layers
 
 ADR 0023 keeps frame layers, parts of a frame kept as images and composed into later frames, out of the app. These are
