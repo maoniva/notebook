@@ -1017,7 +1017,7 @@ button, where Return, Space or Down opens the menu with its first item highlight
 
 | Scroll view | Name | Region | Its bar |
 |---|---|---|---|
-| The notebook's | `notebook` | The whole app area under `Beside`, as today. Under `Strip`, the part of the screen the notebook view and the info sidebar cover. | Shown |
+| The notebook's | `notebook` | The whole app area under `Beside`, as today. Under `Strip`, a screen's width and height from the notebook view's left edge, or from the screen's once the info sidebar pushes the notebook view past it. | Shown |
 | The note list's | `note list` | The list's rectangle inside the notes sidebar, while the sidebar shows at all | Shown |
 | The toolbar's row | `toolbar row` | As today | Hidden |
 
@@ -1030,8 +1030,12 @@ button, where Return, Space or Down opens the menu with its first item highlight
 - **The platform's scroll bar** for the notebook is therefore at the app area's right edge, which is the far edge
   of the info sidebar when it is open and not the edge of the text
   (`docs/open-questions/0005-notebook-scroll-bar-beside-the-info-sidebar.md`).
+- **Under `Strip` the bar moves with the notebook view towards the note list** (#1088): the region keeps its width and
+  reaches past the screen's right edge by as much as the strip has moved, and the bar with it, so none of it shows over
+  the note list. With the info sidebar open the region is the screen, and the bar is at the screen's right edge while
+  the notebook or the info sidebar is scrolled, as the owner chose on 28 December 2026.
 - Under `Strip` the notebook's region must leave out the notes sidebar, where an up-and-down pan belongs to the
-  note list or to nothing. With the notes sidebar filling the screen the region is empty, and the scroller is kept
+  note list or to nothing. With the notes sidebar filling the screen the region lies beside it, and the scroller is kept
   with nothing to take (#140), so that its offset survives and nothing is set again when the strip comes back. The
   iOS host refuses the notebook's pan where it starts outside that region.
 
