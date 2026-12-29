@@ -7,7 +7,7 @@
 # UIKit puts together from the item's title and subtitle. With one notebook a tap on Delete does nothing. A tap
 # outside closes the filter's menu and does nothing else, though it falls on a row of the note list, which would close
 # the sidebar and go to its note. The search field keeps the keyboard, its text and its caret while the filter's menu
-# opens and closes. New opens the dialog that asks for a name, "Set Written Date" its calendar, over which nothing but
+# opens and closes. New opens the alert that asks for a name, "Set Written Date" its calendar, over which nothing but
 # the dialog lies under a finger, and a date format chosen in the settings pane's sheet is saved. Only the app runs
 # it, on a library made by `generate-library` with `--text note.txt` given 20 times, so that rows of the note list lie
 # under the taps, in the simulator of an iPhone 17 Pro, where the buttons lie under theirs. The last line says whether
@@ -35,7 +35,7 @@ bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 \
   "$filter" sleep:1.5 "tap:150,500" wait:0.1 "$filter" sleep:1.5 everylabel:filter-soon-again >/dev/null
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 \
   "tap:200,803" sleep:1.5 everylabel:switcher shot:switcher \
-  "label:Delete Notebook" sleep:1.5 everylabel:delete-tapped "label:New Notebook" sleep:2 dump:new-notebook shot:new-notebook >/dev/null
+  "label:Delete Notebook" sleep:1.5 everylabel:delete-tapped "label:New Notebook" sleep:2 alert:new-notebook shot:new-notebook "button:Cancel" sleep:1 >/dev/null
 show_note_dates_in_a_copy_at "$out/note-dates-shown.sqlite"
 to_info_sidebar="timeddrag:0.02,0.15,0,330,128,30,128"
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 kinds:info-sidebar \
@@ -49,7 +49,7 @@ bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "tap:315,8
   "label:$today" sleep:1.5 everylabel:format-chosen shot:format-chosen "tap:366,573" sleep:1.5 away:2 >/dev/null
 data="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)"
 sqlite3 "$data/Documents/scenario.sqlite" "SELECT value FROM synced_settings WHERE setting = 'note_date_format'" > "$out/format-saved.txt"
-bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "tap:315,803" sleep:2 "tap:335,611" sleep:1 \
+bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "tap:315,803" sleep:2 "tap:335,660" sleep:1 \
   "tap:366,573" sleep:1.5 "$open_notes" sleep:2 "$filter" sleep:1.5 shot:dark "tap:150,500" sleep:1.5 >/dev/null
 python3 -I - "$out" "$today_in_words" "$today" <<'PY' | tee "$out/checks.txt"
 import json, os, sys
@@ -108,7 +108,7 @@ checks = [
     ("read with its count of notes", NOTEBOOK_WITH_ITS_COUNT in [label for *_, label in switcher_menu], switcher_menu),
     ("a tap on Delete with one notebook leaves it open", in_order(items("delete-tapped", NOTEBOOK_BUTTONS), NOTEBOOK_BUTTONS), items("delete-tapped", NOTEBOOK_BUTTONS)),
     ("it opens over its button, upwards", opens_over(switcher_menu, SWITCHER) and switcher_menu[-1][2] <= SWITCHER[3], switcher_menu),
-    ("New opens a dialog whose field has the focus", state("new-notebook")["text"] == "", state("new-notebook")["text"]),
+    ("New opens an alert whose empty field has the focus", (field := json.load(open(os.path.join(out, "app-alert-new-notebook.json")))["field"])["text"] == "" and field["has_keyboard"], field),
     ("Note Actions holds its items in the app's order", in_order(actions_menu, NOTE_ACTIONS), actions_menu),
     ("it opens over its button, downwards", opens_over(actions_menu, ACTIONS) and actions_menu[-1][2] > ACTIONS[3], actions_menu),
     ("Set Written Date closes it", items("actions-chosen", NOTE_ACTIONS) == [], items("actions-chosen", NOTE_ACTIONS)),

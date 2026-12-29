@@ -3,7 +3,7 @@
 # swipe: the list still shows, with the keyboard down. The app is left there and launched again on the library it saved,
 # and opens at the note list with the keyboard down. Left from the notebook view it opens at the notebook view. Only the
 # app runs it, on a library made by `generate-library` with `--text note.txt` given 20 times, in the simulator of an
-# iPhone 17 Pro, where the last row and the dialog's Delete lie under its touches. Whether the list shows is read from
+# iPhone 17 Pro, where the last row lies under its touch. Whether the list shows is read from
 # whether its scroll view is there. The last line says whether every check is as expected; the pictures are for looking
 # at.
 set -euo pipefail
@@ -17,7 +17,7 @@ export SCENARIO_KEYBOARD_DOWN=1
 open_notes="drag:0.05,0.4,0.2,10,450,330,450"
 close_notes="drag:0.05,0.4,0.2,370,450,50,450"
 swipe_the_last_row="drag:0.3,0.3,0.1,100,715,290,715"
-delete="tap:306,484"
+delete="button:Delete"
 keep_what_was_saved() {
   local data
   data="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)"

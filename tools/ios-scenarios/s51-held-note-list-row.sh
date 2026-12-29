@@ -6,7 +6,7 @@
 # closes it and does nothing else. Move to Notebook and Copy to Notebook open their submenus, whose item moves or copies
 # the note, and Delete asks as the swipe does. A row held in Recently Deleted offers Restore and Delete Permanently….
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 20 times, to a copy of which
-# it adds a notebook, "Work", in the simulator of an iPhone 17 Pro, where rows, dialogs and buttons lie under its touches.
+# it adds a notebook, "Work", in the simulator of an iPhone 17 Pro, where rows and buttons lie under its touches.
 # A simulator plays no haptics, so it says nothing of them. The last line says whether every check is as expected; the
 # pictures are read for whether the screen is dimmed, and are for looking at.
 set -euo pipefail
@@ -33,9 +33,8 @@ finger=150,500
 hold="hold:$finger,0.8"
 slide_after_holding="drag:0.8,0.5,0.2,$finger,380,500"
 filter="tap:368,96"
-delete="tap:306,484"
-cancel_permanently="tap:117,484"
-cancel="tap:218,484"
+delete="button:Delete"
+cancel="button:Cancel"
 # Back at its end the list has its rows where they were, so that the next touch falls on a row and not between two.
 to_the_end="drag:0.02,0.1,0,200,700,200,300"
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 dump:before scrolled:before \
@@ -44,7 +43,7 @@ bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 dump:before scrol
   "$to_the_end" sleep:2.5 "$to_the_end" sleep:2.5 scrolled:at-the-end \
   "$slide_after_holding" sleep:1.5 everylabel:slid shot:slid scrolled:slid \
   "tap:60,750" sleep:1.5 everylabel:slid-closed shot:slid-closed \
-  "drag:0.3,0.3,0.1,100,500,290,500" sleep:1.5 everylabel:swiped shot:swiped "$cancel" sleep:1.5 away:2 >/dev/null
+  "drag:0.3,0.3,0.1,100,500,290,500" sleep:1.5 alert:swiped everylabel:swiped shot:swiped "$cancel" sleep:1.5 away:2 >/dev/null
 notes_saved untouched
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 \
   "$hold" sleep:1.5 "label:Copy to Notebook" sleep:1.5 everylabel:copy "label:Work" sleep:2 everylabel:copied away:2 >/dev/null
@@ -55,9 +54,9 @@ notes_saved moved
 ask_to_delete=("$hold" sleep:1.5 "label:Delete" sleep:1.5)
 delete_and_show_recently_deleted=("$delete" sleep:1.5 "$filter" sleep:1.5 "label:Recently Deleted" sleep:1.5)
 hold_deleted="hold:150,148,0.8"
-bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 "${ask_to_delete[@]}" shot:delete "${delete_and_show_recently_deleted[@]}" \
+bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 "${ask_to_delete[@]}" alert:delete shot:delete "${delete_and_show_recently_deleted[@]}" \
   "$hold_deleted" sleep:1.5 everylabel:deleted shot:deleted \
-  "label:Delete Permanently…" sleep:1.5 everylabel:permanently shot:permanently "$cancel_permanently" sleep:1.5 away:2 >/dev/null
+  "label:Delete Permanently…" sleep:1.5 alert:permanently shot:permanently "$cancel" sleep:1.5 away:2 >/dev/null
 notes_saved deleted
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 "${ask_to_delete[@]}" "${delete_and_show_recently_deleted[@]}" \
   "$hold_deleted" sleep:1.5 "label:Restore" sleep:2 away:2 >/dev/null
@@ -79,6 +78,9 @@ def items(name):
                   for label, _, frame in shown if label in NOTE_ITEMS + DELETED_ITEMS + ["Work"])
 def labels(name):
     return [label for *_, label in items(name)]
+def confirms(name):
+    alert = json.loads(read(f"app-alert-{name}.json"))
+    return alert and alert["buttons"][-1]["label"]
 def paper_brightness(name):
     with tempfile.NamedTemporaryFile(suffix=".bmp") as copy:
         subprocess.run(["sips", "-s", "format", "bmp", os.path.join(out, f"app-{name}.png"), "--out", copy.name],
@@ -114,16 +116,16 @@ checks = [
     ("the finger that opened a menu, slid away, leaves it open", labels("slid") == NOTE_ITEMS, labels("slid")),
     ("and scrolls nothing", offsets["slid"] == offsets["at-the-end"] == offsets["before"], offsets),
     ("and swipes no row, so nothing asks to delete", labels("slid-closed") == [] and not screen_is_dimmed("slid-closed"), paper_brightness("slid-closed")),
-    ("a swipe that starts on a row opens no menu", labels("swiped") == [], labels("swiped")),
-    ("and asks to delete", screen_is_dimmed("swiped"), paper_brightness("swiped")),
+    ("a swipe that starts on a row opens no menu", set(labels("swiped")) <= {"Delete"}, labels("swiped")),
+    ("and asks to delete", confirms("swiped") == "Delete", confirms("swiped")),
     ("none of it changed a note", notes("untouched") == "20|0|0", notes("untouched")),
     ("Copy to Notebook opens the other notebooks", "Work" in labels("copy"), items("copy")),
     ("and copies the note", labels("copied") == [] and notes("copied") == "20|1|0", notes("copied")),
     ("Move to Notebook opens the other notebooks", "Work" in labels("move"), items("move")),
     ("and moves the note", notes("moved") == "19|1|0", notes("moved")),
-    ("Delete asks first", screen_is_dimmed("delete"), paper_brightness("delete")),
+    ("Delete asks first", confirms("delete") == "Delete", confirms("delete")),
     ("a row held in Recently Deleted offers its own items", labels("deleted") == DELETED_ITEMS, labels("deleted")),
-    ("Delete Permanently… asks first", labels("permanently") == [] and screen_is_dimmed("permanently"), paper_brightness("permanently")),
+    ("Delete Permanently… asks first", confirms("permanently") == "Delete Permanently", confirms("permanently")),
     ("and the note is still there once cancelled", notes("deleted") == "19|0|1", notes("deleted")),
     ("Restore brings the note back", notes("restored") == "20|0|0", notes("restored")),
 ]
