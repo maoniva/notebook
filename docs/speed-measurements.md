@@ -2600,10 +2600,9 @@ With them the only program compiled after the warm-up, in six launches, was one 
 After an install the first two frames of a launch still take about 400 and 60 to 80 ms, before the warm-up.
 
 Three runs of `s58-search-field-on-the-keyboard`, each after an install, with full speed first, were as expected. The
-longest frame drawn in any move at full speed took 8.6, 7.6 and 5.6 ms. The field was at most 31.0, 32.6 and 39.7 points
-off its place in the first Close Search, against 162.7 with the stall and 60 allowed. A fourth run gave no result, since
-the app did not answer when asked for its final state while the Mac was busy, and in the first of the three a scroll of
-the list came to 49.0 points off.
+longest frame drawn in any move at full speed took 5.1, 4.9 and 6.4 ms. The field was at most 21.3, 26.3 and 31.0 points
+off its place in the first Close Search, against 162.7 with the stall and 60 allowed, and at most 45.3 in any move. In
+the earlier runs that settled the script's own checks it was up to 49.3 off, and no frame of a move took over 8.6 ms.
 
 ## Frame layers
 
