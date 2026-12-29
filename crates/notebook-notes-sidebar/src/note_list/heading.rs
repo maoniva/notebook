@@ -17,8 +17,8 @@ pub(super) struct NoteListHeading {
 
 impl NoteList {
     /// Heads the list on a phone's strip with `notebook_name`, or with "Recently Deleted" while it shows that, cut
-    /// short before the note list filter button. Beside the notebook view, or with no notebook
-    /// open, the list has no heading, and loses the one it had.
+    /// short before the note list filter button. Beside the notebook view, or with no notebook open and Recently
+    /// Deleted not shown, the list has no heading, and loses the one it had.
     pub fn head_with(&mut self, notebook_name: Option<&str>, fonts: &mut Fonts) {
         let words = if self.shows_deleted {
             Some(RECENTLY_DELETED)

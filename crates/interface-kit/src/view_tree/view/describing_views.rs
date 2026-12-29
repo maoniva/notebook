@@ -39,12 +39,12 @@ impl<A> View<A> {
         self
     }
 
-    /// The described view described at the part of it that the views around it leave showing, the app area cut by
-    /// each clipping view and scroll view around it, and not at all while that part has no width or height, as a pane
-    /// panned partly out of sight or a heading scrolled away. The view's drawn rectangle is cut by that area as laid
-    /// out. Offsets, a scroll's among them, move both alike, so they differ only by rounding to device pixels: at most
-    /// half of one for the view and for each layer around it. A group that is scaled or turned is described and cut as
-    /// if it were neither.
+    /// The described view described at the part of it that the views around it leave showing, the app area cut by each
+    /// clipping view and scroll view around it, and not at all while that part has no width or height, as a pane panned
+    /// partly out of sight or a heading scrolled away. The view's drawn rectangle is cut by that area as laid out. An
+    /// offset, a scroll's among them, moves a view's drawn rectangle with its laid-out one, so the two differ only by
+    /// rounding to device pixels: at most half of one for the view and for each layer around it. A group that is scaled
+    /// or turned is described and cut as if it were neither.
     ///
     /// # Panics
     ///

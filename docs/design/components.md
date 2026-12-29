@@ -815,14 +815,14 @@ the note list's rows on a phone's strip, and comes before the list in the focus 
 
 As built (#564): `.described_where_shown()` describes a described view at the part of its rectangle that the views
 around it leave showing, the app area cut by each clipping view and scroll view around it, and not at all while that
-part has no width or height. Its drawn rectangle is cut by that area as laid out. Offsets, a scroll's among them, move
-both alike, so it holds in a scroll view's content too, as for the note list's heading (#1099): the two differ only by
-rounding, at most half a device pixel for the view and for each layer around it. A group that is scaled or turned is
-described and cut as if it were neither. The strip's sidebar panes are each a view
-described so, a group with the id and label the shell gave them before, so a pane panned partly out of sight is
-described where it shows. On the strip the views inside a sidebar's pane are now parts of its group, such as the info
-sidebar's Note Actions menu, calendar and dialog, which beside the notebook view are parts of nothing; and the info
-sidebar's group is described at its pane's place in tree order, after the notebook view's pane.
+part has no width or height. Its drawn rectangle is cut by that area as laid out. An offset, a scroll's among them,
+moves a view's drawn rectangle with its laid-out one, so the cut holds in a scroll view's content too, as for the note
+list's heading (#1099): the two rectangles differ only by rounding, at most half a device pixel for the view and for
+each layer around it. A group that is scaled or turned is described and cut as if it were neither. The strip's sidebar
+panes are each a view described so, a group with the id and label the shell gave them before, so a pane panned partly
+out of sight is described where it shows. On the strip the views inside a sidebar's pane are now parts of its group,
+such as the info sidebar's Note Actions menu, calendar and dialog, which beside the notebook view are parts of nothing;
+and the info sidebar's group is described at its pane's place in tree order, after the notebook view's pane.
 
 As built (#565): `.describe_place_in_set_from(source, place_in_set)` describes a view's place in a set of controls, the
 `PlaceInSet` a plain function gives of a property's value, for a set that is not the view's list, such as the info
