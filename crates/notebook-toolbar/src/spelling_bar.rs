@@ -19,7 +19,7 @@ const DIVIDER_KEYS_START_AT: u64 = 1000;
 
 /// The choices for a misspelled word a finger tapped, side by side in a bar that looks as the toolbar does.
 ///
-/// It holds the items of the menu a right-click opens on such a word, each answering its key, with a divider between
+/// It holds the items that lead the context menu of a right-click on such a word, each answering its key, with a divider between
 /// each two in place of the menu's sections.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SpellingBar {

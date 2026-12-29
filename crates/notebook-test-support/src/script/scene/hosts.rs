@@ -1,5 +1,7 @@
 use geometry::Size;
-use host_contract::{Haptics, HostAbilities, HostState, Menus, Scrolling, Secrets, SpellChecker};
+use host_contract::{
+    Haptics, HostAbilities, HostState, Menus, Scrolling, Secrets, SpellChecker, TextLookUp,
+};
 use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
 
 use crate::script::words::Values;
@@ -44,7 +46,7 @@ impl HostPlatform {
 }
 
 /// A host a script runs under: a platform's, with the checker of spelling its line gives it, and showing the
-/// platform's menus where its line says so.
+/// platform's menus and looking text up where its line says so.
 ///
 /// Each platform reports the abilities and preferences of its host, and iOS's without haptics, as the iOS host reports
 /// so far, and leaving scrolling to the app, as a platform with a touch screen and no scrollers of its own would.
@@ -54,6 +56,7 @@ pub struct HostKind {
     platform: HostPlatform,
     spell_checker: SpellChecker,
     menus: Menus,
+    text_look_up: TextLookUp,
 }
 
 impl HostKind {
@@ -61,6 +64,7 @@ impl HostKind {
         let mut state = self.platform.state(size);
         state.abilities.spell_checker = self.spell_checker;
         state.abilities.menus = self.menus;
+        state.abilities.text_look_up = self.text_look_up;
         state
     }
 
@@ -73,7 +77,8 @@ impl HostKind {
             .menus
             .are_the_platforms()
             .then_some(SHOWING_PLATFORM_MENUS);
-        [Some(self.platform.words()), spell_checker, menus]
+        let look_up = (self.text_look_up == TextLookUp::Panel).then_some(LOOKING_TEXT_UP);
+        [Some(self.platform.words()), spell_checker, menus, look_up]
             .into_iter()
             .flatten()
             .collect::<Vec<_>>()
@@ -82,6 +87,8 @@ impl HostKind {
 }
 
 const SHOWING_PLATFORM_MENUS: &str = "showing the platform's menus";
+
+const LOOKING_TEXT_UP: &str = "looking text up";
 
 const SPELL_CHECKERS: &[(&str, SpellChecker)] = &[
     ("with a spell checker", SpellChecker::FindsAndReplaces),
@@ -107,7 +114,7 @@ const HOSTS: &[(&str, HostPlatform)] = &[
 ];
 
 /// Whether a scene can name a host with `abilities`, whatever checker of spelling it is given and whoever shows its
-/// menus.
+/// menus, and whether it looks text up.
 pub fn scripts_name_a_host_with(abilities: HostAbilities) -> bool {
     HOSTS.iter().any(|(_, platform)| {
         let named = platform.state(Size::new(0.0, 0.0)).abilities;
@@ -115,6 +122,7 @@ pub fn scripts_name_a_host_with(abilities: HostAbilities) -> bool {
             == HostAbilities {
                 spell_checker: abilities.spell_checker,
                 menus: abilities.menus,
+                text_look_up: abilities.text_look_up,
                 ..named
             }
     })
@@ -158,10 +166,16 @@ pub fn read_host(values: &mut Values<'_>) -> Result<HostKind, String> {
     } else {
         Menus::Drawn
     };
+    let text_look_up = if values.next_is("looking") {
+        values.one_of(LOOKING_TEXT_UP, &[(LOOKING_TEXT_UP, TextLookUp::Panel)])?
+    } else {
+        TextLookUp::None
+    };
     Ok(HostKind {
         platform,
         spell_checker,
         menus,
+        text_look_up,
     })
 }
 

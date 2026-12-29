@@ -14,6 +14,7 @@ refresh
 expect misspelled words underlined "recieve" at 137.35,286.33 width 54.67, "teh" at 200.7,286.33 width 22.67
 spell checker holds answers
 right click at 160 276
+clipboard answers
 app area 1000 by 600
 refresh
 expect misspelled words underlined "recieve" at 237.35,286.33 width 54.67, "teh" at 300.7,286.33 width 22.67

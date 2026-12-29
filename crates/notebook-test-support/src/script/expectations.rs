@@ -1,5 +1,5 @@
 use geometry::{Point, Rect};
-use host_contract::{EventOutcome, PointerShape, WindowPlace};
+use host_contract::{EventOutcome, PointerShape, TextToLookUp, WindowPlace};
 use notebook_model::Time;
 
 use crate::script::block_lines::BlockLine;
@@ -90,6 +90,7 @@ pub enum Expectation {
     NotebookHeight(u64),
     BlocksDrawn,
     Haptics(Vec<PlayedHaptic>),
+    LookedUp(Option<TextToLookUp>),
     DrawnAgain(Vec<String>),
     NoBlockDrawnAgain,
     LayerGroupsCovering(Vec<geometry::Rect>),
