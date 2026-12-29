@@ -1,4 +1,4 @@
-use drawing::DisplayList;
+use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
@@ -33,6 +33,7 @@ pub struct NoteListLook {
     pub(super) swipes: bool,
     pub(super) searched: bool,
     pub(super) found_gone: Vec<NoteId>,
+    pub(super) heading: Option<(SidebarWords, Rect)>,
     pub(super) empty_words: Vec<(SidebarWords, Rect)>,
     pub(crate) row_menu: Option<NoteRowMenu>,
     pub(crate) menu: Option<NotesSidebarMenu>,
@@ -52,6 +53,7 @@ impl NoteListLook {
             swipes: false,
             searched: false,
             found_gone: Vec::new(),
+            heading: None,
             empty_words: Vec::new(),
             row_menu: None,
             menu: None,
@@ -81,6 +83,18 @@ impl NoteListLook {
     #[must_use]
     pub const fn not_started() -> Self {
         Self::hidden(&Theme::LIGHT)
+    }
+
+    pub(super) fn words_shown(
+        &self,
+        words: Option<&(SidebarWords, Rect)>,
+        ink: Colour,
+    ) -> WordsShown {
+        WordsShown {
+            words: words.cloned(),
+            ink,
+            highlight: self.theme.label_highlight,
+        }
     }
 
     pub(super) fn is_finger_sized(&self) -> bool {
@@ -384,32 +398,33 @@ fn draw_row_action(shown: &ActionShown, context: &DrawContext, display_list: &mu
 }
 
 #[derive(Clone, Debug, PartialEq)]
-struct WordsShown {
+pub(super) struct WordsShown {
     words: Option<(SidebarWords, Rect)>,
-    theme: Theme,
+    ink: Colour,
+    highlight: Colour,
 }
 
 fn first_empty_words<A: 'static>(look: Derived<NoteListLook>) -> View<A> {
-    empty_words(derived("note list empty words", move || {
-        look.with(|look| WordsShown {
-            words: look.empty_words.first().cloned(),
-            theme: look.theme,
-        })
-    }))
+    words_view(
+        derived("note list empty words", move || {
+            look.with(|look| look.words_shown(look.empty_words.first(), look.theme.secondary_ink))
+        }),
+        Role::Text,
+    )
     .named("note list empty words")
 }
 
 fn second_empty_words<A: 'static>(look: Derived<NoteListLook>) -> View<A> {
-    empty_words(derived("note list empty hint", move || {
-        look.with(|look| WordsShown {
-            words: look.empty_words.get(1).cloned(),
-            theme: look.theme,
-        })
-    }))
+    words_view(
+        derived("note list empty hint", move || {
+            look.with(|look| look.words_shown(look.empty_words.get(1), look.theme.secondary_ink))
+        }),
+        Role::Text,
+    )
     .named("note list empty hint")
 }
 
-fn empty_words<A: 'static>(shown: reactive_values::Derived<WordsShown>) -> View<A> {
+pub(super) fn words_view<A: 'static>(shown: Derived<WordsShown>, role: Role) -> View<A> {
     column(())
         .style_from(shown, |shown| {
             placed_at(shown.words.as_ref().map_or(
@@ -422,15 +437,15 @@ fn empty_words<A: 'static>(shown: reactive_values::Derived<WordsShown>) -> View<
                 words.draw(
                     Point::new(0.0, 0.0),
                     TextColours {
-                        ink: shown.theme.secondary_ink,
-                        highlight: shown.theme.label_highlight,
+                        ink: shown.ink,
+                        highlight: shown.highlight,
                     },
                     display_list,
                 );
             }
         })
         .describe(
-            Role::Text,
+            role,
             shown.map(|shown| {
                 shown
                     .words
