@@ -220,6 +220,7 @@ impl NotebookShell {
                 distance_below_viewport_top: i64::from(view.viewport_height() / 3),
             });
             self.scroller_move = Some(ScrollerMove::Jump);
+            self.note_gone_to = self.note_of_block(block);
         }
         self.requests.push(HostRequest::Frame);
     }

@@ -348,8 +348,7 @@ impl NotebookShell {
     }
 
     fn note_read(&self) -> Option<usize> {
-        let anchor = self.view.as_ref()?.viewport_anchor()?;
-        let note = self.library.loaded_note_block(anchor.block)?.note;
+        let note = self.note_being_read()?;
         self.library
             .notebook()?
             .notes

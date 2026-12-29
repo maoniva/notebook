@@ -140,6 +140,7 @@ fn step_patch(library: &OpenLibrary, undo_or_redo: UndoOrRedo) -> StepPatch<'_> 
 pub(super) struct Watched {
     pub(super) action: Action,
     pub(super) model: InterfaceModel,
+    note_of_selection: Option<NoteId>,
     place_to_keep: Option<ViewportAnchor>,
 }
 
@@ -160,6 +161,7 @@ impl NotebookShell {
                 .then(|| self.place_to_keep())
                 .flatten(),
             action,
+            note_of_selection: self.note_of_selection(),
             model: self.model.clone(),
         };
         loop {
@@ -310,6 +312,9 @@ impl NotebookShell {
         self.change_settings(applied.setting_changes, before.place_to_keep, time);
         self.follow_composition(before.model.composition(), &put);
         self.follow_typed_text(before);
+        if before.model.text_selection().is_some() {
+            self.go_to_note_of_selection_moved_from(before.note_of_selection);
+        }
         self.follow_model(before, time);
         if before.action.comes_from_text_input() {
             self.follow_text_input(before, reveals, time);
@@ -420,6 +425,7 @@ impl NotebookShell {
                 {
                     view.scroll_to(offset);
                     self.scroller_move = Some(ScrollerMove::Jump);
+                    self.note_gone_to = Some(note);
                 }
             }
             Ask::WriteClipboard { content, cut } => self.write_clipboard(content, cut),

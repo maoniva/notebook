@@ -9,6 +9,7 @@
 
 mod drawn_places;
 mod far_places;
+mod note_being_read;
 mod note_contents_overlapping;
 mod note_dates;
 mod note_order;

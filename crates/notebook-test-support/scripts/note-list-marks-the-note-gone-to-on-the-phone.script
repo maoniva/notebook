@@ -1,0 +1,43 @@
+# On the iPhone the note list, once it is back, marks the note a tap went to though the notebook could not scroll its
+# text to the top, and the last note once the notebook view was scrolled to its end.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "Echo"
+host ios
+app area 400 by 800 at scale 3
+launched at 2026-04-01 09:00:00
+setting note_spacing 5000
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect list row "Echo" is marked
+tap list row "Delta"
+wait 1000 ms
+refresh
+expect strip offset 0
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list row "Delta" is marked
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+move scroller notebook by -10 dragging
+refresh
+move scroller notebook by 10 settled
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect list row "Echo" is marked
