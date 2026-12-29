@@ -1,16 +1,10 @@
 use drawing::{DisplayItem, DisplayList};
-use geometry::Point;
 use host_contract::{App, HitKind, HostEventKind, NamedKey, PointerPhase, ScrollerName, Scrolling};
-use interface_kit::{
-    ControlSizes, ListLook, ListRows, Placing, Role, Style, View, column, component, list,
-};
-use reactive_values::{Reactive, Readable, derived};
+use interface_kit::{ControlSizes, ListLook, ListRows, Role, View, column, component, list};
+use reactive_values::Reactive;
 
-use crate::bar_segments::type_at;
-use crate::left_out_branches::{
-    BranchesApp, Change, Values, beside, fill_shade, places_of_shade, started,
-};
-use crate::support::{finger_event_of, key, mouse};
+use crate::left_out_branches::{Change, Values, beside, fill_shade, places_of_shade, started};
+use crate::support::{key, mouse};
 use crate::view_tree::{at, frame_at, sized};
 
 fn plain_row(_: u64, _: Reactive<u64>, _: Values) -> View<Change> {
