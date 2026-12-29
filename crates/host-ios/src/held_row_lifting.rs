@@ -184,7 +184,7 @@ impl HeldRowLifting {
         if self.ivars().lift.get() == Lift::MenuOpen {
             return None;
         }
-        self.leave_last_row_to_fade();
+        self.end_last_lift();
         let scroll_view = self.ivars().scroll_view.load()?;
         let (row, image) = scroll_view.held_row_with_its_picture()?;
         let root = scroll_view.superview()?;
@@ -260,7 +260,11 @@ impl HeldRowLifting {
         self.ivars().chosen.set(None);
         let menu = scroll_view
             .with_host(|host, now| host.lift_held_row(picture.id, picture.held_at, now))
-            .flatten()?;
+            .flatten();
+        let Some(menu) = menu else {
+            put_behind_the_app(&picture);
+            return None;
+        };
         self.ivars().lift.set(Lift::MenuOpen);
         Some(new_platform_menu(self.mtm(), &menu, &self.ivars().chosen))
     }
@@ -309,13 +313,17 @@ impl HeldRowLifting {
         }
     }
 
-    fn leave_last_row_to_fade(&self) {
+    fn end_last_lift(&self) {
         self.tell_row_back();
-        let nothing_fades = self.ivars().lift.replace(Lift::NotTold) == Lift::NotTold;
+        self.leave_last_picture_to_fade_or_remove_it();
+        self.ivars().lift.set(Lift::NotTold);
+    }
+
+    fn leave_last_picture_to_fade_or_remove_it(&self) {
         let Some(picture) = self.ivars().picture.take() else {
             return;
         };
-        if nothing_fades {
+        if self.ivars().lift.get() == Lift::NotTold {
             picture.carrier.removeFromSuperview();
         } else {
             put_behind_the_app(&picture);
@@ -327,7 +335,8 @@ impl HeldRowLifting {
         let is_the_last = (self.ivars().picture.borrow().as_ref())
             .is_some_and(|picture| picture.carrier == ended.carrier);
         if is_the_last {
-            self.leave_last_row_to_fade();
+            self.ivars().picture.take();
+            self.end_last_lift();
         }
     }
 }
