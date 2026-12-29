@@ -84,7 +84,6 @@ jobs:
         run: |
           cp /etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/certificates.crt"
           echo "SSL_CERT_FILE=$RUNNER_TEMP/certificates.crt" >>"$GITHUB_ENV"
-          echo "GIT_SSL_CAINFO=$RUNNER_TEMP/certificates.crt" >>"$GITHUB_ENV"
       - name: Compile the tests, and only the workspace's own crates
         shell: bash
         run: |
@@ -128,7 +127,6 @@ jobs:
           tools/cloud-agent.sh run cargo build --locked --offline --release -p notebook-desktop
           echo "some of the crates and a release build took $(($(date +%s) - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
         env:
-          HTTPS_PROXY: http://127.0.0.1:9
           https_proxy: http://127.0.0.1:9
       - name: precheck
         run: |

@@ -9,9 +9,9 @@
 # builds (docs/tasks.md). The release is the version of skia-bindings in Cargo.lock.
 #
 # `fetch_skia_binaries` downloads each file not yet in the folder and checks every file against its checksum, refusing
-# one that differs and naming it; `fetch_skia_binaries <platform>`, such as x86_64-unknown-linux-gnu, keeps to that
-# platform's files. `set_skia_binaries_url <cargo config file>` points SKIA_BINARIES_URL at the folder in that file's
-# [env] table, in place of the value that table held, leaving the rest of the file as it was.
+# one that differs and naming it; `fetch_skia_binaries <platform>` keeps to the files whose platform starts with that,
+# such as x86_64-unknown-linux-gnu. `set_skia_binaries_url <cargo config file>` points SKIA_BINARIES_URL at the folder
+# in that file's [env] table, in place of the value that table held, leaving the rest of the file as it was.
 #
 # The folder is in the home folder, not under /var/tmp, whose files systemd-tmpfiles deletes 30 days after they were
 # last used, which would leave a cold build with no file to read.
