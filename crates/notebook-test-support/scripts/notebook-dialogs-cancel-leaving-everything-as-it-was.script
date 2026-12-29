@@ -73,7 +73,7 @@ click button "Cancel"
 refresh
 expect no dialog "New Notebook"
 expect focus on text area "Notebook"
-expect menu button "Journal" reads "1 note"
+expect menu button "Journal" is plain
 expect list "Note List" counts 1 rows
 wait 300 ms
 refresh
@@ -86,7 +86,8 @@ press key escape
 refresh
 expect no dialog "Rename Notebook"
 expect focus on text area "Notebook"
-expect menu button "Journal" reads "1 note"
+expect menu button "Journal" is plain
+expect list "Note List" counts 1 rows
 wait 300 ms
 refresh
 

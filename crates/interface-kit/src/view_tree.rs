@@ -31,7 +31,7 @@ pub use leaf::{draw_labels_in_system_font, with_kit_fonts};
 pub use leaf::{draw_line, lay_out_line, line_size};
 pub use leaf_context::LeafContext;
 pub use leaf_shared_state::LeafSharedState;
-pub use list::{ListLook, ListRooms, ListRows, RowGlide, RowReveal, list};
+pub use list::{ListLook, ListRooms, ListRows, RevealPace, RowGlide, RowReveal, list};
 pub use list_row::{
     ListRow, ListRowLines, ListRowLook, RowAction, RowActionShows, draw_list_row_action,
     list_row_action_places,

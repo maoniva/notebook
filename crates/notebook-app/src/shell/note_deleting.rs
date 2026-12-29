@@ -110,7 +110,7 @@ impl NotebookShell {
             return;
         }
         if let Some(neighbour) = neighbour.filter(|_| self.selection_touches(note)) {
-            self.apply_action(Action::GoToNote(neighbour), time);
+            self.apply_action(Action::GoFromNoteTakenOut(neighbour), time);
         }
         let wall_time = self.wall_time(time);
         if take_out(self, wall_time) {
@@ -142,7 +142,7 @@ impl NotebookShell {
         }
         let only_note = self.notes().first().map(|first| first.id);
         if let Some(blank) = only_note.filter(|_| neighbour.is_none()) {
-            self.apply_action(Action::GoToNote(blank), time);
+            self.apply_action(Action::GoFromNoteTakenOut(blank), time);
         }
     }
 

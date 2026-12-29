@@ -1,0 +1,89 @@
+# The notebook switcher says the notebook's name alone, and its menu says under each notebook's name how many notes its
+# note list shows, never those in Recently Deleted. The count is right each time the menu opens: after a note is made,
+# untouched or not, moved to another notebook, or deleted. The items that change notebooks have no second line, and
+# neither has the switcher while the note list shows Recently Deleted.
+notebook "Empty"
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+notebook "Work"
+note
+  body "Plan the launch"
+host linux desktop, macos desktop, macos desktop showing the platform's menus
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+click menu button "Empty"
+refresh
+expect menu item "Empty" reads "1 note"
+click menu item "Journal"
+refresh
+expect menu button "Journal" reads nothing
+click menu button "Journal"
+refresh
+expect menu "Journal" holds menu item "Empty", menu item "Journal" on, menu item "Work", menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
+expect menu item "Empty" reads "No notes"
+expect menu item "Journal" reads "2 notes"
+expect menu item "Work" reads "1 note"
+expect menu item "New Notebook…" reads nothing
+expect menu item "Rename Notebook…" reads nothing
+expect menu item "Delete Notebook…" reads nothing
+press key escape
+refresh
+
+press keys for new note
+refresh
+click menu button "Journal"
+refresh
+expect menu item "Journal" reads "3 notes"
+press key escape
+refresh
+click list row "Monday"
+refresh
+click menu button "Journal"
+refresh
+expect menu item "Journal" reads "2 notes"
+press key escape
+refresh
+
+right click list row "Tuesday"
+refresh
+move pointer to menu item "Move to Notebook"
+wait 200 ms
+refresh
+click menu item "Work" in menu item "Move to Notebook"
+refresh
+click menu button "Journal"
+refresh
+expect menu item "Journal" reads "1 note"
+expect menu item "Work" reads "2 notes"
+click menu item "Work"
+refresh
+
+right click list row "Tuesday"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+click menu button "Work"
+refresh
+expect menu item "Work" reads "1 note"
+press key escape
+refresh
+click menu button "Note List Filter"
+refresh
+click menu item "Recently Deleted"
+refresh
+expect menu button "Work" reads nothing
+click menu button "Work"
+refresh
+expect menu item "Work" reads "1 note"
+press key escape
+refresh
+wait 400 ms
+refresh

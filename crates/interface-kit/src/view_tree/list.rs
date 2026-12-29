@@ -53,13 +53,24 @@ pub struct ListLook {
     pub sizes: ControlSizes,
 }
 
-/// A row the app asks a list to reveal: a change of the value scrolls the row whole into view over a short ease.
+/// A row the app asks a list to reveal: a change of the value scrolls the row whole into view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RowReveal {
     /// The key of the row.
     pub key: u64,
     /// How many times the app has asked, so that asking for the same row again is a change.
     pub asked: u32,
+    /// How the list goes there.
+    pub pace: RevealPace,
+}
+
+/// How a list scrolls to a row it reveals.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RevealPace {
+    /// Over a short ease.
+    Eased,
+    /// In the next frame.
+    AtOnce,
 }
 
 /// A row the app glides into its place, as a row just added: from one row's pitch below its place it rises into it

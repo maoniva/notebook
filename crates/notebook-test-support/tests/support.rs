@@ -1,14 +1,25 @@
 use std::path::{Path, PathBuf};
 
 use notebook_library::OpenLibrary;
-use notebook_model::Time;
-use notebook_store::{FingerprintedTextLayoutEnvironment, LaunchPlace, LaunchRequest, Save};
+use notebook_model::{Id, NotebookId, Time};
+use notebook_store::{
+    FingerprintedTextLayoutEnvironment, LaunchPlace, LaunchRequest, NotebookToPut, Save,
+};
 use notebook_store_sqlite::start_storage_thread;
 use notebook_test_support::{ScratchFolder, ScriptFailure, make_library_file, run_script};
 
 /// A new, empty folder under the worktree's scratch folder for one test's files, removed when the test passes.
 pub fn new_test_folder() -> ScratchFolder {
     ScratchFolder::new("tests/notebook-test-support").expect("the test folder is made")
+}
+
+/// A notebook called `name`, whose id is made of `number`.
+pub fn notebook_to_put(number: u8, name: &str) -> NotebookToPut {
+    NotebookToPut {
+        id: NotebookId::new(Id::from_bytes([number; 16])),
+        name: name.to_owned(),
+        created: Time::from_unix_millis(i64::from(number)),
+    }
 }
 
 /// A library of `content`, written to a file in `folder` and opened at `now`.
