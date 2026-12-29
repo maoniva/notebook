@@ -2,8 +2,9 @@ use host_contract::{EventOutcome, InputSelection, PlatformAlert, PlatformMenu};
 use host_test::{KeyboardOverSheet, TestHost};
 use notebook_app::NotebookApp;
 
-/// The part of a [`ScriptHost`](super::ScriptHost) that shows menus, alerts and sheets of the platform's. A host that shows
-/// none, such as a driven window, whose menus and dialogs the kit draws, keeps every answer as it is here.
+/// The part of a [`ScriptHost`](super::ScriptHost) that shows menus, alerts and sheets of the platform's.
+///
+/// A host that shows none, such as a driven window, whose menus and dialogs the kit draws, keeps every answer as it is here.
 pub trait PlatformMenusAndSheetsHost {
     /// The menu of the platform's that is open, or `None`.
     fn platform_menu(&self) -> Option<&PlatformMenu> {

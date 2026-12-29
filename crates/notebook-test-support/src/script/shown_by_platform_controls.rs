@@ -24,7 +24,9 @@ pub enum StepOnShownByPlatform {
     Nothing,
 }
 
-/// The controls the app describes, with the open menu and the open alert of the platform's after them.
+/// The controls the app describes, with the open menu and the open alert of the platform's after them, described as the
+/// kit describes its own, so that a script reads and names either in the same words. A submenu's items lie in the line
+/// that opens it, open or not, and none has a place on the screen, since only the platform knows it.
 pub fn with_shown_by_platform(
     described: ControlDescriptions,
     menu: Option<&PlatformMenu>,
@@ -33,9 +35,6 @@ pub fn with_shown_by_platform(
     with_platform_alert(with_platform_menu(described, menu), alert)
 }
 
-/// The controls the app describes, with the open menu of the platform's described after them as the kit describes a menu
-/// of its own, so that a script reads and names either in the same words. A submenu's items lie in the line that
-/// opens it, open or not, and none has a place on the screen, since only the platform knows it.
 fn with_platform_menu(
     mut described: ControlDescriptions,
     menu: Option<&PlatformMenu>,

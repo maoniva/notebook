@@ -116,7 +116,7 @@ const fn mouse(phase: PointerPhase) -> PointerEvent {
     }
 }
 
-fn press(host: &mut Host, key: Key, text: Option<&str>, modifiers: Modifiers) {
+fn press(host: &mut Host, key: &Key, text: Option<&str>, modifiers: Modifiers) {
     for state in [KeyState::Pressed, KeyState::Released] {
         host.send_key(KeyEvent {
             key: key.clone(),
@@ -129,7 +129,7 @@ fn press(host: &mut Host, key: Key, text: Option<&str>, modifiers: Modifiers) {
 }
 
 fn press_named(host: &mut Host, key: NamedKey) {
-    press(host, Key::Named(key), None, Modifiers::NONE);
+    press(host, &Key::Named(key), None, Modifiers::NONE);
 }
 
 fn heard_since(host: &Host, first: usize) -> Vec<HostEventKind> {
@@ -200,7 +200,7 @@ fn the_field_opens_with_its_text_selected_and_tells_the_app_all_its_text_at_each
 
     press(
         &mut host,
-        Key::Character("P".to_owned()),
+        &Key::Character("P".to_owned()),
         Some("P"),
         Modifiers::NONE,
     );
@@ -236,7 +236,7 @@ fn return_does_nothing_while_the_app_refuses_the_text_and_select_all_types_over_
     host.commit_text("Figs");
     press(
         &mut host,
-        Key::Character("a".to_owned()),
+        &Key::Character("a".to_owned()),
         None,
         Modifiers::NONE.with(ModifierKey::Command),
     );

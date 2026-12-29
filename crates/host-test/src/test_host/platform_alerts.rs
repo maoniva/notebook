@@ -225,7 +225,7 @@ impl<A: App> TestHost<A> {
         } else {
             text.pop();
         }
-        self.change_alert_field(text);
+        self.change_alert_field(&text);
     }
 
     pub(crate) fn platform_alert_field_takes_text(&mut self, typed: &str) -> bool {
@@ -238,11 +238,11 @@ impl<A: App> TestHost<A> {
             held
         };
         let text = format!("{kept}{typed}");
-        self.change_alert_field(text);
+        self.change_alert_field(&text);
         true
     }
 
-    fn change_alert_field(&mut self, text: String) {
+    fn change_alert_field(&mut self, text: &str) {
         self.platform_alerts.field_is_all_selected = false;
         let Some((id, alert)) = self.platform_alerts.asked_for.front_mut() else {
             return;
@@ -251,11 +251,11 @@ impl<A: App> TestHost<A> {
         let Some(field) = alert.field.as_mut().filter(|field| field.text != text) else {
             return;
         };
-        field.text.clone_from(&text);
+        text.clone_into(&mut field.text);
         self.platform_alerts.field_waits_for_its_check = true;
         self.deliver(HostEventKind::AlertTextChanged {
             alert: alert_id,
-            text: text.clone(),
+            text: text.to_owned(),
         });
         assert!(
             !self.platform_alerts.field_waits_for_its_check || self.platform_alert().is_none(),
