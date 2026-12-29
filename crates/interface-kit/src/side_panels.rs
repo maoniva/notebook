@@ -71,9 +71,15 @@ impl SidePanelsPlace {
     }
 
     /// The room, sent again whenever any of it changes. A widening that follows a request for room is taken as
-    /// that room; any other change of width places the middle part afresh.
-    pub fn lay_out(self, room: SidePanelsRoom, time: HostTime) {
-        self.change(|state| state.lay_out(room, time));
+    /// that room; any other change of width places the middle part afresh. The response says whether the room set a
+    /// sidebar's width, as it does when it arrives for an edge being dragged.
+    #[must_use]
+    pub fn lay_out(self, room: SidePanelsRoom, time: HostTime) -> bool {
+        self.change(|state| {
+            let widths = state.widths;
+            state.lay_out(room, time);
+            state.widths != widths
+        })
     }
 
     /// Gives the middle part `middle_widest` as its widest from now on. When that differs from what it was, the middle

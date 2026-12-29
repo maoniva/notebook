@@ -7,14 +7,13 @@ use notebook_notes_sidebar::NotesSidebarControls;
 use super::NotebookShell;
 use super::toolbar::theme_for;
 use crate::environment::paper;
-use crate::theme::{FOOT_FOLLOWS_KEYBOARD, SEARCH_FIELD_GROWS};
+use crate::theme::SEARCH_FIELD_GROWS;
 
-/// How far the notes sidebar controls have moved towards where they go. Nothing is held while the sidebar is put away,
-/// so they are where they go when it comes back.
+/// How far the search button has grown towards where it goes. Nothing is held while the sidebar is put away,
+/// so it is where it goes when it comes back.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct ControlsMoving {
-    keyboard: Option<Eased>,
-    search_grown: Option<Eased>,
+pub struct SearchButtonGrowing {
+    grown: Option<Eased>,
 }
 
 impl NotebookShell {
@@ -27,7 +26,7 @@ impl NotebookShell {
         let controls = if shows || self.model.open_sidebars().notes {
             self.notes_sidebar_controls_over(content, time)
         } else {
-            self.sidebars.controls_moving = ControlsMoving::default();
+            self.sidebars.search_button_growing = SearchButtonGrowing::default();
             None
         };
         self.sidebars.controls = controls;
@@ -55,23 +54,17 @@ impl NotebookShell {
             0.0
         };
         if state.preferences.reduce_motion {
-            self.sidebars.controls_moving.search_grown = None;
+            self.sidebars.search_button_growing.grown = None;
         }
-        let moving = &mut self.sidebars.controls_moving;
-        let rising = towards(
-            &mut moving.keyboard,
-            f64::from(keyboard),
-            FOOT_FOLLOWS_KEYBOARD,
-            time,
-        );
-        let growing = towards(&mut moving.search_grown, grown, SEARCH_FIELD_GROWS, time);
-        if !(rising.is_still(time) && growing.is_still(time)) {
+        let growth = &mut self.sidebars.search_button_growing;
+        let growing = towards(&mut growth.grown, grown, SEARCH_FIELD_GROWS, time);
+        if !growing.is_still(time) {
             self.requests.push(HostRequest::Frame);
         }
         Some(NotesSidebarControls {
             content,
             covered_bottom,
-            keyboard: geometry::pixels_from_f64(rising.value(time)),
+            keyboard,
             search_mode,
             search_grown: geometry::pixels_from_f64(growing.value(time)),
             paper,
