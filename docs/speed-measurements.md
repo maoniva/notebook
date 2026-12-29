@@ -2594,7 +2594,7 @@ one is longer because Metal's compiler has to start again is a guess.
   every program that reads it is compiled again. The hairline is now `StrokeRoundedRect`, which needs no path.
 - **The switcher's name was cut by a clip whose corners were not all alike.** On some frames rounding left two corners'
   radii longer than their side, Skia shortened them, and Ganesh compiled another program for the clip. The corners are
-  now a thousandth of a pixel shorter than half the side.
+  now a thousandth of a point shorter than half the side.
 - **The turning plus was a new path in every frame.** It is now one path in a turned group.
 
 With them the only program compiled after the warm-up, in six launches, was one of 4 to 9 ms before the first search.

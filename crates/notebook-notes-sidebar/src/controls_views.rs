@@ -164,13 +164,12 @@ fn draw_control(
     display_list: &mut DisplayList,
 ) {
     if let Some(controls) = look.controls {
-        let size = context.size();
-        floating_control(size, picture, picture_turned, context.held())
+        drawing_of_round_control(context.size(), picture, picture_turned, context.held())
             .draw(&controls.theme, display_list);
     }
 }
 
-const fn floating_control(
+const fn drawing_of_round_control(
     size: Size,
     picture: Picture,
     picture_turned: f32,
@@ -195,7 +194,7 @@ impl NotesSidebarControls {
             (self.new_note(), PLUS, self.plus_turned()),
         ] {
             let mut control = DisplayList::new();
-            floating_control(place.size, picture, picture_turned, false)
+            drawing_of_round_control(place.size, picture, picture_turned, false)
                 .draw(&self.theme, &mut control);
             let offset = Vector::new(place.origin.x, place.origin.y);
             display_list.push(DisplayItem::Group(Group::new(control).moved(offset)));

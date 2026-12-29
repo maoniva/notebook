@@ -7,9 +7,10 @@
 # The same again with Reduce Motion. At full speed it is at most 60 points off: the simulator shows the keyboard up to
 # twice between two frames of the app's, and in one refresh the keyboard goes up to 45 points. The app's frame log says
 # that it is told of the keyboard soon after a move is announced and at each refresh of it, but for a few on a busy Mac,
-# and at full speed that no frame from one move's announcement to the next one's takes over 50 ms to draw. The foot is measured down the
-# middle of Close Search, which stands level with the field, and where New Note stands once the search is closed; as a hit
-# opens it slides out from under the measure, so that move is recorded for looking at and only its frame log is checked.
+# and at full speed that a frame begins within each move the keyboard slides in, and that no frame from one move's
+# announcement to the next one's takes over 50 ms to draw. The foot is measured down the middle of Close Search, which
+# stands level with the field, and where New Note stands once the search is closed; as a hit opens it slides out from
+# under the measure, so that move is recorded for looking at and only its frame log is checked.
 # The owner accepted these distances on 29 December 2026.
 # The app readies the graphics card as the one shipped does. Full speed is recorded first, so install the app afresh
 # before each run: the first opening after an install is the one that has most to ready (#1121). The list is scrolled to
@@ -97,12 +98,12 @@ MOVES = ["the first rise", "Close Search", "the second rise", "the emoji keyboar
          "the rise before a hit", "opening a hit", "the tap on the opened note"]
 TOP_OF_LETTERS, TOP_OF_EMOJI, LEAST_TOP_WHEN_GONE = 566, 486, 850
 ENDS_OF_MOVES = ["letters", "gone", "letters", "emoji", "letters", "gone", "letters", "gone", "letters"]
-MOVES_WITH_NO_FIELD_TO_MEASURE = ["opening a hit", "the tap on the opened note"]
+MOVES_WITH_NO_FIELD_TO_MEASURE = MOVES[-2:]
 STILL_BETWEEN_MOVES_IN_SECONDS = 1
 FARTHEST_OFF = {"full-speed": 60, "slowed": 10, "slowed-reduced-motion": 10}
-LONGEST_BETWEEN_REFRESHES_READ_IN_MS, LATE_ALLOWED_IN_A_MOVE, LATE_ALLOWED_SHARE = 25, 2, 0.05
+REFRESH_IN_MS, MISSED_ALLOWED_IN_A_MOVE, MISSED_ALLOWED_SHARE = 1000 / 60, 2, 0.05
 LONGEST_UNTOLD_IN_MS, LONGEST_DRAWING_IN_MS = 100, 50
-MOVE_THE_PLATFORM_ALONE_DRAWS = "the tap on the opened note"
+MOVE_THE_PLATFORM_ALONE_DRAWS = MOVES[-1]
 TIMES_AS_LONG = {"full-speed": 1, "slowed": 10, "slowed-reduced-motion": 10}
 TYPING = "the typing of a search"
 ANNOUNCED = MOVES[:5] + [TYPING] + MOVES[5:]
@@ -178,14 +179,15 @@ def end_of(move):
 class Announced:
     def __init__(self, at, seconds):
         self.at_once = seconds is None
-        self.told_last, self.ends = at, at + (seconds or 0) * 1000
-        self.told = self.late = 0
+        self.at, self.told_last, self.ends = at, at, at + (seconds or 0) * 1000
+        self.told = self.missed = 0
         self.longest_untold = 0.0
         self.drawings = []
 
     def untold_until(self, at):
         untold = at - self.told_last
-        self.late += self.told > 0 and untold > LONGEST_BETWEEN_REFRESHES_READ_IN_MS
+        if self.told > 0:
+            self.missed += max(0, round(untold / REFRESH_IN_MS) - 1)
         self.longest_untold = max(self.longest_untold, untold)
         self.told_last = max(self.told_last, at)
 
@@ -195,10 +197,24 @@ class Announced:
 
     def followed(self):
         return (self.told > 0 and self.longest_untold <= LONGEST_UNTOLD_IN_MS
-                and self.late <= max(LATE_ALLOWED_IN_A_MOVE, LATE_ALLOWED_SHARE * self.told))
+                and self.missed <= max(MISSED_ALLOWED_IN_A_MOVE, MISSED_ALLOWED_SHARE * self.told))
+
+    def draw(self, presented_at, app_ms, draw_ms):
+        self.drawings.append((draw_ms, presented_at - draw_ms - app_ms - self.at))
+
+    def drawn_in_the_move(self):
+        lasts = self.ends - self.at
+        return sum(self.at_once or began <= lasts for _, began in self.drawings)
+
+    def said_of_drawings(self):
+        if not self.drawings:
+            return "0 frames"
+        longest, began = max(self.drawings)
+        return (f"{len(self.drawings)} frames, {self.drawn_in_the_move()} of them in the move's {self.ends - self.at:.0f} ms, "
+                f"at most {longest:.1f} ms, begun {began:.0f} ms after the announcement")
 
     def __repr__(self):
-        return f"{self.late} of {self.told} late, at most {self.longest_untold:.0f} ms apart"
+        return f"told {self.told} times, {self.missed} refreshes missed, at most {self.longest_untold:.0f} ms apart"
 
 
 def announced_in(log, times_as_long):
@@ -210,8 +226,8 @@ def announced_in(log, times_as_long):
             announced.append(Announced(float(since_start[1]), float(seconds[1]) * times_as_long if seconds else None))
         elif line.startswith("keyboard moved") and announced:
             announced[-1].tell(float(since_start[1]))
-        elif (drawing := re.search(r"^frame \d+ presented: .* draw_ms=([\d.]+)", line)) and announced:
-            announced[-1].drawings.append(float(drawing[1]))
+        elif (drawing := re.search(r"^frame \d+ presented: .* app_ms=([\d.]+) draw_ms=([\d.]+)", line)) and announced:
+            announced[-1].draw(float(since_start[1]), float(drawing[1]), float(drawing[2]))
     for move in announced:
         move.untold_until(move.ends)
     return announced
@@ -258,9 +274,9 @@ for recording in ("full-speed", "slowed", "slowed-reduced-motion"):
         if what not in AT_ONCE:
             check(f"{recording}, {what}: the app is told of the keyboard at each refresh, but for a few", move.followed(), move)
         if recording == "full-speed":
-            longest = max(move.drawings, default=0)
-            drawn = bool(move.drawings) or what == MOVE_THE_PLATFORM_ALONE_DRAWS
-            check(f"{recording}, {what}: frames are drawn, none taking over {LONGEST_DRAWING_IN_MS} ms",
-                  drawn and longest <= LONGEST_DRAWING_IN_MS, f"{len(move.drawings)} frames, at most {longest:.1f} ms")
+            drawn = move.drawn_in_the_move() > 0 or what == MOVE_THE_PLATFORM_ALONE_DRAWS
+            quick = all(took <= LONGEST_DRAWING_IN_MS for took, _ in move.drawings)
+            check(f"{recording}, {what}: frames are drawn in it, none to the next move taking over {LONGEST_DRAWING_IN_MS} ms",
+                  drawn and quick, move.said_of_drawings())
 print("ALL AS EXPECTED" if all(checks) else "NOT AS EXPECTED")
 PY
