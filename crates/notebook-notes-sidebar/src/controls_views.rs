@@ -1,5 +1,5 @@
-use drawing::DisplayList;
-use geometry::Rect;
+use drawing::{DisplayItem, DisplayList, Group};
+use geometry::{Rect, Vector};
 use host_contract::HitKind;
 use interface_kit::{
     ControlId, DrawContext, FloatingControlDrawing, Picture, PictureStep, Role, TextFieldEvents,
@@ -166,14 +166,8 @@ fn trailing_control<A: Clone + 'static>(
             placed_at(place_of(look, NotesSidebarControls::new_note))
         })
         .draw_from(props.look, |look, context, display_list| {
-            let grown = look.controls.map_or(0.0, |controls| controls.search_grown);
-            draw_control(
-                look,
-                PLUS,
-                grown * PLUS_TURNED_TO_CLOSE,
-                context,
-                display_list,
-            );
+            let turned = look.controls.map_or(0.0, |controls| controls.plus_turned());
+            draw_control(look, PLUS, turned, context, display_list);
         })
 }
 
@@ -193,6 +187,34 @@ fn draw_control(
             held: context.held(),
         }
         .draw(&controls.theme, display_list);
+    }
+}
+
+impl NotesSidebarControls {
+    /// Adds the search button, the notebook switcher as `switcher` shows it and the new note button to a display list,
+    /// each where it lies as far as the search button has grown, none of them pressed, as they look outside search
+    /// mode: for a renderer's warm-up.
+    pub fn draw_still(&self, switcher: &SwitcherLook, display_list: &mut DisplayList) {
+        let mut draw_round = |place: Rect, picture, picture_turned| {
+            let mut control = DisplayList::new();
+            FloatingControlDrawing {
+                size: place.size,
+                picture,
+                picture_turned,
+                on: false,
+                held: false,
+            }
+            .draw(&self.theme, &mut control);
+            let offset = Vector::new(place.origin.x, place.origin.y);
+            display_list.push(DisplayItem::Group(Group::new(control).moved(offset)));
+        };
+        draw_round(self.search(), MAGNIFYING_GLASS, 0.0);
+        draw_round(self.new_note(), PLUS, self.plus_turned());
+        switcher.draw(display_list);
+    }
+
+    fn plus_turned(&self) -> f32 {
+        self.search_grown * PLUS_TURNED_TO_CLOSE
     }
 }
 
