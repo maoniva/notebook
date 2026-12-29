@@ -427,7 +427,7 @@ enum LastFrame {
     Read(Image),
 }
 
-fn timed<T>(part: &mut Duration, work: impl FnOnce() -> T) -> T {
+fn adding_its_time_to<T>(part: &mut Duration, work: impl FnOnce() -> T) -> T {
     let started = Instant::now();
     let done = work();
     *part += started.elapsed();

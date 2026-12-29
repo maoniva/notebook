@@ -7,7 +7,7 @@
 # The same again with Reduce Motion. At full speed it is at most 60 points off: the simulator shows the keyboard up to
 # twice between two frames of the app's, and in one refresh the keyboard goes up to 45 points. The app's frame log says
 # that it is told of the keyboard soon after a move is announced and at each refresh of it, but for a few on a busy Mac,
-# and at full speed that no frame of a move takes over 50 ms to draw. The foot is measured down the
+# and at full speed that no frame from one move's announcement to the next one's takes over 50 ms to draw. The foot is measured down the
 # middle of Close Search, which stands level with the field, and where New Note stands once the search is closed; as a hit
 # opens it slides out from under the measure, so that move is recorded for looking at and only its frame log is checked.
 # The owner accepted these distances on 29 December 2026.
@@ -101,9 +101,11 @@ MOVES_WITH_NO_FIELD_TO_MEASURE = ["opening a hit", "the tap on the opened note"]
 STILL_BETWEEN_MOVES_IN_SECONDS = 1
 FARTHEST_OFF = {"full-speed": 60, "slowed": 10, "slowed-reduced-motion": 10}
 LONGEST_BETWEEN_REFRESHES_READ_IN_MS, LATE_ALLOWED_IN_A_MOVE, LATE_ALLOWED_SHARE = 25, 2, 0.05
-LONGEST_UNTOLD_IN_MS, LONGEST_DRAWING_IN_MS, DRAWN_AFTER_A_MOVE_IN_MS = 100, 50, 500
-MOVES_AT_ONCE = ["the emoji keyboard", "the letters again"]
-MOVES_ANNOUNCED = [what for what in MOVES if what not in MOVES_AT_ONCE]
+LONGEST_UNTOLD_IN_MS, LONGEST_DRAWING_IN_MS = 100, 50
+TIMES_AS_LONG = {"full-speed": 1, "slowed": 10, "slowed-reduced-motion": 10}
+TYPING = "the typing of a search"
+ANNOUNCED = MOVES[:5] + [TYPING] + MOVES[5:]
+AT_ONCE = ["the emoji keyboard", "the letters again", TYPING]
 
 
 def output_of(*command):
@@ -155,12 +157,14 @@ def moves_of_keyboard(video):
 def whole_moves(moves):
     # Close Search is as grey as the keyboard while it is pressed, and reads as a top between the two keyboards'.
     of_keyboard = [[frame for frame in move if not TOP_OF_EMOJI + 1 < frame[1] < TOP_OF_LETTERS - 1] for move in moves]
-    whole, end_before = [], "gone"
+    whole, left_out, end_before = [], [], "gone"
     for move in filter(None, of_keyboard):
         if end_of(move) not in (None, end_before) and any(foot for _, _, foot in move):
             whole.append(move)
             end_before = end_of(move)
-    return whole
+        else:
+            left_out.append(move)
+    return whole, left_out
 
 
 def end_of(move):
@@ -172,15 +176,21 @@ def end_of(move):
 
 class Announced:
     def __init__(self, at, seconds):
-        self.at, self.told_last, self.ends = at, at, at + seconds * 1000
+        self.at_once = seconds is None
+        self.told_last, self.ends = at, at + (seconds or 0) * 1000
         self.told = self.late = 0
-        self.longest_untold = self.longest_drawing = 0.0
+        self.longest_untold = 0.0
+        self.drawings = []
 
-    def tell(self, at):
+    def untold_until(self, at):
         untold = at - self.told_last
         self.late += self.told > 0 and untold > LONGEST_BETWEEN_REFRESHES_READ_IN_MS
         self.longest_untold = max(self.longest_untold, untold)
-        self.told, self.told_last = self.told + 1, at
+        self.told_last = max(self.told_last, at)
+
+    def tell(self, at):
+        self.untold_until(at)
+        self.told += 1
 
     def followed(self):
         return (self.told > 0 and self.longest_untold <= LONGEST_UNTOLD_IN_MS
@@ -190,21 +200,20 @@ class Announced:
         return f"{self.late} of {self.told} late, at most {self.longest_untold:.0f} ms apart"
 
 
-def announced_moves(log):
-    moves, moving = [], None
+def announced_in(log, times_as_long):
+    announced = []
     for line in open(log, errors="replace"):
         since_start = re.search(r"since_start_ms=([\d.]+)", line)
         if line.startswith("keyboard move announced"):
             seconds = re.search(r" seconds=([\d.]+)", line)
-            moving = Announced(float(since_start[1]), float(seconds[1])) if seconds else None
-            moves += [moving] if moving else []
-        elif line.startswith("keyboard moved") and moving:
-            moving.tell(float(since_start[1]))
-        elif (drawing := re.search(r"^frame \d+ presented: .* draw_ms=([\d.]+)", line)) and moves:
-            started = float(since_start[1]) - float(drawing[1])
-            if started <= moves[-1].ends + DRAWN_AFTER_A_MOVE_IN_MS:
-                moves[-1].longest_drawing = max(moves[-1].longest_drawing, float(drawing[1]))
-    return moves
+            announced.append(Announced(float(since_start[1]), float(seconds[1]) * times_as_long if seconds else None))
+        elif line.startswith("keyboard moved") and announced:
+            announced[-1].tell(float(since_start[1]))
+        elif (drawing := re.search(r"^frame \d+ presented: .* draw_ms=([\d.]+)", line)) and announced:
+            announced[-1].drawings.append(float(drawing[1]))
+    for move in announced:
+        move.untold_until(move.ends)
+    return announced
 
 
 checks = []
@@ -216,7 +225,9 @@ def check(what, passed, seen):
 
 
 for recording in ("full-speed", "slowed", "slowed-reduced-motion"):
-    moves = moves_of_keyboard(os.path.join(out, recording, "moves.mp4"))
+    moves, left_out = moves_of_keyboard(os.path.join(out, recording, "moves.mp4"))
+    for move in left_out:
+        print(f"left out of {recording}'s moves: {len(move)} frames, {move[0][:2]} to {move[-1][:2]}")
     with open(os.path.join(out, recording, "measured.txt"), "w") as measured:
         for number, move in enumerate(moves):
             for time, top, foot in move:
@@ -232,18 +243,22 @@ for recording in ("full-speed", "slowed", "slowed-reduced-motion"):
         seen = f"{near} of {len(reached)} within a point, {gaps[0]} to {gaps[-1]}" if gaps else f"none of {len(reached)}"
         if what in MOVES_WITH_NO_FIELD_TO_MEASURE:
             continue
-        check(f"{recording}, {what}: never covered", len(gaps) == len(reached) and gaps[0] > 0, seen)
+        check(f"{recording}, {what}: never covered", bool(gaps) and len(gaps) == len(reached) and gaps[0] > 0, seen)
         off = max((abs(gap - ABOVE_KEYBOARD) for gap in gaps), default=0)
         check(f"{recording}, {what}: at most {FARTHEST_OFF[recording]} points off", off <= FARTHEST_OFF[recording], seen)
         if recording == "full-speed":
             continue
         check(f"{recording}, {what}: as far above the keyboard as at rest", bool(gaps) and abs(gaps[len(gaps) // 2] - ABOVE_KEYBOARD) <= 1, seen)
-    announced = announced_moves(os.path.join(out, recording, "log.txt"))
-    check(f"{recording}: the app hears of the {len(MOVES_ANNOUNCED)} moves that are not at once", len(announced) == len(MOVES_ANNOUNCED), len(announced))
-    for what, move in zip(MOVES_ANNOUNCED, announced):
-        check(f"{recording}, {what}: the app is told of the keyboard at each refresh, but for a few", move.followed(), move)
+    announced = announced_in(os.path.join(out, recording, "log.txt"), TIMES_AS_LONG[recording])
+    at_once = [what for what, move in zip(ANNOUNCED, announced) if move.at_once]
+    check(f"{recording}: the app hears of {len(ANNOUNCED)} moves, and of {', '.join(AT_ONCE)} at once",
+          len(announced) == len(ANNOUNCED) and at_once == AT_ONCE, f"{len(announced)}, at once {at_once}")
+    for what, move in zip(ANNOUNCED, announced):
+        if what not in AT_ONCE:
+            check(f"{recording}, {what}: the app is told of the keyboard at each refresh, but for a few", move.followed(), move)
         if recording == "full-speed":
-            check(f"{recording}, {what}: no frame takes over {LONGEST_DRAWING_IN_MS} ms to draw",
-                  move.longest_drawing <= LONGEST_DRAWING_IN_MS, f"at most {move.longest_drawing:.1f} ms")
+            longest = max(move.drawings, default=0)
+            check(f"{recording}, {what}: frames are drawn, none taking over {LONGEST_DRAWING_IN_MS} ms",
+                  0 < longest <= LONGEST_DRAWING_IN_MS, f"{len(move.drawings)} frames, at most {longest:.1f} ms")
 print("ALL AS EXPECTED" if all(checks) else "NOT AS EXPECTED")
 PY

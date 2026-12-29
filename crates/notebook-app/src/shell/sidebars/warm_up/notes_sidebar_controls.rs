@@ -25,13 +25,10 @@ impl NotebookShell {
             ..controls_at_rest
         };
         let mut switcher = NotebookSwitcher::new(controls.theme);
-        let place = SwitcherPlace {
-            rect: controls.notebook_switcher(),
-            width_at_rest: controls.notebook_switcher_at_rest().size.width,
-            search_mode: controls.search_mode,
-            name: SAMPLE_PREVIEWS[0],
-        };
-        switcher.place(place, &mut self.fonts);
+        switcher.place(
+            SwitcherPlace::among(&controls, SAMPLE_PREVIEWS[0]),
+            &mut self.fonts,
+        );
         controls.draw_still(&switcher.look(false), display_list);
     }
 }

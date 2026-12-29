@@ -1,5 +1,5 @@
 use drawing::{DisplayItem, DisplayList, Group};
-use geometry::{Rect, Vector};
+use geometry::{Rect, Size, Vector};
 use host_contract::HitKind;
 use interface_kit::{
     ControlId, DrawContext, FingerRestForMenu, FloatingControlDrawing, Picture, PictureStep, Role,
@@ -164,14 +164,24 @@ fn draw_control(
     display_list: &mut DisplayList,
 ) {
     if let Some(controls) = look.controls {
-        FloatingControlDrawing {
-            size: context.size(),
-            picture,
-            picture_turned,
-            on: false,
-            held: context.held(),
-        }
-        .draw(&controls.theme, display_list);
+        let size = context.size();
+        floating_control(size, picture, picture_turned, context.held())
+            .draw(&controls.theme, display_list);
+    }
+}
+
+const fn floating_control(
+    size: Size,
+    picture: Picture,
+    picture_turned: f32,
+    held: bool,
+) -> FloatingControlDrawing {
+    FloatingControlDrawing {
+        size,
+        picture,
+        picture_turned,
+        on: false,
+        held,
     }
 }
 
@@ -180,21 +190,16 @@ impl NotesSidebarControls {
     /// each where it lies as far as the search button has grown, none of them pressed, as they look outside search
     /// mode: for a renderer's warm-up.
     pub fn draw_still(&self, switcher: &SwitcherLook, display_list: &mut DisplayList) {
-        let mut draw_round = |place: Rect, picture, picture_turned| {
+        for (place, picture, picture_turned) in [
+            (self.search(), MAGNIFYING_GLASS, 0.0),
+            (self.new_note(), PLUS, self.plus_turned()),
+        ] {
             let mut control = DisplayList::new();
-            FloatingControlDrawing {
-                size: place.size,
-                picture,
-                picture_turned,
-                on: false,
-                held: false,
-            }
-            .draw(&self.theme, &mut control);
+            floating_control(place.size, picture, picture_turned, false)
+                .draw(&self.theme, &mut control);
             let offset = Vector::new(place.origin.x, place.origin.y);
             display_list.push(DisplayItem::Group(Group::new(control).moved(offset)));
-        };
-        draw_round(self.search(), MAGNIFYING_GLASS, 0.0);
-        draw_round(self.new_note(), PLUS, self.plus_turned());
+        }
         switcher.draw(display_list);
     }
 

@@ -14,7 +14,7 @@ use crate::ink_bounds::ink_bounds_of;
 use crate::shadow_images::ShadowImages;
 use crate::typefaces::Typefaces;
 
-const PIXELS_LEFT_BETWEEN_CORNERS: f32 = 0.001;
+const RADIUS_SHORT_OF_HALF_THE_SIDE: f32 = 0.001;
 
 /// Makes the canvas calls of `display_list` on `canvas`, at `scale`: the one translation of a display list into Skia's calls, which every target of the renderer shares.
 ///
@@ -249,8 +249,8 @@ pub fn fill_shadow(canvas: &Canvas, shadow: &RoundedRectShadow) {
 
 /// Lets what is drawn on `canvas` next through only inside `rect`, with its corners rounded.
 pub fn clip_to(canvas: &Canvas, rect: Rect, corner_radius: f32) {
+    let corner_radius = with_one_radius_at_every_corner(rect, corner_radius);
     if corner_radius > 0.0 {
-        let corner_radius = with_one_radius_at_every_corner(rect, corner_radius);
         canvas.clip_rrect(rounded_rect(rect, corner_radius), ClipOp::Intersect, true);
     } else {
         canvas.clip_rect(
@@ -262,7 +262,8 @@ pub fn clip_to(canvas: &Canvas, rect: Rect, corner_radius: f32) {
 }
 
 fn with_one_radius_at_every_corner(rect: Rect, corner_radius: f32) -> f32 {
-    corner_radius.min(rect.size.width.min(rect.size.height) / 2.0 - PIXELS_LEFT_BETWEEN_CORNERS)
+    let half_the_side = rect.size.width.min(rect.size.height) / 2.0;
+    corner_radius.min(half_the_side - RADIUS_SHORT_OF_HALF_THE_SIDE)
 }
 
 fn on_whole_device_pixels(canvas: &Canvas, rect: skia_safe::Rect) -> skia_safe::Rect {

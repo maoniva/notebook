@@ -2573,9 +2573,10 @@ notes of `note.txt`: the app installed afresh, then launched twice, each time op
 full speed while the screen was recorded. The frame log now says how long each part of a frame's drawing took
 (`frame N drawing:`): waiting for a drawable, Skia making its commands, and waiting until they were scheduled.
 
-**The part that waits is Skia making its commands, where Metal compiles a program on the main thread.** In a stalled
-frame of 397.7 ms that part took 396.3 ms, the wait for a drawable 0.03 ms and the wait for the scheduling 1.3 ms. Every
-frame over 25 ms in a move of the keyboard was so. The longest frame drawn in a move, in milliseconds, for each install:
+**The part that waits is Skia making its commands, where Metal compiles a program on the main thread.** The longest
+stall seen, 397.7 ms, was in an earlier launch with no warm-up, as search opened a second time: that part took 396.3 ms,
+the wait for a drawable 0.03 ms and the wait for the scheduling 1.3 ms. Every frame over 25 ms in a move of the keyboard
+was so. The longest frame drawn in a move, in milliseconds, for each install:
 
 | Build | First launch | Second launch |
 |---|---|---|
@@ -2597,7 +2598,12 @@ one is longer because Metal's compiler has to start again is a guess.
 - **The turning plus was a new path in every frame.** It is now one path in a turned group.
 
 With them the only program compiled after the warm-up, in six launches, was one of 4 to 9 ms before the first search.
-After an install the first two frames of a launch still take about 400 and 60 to 80 ms, before the warm-up.
+After an install the first two frames of a launch still take about 400 and 60 to 80 ms, before the warm-up
+(`docs/not-yet.md`, the shaders kept compiled across an install).
+
+The new view alone took no stall away, as the table shows. It stays because no other view of a finger's warm-up draws
+the notes sidebar's controls or a turned group. The build with all the changes was not measured without it. Its step
+took 9.7 to 12.4 ms on the main thread, of 95 to 109 ms for all 29 steps.
 
 Three runs of `s58-search-field-on-the-keyboard`, each after an install, with full speed first, were as expected. The
 longest frame drawn in any move at full speed took 5.1, 4.9 and 6.4 ms. The field was at most 21.3, 26.3 and 31.0 points

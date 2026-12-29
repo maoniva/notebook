@@ -8,7 +8,8 @@ use objc2::rc::Retained;
 use objc2_quartz_core::CAMetalLayer;
 
 use super::{
-    CommandBuffer, DrawnInStretches, LayerDrawing, NotPresented, fit_layer, next_texture, timed,
+    CommandBuffer, DrawnInStretches, LayerDrawing, NotPresented, adding_its_time_to, fit_layer,
+    next_texture,
 };
 
 pub(super) struct LayersAroundSelection {
@@ -33,9 +34,10 @@ impl LayerDrawing {
         let mut drawables = Vec::with_capacity(2);
         let mut parts = LayerDrawingParts::default();
         fit_layer(&layers.under, scale, size);
-        let (drawable, mut under_texture) = timed(&mut parts.waiting_for_drawables, || {
-            next_texture(&layers.under)
-        })?;
+        let (drawable, mut under_texture) =
+            adding_its_time_to(&mut parts.waiting_for_drawables, || {
+                next_texture(&layers.under)
+            })?;
         under_texture.keep_readable(self.frames_readable);
         let splitting_started = Instant::now();
         let around_selection = (layers.over.as_ref())
@@ -44,7 +46,7 @@ impl LayerDrawing {
         let (under_selection, over_selection) = around_selection
             .as_ref()
             .map_or((display_list, None), |(under, over)| (under, Some(over)));
-        timed(&mut parts.drawing_commands, || {
+        adding_its_time_to(&mut parts.drawing_commands, || {
             self.draw_onto(under_selection, scale, &mut under_texture)
         })?;
         drawables.push(drawable);
@@ -52,13 +54,13 @@ impl LayerDrawing {
         if let (Some(layer), Some(over_selection)) = (&layers.over, over_selection) {
             fit_layer(layer, scale, size);
             let (drawable, mut texture) =
-                timed(&mut parts.waiting_for_drawables, || next_texture(layer))?;
-            timed(&mut parts.drawing_commands, || {
+                adding_its_time_to(&mut parts.waiting_for_drawables, || next_texture(layer))?;
+            adding_its_time_to(&mut parts.drawing_commands, || {
                 self.draw_onto(over_selection, scale, &mut texture)
             })?;
             drawables.push(drawable);
         }
-        let command_buffer = timed(&mut parts.waiting_until_scheduled, || {
+        let command_buffer = adding_its_time_to(&mut parts.waiting_until_scheduled, || {
             self.present(&drawables)
         })?;
         if let Some(layer) = &layers.over {

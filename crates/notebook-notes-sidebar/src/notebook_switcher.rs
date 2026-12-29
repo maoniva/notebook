@@ -1,3 +1,4 @@
+use crate::controls::NotesSidebarControls;
 use crate::sidebar_menus::{NotesSidebarMenu, NotesSidebarMenuItem, NotesSidebarMenuOpener};
 use crate::theme::{
     SWITCHER_CHEVRONS_SIZE, SWITCHER_GAP, SWITCHER_INSET, SWITCHER_NAME_BOLD_WEIGHT,
@@ -40,6 +41,19 @@ pub struct SwitcherPlace<'a> {
     pub search_mode: SearchMode,
     /// The current notebook's name.
     pub name: &'a str,
+}
+
+impl<'a> SwitcherPlace<'a> {
+    /// Where the switcher lies among `controls`, showing `name`.
+    #[must_use]
+    pub fn among(controls: &NotesSidebarControls, name: &'a str) -> Self {
+        Self {
+            rect: controls.notebook_switcher(),
+            width_at_rest: controls.notebook_switcher_at_rest().size.width,
+            search_mode: controls.search_mode,
+            name,
+        }
+    }
 }
 
 /// Every notebook of the library, by name without regard to case, and the current one.

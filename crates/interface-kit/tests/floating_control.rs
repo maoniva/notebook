@@ -1,4 +1,4 @@
-use drawing::{DisplayItem, DisplayList, Group, Path, PathStep};
+use drawing::{Colour, DisplayItem, DisplayList, Group, Path, PathStep};
 use geometry::{Point, Rect, Size, Turn};
 use interface_kit::{FloatingControlDrawing, Picture, PictureStep, Theme};
 
@@ -28,12 +28,10 @@ fn group_of_the_picture(turned: f32) -> Group {
 
 #[test]
 fn a_floating_control_turns_its_picture_with_the_same_lines_at_every_turn() {
-    let size = f32::from(Theme::LIGHT.sizes.floating_control.picture_size);
-    let (near, far) = (18.0 - size / 2.0, 18.0 + size / 2.0);
     let lines = Path::new(vec![
-        PathStep::MoveTo(Point::new(near, near)),
-        PathStep::LineTo(Point::new(far, near)),
-        PathStep::LineTo(Point::new(far, far)),
+        PathStep::MoveTo(Point::new(10.0, 10.0)),
+        PathStep::LineTo(Point::new(26.0, 10.0)),
+        PathStep::LineTo(Point::new(26.0, 26.0)),
     ]);
     for turned in [10.0, 45.0] {
         let group = group_of_the_picture(turned);
@@ -52,7 +50,7 @@ fn a_floating_control_turns_its_picture_with_the_same_lines_at_every_turn() {
 }
 
 #[test]
-fn a_capsule_that_changes_its_size_in_every_frame_draws_its_edge_as_no_path() {
+fn a_capsule_draws_its_edge_as_a_stroked_rounded_rectangle() {
     let mut display_list = DisplayList::new();
     FloatingControlDrawing {
         size: Size::new(101.5, 36.0),
@@ -74,7 +72,12 @@ fn a_capsule_that_changes_its_size_in_every_frame_draws_its_edge_as_no_path() {
             rect: Rect::new(Point::new(0.5, 0.5), Size::new(100.5, 35.0)),
             corner_radius: 17.5,
             width: 1.0,
-            colour: Theme::LIGHT.row_edge,
+            colour: Colour {
+                red: 55,
+                green: 52,
+                blue: 44,
+                alpha: 31,
+            },
         }]
     );
 }
