@@ -19,6 +19,7 @@ mod child_scroll_views;
 mod held_frames;
 mod layout_pass;
 mod moving_refreshes;
+mod notebook_bar;
 mod notebook_pan;
 mod platform_following;
 mod platform_menus;
@@ -76,6 +77,7 @@ pub struct Running {
 
 pub struct ScrollViewIvars {
     running: RefCell<Running>,
+    over_selection_view: Retained<UIView>,
     text_input_view: OnceCell<Retained<TextInputView>>,
     text_input_answering: Cell<TextInputAnswering>,
     paste_control: OnceCell<PasteControlView>,
@@ -103,6 +105,13 @@ define_class!(
     pub struct HostScrollView;
 
     impl HostScrollView {
+        #[unsafe(method(layoutSubviews))]
+        fn layout_subviews(&self) {
+            // SAFETY: `layoutSubviews` takes no arguments and returns nothing, on UIScrollView as here.
+            let () = unsafe { msg_send![super(self), layoutSubviews] };
+            self.keep_over_selection_view_on_screen();
+        }
+
         #[unsafe(method(gestureRecognizerShouldBegin:))]
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
             self.lets_pan_begin_where_the_notebook_takes_it(recognizer)
@@ -188,7 +197,6 @@ impl HostScrollView {
         drawing_view.setAutoresizingMask(filling);
         let over_selection_view = UIView::initWithFrame(UIView::alloc(mtm), frame);
         over_selection_view.setUserInteractionEnabled(false);
-        over_selection_view.setAutoresizingMask(filling);
         let running = Running {
             waiting_app: Some(launch.app),
             host: None,
@@ -199,6 +207,7 @@ impl HostScrollView {
         let keyboard = KeyboardFollowing::install(&root);
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
             running: RefCell::new(running),
+            over_selection_view,
             text_input_view: OnceCell::new(),
             text_input_answering: Cell::new(TextInputAnswering::default()),
             paste_control: OnceCell::new(),
@@ -227,9 +236,9 @@ impl HostScrollView {
         unsafe { scroll_view.setDelegate(Some(ProtocolObject::from_ref(&*scroll_view))) };
         let text_input_view = TextInputView::new(mtm, &scroll_view);
         scroll_view.addSubview(&text_input_view);
+        scroll_view.addSubview(&scroll_view.ivars().over_selection_view);
         root.insertSubview_atIndex(&drawing_view, 0);
         root.insertSubview_atIndex(&scroll_view, 1);
-        root.insertSubview_aboveSubview(&over_selection_view, &scroll_view);
         root.lay_out_with(&scroll_view);
         let ivars = scroll_view.ivars();
         let _ = (ivars.paste_control).set(PasteControlView::on(&root, &text_input_view, mtm));
