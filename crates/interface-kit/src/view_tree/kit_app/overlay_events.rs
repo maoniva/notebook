@@ -10,6 +10,7 @@ use crate::describing::{ControlId, moved_from_place};
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::leaf::{Leaf, holds_text_input};
 use crate::view_tree::leaf_context::LeafContext;
+use crate::view_tree::node::OverlayTextInput;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn outcome_an_overlay_settles(&mut self, event: &HostEvent) -> Option<EventOutcome> {
@@ -83,13 +84,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn text_input_leaf(&self) -> Option<(ControlId, Rc<dyn Leaf<A>>, Point)> {
-        if let Some(overlay) = self.tree.overlay_text_input_leaf() {
-            return Some(overlay);
-        }
-        let stopped = (self.tree.open_overlay_leaf())
-            .is_some_and(|(leaf, _)| leaf.stops_text_input_under_it());
-        if stopped {
-            return None;
+        match self.tree.text_input_of_topmost_overlay() {
+            OverlayTextInput::Held(control, leaf, place) => return Some((control, leaf, place)),
+            OverlayTextInput::StoppedUnderIt => return None,
+            OverlayTextInput::NotHeld => {}
         }
         let focused = self.focus.focused();
         self.focused_leaf_of_uncovered_overlay_of_views(focused)
