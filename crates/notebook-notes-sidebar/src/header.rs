@@ -2,11 +2,10 @@ use crate::theme::{
     HEADER_BUTTON_GAP_TO_EDGE, STRIP_HEADER_BUTTON_BELOW_COVERED_TOP, STRIP_HEADER_BUTTON_PICTURE,
     STRIP_HEADER_BUTTON_SIDE, STRIP_HEADER_SIDE_ROOM, STRIP_ROWS_BELOW_HEADER_BUTTON,
 };
-use drawing::Colour;
 use geometry::{Point, Rect, Size};
 use interface_kit::{
-    ControlId, HeaderBand, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Picture,
-    PictureStep, ShownHeaderButton, Theme,
+    ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Picture, PictureStep,
+    ShownHeaderButton, Theme,
 };
 use notebook_editor::NoteListShows;
 use notebook_model::NoteOrder;
@@ -46,11 +45,9 @@ pub struct NotesSidebarHeaderPlace {
     pub content: Rect,
     /// The part of the app area the sidebar covers now.
     pub shown: Rect,
-    /// Where paper lies behind the button that opens the sidebar, in the sidebar's coordinates, whose top the header's
-    /// button lines up with.
-    pub paper_behind_sidebar_button: Rect,
-    /// The paper the sidebar is filled with.
-    pub paper: Colour,
+    /// The top of the button that opens the sidebar, in the sidebar's coordinates, which the header's button lines up
+    /// with.
+    pub sidebar_button_top: f32,
 }
 
 /// What the note list filter menu offers: the note orders and Recently Deleted, each ticked while it is in use, and
@@ -94,7 +91,6 @@ pub struct NotesSidebarHeader {
     note_list_filter: Option<ShownHeaderButton>,
     theme: Theme,
     button_in_circle: bool,
-    band: Option<HeaderBand>,
 }
 
 impl NotesSidebarHeader {
@@ -105,7 +101,6 @@ impl NotesSidebarHeader {
             note_list_filter: None,
             theme,
             button_in_circle: false,
-            band: None,
         }
     }
 
@@ -121,18 +116,11 @@ impl NotesSidebarHeader {
         let content = place.content;
         let width = f32::from(self.theme.sizes.sidebar_button_width);
         let left = content.origin.x + content.size.width - HEADER_BUTTON_GAP_TO_EDGE - width;
-        let button = shown_button(
-            Point::new(left, place.paper_behind_sidebar_button.origin.y),
+        self.note_list_filter = Some(shown_button(
+            Point::new(left, place.sidebar_button_top),
             place.shown,
             LINES_GETTING_SHORTER,
             &self.theme,
-        );
-        self.note_list_filter = Some(button);
-        self.band = Some(HeaderBand::new(
-            &self.theme.sizes,
-            place.paper,
-            place.paper_behind_sidebar_button,
-            Some(button.place),
         ));
     }
 
@@ -154,14 +142,12 @@ impl NotesSidebarHeader {
             ),
         ));
         self.button_in_circle = true;
-        self.band = None;
     }
 
     /// It stops showing and taking input, as the sidebar closes, which drops its menu with the note list filter button.
     pub const fn hide(&mut self) {
         self.button_in_circle = false;
         self.note_list_filter = None;
-        self.band = None;
     }
 
     /// The note list filter menu below its button, with what `offers` says, as a press on the button or a key opens it,
@@ -229,8 +215,16 @@ impl NotesSidebarHeader {
             note_list_filter_menu_open,
             controls,
             opacity,
-            header_band: self.band,
+            header_band_height: self.band_height(),
             strip_paper: None,
+        }
+    }
+
+    const fn band_height(&self) -> u16 {
+        if self.note_list_filter.is_some() && !self.button_in_circle {
+            self.theme.sizes.header_band_height
+        } else {
+            0
         }
     }
 }

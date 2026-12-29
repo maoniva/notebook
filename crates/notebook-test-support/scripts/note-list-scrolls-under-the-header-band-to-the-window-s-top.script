@@ -1,5 +1,5 @@
 # On the desktop the note list runs from the window's top to its bottom, so its rows scroll up behind the note list
-# filter button and the sidebar's own button, each on paper of its own, with no fade and no strip. A press in the
+# filter button and the sidebar's own button, with nothing drawn between, no fade and no strip. A press in the
 # header band, 42 tall, reaches no row under it, a wheel there scrolls the list, and at its start the first row lies
 # 46 down. As the chrome fades while the person types, the rows in the band go with the rest.
 note
@@ -53,8 +53,8 @@ refresh
 expect list "Note List" in group "Notes Sidebar" at 0 0, 250 by 800
 expect list row 8 at 8 0, 234 by 34
 expect list row 20 at 8 678, 234 by 52
-expect drawn in 12 0 28 by 42 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, text ink 19.14 0 39.08 by 5.15 "Inter Regular" size 13 baseline 5, text secondary ink 18.53 13.89 42.03 by 8.22 "Inter Regular" size 11 baseline 22, rounded rect paper 12 12 28 by 26 radius 6, stroke #37342c4d 18.59 19.09 14.81 by 11.81 width 1.31 and no others
-expect drawn in 214 0 28 by 42 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, rounded rect paper 214 12 28 by 26 radius 6, stroke ink 221.34 20.59 13.31 by 8.81 width 1.31 and no others
+expect drawn in 12 0 28 by 42 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, text ink 19.14 0 39.08 by 5.15 "Inter Regular" size 13 baseline 5, text secondary ink 18.53 13.89 42.03 by 8.22 "Inter Regular" size 11 baseline 22, stroke #37342c4d 18.59 19.09 14.81 by 11.81 width 1.31 and no others
+expect drawn in 214 0 28 by 42 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, stroke ink 221.34 20.59 13.31 by 8.81 width 1.31 and no others
 
 click at 100 20
 refresh

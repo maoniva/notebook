@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::{Point, Rect, Size};
-use interface_kit::{HeaderBand, Theme};
+use interface_kit::Theme;
 use notebook_editor::DatesRead;
 use notebook_model::{NoteId, Time, TimeZone, written_day_words};
 
@@ -55,8 +55,6 @@ pub struct InfoSidebarLook {
     pub theme: Theme,
     /// How much of it shows: from 0 for none of it to 255 for all of it.
     pub opacity: u8,
-    /// The band at its top over the headers, beside the notebook view alone.
-    pub header_band: Option<HeaderBand>,
     /// The paper it is filled with on a phone's strip, where it is a pane of its own, and nothing where it lies
     /// beside the notebook view.
     pub strip_paper: Option<Colour>,
@@ -79,7 +77,6 @@ impl InfoSidebarLook {
         dates_read: DatesRead::Full,
         theme: Theme::LIGHT,
         opacity: u8::MAX,
-        header_band: None,
         strip_paper: None,
         note_actions: None,
         note_count: 0,

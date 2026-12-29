@@ -15,7 +15,6 @@ use reactive_values::{Reactive, Readable};
 use super::NotebookShell;
 
 use super::toolbar::theme_for;
-use crate::environment::paper;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum NoteListAwaits {
@@ -352,26 +351,24 @@ impl NotebookShell {
     }
 
     fn place_notes_header(&mut self, place: interface_kit::SidebarPlace, shows: bool) {
-        let paper_behind_sidebar_button = self
+        let sidebar_button_top = self
             .sidebars
             .started_side_panels()
-            .map(|panels| panels.paper_behind_button(SidebarSide::Left));
-        let paper = self.host_state.as_deref().map(paper);
+            .map(|panels| panels.button_place(SidebarSide::Left).origin.y);
         let covered_top = self.covered_top_on_strip();
         let Some(header) = self.sidebars.notes_header.as_mut() else {
             return;
         };
-        match (covered_top, paper_behind_sidebar_button.zip(paper)) {
+        match (covered_top, sidebar_button_top) {
             _ if !shows => header.hide(),
             (Some(covered_top), _) => {
                 header.place_on_strip(place.content, place.shown, covered_top);
             }
-            (None, Some((paper_behind_sidebar_button, paper))) => {
+            (None, Some(sidebar_button_top)) => {
                 header.place(NotesSidebarHeaderPlace {
                     content: place.content,
                     shown: place.shown,
-                    paper_behind_sidebar_button,
-                    paper,
+                    sidebar_button_top,
                 });
             }
             (None, None) => header.hide(),

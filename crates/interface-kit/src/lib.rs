@@ -106,7 +106,7 @@ pub use floating_control::{FloatingControlDrawing, FloatingControlSizes};
 pub use form::{
     FormWordsKind, form, form_button, form_group, form_lines, form_row, form_row_across, form_words,
 };
-pub use header_band::{HeaderBand, header_band};
+pub use header_band::header_band;
 pub use header_button::{HeaderButtonDrawing, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, opens_menu, presses_button};
 pub use keys_among_choices::{KeyAmongChoices, MoveAmongChoices};
