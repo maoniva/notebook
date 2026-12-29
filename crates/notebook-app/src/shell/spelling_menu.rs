@@ -12,7 +12,7 @@ use notebook_model::{BlockId, Selection, TextOffset, TextPosition, TextSelection
 use notebook_toolbar::{SpellingBar, ToolbarPlacement};
 
 use super::NotebookShell;
-use super::toolbar::toolbar_width;
+use super::toolbar::{BarToPlace, toolbar_width};
 use crate::settings::{MOST_SPELLINGS_SUGGESTED, WAIT_FOR_THE_KEYBOARD_TO_STAND_STILL};
 
 const SPELLING_MENU: ControlId = ControlId::new("spelling menu", 0);
@@ -329,7 +329,9 @@ impl NotebookShell {
             bar.set_theme(Theme::for_host(state));
             bar.arrange_within(toolbar_width(state));
             let place = word.and_then(|word| {
-                let beside = (Selection::of_text(word), bar.size());
+                let selection = Selection::of_text(word);
+                let size = bar.size();
+                let beside = BarToPlace { selection, size };
                 self.place_bar_beside(state, shift, beside, placement)
             });
             *placed = place.is_some();

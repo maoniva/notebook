@@ -37,6 +37,11 @@ pub struct ShownToolbar {
     pub(super) row_offset: Option<Reactive<f64>>,
 }
 
+pub(super) struct BarToPlace {
+    pub(super) selection: Selection,
+    pub(super) size: Size,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(super) struct PlacedBar {
     pub(super) top_left: Point,
@@ -271,7 +276,11 @@ impl NotebookShell {
         toolbar.set_theme(theme_for(state));
         toolbar.show_state(&mut self.fonts, toolbar_state);
         toolbar.arrange_within(toolbar_width(state));
-        let placed = self.place_bar_beside(state, shift, (selection, toolbar.size()), placement)?;
+        let bar = BarToPlace {
+            selection,
+            size: toolbar.size(),
+        };
+        let placed = self.place_bar_beside(state, shift, bar, placement)?;
         let room = input_room(state).uncovered();
         let row_offset = shown.row_offset.map_or(0.0, |offset| offset.get());
         toolbar.place_at(placed.top_left, room, pixels_from_f64(row_offset));
@@ -283,11 +292,11 @@ impl NotebookShell {
         &self,
         state: &HostState,
         shift: NotesShift,
-        (selection, bar): (Selection, Size),
+        bar: BarToPlace,
         placement: &mut ToolbarPlacement,
     ) -> Option<PlacedBar> {
         let placing = self.placing_caret_shifted(shift)?;
-        let rect = self.selection_rect(selection)?;
+        let rect = self.selection_rect(bar.selection)?;
         let block_top = |block: BlockId| self.block_top_on_screen(block);
         let comes_before = |one: TextPosition, other: TextPosition| {
             placing.comes_before(SelectionEnd::Text(one), SelectionEnd::Text(other))
@@ -295,18 +304,18 @@ impl NotebookShell {
         let input = placement_input(
             state.abilities.primary_pointer,
             SelectionOnScreen {
-                selection: selection.text(),
+                selection: bar.selection.text(),
                 rect,
                 block_top: &block_top,
                 comes_before: &comes_before,
             },
             input_room(state),
-            bar,
+            bar.size,
         );
         let top_left = placement.place(&input)?;
         Some(PlacedBar {
             top_left,
-            grows_from: toolbar_grows_from(Rect::new(top_left, bar), rect),
+            grows_from: toolbar_grows_from(Rect::new(top_left, bar.size), rect),
         })
     }
 
