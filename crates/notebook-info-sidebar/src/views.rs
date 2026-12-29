@@ -1,5 +1,5 @@
 use drawing::{Colour, DisplayList};
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Size, Vector};
 use host_contract::HitKind;
 use interface_kit::{
     ControlId, ControlState, ControlStates, DrawContext, GroupNumbers, HeaderButtonDrawing,
@@ -80,25 +80,21 @@ impl<A> Copy for InfoSidebarProps<A> {}
 /// opens its menu on a key that opens a menu. A header or a part of it the clip cuts away wholly is not described.
 ///
 /// Where the headers lie is a derived value of the notes' places on screen, which follow the notebook view's
-/// scrolling, so a scroll moves the headers and draws again only a header that comes into view or whose words change.
+/// scrolling, so a scroll moves the headers and draws again only a header that comes into view or whose words change,
+/// and the label of a pressed switch while another part of it comes to lie over a header.
 #[must_use]
 pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
     let (look, notes) = (props.look, props.notes);
     let headers = derived("info sidebar headers", move || {
         look.with(|look| notes.with(|notes| headers_in_clip(notes, look)))
     });
-    let header_places = derived("info sidebar header places", move || {
-        let clip = look.with(InfoSidebarLook::clip).origin;
+    let header_rects = derived("info sidebar header rects", move || {
+        let clip = look.with(InfoSidebarLook::clip);
+        let to_sidebar = Vector::new(clip.origin.x, clip.origin.y);
         headers.with(|headers| {
             headers
                 .iter()
-                .map(|header| {
-                    let place = header.place;
-                    Rect::new(
-                        Point::new(place.origin.x + clip.x, place.origin.y + clip.y),
-                        place.size,
-                    )
-                })
+                .filter_map(|header| header.place.moved_by(to_sidebar).overlap(clip))
                 .collect::<Vec<Rect>>()
         })
     });
@@ -125,7 +121,7 @@ pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
         .named("info sidebar shown part")
         .style_from(look, |look| placed_at(look.clip()))
         .clips(),
-        info_sidebar_controls(look, header_places, props.control_pressed),
+        info_sidebar_controls(look, header_rects, props.control_pressed),
     ))
     .named("info sidebar views")
     .style(WHOLE_AREA)

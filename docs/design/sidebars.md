@@ -957,7 +957,8 @@ notes sidebar's views and under the toolbar, the keyboard's focus, the menus and
   below, and its two lines in words, worked out against the look's time now, so dates read as they did. As the notebook
   view scrolls the shell stamps the notes' new places, the derived value moves the headers, and only a header that
   comes into view or whose words change draws again; a header that moves, or slides under the header band, draws
-  nothing again (`info-sidebar-draws-again-only-the-headers-that-change`).
+  nothing again (`info-sidebar-draws-again-only-the-headers-that-change`). The label of a pressed switch, while it
+  shows, draws again as another part of it comes to lie over a header.
 - **What it holds**: the kit's `views_by_key` of the headers, by a key hashed from the note's id, inside a view cut to
   the part of the sidebar that shows below the cut top. Each header holds its two date lines, each a view drawing its
   label and its date and sending the dates' action on a press, and its Note Actions button, which draws the kit's
@@ -1077,7 +1078,8 @@ the sidebar's chrome:
   it.
 - **The capsule is drawn only where a header lies under it.** Paper laid see-through over paper gives the paper back
   only to within one step of 255 in a channel, since a renderer rounds, so over bare paper nothing is drawn but the
-  words. The label lies under the buttons, so that it cuts nothing off their shadows.
+  words. A header here is its whole band, 44 tall and as wide as the sidebar, its empty parts too. The label lies
+  under the buttons, so that it cuts nothing off their shadows.
 - **Appearance** toggles the settings pane as its key does. On the strip it first closes the info sidebar, and the pane
   opens once the strip rests on the notebook view, so closing it stays there. A pan that starts meanwhile, or another
   sidebar that opens, leaves the pane closed, and so do opening the pane by its key and closing it again, and coming

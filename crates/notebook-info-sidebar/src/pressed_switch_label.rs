@@ -17,31 +17,23 @@ use crate::views::{lay_out, share_of};
 pub struct PressedSwitchLabelDrawing {
     pub words: &'static str,
     pub paper: Colour,
-    /// Where it lies, in the sidebar's coordinates.
-    pub place: Rect,
-    /// The parts of its place that headers lie under, in the sidebar's coordinates.
+    pub size: Size,
+    /// The parts of it that headers lie under, from its top left corner.
     pub over_headers: Vec<Rect>,
     pub theme: Theme,
 }
 
 impl PressedSwitchLabelDrawing {
     pub fn draw(&self, display_list: &mut DisplayList) {
-        let size = self.place.size;
         for part in &self.over_headers {
             let mut capsule = DisplayList::new();
             capsule.push(DisplayItem::FillRoundedRect {
-                rect: Rect::new(Point::new(0.0, 0.0), size),
-                corner_radius: size.height / 2.0,
+                rect: Rect::new(Point::new(0.0, 0.0), self.size),
+                corner_radius: self.size.height / 2.0,
                 colour: share_of(self.paper, PRESSED_SWITCH_LABEL_FILL_PERCENT),
             });
             display_list.push(DisplayItem::Clip {
-                rect: Rect::new(
-                    Point::new(
-                        part.origin.x - self.place.origin.x,
-                        part.origin.y - self.place.origin.y,
-                    ),
-                    part.size,
-                ),
+                rect: *part,
                 corner_radius: 0.0,
                 items: capsule,
             });

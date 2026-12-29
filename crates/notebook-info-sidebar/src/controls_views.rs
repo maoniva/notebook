@@ -1,4 +1,4 @@
-use geometry::{Point, Rect, Size};
+use geometry::{Point, Rect, Size, Vector};
 use host_contract::HitKind;
 use interface_kit::{
     Animated, ControlState, ControlStates, Ease, Easing, FloatingControlDrawing, Goal,
@@ -24,7 +24,7 @@ struct ControlsLook {
 
 struct ControlsProps<A> {
     look: Derived<Option<ControlsLook>>,
-    header_places: Derived<Vec<Rect>>,
+    header_rects: Derived<Vec<Rect>>,
     pressed: fn(InfoSidebarControl) -> A,
 }
 
@@ -51,11 +51,11 @@ impl<A> Clone for ControlProps<A> {
 impl<A> Copy for ControlProps<A> {}
 
 /// The info sidebar controls over the sidebar's foot, with the paper the headers fade into under them and, above them,
-/// the label of the switch pressed last, which their shadows fall over. `header_places` is where the headers lie, in the
+/// the label of the switch pressed last, which their shadows fall over. `header_rects` is where the headers show, in the
 /// sidebar's coordinates.
 pub fn info_sidebar_controls<A: Clone + 'static>(
     look: Reactive<InfoSidebarLook>,
-    header_places: Derived<Vec<Rect>>,
+    header_rects: Derived<Vec<Rect>>,
     pressed: fn(InfoSidebarControl) -> A,
 ) -> View<A> {
     let look = derived("info sidebar controls look", move || {
@@ -74,7 +74,7 @@ pub fn info_sidebar_controls<A: Clone + 'static>(
         "info sidebar controls",
         ControlsProps {
             look,
-            header_places,
+            header_rects,
             pressed,
         },
         controls_over_the_foot,
@@ -85,7 +85,7 @@ pub fn info_sidebar_controls<A: Clone + 'static>(
 fn controls_over_the_foot<A: Clone + 'static>(props: ControlsProps<A>) -> View<A> {
     let ControlsProps {
         look,
-        header_places,
+        header_rects,
         pressed,
     } = props;
     let switches_show = derived("info sidebar switches show", move || {
@@ -93,7 +93,7 @@ fn controls_over_the_foot<A: Clone + 'static>(props: ControlsProps<A>) -> View<A
     });
     column((
         controls_fade(look),
-        pressed_switch_label(look, header_places),
+        pressed_switch_label(look, header_rects),
         shown_when(switches_show, "info sidebar switches", props, switches).style(WHOLE_AREA),
         control_button(ControlProps {
             look,
@@ -189,13 +189,13 @@ fn control_button<A: Clone + 'static>(props: ControlProps<A>) -> View<A> {
 #[derive(Clone, Copy)]
 struct LabelProps {
     look: Derived<Option<ControlsLook>>,
-    header_places: Derived<Vec<Rect>>,
+    header_rects: Derived<Vec<Rect>>,
     come: Animated,
 }
 
 fn pressed_switch_label<A: 'static>(
     look: Derived<Option<ControlsLook>>,
-    header_places: Derived<Vec<Rect>>,
+    header_rects: Derived<Vec<Rect>>,
 ) -> View<A> {
     let shown = derived("info sidebar label shown", move || {
         look.with(|look| {
@@ -215,7 +215,7 @@ fn pressed_switch_label<A: 'static>(
         "info sidebar label",
         LabelProps {
             look,
-            header_places,
+            header_rects,
             come,
         },
         label_words,
@@ -244,22 +244,30 @@ fn label_words<A: 'static>(props: LabelProps) -> View<A> {
         look.with(|look| {
             let look = look.as_ref()?;
             let place = look.controls.label_place(look.content, &look.theme);
-            Some(PressedSwitchLabelDrawing {
+            let to_label = Vector::new(-place.origin.x, -place.origin.y);
+            let drawing = PressedSwitchLabelDrawing {
                 words: look.controls.label?.words,
                 paper: look.controls.paper,
-                place,
-                over_headers: props.header_places.with(|headers| {
+                size: place.size,
+                over_headers: props.header_rects.with(|headers| {
                     headers
                         .iter()
                         .filter_map(|header| header.overlap(place))
+                        .map(|part| part.moved_by(to_label))
                         .collect()
                 }),
                 theme: look.theme,
-            })
+            };
+            Some((place, drawing))
         })
     });
     let words = derived("info sidebar label words", move || {
-        shown.with(|shown| shown.as_ref().map_or("", |shown| shown.words).to_owned())
+        shown.with(|shown| {
+            shown
+                .as_ref()
+                .map_or("", |(_, drawing)| drawing.words)
+                .to_owned()
+        })
     });
     animation(
         props.come,
@@ -270,11 +278,11 @@ fn label_words<A: 'static>(props: LabelProps) -> View<A> {
         column(())
             .named("info sidebar label words")
             .style_from(shown, |shown| {
-                placed_at(shown.as_ref().map_or(NOWHERE, |shown| shown.place))
+                placed_at(shown.as_ref().map_or(NOWHERE, |(place, _)| *place))
             })
             .draw_from(shown, |shown, _, display_list| {
-                if let Some(shown) = shown {
-                    shown.draw(display_list);
+                if let Some((_, drawing)) = shown {
+                    drawing.draw(display_list);
                 }
             })
             .describe(Role::Text, words)
