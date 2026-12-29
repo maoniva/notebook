@@ -115,9 +115,10 @@ fn a_press_with_shift_that_grows_the_selection_keeps_a_shown_toolbar() {
 }
 
 #[test]
-fn a_right_click_press_puts_the_caret_there_and_shows_the_toolbar() {
+fn a_right_click_press_puts_the_caret_there_and_hides_the_toolbar() {
     let mut notebook = FixedNotebook::of(&[(1, "ab cd")]);
-    let mut model = model_with(from_to(at(1, "ab cd", 0), at(1, "ab cd", 2)));
+    let mut model =
+        model_with_toolbar_shown(from_to(at(1, "ab cd", 0), at(1, "ab cd", 2)), &mut notebook);
 
     let applied = model.apply(
         Action::Press {
@@ -137,7 +138,7 @@ fn a_right_click_press_puts_the_caret_there_and_shows_the_toolbar() {
         })
     );
     assert_eq!(model.text_selection(), Some(caret(1, "ab cd", 4)));
-    assert_eq!(model.toolbar(), ToolbarShowing::Shown);
+    assert_eq!(model.toolbar(), ToolbarShowing::Hidden);
 }
 
 #[test]

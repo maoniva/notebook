@@ -196,6 +196,7 @@ impl Acting {
         let x = (drawn.left_top.x + drawn.width / 2.0).round();
         let y = (drawn.left_top.y - ABOVE_AN_UNDERLINE).round();
         self.input(device, &format!("right click at {x} {y}"))?;
+        self.input(device, "clipboard answers")?;
         if !self.describes(device, Role::MenuItem, "Ignore Spelling") {
             return self.input(device, "press key escape");
         }

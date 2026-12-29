@@ -28,6 +28,7 @@ use toolbar_values::ToolbarValues;
 pub use value_stamps::KeptValuesChangedAt;
 
 mod app_news;
+mod context_menu_value;
 mod covered_top_value;
 mod host_values;
 mod new_note_control_view;
@@ -64,6 +65,7 @@ struct RootValues {
     notes_found: Worker<NotesFound>,
     info_sidebar_look: Reactive<InfoSidebarLook>,
     info_sidebar_notes: Reactive<Vec<HeaderNote>>,
+    context_menu: context_menu_value::ContextMenuValue,
     spelling_menu: spelling_menu_value::SpellingMenuValue,
     warm_up_dialog: warm_up_dialog::WarmUpDialogValue,
     host: host_values::HostValues,
@@ -112,6 +114,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
             "info sidebar notes",
             shell.borrow().info_sidebar_notes().to_vec(),
         ),
+        context_menu: context_menu_value::ContextMenuValue::new(),
         spelling_menu: spelling_menu_value::SpellingMenuValue::new(),
         warm_up_dialog: warm_up_dialog::WarmUpDialogValue::new(),
         host,
@@ -162,6 +165,8 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
             shell.borrow_mut().choose_in_notes_sidebar_menu(item);
         }
         AppNews::NotesSidebarMenuClosed => shell.borrow_mut().forget_notes_sidebar_menus(),
+        AppNews::ContextMenuChose(item) => shell.borrow_mut().choose_in_context_menu(item),
+        AppNews::ContextMenuClosed => shell.borrow_mut().close_context_menu(),
         AppNews::SpellingMenuChose(item) => shell.borrow_mut().choose_in_spelling_menu(item),
         AppNews::SpellingMenuClosed => shell.borrow_mut().forget_spelling_menu(),
         AppNews::NotesSidebarDialogAnswered(answer) => {
@@ -246,6 +251,7 @@ fn root(values: &RootValues) -> View<AppNews> {
         height: Length::Fill,
         ..Style::COLUMN
     });
+    let views = values.context_menu.menu_over(views);
     let views = values.spelling_menu.menu_over(views);
     let views = settings_pane_views::settings_pane_over(views, values);
     values.warm_up_dialog.dialog_over(views)
@@ -393,9 +399,7 @@ impl App for NotebookApp {
                     .choice_in_place_of_key_over_settings_pane(&event)
             })
             .unwrap_or(event);
-        self.shell
-            .borrow_mut()
-            .drop_spelling_menu_awaited_at(&event);
+        self.shell.borrow_mut().drop_menu_awaited_at(&event);
         self.shell
             .borrow_mut()
             .follow_finger_with_easing_text(&event);

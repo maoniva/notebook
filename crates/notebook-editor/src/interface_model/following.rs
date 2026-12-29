@@ -1,5 +1,3 @@
-use host_contract::PointerButton;
-
 use super::Action;
 
 impl Action {
@@ -72,16 +70,12 @@ impl Action {
     }
 
     /// Whether the action shows the toolbar by a rule of its own, so that a toolbar that shows afterwards is followed
-    /// as newly shown even when it showed before: showing it, a secondary press, the release of a press over
+    /// as newly shown even when it showed before: showing it, the release of a press over
     /// characters and the moment the platform would show its edit menu.
     #[must_use]
     pub const fn shows_toolbar(&self) -> bool {
         match self {
             Self::ShowToolbar
-            | Self::Press {
-                button: PointerButton::Secondary,
-                ..
-            }
             | Self::ReleasePress
             | Self::EditMenuWanted { .. }
             | Self::EndPlatformSelectionDrag => true,

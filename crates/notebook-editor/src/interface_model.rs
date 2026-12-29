@@ -123,7 +123,7 @@ pub enum Action {
     /// A press of the pointer on text, with the selection it makes: a caret, or a word or a block for a double or a
     /// triple click, or the selection extended from its anchor with Shift. A press of the primary button that leaves a caret hides the
     /// toolbar, and one that selects characters leaves it as it was; a press of the secondary button, a right-click,
-    /// puts a caret there and shows the toolbar.
+    /// hides it whatever it selects, since the context menu opens over it.
     Press {
         /// The selection the press makes.
         selection: Selection,

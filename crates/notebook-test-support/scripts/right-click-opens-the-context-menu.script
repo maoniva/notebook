@@ -1,0 +1,61 @@
+# A right-click opens the context menu and shows no toolbar. On a word outside the selection it selects the word; beside
+# the text, on a space or on an empty block it puts a caret there; on the selection it keeps the selection. The menu
+# holds the clipboard items of the menu bar's Edit menu, dimmed where they can do nothing.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+  body ""
+  body "Tea"
+host linux desktop, macos desktop, macos desktop showing the platform's menus
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+window gains focus
+refresh
+clipboard holds plain text "Milk"
+
+# On a word outside the selection.
+right click at 398 262
+expect handled
+refresh
+expect no menu "Edit"
+clipboard answers
+refresh
+expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
+expect menu "Edit" holds menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste", menu item "Paste and Match Style"
+expect no toolbar
+press key escape
+refresh
+expect no menu "Edit"
+
+# The word stays selected and shows no toolbar, whatever the mouse does then.
+move pointer to 396 262
+move pointer to 300 400
+refresh
+expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
+expect no toolbar
+
+# On a space, on an empty block, and on the paper after the text and beside it.
+right click at 381 262
+clipboard answers
+refresh
+expect caret at note 1 block 1 offset 29
+expect menu "Edit" holds menu item "Cut" disabled, menu item "Copy" disabled, menu item "Copy as Markdown" disabled, menu item "Paste", menu item "Paste and Match Style"
+press key escape
+right click at 300 296
+clipboard answers
+refresh
+expect caret at note 1 block 2 offset 0
+expect menu "Edit" holds menu item "Cut" disabled, menu item "Copy" disabled, menu item "Copy as Markdown" disabled, menu item "Paste", menu item "Paste and Match Style"
+press key escape
+right click at 600 330
+clipboard answers
+refresh
+expect caret at note 1 block 3 offset 3
+press key escape
+right click at 20 330
+clipboard answers
+refresh
+expect caret at note 1 block 3 offset 0
+expect no toolbar
+press key escape

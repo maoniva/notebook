@@ -16,6 +16,11 @@ pub trait TextUnitsAt {
     /// The stretch of text a press or a drag at `point` of the viewport selects, `by` character, word or block. On the
     /// words of a note date it is that note date, from its start to its note's first text position.
     fn text_unit_at(&self, point: Point, by: SelectingBy) -> Option<Range<SelectionEnd>>;
+    /// The word whose characters are drawn at `point` of the viewport, or the note date whose words are, and `None` on
+    /// a space and on paper, also beside the text.
+    fn word_drawn_at(&self, point: Point) -> Option<Range<SelectionEnd>>;
+    /// Whether characters of `text` are drawn at `point` of the viewport, in the block at its height.
+    fn text_is_drawn_at(&self, point: Point, text: &Range<SelectionEnd>) -> bool;
     /// Whether `one` comes before `other` in the notebook.
     fn comes_before(&self, one: SelectionEnd, other: SelectionEnd) -> bool;
 }
@@ -180,30 +185,29 @@ impl PointerSelecting {
         })
     }
 
-    /// A press of the secondary button, a right-click, at `point` while the selection is `selection`. Inside a
-    /// selection that holds characters it gives [`Action::ShowToolbar`], keeping the selection; elsewhere a
-    /// secondary [`Action::Press`] of a caret there, or nothing on a note date, whose words the toolbar of a pointer
-    /// has no control for. It forgets the clicks counted, and gives `None` where there is no text under the pointer.
+    /// A press of the secondary button, a right-click, at `point` while the selection is `selection`. On a selection
+    /// that holds characters or a note date it gives [`Action::HideToolbar`], keeping the selection; elsewhere a
+    /// secondary [`Action::Press`] of the word or the note date there, or of a caret where neither is. It forgets the
+    /// clicks counted, and gives `None` where there is no text under the pointer.
     pub fn press_secondary(
         &mut self,
         point: Point,
         selection: Option<Selection>,
         units: &impl TextUnitsAt,
     ) -> Option<Action> {
-        let position = units.text_unit_at(point, SelectingBy::Character)?.start;
+        let caret = units.text_unit_at(point, SelectingBy::Character)?;
         self.click_counting.forget();
-        if selection.is_some_and(|selection| {
-            !selection.holds_a_note_date_alone() && holds_position(selection, position, units)
-        }) {
-            return Some(Action::ShowToolbar);
+        if selection.is_some_and(|selection| lies_at(selection, caret.start, point, units)) {
+            return Some(Action::HideToolbar);
         }
-        match position {
-            SelectionEnd::Text(position) => Some(Action::Press {
-                selection: Selection::caret(position),
-                button: PointerButton::Secondary,
-            }),
-            SelectionEnd::NoteDateStart(_) => None,
-        }
+        let pressed = units.word_drawn_at(point).unwrap_or(caret);
+        Some(Action::Press {
+            selection: Selection {
+                anchor: pressed.start,
+                head: pressed.end,
+            },
+            button: PointerButton::Secondary,
+        })
     }
 
     /// Forgets the clicks counted, so that the next press is a single click.
@@ -235,7 +239,12 @@ impl PointerSelecting {
     }
 }
 
-fn holds_position(selection: Selection, position: SelectionEnd, units: &impl TextUnitsAt) -> bool {
+fn lies_at(
+    selection: Selection,
+    position: SelectionEnd,
+    point: Point,
+    units: &impl TextUnitsAt,
+) -> bool {
     if selection.is_caret() {
         return false;
     }
@@ -244,7 +253,13 @@ fn holds_position(selection: Selection, position: SelectionEnd, units: &impl Tex
     } else {
         (selection.anchor, selection.head)
     };
-    !units.comes_before(position, start) && !units.comes_before(end, position)
+    if units.comes_before(position, start) || units.comes_before(end, position) {
+        return false;
+    }
+    let between_its_ends = units.comes_before(start, position) && units.comes_before(position, end);
+    between_its_ends
+        || position.is_note_date_start()
+        || units.text_is_drawn_at(point, &(start..end))
 }
 
 fn distance_past_viewport(pointer: Point, viewport_height: u32) -> f32 {

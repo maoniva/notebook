@@ -72,8 +72,8 @@ impl NotebookShell {
     /// move again after a remote change ended a drag.
     pub fn follow_any_pointer(&mut self, pointer: &PointerEvent, time: HostTime) {
         self.last_event_time = time;
-        let button_held_before = self.mouse_buttons_held.any_button();
-        self.mouse_buttons_held.follow_pointer(pointer);
+        let button_held_before = self.pointers_down.mouse_buttons.any_button();
+        self.pointers_down.mouse_buttons.follow_pointer(pointer);
         self.end_selection_for_mouse_cancel_with_no_button_held(pointer, button_held_before);
         self.end_selection_for_mouse_primary_release(pointer, time);
         self.close_more_menu_for_a_press_on_the_bar(pointer);

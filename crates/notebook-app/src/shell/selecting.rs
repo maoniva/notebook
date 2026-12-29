@@ -44,25 +44,6 @@ impl NotebookShell {
         EventOutcome::Handled
     }
 
-    pub(super) fn show_toolbar_on_right_click(
-        &mut self,
-        point: Point,
-        time: HostTime,
-    ) -> EventOutcome {
-        self.end_composition_for_own_change();
-        let selection = self.selection();
-        let mut selecting = std::mem::take(&mut self.pointer_selecting);
-        let action = self
-            .placing_caret()
-            .and_then(|placing| selecting.press_secondary(point, selection, &placing));
-        self.pointer_selecting = selecting;
-        let Some(action) = action else {
-            return EventOutcome::Ignored;
-        };
-        self.apply_action(action, time);
-        EventOutcome::Handled
-    }
-
     pub(super) fn drag_selection(&mut self, point: Point, time: HostTime) -> bool {
         if !self.pointer_selecting.is_pressed() {
             return false;

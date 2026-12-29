@@ -54,18 +54,18 @@ expect toolbar opacity 0
 refresh
 expect no frame
 
-# A fade starts with the first frame after the toolbar hides. Shown again halfway through its fade, by a right-click
-# on the selection, it is whole at once.
+# A fade starts with the first frame after the toolbar hides. Shown again halfway through its fade, by a move of
+# the mouse, it is whole at once.
 click at 398 279
 click at 398 279
 refresh
 expect toolbar opacity 255
-press keys for cancel
+scroll 1 lines down at 398 500
 refresh
 wait 120 ms
 refresh
 expect toolbar opacity 32
-right click at 398 279
+move pointer to 398 400
 refresh
 expect toolbar at 241 222 326 by 36
 expect toolbar opacity 255
