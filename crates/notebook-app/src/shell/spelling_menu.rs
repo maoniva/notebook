@@ -1,33 +1,22 @@
 use std::ops::Range;
 
-use geometry::{Point, Rect, Vector};
-use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, KeyState, PointerPhase, RequestId,
-    ScrollDelta, ServiceRequest, ServiceResult,
-};
-use interface_kit::{ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown};
+use geometry::{Point, Rect};
+use host_contract::{HostEvent, HostRequest, HostTime, RequestId, ServiceRequest, ServiceResult};
+use interface_kit::{ControlId, MenuContent, Theme};
 use notebook_editor::{Action, CaretAfterReplacements, Replacement, TextRange, carried_over};
 use notebook_model::{BlockId, TextOffset, TextPosition, TextSelection};
+use notebook_toolbar::{
+    SpellingBar, SpellingMenuItem, closes_spelling_bar, leaves_spelling_choices_waited_for,
+    spelling_menu_items,
+};
 
 use super::NotebookShell;
 use super::context_menu::SpellingChoices;
 use crate::settings::{MOST_SPELLINGS_SUGGESTED, WAIT_FOR_THE_KEYBOARD_TO_STAND_STILL};
 
-const SPELLING_MENU: ControlId = ControlId::new("spelling menu", 0);
+mod open_bar;
 
-/// A choice for a misspelled word, which leads the context menu of a right-click on it and is the menu of a finger's
-/// tap on one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SpellingMenuItem {
-    /// The suggestion at this place, best first.
-    Suggestion(usize),
-    /// No Suggestions, which cannot be chosen.
-    NoSuggestions,
-    /// Learn Spelling, only where the platform's checker learns words.
-    LearnSpelling,
-    /// Ignore Spelling, or Ignore with a finger.
-    IgnoreSpelling,
-}
+const SPELLING_MENU: ControlId = ControlId::new("spelling menu", 0);
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct PressedWord {
@@ -67,7 +56,7 @@ enum SpellingMenuStage {
     },
     Open {
         suggestions: Vec<String>,
-        shown: MenuShown<SpellingMenuItem>,
+        bar: Box<SpellingBar>,
     },
 }
 
@@ -158,12 +147,16 @@ impl NotebookShell {
         })
     }
 
-    /// Drops the context menu or the menu on a misspelled word waited for when `event` presses a key or a button, scrolls, runs a command
-    /// or takes the keyboard's focus from the window, before it is handled, so that it does not open over what the
-    /// person has gone on to.
-    pub fn drop_menu_awaited_at(&mut self, event: &HostEvent) {
-        if goes_on_to_something_else(&event.kind) {
+    /// Leaves the context menu and the choices for a misspelled word at `event`, before it is handled: closes the open
+    /// spelling bar at Tab, and drops the menu or the bar waited for when `event` presses a key or a button, scrolls, runs a
+    /// command or takes the keyboard's focus from the window, so that it does not open over what the person has gone on
+    /// to.
+    pub fn leave_menus_over_text_at(&mut self, event: &HostEvent) {
+        if leaves_spelling_choices_waited_for(&event.kind) {
             self.drop_menu_awaited();
+        }
+        if self.spelling_bar_is_open() && closes_spelling_bar(&event.kind) {
+            self.forget_spelling_menu();
         }
     }
 
@@ -253,21 +246,19 @@ impl NotebookShell {
         if self.awaits_suggested_spellings() {
             return false;
         }
-        let Some((choices, suggestions)) = self.spelling_choices() else {
+        let theme = (self.host_state.as_ref()).map(|state| Theme::for_host(state));
+        let (Some((choices, suggestions)), Some(theme)) = (self.spelling_choices(), theme) else {
             self.drop_menu_awaited();
             return false;
         };
-        let shown = MenuShown {
-            content: MenuContent {
-                id: SPELLING_MENU,
-                label: choices.word,
-                items: choices.items,
-            },
-            from: MenuFrom::Text(choices.word_rect),
-            opened_by: MenuOpenedBy::Release,
+        let content = MenuContent {
+            id: SPELLING_MENU,
+            label: choices.word,
+            items: choices.items,
         };
+        let bar = Box::new(SpellingBar::new(&mut self.fonts, theme, &content));
         if let Some(menu) = self.spelling.menu.as_mut() {
-            menu.stage = SpellingMenuStage::Open { suggestions, shown };
+            menu.stage = SpellingMenuStage::Open { suggestions, bar };
         }
         self.requests.push(HostRequest::Frame);
         true
@@ -281,7 +272,7 @@ impl NotebookShell {
         let choices = SpellingChoices {
             word: menu.block_text[menu.pressed.word.clone()].to_owned(),
             word_rect: self.rect_of_pressed_word(&menu.pressed)?,
-            items: menu_items(suggestions, self.checker_finds_and_replaces()),
+            items: spelling_menu_items(suggestions, self.checker_finds_and_replaces()),
         };
         Some((choices, suggestions.clone()))
     }
@@ -293,19 +284,8 @@ impl NotebookShell {
             .copied()
     }
 
-    /// The menu a finger's tap opened on a misspelled word, if one is.
-    #[must_use]
-    pub fn opened_spelling_menu(&self) -> Option<&MenuShown<SpellingMenuItem>> {
-        match &self.spelling.menu.as_ref()?.stage {
-            SpellingMenuStage::Open { shown, .. } => Some(shown),
-            SpellingMenuStage::AwaitsSuggestions(_)
-            | SpellingMenuStage::AwaitsOpening { .. }
-            | SpellingMenuStage::LeadsContextMenu { .. } => None,
-        }
-    }
-
-    /// Closes the menu on a misspelled word, or drops the one waited for, whether it waits for its suggestions or for
-    /// the keyboard.
+    /// Closes the menu or the bar on a misspelled word, or drops the one waited for, whether it waits for its
+    /// suggestions or for the keyboard.
     pub fn forget_spelling_menu(&mut self) {
         if let Some(menu) = self.spelling.menu.take() {
             self.wakes.spelling_menu = None;
@@ -361,7 +341,7 @@ impl NotebookShell {
         (self.context_menu, self.spelling.menu) = menus;
     }
 
-    /// Carries out the choice made for a misspelled word, whose menu closes.
+    /// Carries out the choice made for a misspelled word, whose menu or bar closes.
     pub fn choose_in_spelling_menu(&mut self, item: SpellingMenuItem) {
         let Some(menu) = self.spelling.menu.take() else {
             return;
@@ -408,28 +388,6 @@ impl NotebookShell {
     }
 }
 
-fn menu_items(suggestions: &[String], learns_words: bool) -> Vec<MenuItem<SpellingMenuItem>> {
-    let mut items: Vec<_> = suggestions
-        .iter()
-        .enumerate()
-        .map(|(place, spelling)| MenuItem::item(SpellingMenuItem::Suggestion(place), spelling))
-        .collect();
-    if items.is_empty() {
-        items
-            .push(MenuItem::item(SpellingMenuItem::NoSuggestions, "No Suggestions").enabled(false));
-    }
-    items.push(MenuItem::Section);
-    if learns_words {
-        items.extend([
-            MenuItem::item(SpellingMenuItem::LearnSpelling, "Learn Spelling"),
-            MenuItem::item(SpellingMenuItem::IgnoreSpelling, "Ignore Spelling"),
-        ]);
-    } else {
-        items.push(MenuItem::item(SpellingMenuItem::IgnoreSpelling, "Ignore"));
-    }
-    items
-}
-
 fn selection_of(block: BlockId, text: &str, word: &Range<usize>) -> Option<TextSelection> {
     let position = |offset| {
         Some(TextPosition::new(
@@ -441,18 +399,4 @@ fn selection_of(block: BlockId, text: &str, word: &Range<usize>) -> Option<TextS
         anchor: position(word.start)?,
         head: position(word.end)?,
     })
-}
-
-fn goes_on_to_something_else(kind: &HostEventKind) -> bool {
-    match kind {
-        HostEventKind::Key(key) => key.state == KeyState::Pressed,
-        HostEventKind::Pointer(pointer) => pointer.phase == PointerPhase::Down,
-        HostEventKind::Scroll(scroll) => {
-            let (ScrollDelta::Lines(by) | ScrollDelta::Pixels(by)) = scroll.delta;
-            by != Vector::new(0.0, 0.0)
-        }
-        HostEventKind::WindowFocus(focused) => !focused,
-        HostEventKind::TextCommand(_) | HostEventKind::MenuBarItemChosen { .. } => true,
-        _ => false,
-    }
 }

@@ -8,8 +8,8 @@ use notebook_drawing::NotesShift;
 use notebook_editor::{Action, PasteStyle, TextUnitsAt, ToolbarShowing, formats_throughout};
 use notebook_model::{BlockId, Selection, SelectionEnd, TextPosition, TextSelection};
 use notebook_toolbar::{
-    SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement, ToolbarRoom, ToolbarState,
-    placement_input, toolbar_grows_from, toolbar_reach_below_caret, width_for_toolbar,
+    BarToPlace, PlacedBar, SelectionHolds, SelectionOnScreen, Toolbar, ToolbarPlacement,
+    ToolbarRoom, ToolbarState, placement_input, toolbar_reach_below_caret, width_for_toolbar,
 };
 use reactive_values::{Reactive, Readable};
 
@@ -261,7 +261,6 @@ impl NotebookShell {
         shift: NotesShift,
     ) -> Option<()> {
         let selection = self.selection()?;
-        let text = selection.text();
         let pointer = state.abilities.primary_pointer;
         if selection.holds_a_note_date_alone() && pointer != PointerKind::Finger {
             return None;
@@ -273,34 +272,48 @@ impl NotebookShell {
         let toolbar = shown.toolbar.as_mut()?;
         let placement = &mut shown.placement;
         if self.model.keyboard_floats_caret() {
-            placement.carry_to(text);
+            placement.carry_to(selection.text());
         }
         toolbar.set_theme(theme_for(state));
         toolbar.show_state(&mut self.fonts, toolbar_state);
         toolbar.arrange_within(toolbar_width(state));
+        let bar = BarToPlace {
+            selection,
+            size: toolbar.size(),
+        };
+        let placed = self.place_bar_beside(state, shift, &bar, placement)?;
+        let room = input_room(state).uncovered();
+        let row_offset = shown.row_offset.map_or(0.0, |offset| offset.get());
+        toolbar.place_at(placed.top_left, room, pixels_from_f64(row_offset));
+        shown.coming_and_going.grows_from = placed.grows_from;
+        Some(())
+    }
+
+    pub(super) fn place_bar_beside(
+        &self,
+        state: &HostState,
+        shift: NotesShift,
+        bar: &BarToPlace,
+        placement: &mut ToolbarPlacement,
+    ) -> Option<PlacedBar> {
         let placing = self.placing_caret_shifted(shift)?;
-        let rect = self.selection_rect(selection)?;
+        let rect = self.selection_rect(bar.selection)?;
         let block_top = |block: BlockId| self.block_top_on_screen(block);
         let comes_before = |one: TextPosition, other: TextPosition| {
             placing.comes_before(SelectionEnd::Text(one), SelectionEnd::Text(other))
         };
         let input = placement_input(
-            pointer,
+            state.abilities.primary_pointer,
             SelectionOnScreen {
-                selection: text,
+                selection: bar.selection.text(),
                 rect,
                 block_top: &block_top,
                 comes_before: &comes_before,
             },
             input_room(state),
-            toolbar.size(),
+            bar.size,
         );
-        let top_left = placement.place(&input)?;
-        let room = input_room(state).uncovered();
-        let row_offset = shown.row_offset.map_or(0.0, |offset| offset.get());
-        toolbar.place_at(top_left, room, pixels_from_f64(row_offset));
-        shown.coming_and_going.grows_from = toolbar_grows_from(toolbar.rect(), rect);
-        Some(())
+        placement.place_bar(&input)
     }
 
     fn toolbar_state(&self, selection: Selection) -> ToolbarState {

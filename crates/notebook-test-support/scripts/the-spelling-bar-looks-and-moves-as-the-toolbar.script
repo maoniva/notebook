@@ -1,0 +1,56 @@
+# A tap on a misspelled word on the iPhone shows the spellings the platform suggests in a bar that looks as toolbar
+# does: side by side, best first, with a divider between each two, and Ignore last. It is as tall as the toolbar, 50,
+# and as wide as what it holds, floats 15 above the word, across from its middle, and grows in and shrinks away as the
+# toolbar does: 60 ms in it is drawn at 0.7139 of its size (`toolbar-grows-and-shrinks-with-a-finger`).
+
+note
+  body "Did you recieve it?"
+  body "Or was it xqzvk?"
+host ios that finds misspelled words showing the platform's menus
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+window gains focus
+keyboard shows 336 pixels tall
+refresh
+refresh
+tap at 115 362
+refresh
+wait 60 ms
+refresh
+expect frame like spelling-bar-growing
+wait 206 ms
+refresh
+expect menu "recieve" at 16 285, 241 by 50
+expect frame like spelling-bar
+expect drawn in 16 285 241 by 50 shadow row shadow 16 285 241 by 50 radius 25 drop 6 blur 16, rounded rect row fill 16 285 241 by 50 radius 25, stroke row edge 16 285 241 by 50 width 1, fill divider 100 300 1 by 20, fill divider 179 300 1 by 20
+refresh
+expect no frame
+expect hit kind at 115 310 toolbar
+expect hit kind at 115 362 selection-handle
+
+# A press on the word closes the bar, which shrinks away and takes no press while it does.
+tap at 115 362
+expect no menu "recieve"
+wait 60 ms
+refresh
+expect frame like spelling-bar-shrinking
+wait 140 ms
+refresh
+refresh
+expect no frame
+
+# With no suggestion the bar says so, and a press there chooses nothing.
+platform selects 0 to 0
+refresh
+expect hit kind at 125 396 text-taking-taps
+tap at 125 396
+expect selection from note 1 block 2 offset 10 to note 1 block 2 offset 15
+refresh
+wait 300 ms
+refresh
+expect menu "xqzvk" holds menu item "No Suggestions" disabled, menu item "Ignore"
+tap menu item "No Suggestions"
+refresh
+expect menu "xqzvk" holds menu item "No Suggestions" disabled, menu item "Ignore"
+expect frame like spelling-bar-with-no-suggestions

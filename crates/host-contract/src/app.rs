@@ -150,8 +150,8 @@ pub enum HitKind {
     /// keeps no finger from its scroller: a finger's pan that starts there scrolls as one from the content beside it
     /// does, and the press the control had taken is cancelled.
     ControlLettingPans,
-    /// The toolbar, which the platform's text gestures leave alone, and from which a finger's pan scrolls only a
-    /// scroller laid over it, such as its row's, along its axis: never the notebook's under it.
+    /// The toolbar, or the spelling bar, which the platform's text gestures leave alone, and from which a finger's pan
+    /// scrolls only a scroller laid over it, such as its row's, along its axis: never the notebook's under it.
     Toolbar,
     /// A surface of the app that lies over scrollers and scrolls none of them, such as the header of a sheet that a
     /// finger drags down by: no scroller's pan begins there, so no scroller takes the finger from the app and its moves

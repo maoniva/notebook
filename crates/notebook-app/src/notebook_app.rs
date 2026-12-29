@@ -8,15 +8,15 @@ use host_contract::{
     HostTime, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use interface_kit::{
-    ControlDescriptions, DescribesControls, KitApp, KitParts, Length, Placing, RowGlide, RowReveal,
-    SidePanelsPlace, Style, View, column, component, current_event_time, panes_place, shown_when,
-    side_panels_place,
+    ControlDescriptions, DescribesControls, KitApp, KitParts, Length, MenuEvents, Placing,
+    RowGlide, RowReveal, SidePanelsPlace, Style, View, column, component, current_event_time,
+    panes_place, shown_when, side_panels_place,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook};
 use notebook_model::Time;
 use notebook_notes_sidebar::NotesFound;
 use notebook_store::Storage;
-use notebook_toolbar::toolbar_views;
+use notebook_toolbar::{SpellingBarValues, toolbar_views};
 use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
@@ -41,7 +41,6 @@ mod settings_pane_views;
 mod settings_values;
 mod sidebar_chrome;
 mod sidebar_views;
-mod spelling_menu_value;
 mod stamping;
 mod strip_values;
 mod text_input;
@@ -66,7 +65,7 @@ struct RootValues {
     info_sidebar_look: Reactive<InfoSidebarLook>,
     info_sidebar_notes: Reactive<Vec<HeaderNote>>,
     context_menu: context_menu_value::ContextMenuValue,
-    spelling_menu: spelling_menu_value::SpellingMenuValue,
+    spelling_bar: SpellingBarValues,
     warm_up_dialog: warm_up_dialog::WarmUpDialogValue,
     host: host_values::HostValues,
     strip: strip_values::StripValues,
@@ -115,7 +114,7 @@ fn make_values(shell: &SharedShell) -> RootValues {
             shell.borrow().info_sidebar_notes().to_vec(),
         ),
         context_menu: context_menu_value::ContextMenuValue::new(),
-        spelling_menu: spelling_menu_value::SpellingMenuValue::new(),
+        spelling_bar: SpellingBarValues::not_shown(),
         warm_up_dialog: warm_up_dialog::WarmUpDialogValue::new(),
         host,
         strip,
@@ -252,7 +251,13 @@ fn root(values: &RootValues) -> View<AppNews> {
         ..Style::COLUMN
     });
     let views = values.context_menu.menu_over(views);
-    let views = values.spelling_menu.menu_over(views);
+    let views = values.spelling_bar.bar_over(
+        views,
+        MenuEvents {
+            chosen: AppNews::SpellingMenuChose,
+            closed: || AppNews::SpellingMenuClosed,
+        },
+    );
     let views = settings_pane_views::settings_pane_over(views, values);
     values.warm_up_dialog.dialog_over(views)
 }
@@ -399,7 +404,8 @@ impl App for NotebookApp {
                     .choice_in_place_of_key_over_settings_pane(&event)
             })
             .unwrap_or(event);
-        self.shell.borrow_mut().drop_menu_awaited_at(&event);
+        let event = (self.shell.borrow_mut()).with_primary_button_while_spelling_bar_is_open(event);
+        self.shell.borrow_mut().leave_menus_over_text_at(&event);
         self.shell
             .borrow_mut()
             .follow_finger_with_easing_text(&event);
@@ -439,7 +445,7 @@ impl App for NotebookApp {
     }
 
     fn takes_keys_before_text_input(&self) -> bool {
-        self.kit.takes_keys_before_text_input()
+        self.kit.takes_keys_before_text_input() || self.shell().spelling_bar_is_open()
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {

@@ -4,10 +4,11 @@ use host_contract::{
 };
 use interface_kit::{ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown};
 use notebook_editor::{Action, NamedAction, PasteStyle, RightClicked, ToolbarShowing};
+use notebook_toolbar::SpellingMenuItem;
 
 use super::NotebookShell;
 use super::clipboard::formats_that_allow_paste;
-use super::spelling_menu::{PressedWord, SpellingMenuItem};
+use super::spelling_menu::PressedWord;
 
 const CONTEXT_MENU: ControlId = ControlId::new("context menu", 0);
 

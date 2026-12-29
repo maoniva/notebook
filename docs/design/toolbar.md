@@ -6,6 +6,9 @@ toolbars"), as evidence of how it looked and behaved (ADR 0001). How it is built
 drawn by our own code, the same on every platform (`docs/design/components.md`). The Swift sources are listed in issue
 #82.
 
+The iPhone's choices for a misspelled word lie in a bar of their own that shares the toolbar's look, motion, scrolling
+and place, but is only as wide as its choices (`docs/design/spelling.md`, "The iPhone").
+
 Whether the toolbar shows is a field of the interface model, which only applying an action changes
 (`docs/design/interface-model.md`); the rules below are written there and in the input that sends the actions.
 

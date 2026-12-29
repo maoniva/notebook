@@ -355,6 +355,11 @@ the bar when it is wider than the bar.
 _Avoid_: Pill, capsule, formatting bar
 _Not in code_: formatting bar
 
+**Spelling bar**:
+The bar of choices beside a misspelled word tapped with a finger: the spellings suggested for it, and Ignore. It looks
+and moves as the toolbar does, but is another bar, and as wide as its choices.
+_Avoid_: Spelling menu, suggestion bar
+
 **List control**:
 The toolbar's one control for list kinds. It shows the list kind a press gives next, in the order bullet, dash,
 numbered, checkbox, none.
