@@ -41,7 +41,8 @@ expect strip offset 400
 expect list row 10 at 12 618, 376 by 64
 expect button "Search" at 16 706, 46 by 46
 expect menu button "Journal" at 74 706, 252 by 46
-expect menu button "Journal" reads "10 notes"
+expect menu button "Journal" is plain
+expect list "Note List" counts 10 rows
 expect button "New Note" at 338 706, 46 by 46
 move scroller "note list" to 0 settled
 refresh
@@ -64,7 +65,7 @@ refresh
 tap menu button "Journal"
 refresh
 expect menu button "Journal" is expanded
-expect menu "Journal" in menu button "Journal" at 74 547, 225 by 155
+expect menu "Journal" in menu button "Journal" at 74 533, 225 by 169
 tap at 200 400
 wait 300 ms
 refresh

@@ -42,7 +42,7 @@ move scroller "note list" to 0 settled
 refresh
 expect heading "Journal" at 24 57, 82 by 28
 expect menu button "Note List Filter" at 344 49, 44 by 44
-expect menu button "Journal" reads "12 notes"
+expect menu button "Journal" at 74 706, 252 by 46
 expect list row 1 at 12 101, 376 by 64
 
 move scroller "note list" to 20 dragging

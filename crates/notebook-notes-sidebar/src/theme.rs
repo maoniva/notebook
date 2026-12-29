@@ -4,7 +4,7 @@ pub const NOTE_LIST_HEADER_BAND: f32 = 42.0;
 
 pub const NOTE_LIST_ROOM_ABOVE_ROWS: f32 = 4.0;
 
-/// The least height of the notes sidebar controls, which holds the notebook's name over its count.
+/// The least height of the notes sidebar controls.
 pub const CONTROLS_LEAST_HEIGHT: f32 = 36.0;
 
 /// How far New Note's + is turned to be the X that closes search, in degrees clockwise.

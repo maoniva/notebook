@@ -18,7 +18,8 @@ refresh
 click menu button "Journal"
 click menu item "Work"
 refresh
-expect menu button "Work" reads "2 notes"
+expect menu button "Work" is plain
+expect list "Note List" counts 2 rows
 
 click menu button "Work"
 click menu item "Delete Notebook…"
@@ -30,7 +31,7 @@ expect frame like delete-notebook-asks-first
 press key return
 refresh
 expect no dialog "Delete “Work”?"
-expect menu button "Work" reads "2 notes"
+expect menu button "Work" is plain
 expect list "Note List" counts 2 rows
 expect library notebooks "Journal" with 1 note, "Work" with 2 notes
 wait 300 ms
@@ -42,7 +43,7 @@ refresh
 click button "Delete"
 refresh
 expect no dialog "Delete “Work”?"
-expect menu button "Journal" reads "1 note"
+expect menu button "Journal" is plain
 expect list "Note List" holds list row "Monday" marked
 expect note 1 blocks body "Monday"
 expect library notebooks "Journal" with 1 note
