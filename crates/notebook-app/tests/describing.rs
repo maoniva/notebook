@@ -88,6 +88,8 @@ fn the_strip_describes_the_notebook_view_plain_at_its_pane_after_the_notes_sideb
             "notes sidebar",
             "notes sidebar note list filter",
             "note list",
+            "note list heading",
+            "note list",
             "notes sidebar search",
             "notebook switcher",
             "notes sidebar new note",

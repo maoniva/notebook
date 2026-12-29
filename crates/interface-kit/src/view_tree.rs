@@ -2,6 +2,7 @@ mod boundary;
 mod dragging;
 mod focus_request_with_raise;
 mod keyed;
+mod keyed_rows;
 mod kit_app;
 mod layer;
 mod leaf;

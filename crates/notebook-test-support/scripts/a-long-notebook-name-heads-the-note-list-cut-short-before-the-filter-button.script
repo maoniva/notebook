@@ -1,0 +1,16 @@
+# A notebook's name too long for the line of the iPhone's note list filter button is cut with an ellipsis before the
+# button, and described in full.
+notebook "Notebook of a text that runs on and on"
+note
+  body "Monday"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect menu button "Note List Filter" at 344 2, 44 by 44
+expect heading "Notebook of a text that runs on and on" at 24 10, 295 by 28
+expect drawn in 24 10 312 by 28 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.93 15.24 288.18 by 17.04 "Inter Regular" opsz 14 wght 700 size 22 baseline 32 and no others

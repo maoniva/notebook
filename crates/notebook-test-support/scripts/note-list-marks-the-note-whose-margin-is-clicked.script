@@ -1,0 +1,56 @@
+# A click in the bottom margin of a note whose text is above the viewport puts the caret at the note's end and marks its
+# row, also when the caret was there already.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "Echo"
+host linux desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+refresh
+window gains focus
+refresh
+wait 400 ms
+refresh
+click list row "Delta"
+refresh
+wait 400 ms
+refresh
+expect list row "Delta" is marked
+scroll 9000 pixels up at 700 200
+refresh
+scroll 240 pixels down at 700 200
+refresh
+expect viewport offset 240
+expect list row "Bravo" is marked
+click at 700 100
+refresh
+expect caret at note 1 block 1 offset 5
+expect viewport offset 240
+expect list row "Alpha" is marked
+scroll 10 pixels down at 700 200
+refresh
+expect list row "Bravo" is marked
+wait 1000 ms
+click at 700 90
+refresh
+expect caret at note 1 block 1 offset 5
+expect list row "Alpha" is marked
+scroll 10 pixels down at 700 200
+refresh
+expect list row "Bravo" is marked
+press keys for select all
+refresh
+expect viewport offset 260
+expect list row "Bravo" is marked
+wait 1000 ms
+refresh

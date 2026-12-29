@@ -1,5 +1,5 @@
-# The marked row of the note list follows the note being read as the notebook view scrolls: the note of the viewport
-# anchor's block.
+# The marked row of the note list follows the note being read as the notebook view scrolls: the first note whose
+# text has not left the top of the viewport.
 library small
 host linux desktop
 app area 1200 by 800
@@ -12,11 +12,11 @@ refresh
 expect list row 1 is marked
 scroll 15 lines down at 700 400
 refresh
-expect viewport anchor at note 1 block 6, -26 pixels below the viewport top
+expect viewport anchor at note 1 block 6, 0 pixels below the viewport top
 expect list row 1 is marked
 scroll 10 lines down at 700 400
 refresh
-expect viewport anchor at note 2 block 3, -19 pixels below the viewport top
+expect viewport anchor at note 2 block 2, -79 pixels below the viewport top
 expect list row 2 is marked
 expect list row 1 is plain
 wait 200 ms
