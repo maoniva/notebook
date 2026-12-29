@@ -1,0 +1,51 @@
+# On the desktop the search button, the notebook switcher, New Note and the info sidebar controls are set off by their
+# fill and their shadow alone. None has a hairline: at rest, held, switched on, with its menu open, and while the search
+# button grows into the search field and New Note turns into Close Search.
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+test host only
+host macos desktop with a spell checker
+app area 1104 by 500
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+window gains focus
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+expect drawn in 16 471 1 by 2 fill paper 0 0 1104 by 500, fill paper 0 0 250 by 500, shadow row shadow 16 454 36 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 16 454 36 by 36 radius 18 and no others
+expect drawn in 60 471 1 by 2 fill paper 0 0 1104 by 500, fill paper 0 0 250 by 500, shadow row shadow 60 454 130 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 60 454 130 by 36 radius 18 and no others
+expect drawn in 198 471 1 by 2 fill paper 0 0 1104 by 500, fill paper 0 0 250 by 500, shadow row shadow 198 454 36 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 198 454 36 by 36 radius 18 and no others
+expect button "Spell Check" is on
+expect drawn in 890 475 1 by 2 fill paper 0 0 1104 by 500, fill paper 874 0 230 by 500, shadow row shadow 890 462 28 by 28 radius 14 drop 6 blur 16, rounded rect floating control fill 890 462 28 by 28 radius 14, rounded rect on fill 890 462 28 by 28 radius 14 and no others
+
+press button "Search"
+refresh
+expect drawn in 16 471 1 by 2 fill paper 0 0 1104 by 500, fill paper 0 0 250 by 500, shadow row shadow 16 454 36 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 16 454 36 by 36 radius 18, rounded rect held fill 16 454 36 by 36 radius 18 and no others
+release on button "Search"
+refresh
+wait 125 ms
+refresh
+expect text field "Search" at 16 454, 157 by 36
+expect drawn in 16 471 1 by 2 fill paper 0 0 1104 by 500, fill paper 0 0 250 by 500, shadow row shadow 16 454 157 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 16 454 157 by 36 radius 18 and no others
+expect drawn in 198 471 1 by 2 fill paper 0 0 1104 by 500, fill paper 0 0 250 by 500, shadow row shadow 198 454 36 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 198 454 36 by 36 radius 18 and no others
+wait 125 ms
+refresh
+expect text field "Search" at 16 454, 174 by 36
+expect drawn in 16 471 1 by 2 fill paper 0 0 1104 by 500, fill paper 0 0 250 by 500, shadow row shadow 16 454 174 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 16 454 174 by 36 radius 18 and no others
+click button "Close Search"
+refresh
+wait 400 ms
+refresh
+
+press button "Spell Check"
+refresh
+expect drawn in 890 475 1 by 2 fill paper 0 0 1104 by 500, fill paper 874 0 230 by 500, shadow row shadow 890 462 28 by 28 radius 14 drop 6 blur 16, rounded rect floating control fill 890 462 28 by 28 radius 14, rounded rect held fill 890 462 28 by 28 radius 14 and no others
+release on button "Spell Check"
+refresh
+expect button "Spell Check" is plain
+expect drawn in 890 475 1 by 2 fill paper 0 0 1104 by 500, fill paper 874 0 230 by 500, shadow row shadow 890 462 28 by 28 radius 14 drop 6 blur 16, rounded rect floating control fill 890 462 28 by 28 radius 14 and no others

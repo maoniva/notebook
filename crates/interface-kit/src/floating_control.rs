@@ -38,8 +38,8 @@ pub struct FloatingControlDrawing {
 }
 
 impl FloatingControlDrawing {
-    /// Adds it to a display list: its shadow, fill and hairline, the fill of its state, and its picture in the theme's
-    /// ink.
+    /// Adds it to a display list: its shadow and fill, its hairline where the theme gives it one, the fill of its state, and
+    /// its picture in the theme's ink.
     pub fn draw(&self, theme: &Theme, display_list: &mut DisplayList) {
         let height = self.size.height;
         let place = Rect::new(Point::new(0.0, 0.0), self.size);

@@ -702,8 +702,10 @@ settings in effect, and applies the actions it names.
   `docs/design/platform-sheet.md`), 300 pixels tall and with that about as tall as the keyboard, so the notebook above
   it shows each change as the person makes it.
   - Over it, 10 pixels from the sheet's top and trailing edges, floats a tick, a floating control described as the
-    button "Done". The page scrolls over the whole sheet, so its rows show up to the sheet's top edge, under the tick.
-    This is the owner's choice over a strip that rows end at, and a press on the tick is the tick's alone.
+    button "Done". It has a hairline, which the controls over the sidebars' feet do without
+    (`docs/design/components.md`, "A floating control"). The page scrolls over the whole sheet, so its
+    rows show up to the sheet's top edge, under the tick. This is the owner's choice over a strip that rows end at, and
+    a press on the tick is the tick's alone.
   - The page starts with room as tall as the panel's header, so that scrolled to its top no row lies under the tick. In
     that room, on the tick's line and level with the labels, lies the title "Appearance" (`panel_title`), in the type of
     the panel's title and described as a heading. It scrolls with the settings. A pull down from their top moves the

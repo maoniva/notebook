@@ -1,0 +1,72 @@
+# On the iPhone the note list filter button, the search button, the notebook switcher, New Note and the info sidebar
+# controls are set off by their fill and their shadow alone. None has a hairline: at rest, held, switched on, with its
+# menu open, and while the search button grows into the search field and New Note turns into Close Search.
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+host ios that finds misspelled words
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect drawn in 344 70 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 344 49 44 by 44 radius 22 drop 6 blur 16, rounded rect floating control fill 344 49 44 by 44 radius 22, fill fading down paper 0 0 400 by 70.5 and no others
+expect drawn in 16 728 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 16 706 46 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 16 706 46 by 46 radius 23 and no others
+expect drawn in 74 728 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 74 706 252 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 74 706 252 by 46 radius 23 and no others
+expect drawn in 338 728 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 338 706 46 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 338 706 46 by 46 radius 23 and no others
+
+finger down on button "Search"
+refresh
+expect drawn in 16 728 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 16 706 46 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 16 706 46 by 46 radius 23, rounded rect held fill 16 706 46 by 46 radius 23 and no others
+finger up at 39 729
+refresh
+wait 125 ms
+refresh
+expect text field "Search" at 16 706, 277 by 46
+expect drawn in 16 728 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 16 706 277 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 16 706 277 by 46 radius 23 and no others
+expect drawn in 338 728 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 338 706 46 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 338 706 46 by 46 radius 23 and no others
+wait 125 ms
+refresh
+expect text field "Search" at 16 706, 310 by 46
+expect drawn in 16 728 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 16 706 310 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 16 706 310 by 46 radius 23 and no others
+tap button "Close Search"
+refresh
+wait 125 ms
+refresh
+expect button "Search" at 16 706, 79 by 46
+expect drawn in 16 728 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 16 706 79 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 16 706 79 by 46 radius 23 and no others
+expect drawn in 107 728 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow #0000001c 107 706 219 by 46 radius 23 drop 6 blur 16, rounded rect #fffefcd2 107 706 219 by 46 radius 23 and no others
+wait 400 ms
+refresh
+
+finger down on menu button "Journal"
+refresh
+expect drawn in 74 728 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 74 706 252 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 74 706 252 by 46 radius 23, rounded rect held fill 74 706 252 by 46 radius 23 and no others
+finger up at 200 729
+refresh
+expect menu button "Journal" is expanded
+expect drawn in 74 728 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 74 706 252 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 74 706 252 by 46 radius 23, rounded rect on fill 74 706 252 by 46 radius 23 and no others
+tap at 200 300
+wait 300 ms
+refresh
+
+finger pans 300 pixels left at 300 400
+wait 1000 ms
+refresh
+finger pans 200 pixels left at 300 400
+wait 1000 ms
+refresh
+expect button "Spell Check" is on
+expect drawn in 176 728 1 by 2 fill paper 0 0 400 by 800, fill paper 160 0 240 by 800, shadow row shadow 176 706 46 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 176 706 46 by 46 radius 23, rounded rect on fill 176 706 46 by 46 radius 23 and no others
+finger down on button "Spell Check"
+refresh
+expect drawn in 176 728 1 by 2 fill paper 0 0 400 by 800, fill paper 160 0 240 by 800, shadow row shadow 176 706 46 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 176 706 46 by 46 radius 23, rounded rect held fill 176 706 46 by 46 radius 23 and no others
+finger up at 199 729
+refresh
+expect button "Spell Check" is plain
+expect drawn in 176 728 1 by 2 fill paper 0 0 400 by 800, fill paper 160 0 240 by 800, shadow row shadow 176 706 46 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 176 706 46 by 46 radius 23 and no others

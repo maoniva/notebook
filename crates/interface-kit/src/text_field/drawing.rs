@@ -60,21 +60,32 @@ impl TextField {
             corner_radius: radius,
             colour: fill,
         });
+        let Some(edge_colour) = self.edge_colour() else {
+            return;
+        };
         let edge = f32::from(sizes.row_edge_width);
         let inset = Rect::new(
             Point::new(rect.origin.x + edge / 2.0, rect.origin.y + edge / 2.0),
             Size::new(rect.size.width - edge, rect.size.height - edge),
         );
-        let colour = if self.has_problem {
-            theme.destructive
-        } else {
-            theme.row_edge
-        };
         display_list.push(DisplayItem::StrokePath {
             path: rounded_path(inset, radius - edge / 2.0),
             width: edge,
-            colour,
+            colour: edge_colour,
         });
+    }
+
+    fn edge_colour(&self) -> Option<Colour> {
+        let theme = &self.theme;
+        let has_hairline = match self.look.shape {
+            TextFieldShape::Capsule => theme.floating_control_has_hairline,
+            TextFieldShape::Rounded => true,
+        };
+        if self.has_problem {
+            Some(theme.destructive)
+        } else {
+            has_hairline.then_some(theme.row_edge)
+        }
     }
 
     fn draw_text(&self, display_list: &mut DisplayList) {
