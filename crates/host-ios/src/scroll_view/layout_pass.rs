@@ -63,6 +63,7 @@ impl HostScrollView {
     pub fn lay_out(&self) {
         self.tell_of_untold_sheet_dismissal();
         self.take_waiting_sheet_step();
+        self.report_keyboard_before_drawing();
         let pass_started = std::time::Instant::now();
         let after = self.lay_out_pass();
         tell_frame_watcher(|watcher| watcher.layout_pass_ended(pass_started.elapsed()));
