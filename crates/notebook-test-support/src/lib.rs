@@ -30,6 +30,8 @@
 //! - A remote change with no sync engine behind it: [`NoReceipt`] as its receipt.
 //! - A folder for a test's files: [`ScratchFolder`], under [`worktree_scratch_folder`].
 //! - A script run from Rust: [`run_script`] and [`assert_script_file_passes`]; what a frame drew: [`drawn_items`].
+//! - The kit's menus on a host that shows the platform's: [`WatchedApp::drawing_its_menus`], and whether a frame draws
+//!   the menu of a button: [`MenuSight`], which gives a [`SeenMenu`].
 
 mod animation_times;
 mod content;
@@ -39,6 +41,7 @@ mod generated_library;
 mod generated_runs_command;
 mod layout_settings_times;
 mod library_rows;
+mod menu_sight;
 mod no_receipt;
 mod note_list_times;
 mod notebook_switching_times;
@@ -76,6 +79,7 @@ pub use generated_library::{
 pub use generated_runs_command::run_generated_runs;
 pub use layout_settings_times::time_layout_settings;
 pub use library_rows::LibraryRows;
+pub use menu_sight::{MenuSight, SeenMenu};
 pub use no_receipt::NoReceipt;
 pub use note_list_times::time_note_list;
 pub use notebook_switching_times::time_notebook_switching;

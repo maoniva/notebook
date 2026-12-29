@@ -2,6 +2,19 @@ use std::fmt::Write as _;
 
 use host_macos::ScrollEventPhase;
 
+/// What happened to a menu, whether the kit's or the platform's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuMoment {
+    /// The input that asks for the menu was given: the release of the click on its button.
+    Asked,
+    /// The first of the menu showed.
+    Shown,
+    /// The input that closes the menu with nothing chosen was given.
+    Dismissed,
+    /// Nothing of the menu showed any more.
+    Gone,
+}
+
 /// One thing a scroll trace saw, at a time in milliseconds on the trace's clock, which is the system's clock for
 /// events and refreshes alike.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -82,6 +95,13 @@ pub enum ScrollTraceEntry {
         /// When the key was given.
         at_ms: f64,
     },
+    /// A menu was asked for, showed, was dismissed or had gone.
+    Menu {
+        /// When it happened.
+        at_ms: f64,
+        /// Which of these it was.
+        moment: MenuMoment,
+    },
     /// What a frame the app drew showed, as the app reports it just before the frame is drawn and presented.
     FrameContents {
         /// When the app gave the frame.
@@ -124,6 +144,7 @@ impl ScrollTraceEntry {
             | Self::FrameFinished { at_ms, .. }
             | Self::FramesLost { at_ms, .. }
             | Self::KeyTyped { at_ms }
+            | Self::Menu { at_ms, .. }
             | Self::FrameContents { at_ms, .. }
             | Self::Committed { at_ms, .. } => at_ms,
         }
@@ -178,6 +199,34 @@ const PHASE_WORDS: [(ScrollEventPhase, &str); 7] = [
     (ScrollEventPhase::Ended, "ended"),
     (ScrollEventPhase::Cancelled, "cancelled"),
 ];
+
+const MENU_MOMENTS: [MenuMoment; 4] = [
+    MenuMoment::Asked,
+    MenuMoment::Shown,
+    MenuMoment::Dismissed,
+    MenuMoment::Gone,
+];
+
+const fn menu_word(moment: MenuMoment) -> &'static str {
+    match moment {
+        MenuMoment::Asked => "asked",
+        MenuMoment::Shown => "shown",
+        MenuMoment::Dismissed => "dismissed",
+        MenuMoment::Gone => "gone",
+    }
+}
+
+fn menu_of_words(words: &[&str]) -> Option<ScrollTraceEntry> {
+    let [_, at_ms, word] = *words else {
+        return None;
+    };
+    Some(ScrollTraceEntry::Menu {
+        at_ms: at_ms.parse().ok()?,
+        moment: MENU_MOMENTS
+            .into_iter()
+            .find(|moment| menu_word(*moment) == word)?,
+    })
+}
 
 fn phase_word(phase: ScrollEventPhase) -> &'static str {
     PHASE_WORDS
@@ -267,6 +316,7 @@ fn entry_line(entry: &ScrollTraceEntry) -> String {
             format!("frames-lost {at_ms:.3} count {count}")
         }
         ScrollTraceEntry::KeyTyped { at_ms } => format!("key-typed {at_ms:.3}"),
+        ScrollTraceEntry::Menu { at_ms, moment } => menu_line(at_ms, moment),
         ScrollTraceEntry::FrameContents {
             at_ms,
             drawn_items,
@@ -287,6 +337,10 @@ fn entry_line(entry: &ScrollTraceEntry) -> String {
     }
 }
 
+fn menu_line(at_ms: f64, moment: MenuMoment) -> String {
+    format!("menu {at_ms:.3} {}", menu_word(moment))
+}
+
 fn entry_of_line(line: &str) -> Option<ScrollTraceEntry> {
     let words: Vec<&str> = line.split_whitespace().collect();
     let kind = *words.first()?;
@@ -295,6 +349,9 @@ fn entry_of_line(line: &str) -> Option<ScrollTraceEntry> {
     }
     if kind == "frame-contents" {
         return frame_contents_of_words(&words);
+    }
+    if kind == "menu" {
+        return menu_of_words(&words);
     }
     if kind == "frames-lost" {
         return frames_lost_of_words(&words);
