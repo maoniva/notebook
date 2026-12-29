@@ -213,12 +213,15 @@ and rounded once, at the end:
     iPhone's status bar or a Mac window's title bar does, and at its foot, as the home indicator does (#1084). An
     on-screen keyboard does not count (`docs/open-questions/0030-going-to-a-note-with-the-keyboard-up.md`). The margins stay as they are, there to be scrolled to:
     - Its note view's top goes to the top of the viewport while the note's last block then ends clear of what is
-      covered at the foot. Where the covered top is taller than the top margin, the viewport stops earlier, so the
-      note's first line, or its note date where it has one, lies just below it.
+      covered at the foot.
     - A note whose end that would push off the screen is scrolled on until its last block ends just clear of what is
       covered at the foot, so all of it shows.
-    - A note too tall for the room is scrolled on only until its first line, or its note date, lies just below the
-      covered top.
+    - It is scrolled on only until one line of body text, at the text size and line height in effect, is left between
+      the covered top and its first line, or its note date where it has one (#1114). A note too tall for the room
+      opens there, and so does one whose end would fit only without that line.
+    - Where the top margin is shorter than the covered top and that line together, the viewport stops earlier, with the
+      line above the note whether the note fits or not, so the place does not jump as a note grows. At a note spacing of
+      0% the line is the whole top margin, and nothing of the note above shows below the covered top.
     - The notebook's two ends stop the viewport as ever. At a low note spacing on an iPhone the first note's first line
       therefore stays under the status bar (`docs/open-questions/0023-the-first-line-under-the-status-bar.md`), and
       a last note that only just fits can keep up to 8 pixels under the home indicator, whose 34 are more than a bottom

@@ -1,0 +1,89 @@
+# On the iPhone the current notebook's name heads the note list, on the note list filter button's line, with its leading
+# edge on that of the rows' words. It takes no room of its own: the first row is where the button leaves it. It scrolls
+# with the rows, a pull past the top too, while the button stays. A swipe, a scroll and a tap that start on it do what they
+# do on the bare list.
+
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+note
+  body "Wednesday"
+note
+  body "Thursday"
+note
+  body "Friday"
+note
+  body "Saturday"
+note
+  body "Sunday"
+note
+  body "Next Monday"
+note
+  body "Next Tuesday"
+note
+  body "Next Wednesday"
+note
+  body "Third Monday"
+note
+  body "Third Tuesday"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+move scroller "note list" to 0 settled
+refresh
+expect heading "Journal" at 24 57, 82 by 28
+expect menu button "Note List Filter" at 344 49, 44 by 44
+expect menu button "Journal" at 74 706, 252 by 46
+expect list row 1 at 12 101, 376 by 64
+
+move scroller "note list" to 20 dragging
+refresh
+expect heading "Journal" at 24 37, 82 by 28
+expect menu button "Note List Filter" at 344 49, 44 by 44
+expect list row 1 at 12 81, 376 by 64
+move scroller "note list" to 70 dragging
+refresh
+expect heading "Journal" at 24 0, 82 by 15
+move scroller "note list" to 85 dragging
+refresh
+expect no heading "Journal"
+move scroller "note list" to -30 dragging
+refresh
+expect heading "Journal" at 24 87, 82 by 28
+expect menu button "Note List Filter" at 344 49, 44 by 44
+expect list row 1 at 12 131, 376 by 64
+move scroller "note list" to 0 settled
+refresh
+expect heading "Journal" at 24 57, 82 by 28
+
+tap at 60 71
+refresh
+expect strip offset 400
+expect no menu "Journal"
+expect heading "Journal" at 24 57, 82 by 28
+move scroller "note list" to 20 settled
+refresh
+finger pans 15 pixels down at 60 60
+refresh
+expect heading "Journal" at 24 52, 82 by 28
+expect list row 1 at 12 96, 376 by 64
+finger pans 300 pixels up at 60 71
+wait 1000 ms
+refresh
+expect no heading "Journal"
+expect strip offset 400
+move scroller "note list" to 0 settled
+refresh
+finger pans 300 pixels left at 60 71
+wait 1000 ms
+refresh
+expect strip offset 0

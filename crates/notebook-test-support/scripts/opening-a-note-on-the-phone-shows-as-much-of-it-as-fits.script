@@ -1,11 +1,14 @@
 # On the iPhone, whose status bar covers 47 at the top and whose home indicator covers 34 at the foot, a note opened from
-# the note list shows as much of itself as fits in the 719 between them. A line is 34 tall and a note date with the space
-# below it 52.
+# the note list shows as much of itself as fits in the 719 between them. A block of one line is 34 tall, its line 26,
+# and a note date with the space below it 52.
 # - A note of one line fits with its margins, so its note view's top, 0, is at the top of the viewport.
-# - A note of 19 lines is 698 tall with its note date and fits, but its top margin of 200 would push its end off the
-#   screen. It ends at 1699, so the viewport goes to 1699 - 766 = 933, where it ends just above the home indicator.
-# - A note of 30 lines does not fit. Its note date is at 2100, so the viewport goes to 2100 - 47 = 2053, where the date is
-#   just below the status bar.
+# - A note of 18 lines is 664 tall with its note date and fits, but its top margin of 200 would push its end off the
+#   screen. It ends at 1665, so the viewport goes to 1665 - 766 = 899, where it ends just above the home indicator.
+# - A note of 30 lines does not fit. Its note date is at 2066, so the viewport goes to 2066 - 47 - 26 = 1993, where the
+#   date is one line below the status bar.
+# - A note of 19 lines is 698 tall with its note date and fits, but not with one line above it. Its note date is at 3539,
+#   so the viewport goes to 3539 - 47 - 26 = 3466, as for a note that does not fit, and its end is 5 under the home
+#   indicator.
 # The top margin of 200 is still there above the note date to scroll up to.
 note
   body "Milk"
@@ -28,7 +31,6 @@ note
   body "Tuesday line 16"
   body "Tuesday line 17"
   body "Tuesday line 18"
-  body "Tuesday line 19"
 note
   body "Wednesday line 1"
   body "Wednesday line 2"
@@ -61,6 +63,26 @@ note
   body "Wednesday line 29"
   body "Wednesday line 30"
 note
+  body "Thursday line 1"
+  body "Thursday line 2"
+  body "Thursday line 3"
+  body "Thursday line 4"
+  body "Thursday line 5"
+  body "Thursday line 6"
+  body "Thursday line 7"
+  body "Thursday line 8"
+  body "Thursday line 9"
+  body "Thursday line 10"
+  body "Thursday line 11"
+  body "Thursday line 12"
+  body "Thursday line 13"
+  body "Thursday line 14"
+  body "Thursday line 15"
+  body "Thursday line 16"
+  body "Thursday line 17"
+  body "Thursday line 18"
+  body "Thursday line 19"
+note
   body "Eggs"
 host ios
 app area 400 by 800
@@ -87,8 +109,8 @@ tap list row 2
 wait 1000 ms
 refresh
 expect caret at note 2 block 1 offset 0
-expect viewport offset 933
-expect block tops 1053 1087 1121 1155 1189 1223 1257 1291 1325 1359 1393 1427 1461 1495 1529 1563 1597 1631 1665
+expect viewport offset 899
+expect block tops 1053 1087 1121 1155 1189 1223 1257 1291 1325 1359 1393 1427 1461 1495 1529 1563 1597 1631
 
 finger pans 300 pixels right at 50 400
 wait 1000 ms
@@ -97,11 +119,21 @@ tap list row 3
 wait 1000 ms
 refresh
 expect caret at note 3 block 1 offset 0
-expect viewport offset 2053
-expect block tops 2152 2186 2220 2254 2288 2322 2356 2390 2424 2458 2492 2526 2560 2594 2628 2662 2696 2730 2764 2798 2832
+expect viewport offset 1993
+expect block tops 2118 2152 2186 2220 2254 2288 2322 2356 2390 2424 2458 2492 2526 2560 2594 2628 2662 2696 2730 2764
 
 finger pans 153 pixels down at 200 300
 wait 1000 ms
 refresh
-expect viewport offset 1900
-expect block tops 2152 2186 2220 2254 2288 2322 2356 2390 2424 2458 2492 2526 2560 2594 2628 2662 2696
+expect viewport offset 1840
+expect block tops 2118 2152 2186 2220 2254 2288 2322 2356 2390 2424 2458 2492 2526 2560 2594 2628
+
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap list row 4
+wait 1000 ms
+refresh
+expect caret at note 4 block 1 offset 0
+expect viewport offset 3466
+expect block tops 3591 3625 3659 3693 3727 3761 3795 3829 3863 3897 3931 3965 3999 4033 4067 4101 4135 4169 4203

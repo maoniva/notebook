@@ -431,6 +431,11 @@ Deleted while it shows them.
 _Avoid_: Notes list, table of contents
 _Not in code_: notes list, table of contents
 
+**Note list heading**:
+The words at the top of the note list on the iPhone, which scroll with its rows: the current notebook's name, or
+"Recently Deleted" while the note list shows that.
+_Avoid_: Title, header; heading on its own, which is a kind of block
+
 **Note list filter menu**:
 The menu that chooses what the note list shows and in which order: the note orders, Recently Deleted as a tick, and
 Delete All… while deleted notes show.
