@@ -53,7 +53,7 @@ impl HostScrollView {
         if alerts.closes_open
             && let Some(alert) = self.open_alert()
         {
-            self.close_alert(alert);
+            self.close_alert(&alert);
         }
         if alerts.opens_next {
             self.wake_next_alert();
@@ -105,7 +105,7 @@ impl HostScrollView {
         Some(top)
     }
 
-    fn close_alert(&self, alert: Rc<AlertOnScreen>) {
+    fn close_alert(&self, alert: &Rc<AlertOnScreen>) {
         let controller = alert.controller();
         if controller.isBeingDismissed() {
             self.note_happening("alert closes by its button", "");
@@ -118,21 +118,21 @@ impl HostScrollView {
         if controller.isBeingPresented()
             && let Some(coordinator) = controller.transitionCoordinator()
         {
-            let closed = Rc::clone(&alert);
+            let closed = Rc::clone(alert);
             coordinator.animateAlongsideTransition_completion(
                 None,
                 Some(&RcBlock::new(move |_| {
                     if let Some(scroll_view) = scroll_view.load()
                         && is_open(&scroll_view, &closed)
                     {
-                        scroll_view.close_alert(Rc::clone(&closed));
+                        scroll_view.close_alert(&closed);
                     }
                 })),
             );
             return;
         }
         let gone = RcBlock::new({
-            let alert = Rc::clone(&alert);
+            let alert = Rc::clone(alert);
             move || {
                 if let Some(scroll_view) = scroll_view.load()
                     && is_open(&scroll_view, &alert)
