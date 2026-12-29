@@ -24,3 +24,7 @@ refresh
 click menu button "Work"
 refresh
 expect menu "Work" holds menu item "Journal", menu item "Work" on, menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
+press key escape
+refresh
+wait 400 ms
+refresh
