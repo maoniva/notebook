@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use host_contract::{HostRequest, HostState, HostTime};
-use interface_kit::{ControlId, HeaderBand, SidebarSide};
+use interface_kit::ControlId;
 use notebook_drawing::screen_y_anywhere;
 use notebook_editor::{Action, DatesRead, NamedAction};
 use notebook_info_sidebar::{
@@ -106,7 +106,6 @@ impl NotebookShell {
         } else {
             f32::from(theme.sizes.header_band_height) + PIN_TOP_BELOW_HEADER_BAND
         };
-        let paper = paper(state);
         InfoSidebarLook {
             content: place.content,
             shown: place.shown,
@@ -116,15 +115,7 @@ impl NotebookShell {
             dates_read: self.model.dates_read(),
             theme,
             opacity: self.sidebar_opacity(notebook_editor::Sidebar::Info),
-            header_band: self.sidebars.started_side_panels().map(|panels| {
-                HeaderBand::new(
-                    &theme.sizes,
-                    paper,
-                    panels.paper_behind_button(SidebarSide::Right),
-                    None,
-                )
-            }),
-            strip_paper: on_strip.then_some(paper),
+            strip_paper: on_strip.then(|| paper(state)),
             note_actions: None,
             note_count,
             controls: Some(self.info_sidebar_controls_in(state)),
@@ -154,7 +145,6 @@ impl NotebookShell {
             dates_read,
             theme,
             opacity,
-            header_band,
             strip_paper,
             note_actions,
             note_count,
@@ -170,7 +160,6 @@ impl NotebookShell {
             && *dates_read == placed.dates_read
             && *theme == placed.theme
             && *opacity == placed.opacity
-            && *header_band == placed.header_band
             && *strip_paper == placed.strip_paper
             && *note_count == placed.note_count
             && *controls == placed.controls

@@ -15,7 +15,7 @@ refresh
 expect drawn in 8 46 234 by 52 text ink 19.14 59.54 48.57 by 12.16 "Inter Regular" opsz 14 wght 500 size 13 baseline 69, text secondary ink 18.54 78 25.02 by 8.14 "Inter Regular" size 11 baseline 86
 expect drawn in 60 754 130 by 36 text ink 75.14 767.54 70.36 by 9.61 "Inter Regular" opsz 14 wght 600 size 13 baseline 777
 expect drawn in 15 15 20 by 20 stroke #e0e0e04d 18.59 19.09 14.81 by 11.81 width 1.31
-expect drawn in 180 10 60 by 30 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, rounded rect paper 214 12 28 by 26 radius 6, stroke ink 221.34 20.59 13.31 by 8.81 width 1.31 and no others
+expect drawn in 180 10 60 by 30 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, stroke ink 221.34 20.59 13.31 by 8.81 width 1.31 and no others
 
 appearance changes to light
 refresh

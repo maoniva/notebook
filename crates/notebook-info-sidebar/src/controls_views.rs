@@ -2,8 +2,8 @@ use geometry::{Point, Rect, Size, Vector};
 use host_contract::HitKind;
 use interface_kit::{
     Animated, ControlState, ControlStates, Ease, Easing, FloatingControlDrawing, Goal,
-    GroupNumbers, HeaderBand, Motion, Role, Theme, View, animated, animation, bottom_fade, column,
-    header_band, presses_button, shown_when,
+    GroupNumbers, Motion, Role, Theme, View, animated, animation, bottom_fade, column, header_band,
+    presses_button, shown_when,
 };
 use notebook_editor::SidebarArrangement;
 use reactive_values::{Derived, Reactive, Readable, derived};
@@ -25,7 +25,6 @@ struct ControlsLook {
 
 struct ControlsProps<A> {
     look: Derived<Option<ControlsLook>>,
-    header_band: Derived<Option<HeaderBand>>,
     arrangement: SidebarArrangement,
     header_rects: Derived<Vec<Rect>>,
     pressed: fn(InfoSidebarControl) -> A,
@@ -65,9 +64,6 @@ pub fn info_sidebar_controls<A: Clone + 'static>(
     header_rects: Derived<Vec<Rect>>,
     pressed: fn(InfoSidebarControl) -> A,
 ) -> View<A> {
-    let band = derived("info sidebar header band", move || {
-        look.with(|look| look.header_band)
-    });
     let look = derived("info sidebar controls look", move || {
         look.with(|look| {
             Some(ControlsLook {
@@ -84,7 +80,6 @@ pub fn info_sidebar_controls<A: Clone + 'static>(
         "info sidebar controls",
         ControlsProps {
             look,
-            header_band: band,
             arrangement,
             header_rects,
             pressed,
@@ -97,7 +92,6 @@ pub fn info_sidebar_controls<A: Clone + 'static>(
 fn controls_over_the_foot<A: Clone + 'static>(props: ControlsProps<A>) -> View<A> {
     let ControlsProps {
         look,
-        header_band: band,
         arrangement,
         header_rects,
         pressed,
@@ -106,7 +100,14 @@ fn controls_over_the_foot<A: Clone + 'static>(props: ControlsProps<A>) -> View<A
         look.with(|look| look.is_some_and(|look| look.controls.switches.is_some()))
     });
     let over_the_headers = match arrangement {
-        SidebarArrangement::Beside => header_band(band),
+        SidebarArrangement::Beside => {
+            header_band(derived("info sidebar header band height", move || {
+                look.with(|look| {
+                    look.as_ref()
+                        .map_or(0, |look| look.theme.sizes.header_band_height)
+                })
+            }))
+        }
         SidebarArrangement::Strip => bottom_fade(derived("info sidebar bottom fade", move || {
             look.with(|look| look.as_ref()?.controls.bottom_fade)
         })),

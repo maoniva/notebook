@@ -1,5 +1,5 @@
-# On the Mac the note list's rows scroll up behind the window's own buttons too, which lie on one stretch of paper
-# with the sidebar's button beside them. The window is still moved by a drag from the header band, rows under it or
+# On the Mac the note list's rows scroll up behind the window's own buttons and the sidebar's button beside them, with
+# nothing drawn between them and the row. The window is still moved by a drag from the header band, rows under it or
 # not, and not from its buttons; below the band a row is no paper to drag by.
 note
   body "Note 1"
@@ -57,7 +57,7 @@ expect bare paper at 150 41
 expect no bare paper at 150 43
 expect no bare paper at 101 26
 expect no bare paper at 228 26
-expect drawn in 13 0 102 by 42 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, text ink 19.14 0 39.08 by 5.15 "Inter Regular" size 13 baseline 5, text secondary ink 18.53 13.89 42.03 by 8.22 "Inter Regular" size 11 baseline 22, rounded rect paper 13 13 102 by 26 radius 6, stroke #37342c4d 93.59 20.09 14.81 by 11.81 width 1.31 and no others
+expect drawn in 13 0 102 by 42 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, text ink 19.14 0 39.08 by 5.15 "Inter Regular" size 13 baseline 5, text secondary ink 18.53 13.89 42.03 by 8.22 "Inter Regular" size 11 baseline 22, stroke #37342c4d 93.59 20.09 14.81 by 11.81 width 1.31 and no others
 
 scroll 58 pixels up at 150 20
 refresh

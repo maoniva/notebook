@@ -170,9 +170,6 @@ pub struct ControlSizes {
     pub sidebar_button_corner_radius: u16,
     /// How tall the header band at the top of a sidebar beside the middle part is.
     pub header_band_height: u16,
-    /// How far the paper behind the window's own buttons, where the platform draws them over the area, begins before
-    /// them.
-    pub paper_before_window_buttons: u16,
     /// The room kept clear above and below the label of the kit's button view.
     pub view_button_padding_vertical: u16,
     /// The room kept clear left and right of the label of the kit's button view.

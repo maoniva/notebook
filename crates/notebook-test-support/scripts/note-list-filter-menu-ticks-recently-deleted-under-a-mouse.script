@@ -49,7 +49,7 @@ click menu item "Recently Deleted"
 wait 300 ms
 refresh
 expect menu button "Note List Filter" is plain
-expect drawn in 214 12 28 by 26 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, rounded rect paper 214 12 28 by 26 radius 6, stroke ink 221.34 20.59 13.31 by 8.81 width 1.31 and no others
+expect drawn in 214 12 28 by 26 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, stroke ink 221.34 20.59 13.31 by 8.81 width 1.31 and no others
 expect list "Note List" holds list row "Bravo", list row "Delta" marked
 right click list row "Bravo"
 refresh

@@ -167,17 +167,14 @@ as the Mac.
 - **What a sidebar scrolls runs the window's whole height** (#1093), from its top edge to its bottom edge, as the
   notebook view does, with no fade and no strip of paper at either end: the note list's rows, Recently Deleted's and
   the search hits, and the info sidebar's note info headers. It lies behind the buttons at the top, the window's own
-  among them, and behind the controls at the foot. What sets each off is a fill of its own:
-  - **The header band** (`HeaderBand`, `header_band` in the kit) lies over what scrolls and under the buttons. It draws
-    paper, opaque, behind the note list filter button and behind the button that opens the sidebar, as large as the
-    button and with its corners. Where the platform draws the window's own buttons, one stretch of it reaches from 6
-    before them to the end of the sidebar's button beside them. Over the bare sidebar it cannot be seen. It belongs to
-    the sidebar and not to the button, whose picture rests at 0.3: paper that rested with it would let the words under
-    it through. So it fades with the sidebar's chrome, slides with it and is gone where the sidebar is closed.
+  among them, and behind the controls at the foot:
+  - **The header band** (`header_band` in the kit) lies over what scrolls and under the buttons. It draws nothing
+    (#1154): the buttons at the top have no background, so a row or a note info header under them is seen whole up to
+    the window's top edge.
   - **A press in the band** goes to its buttons or nowhere: none reaches a row or a note info header under it, a right
     click included. The band is bare paper to the host, so the Mac's window is moved by it whatever lies under it, and
     the wheel over it scrolls the sidebar.
-  - **The controls at the foot** have the theme's `floating_control_fill`.
+  - **The controls at the foot** are set off by a fill of their own, the theme's `floating_control_fill`.
 - **The buttons** sit at the top of the app area, the notes sidebar's 12 from the left edge and the info sidebar's
   12 from the right, each 12 from the top, and do not move with the sidebars. Where the platform draws the
   window's own buttons over the app area, the host reports their rectangle (`AppArea::window_buttons`, below), and
@@ -1054,11 +1051,10 @@ Rewritten by #335 (spec #308, the component kit). `notebook-info-sidebar`'s `inf
 under the toolbar, the keyboard's focus, the menus and the dialogs.
 
 - **Its props**, `InfoSidebarProps`: two reactive values that `notebook-app` stamps after each action, event and
-  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top, the header
-  band, the wall clock's time now, how dates read, the theme, the opacity the chrome fades it to and how the controls
-  over its foot show) and the notes whose headers may show, each where its content lies on screen, its place in the
-  notebook and its dates; and the plain functions that make the actions a press on a date line and on a Note Actions
-  button send.
+  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top, the wall
+  clock's time now, how dates read, the theme, the opacity the chrome fades it to and how the controls over its foot
+  show) and the notes whose headers may show, each where its content lies on screen, its place in the notebook and its
+  dates; and the plain functions that make the actions a press on a date line and on a Note Actions button send.
 - **The headers are a derived value** of the look and the notes, `shown_headers`: where each header lies, by the rule
   below, and its two lines in words, worked out against the look's time now, so dates read as they did. As the notebook
   view scrolls the shell stamps the notes' new places, the derived value moves the headers, and only a header that

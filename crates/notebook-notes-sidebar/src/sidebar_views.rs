@@ -3,8 +3,8 @@ use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
     ControlId, ControlState, ControlStates, DrawContext, FieldEnd, FingerRestForMenu, GroupNumbers,
-    HeaderBand, HeaderButtonDrawing, HeaderButtonLook, Length, Placing, Role, ShownHeaderButton,
-    Style, View, bottom_fade, column, draw_floating_glass, header_band, opens_menu, shown_when,
+    HeaderButtonDrawing, HeaderButtonLook, Length, Placing, Role, ShownHeaderButton, Style, View,
+    bottom_fade, column, draw_floating_glass, header_band, opens_menu, shown_when,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
@@ -30,8 +30,8 @@ pub const WHOLE_AREA: Style = Style {
 
 /// How the notes sidebar shows, as its views draw it, in its own coordinates.
 ///
-/// It holds its header's button, its controls, how much of it shows while the chrome fades, and the paper it is filled
-/// with on a phone's strip.
+/// It holds its header's button, its controls, how much of it shows while the chrome fades, the height of its header
+/// band, and the paper it is filled with on a phone's strip.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NotesSidebarLook {
     /// The note list filter button, while it is placed.
@@ -46,8 +46,8 @@ pub struct NotesSidebarLook {
     pub controls: Option<NotesSidebarControls>,
     /// How much of the sidebar shows: from 0 for none of it to 255 for all of it.
     pub opacity: u8,
-    /// The band under its header's button and over the note list, beside the notebook view alone.
-    pub header_band: Option<HeaderBand>,
+    /// How tall the header band over the note list is: 0 for none, as on a phone's strip.
+    pub header_band_height: u16,
     /// The paper it is filled with on a phone's strip, where it is a pane of its own, and nothing where it lies beside
     /// the notebook view.
     pub strip_paper: Option<Colour>,
@@ -62,7 +62,7 @@ impl NotesSidebarLook {
         note_list_filter_menu_open: false,
         controls: None,
         opacity: u8::MAX,
-        header_band: None,
+        header_band_height: 0,
         strip_paper: None,
     };
 }
@@ -122,10 +122,13 @@ impl<A> Copy for NotesSidebarProps<A> {}
 #[must_use]
 pub fn notes_sidebar_beside<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let look = props.look;
-    let band = derived("notes sidebar header band", move || {
-        look.with(|look| look.header_band)
+    let band_height = derived("notes sidebar header band height", move || {
+        look.with(|look| look.header_band_height)
     });
-    notes_sidebar(props, vec![note_list(props.note_list), header_band(band)])
+    notes_sidebar(
+        props,
+        vec![note_list(props.note_list), header_band(band_height)],
+    )
 }
 
 /// The notes sidebar on a phone's strip, as [`notes_sidebar_beside`] is beside the notebook view.
