@@ -1,0 +1,20 @@
+# On the Mac a note opened from the note list shows as much of itself as fits below the title bar, 66 tall. Neither note
+# fits in the 734 pixels below it, so the first line of each lies just below the title bar.
+library small
+host macos desktop
+app area 1200 by 800
+launched at 2026-12-28 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row 1
+refresh
+expect viewport anchor at note 1 block 1, 66 pixels below the viewport top
+expect caret at note 1 block 1 offset 0
+expect notes sidebar shown 0 0 250 by 800 progress 1
+expect list row 1 is marked
+expect list row 4 is plain
+click list row 3
+refresh
+expect viewport anchor at note 3 block 1, 66 pixels below the viewport top
+expect list row 3 is marked

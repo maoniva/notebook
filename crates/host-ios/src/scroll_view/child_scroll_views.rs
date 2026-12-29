@@ -335,7 +335,7 @@ fn make_child(parent: &HostScrollView, scroller: Scroller) -> Retained<HostChild
     if scroller.lies_in_sheet_area() {
         return view;
     }
-    parent.addSubview(&view);
+    parent.add_child_scroll_view(&view);
     if scroller.axis == ScrollAxis::Horizontal
         && let Some(root) = parent.root()
     {

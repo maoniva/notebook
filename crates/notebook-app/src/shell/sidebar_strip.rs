@@ -167,10 +167,7 @@ impl NotebookShell {
         let left = self
             .strip_places()
             .map_or(0.0, |places| places.middle.origin.x.clamp(0.0, area.width));
-        Rect::new(
-            Point::new(left, 0.0),
-            Size::new(area.width - left, area.height),
-        )
+        Rect::new(Point::new(left, 0.0), area)
     }
 
     pub(super) fn strip_side_panes_hold(&self, point: Point) -> bool {

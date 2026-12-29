@@ -9,6 +9,8 @@
 
 mod app_behind_sheet;
 #[cfg(target_os = "ios")]
+mod bar_readings;
+#[cfg(target_os = "ios")]
 mod capitals_switch;
 #[cfg(target_os = "ios")]
 mod caret_views;

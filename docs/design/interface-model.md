@@ -165,8 +165,8 @@ pub enum Ask {
     Reveal(TextPosition),
     /// Jump the viewport to the start or the end of the notebook.
     JumpToNotebookEnd(NotebookEnd),
-    /// Jump the viewport so that the note's view starts at its top, or so that the note's first line lies just below what
-    /// the platform covers there, where that is more than the note's top margin.
+    /// Jump the viewport so that as much of the note as fits shows between what the platform covers at its top and at its
+    /// foot, with as much of the note's top margin as that leaves room for.
     JumpToNoteView(NoteId),
     /// Write the content to the clipboard, and for a cut, delete the selection once it is written.
     WriteClipboard { content: ClipboardContent, cut: Option<TextSelection> },
