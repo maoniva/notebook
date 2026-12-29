@@ -333,18 +333,18 @@ fn a_fingerprint_is_left_as_it_is_at_the_defaults_and_differs_for_each_setting_c
 #[test]
 fn a_fingerprint_differs_for_each_room_beside_the_text_narrower_than_the_default_side_margin() {
     let fonts = *b"measured";
-    let fingerprint = |room_beside_text| {
+    let fingerprint = |narrow_room_beside_text| {
         TextLayoutEnvironment {
             text_width: 360,
-            room_beside_text,
+            narrow_room_beside_text,
             type_settings: TypeSettings::at_text_size(17),
         }
         .fingerprint(fonts)
     };
 
-    assert_eq!(fingerprint(24), fonts);
-    assert_ne!(fingerprint(23), fonts);
-    assert_ne!(fingerprint(4), fingerprint(23));
+    assert_eq!(fingerprint(None), fonts);
+    assert_ne!(fingerprint(Some(23)), fonts);
+    assert_ne!(fingerprint(Some(4)), fingerprint(Some(23)));
 }
 
 const fn with_note_date(size: u32, space_below: u8) -> TypeSettings {

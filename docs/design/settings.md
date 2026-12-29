@@ -182,13 +182,19 @@ and rounded once, at the end:
   camera's cut-out does in landscape, the text keeps clear of what is covered instead.
   - Its least is 4 and not 0. At 0 half of the caret's width is off the screen at the start and at the end of a full
     line, 1 pixel of 2 at a text size of 17 and 2 of 4 at 32, and so are the tails of italic letters: EB Garamond's f and
-    j reach 0.2 of their size left of where they start, which is 3.4 pixels at 17. 4 shows both whole with no rule for the
-    edge. A tail of a larger text can still lose its tip: 1.2 pixels of a large heading's at a text size of 17.
+    j reach 0.2 of their size left of where they start, which is 3.4 pixels at 17. At a text size of 17, 4 shows
+    both whole with no rule for the edge. The caret is whole at every text size, but a longer tail still loses its tip:
+    1.2 pixels of a large heading's at 17, and 2.4 of body text's at 32 (`docs/not-yet.md`).
   - Bullets, dashes, checkboxes and numbers keep their places beside their items' text. A number wider than its step has
     always reached into the side margin. Where that is narrower than 24, the item moves right by as much of the number as
     24 would have shown and it does not, so the whole number is on the screen. At a text size of 32 and a margin of 4,
-    that is 7 pixels for item 20. A child block of such an item does not move with it.
-  - The caret stops where the side margin ends after spaces typed on past the end of a full line, up to 24 from the text.
+    that is 7 pixels for item 20, which then stands out of line with item 19. A whole number was chosen over the usual
+    place, since a number cut short reads as another number. A child block of such an item does not move with it
+    (`docs/not-yet.md`).
+  - Where the room beside the text is narrower than 24, the caret stops at the end of it after spaces typed on past the
+    end of a full line. Elsewhere, as on the desktop, it goes on past the text with each space.
+  - The text is laid out again when only what the platform covers at the sides changes, as when an iPhone turns and
+    tells its size and its covered parts apart.
 - **Note spacing.** Each margin of a note view is one line of body text at 0, what it is today at 10000, and evenly
   in between: `line + note_spacing / 10000 × (today's margin − line)`, rounded. Today's margin still depends on the
   viewport's height and the note's (`notebook-view`, `NoteViewMargins`). The new note control, the margins' clicks and

@@ -1,7 +1,7 @@
 # On the iPhone Margin is the room between the text and each side of the screen, so a block wraps at it with the next
 # frame, and a list item's text keeps its place 28 from the text column's left edge. The slider goes a pixel at a time
-# from 4, the narrowest margin that shows an italic letter's tail and, at every font size, the whole caret at both ends
-# of a full line (docs/design/settings.md, "The side margin"), to 48. A double tap puts it back at 24.
+# from 4, the narrowest margin that shows the whole caret at both ends of a full line at every font size
+# (docs/design/settings.md, "The side margin"), to 48. A double tap puts it back at 24.
 note
   body "Milk from the farm at the end of the lane, and bread from the baker on the corner by the station, before the rain"
   bullet "Tea"

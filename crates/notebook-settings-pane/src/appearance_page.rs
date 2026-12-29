@@ -37,7 +37,7 @@ pub fn appearance_page<A: Clone + From<SettingsPaneAction> + 'static>(
                 weight_row(props),
                 form_row_across(text_size_slider(props)),
                 form_row_across(line_height_slider(props)),
-                column((text_width_row(props), side_margin_row(props))),
+                text_width_or_side_margin_row(props),
             ),
         ),
         form_group(
@@ -158,6 +158,12 @@ fn weight_choice<A: Clone + From<SettingsPaneAction> + 'static>(
         )
     });
     choice("settings pane weight", "Weight", chosen, segments.into())
+}
+
+fn text_width_or_side_margin_row<A: From<SettingsPaneAction> + 'static>(
+    props: SettingsPaneProps,
+) -> View<A> {
+    column((text_width_row(props), side_margin_row(props)))
 }
 
 fn text_width_row<A: From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {

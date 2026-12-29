@@ -1,4 +1,4 @@
-use geometry::{whole_pixels_covering, whole_pixels_nearest};
+use geometry::{whole_pixels_covering, whole_pixels_nearest, whole_pixels_u16};
 use notebook_model::{Block, Formats, Kind, ListPlace};
 use text_layout::{Fonts, Paragraph, StyledRange, TextStyle};
 
@@ -70,7 +70,7 @@ pub fn lay_out_block(
         checkbox_size: typography.checkbox_size,
         checkbox_border: typography.checkbox_border(),
         caret_width: typography.caret_width,
-        room_beside_text: environment.room_beside_text,
+        narrow_room_beside_text: environment.narrow_room_beside_text,
         line_break_width: typography.line_break_width,
         kept_drawing: KeptDrawing::default(),
     }
@@ -82,14 +82,14 @@ fn moved_right_for_number(
     typography: &Typography,
     environment: TextLayoutEnvironment,
 ) -> u16 {
-    let Look::Numbered { marker, .. } = look else {
+    let (Look::Numbered { marker, .. }, Some(room)) = (look, environment.narrow_room_beside_text)
+    else {
         return 0;
     };
     let reach = whole_pixels_covering(marker.width()) + u32::from(typography.marker_gap);
-    let left_of_the_text = u16::try_from(reach.saturating_sub(u32::from(indent)))
-        .unwrap_or(u16::MAX)
-        .min(DEFAULT_SIDE_MARGIN);
-    left_of_the_text.saturating_sub(environment.room_beside_text)
+    whole_pixels_u16(reach.saturating_sub(u32::from(indent)))
+        .min(DEFAULT_SIDE_MARGIN)
+        .saturating_sub(room)
 }
 
 fn look_of(

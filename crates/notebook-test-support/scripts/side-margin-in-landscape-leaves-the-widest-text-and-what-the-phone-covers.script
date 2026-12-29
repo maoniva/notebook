@@ -17,4 +17,4 @@ refresh
 expect selection rects answered 58 130 414 by 26, 58 156 437 by 26, 58 182 20 by 26
 covered insets 0 0 21 0
 refresh
-expect selection rects answered 7 130 414 by 26, 7 156 437 by 26, 7 182 20 by 26
+expect selection rects answered 7 130 536 by 26, 7 156 339 by 26

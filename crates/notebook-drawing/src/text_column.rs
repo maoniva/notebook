@@ -1,4 +1,4 @@
-use geometry::{Insets, whole_pixels_at_most, whole_pixels_covering};
+use geometry::{Insets, whole_pixels_at_most, whole_pixels_covering, whole_pixels_u16};
 
 use crate::DEFAULT_SIDE_MARGIN;
 
@@ -31,8 +31,7 @@ impl TextColumnSides {
     pub fn clear_of(covered: Insets, side_margin: u16) -> Self {
         Self {
             side_margin,
-            covered: u16::try_from(whole_pixels_covering(covered.left.max(covered.right)))
-                .unwrap_or(u16::MAX),
+            covered: whole_pixels_u16(whole_pixels_covering(covered.left.max(covered.right))),
         }
     }
 
@@ -61,12 +60,21 @@ impl TextColumn {
             .clamp(1, self.widest_text)
     }
 
-    /// The room beside the text that can be seen, as a text layout environment holds it.
+    /// The room beside the text that can be seen where it is narrower than the default side margin, as a text layout
+    /// environment holds it.
     #[must_use]
-    pub fn room_beside_text(self) -> u16 {
-        (self.width.saturating_sub(self.text_width()) / 2)
-            .saturating_sub(self.sides.covered)
-            .min(DEFAULT_SIDE_MARGIN)
+    pub fn narrow_room_beside_text(self) -> Option<u16> {
+        let room =
+            (self.width.saturating_sub(self.text_width()) / 2).saturating_sub(self.sides.covered);
+        (room < DEFAULT_SIDE_MARGIN).then_some(room)
+    }
+
+    /// Whether blocks laid out in `other` can stay as they are in this one.
+    #[must_use]
+    pub fn lays_out_as(self, other: Self) -> bool {
+        self.width == other.width
+            && self.text_width() == other.text_width()
+            && self.narrow_room_beside_text() == other.narrow_room_beside_text()
     }
 
     /// The left edge of the text in the app area, in whole pixels.

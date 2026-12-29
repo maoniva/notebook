@@ -81,7 +81,7 @@ pub struct BlockLayout {
     checkbox_size: u16,
     checkbox_border: f32,
     caret_width: u16,
-    room_beside_text: u16,
+    narrow_room_beside_text: Option<u16>,
     line_break_width: u16,
     kept_drawing: KeptDrawing,
 }
@@ -194,7 +194,8 @@ impl BlockLayout {
     /// The caret's rectangle at `caret`, a text position in the block, from the block's top left corner: as tall as
     /// its line, as wide as the caret, and centred on a whole pixel. Where a line breaks inside a word, its
     /// affinity says whether it sits at the end of that line or the start of the next. After spaces that run on past the
-    /// end of a full line it stops at the end of the room beside the text.
+    /// end of a full line it stops at the end of the room beside the text, where that is narrower than the default side
+    /// margin.
     #[must_use]
     pub fn caret_rect(&self, caret: TextPosition) -> Rect {
         let place = self.paragraph.caret_place(CaretOffset {
@@ -205,9 +206,11 @@ impl BlockLayout {
             },
         });
         let width = f32::from(self.caret_width);
-        let furthest_left = f32::from(self.text_width + self.room_beside_text) - width;
-        let left = f32::from(self.text_left)
-            + (place.x.round() - (width / 2.0).floor()).min(furthest_left);
+        let left_in_line = place.x.round() - (width / 2.0).floor();
+        let caret_left_at_most = self.narrow_room_beside_text.map_or(f32::INFINITY, |room| {
+            f32::from(self.text_width + room) - width
+        });
+        let left = f32::from(self.text_left) + left_in_line.min(caret_left_at_most);
         let top = u32::from(self.text_top) + place.line_top;
         Rect::new(
             Point::new(left, pixels_from_whole_u32(top)),

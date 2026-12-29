@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use geometry::Insets;
 use host_contract::{
     Appearance, AppearanceAsked, HostRequest, HostState, HostTime, PointerKind, Sheets,
 };
@@ -106,11 +107,13 @@ impl NotebookShell {
     }
 
     pub(super) fn text_column_sides(&self, state: &HostState) -> TextColumnSides {
+        if state.abilities.primary_pointer != PointerKind::Finger {
+            return TextColumnSides::clear_of(Insets::ZERO, DEFAULT_SIDE_MARGIN);
+        }
         let side_margin = self
             .settings
             .in_effect
             .as_ref()
-            .filter(|_| state.abilities.primary_pointer == PointerKind::Finger)
             .map_or(DEFAULT_SIDE_MARGIN, |in_effect| in_effect.side_margin);
         TextColumnSides::clear_of(state.area.covered, side_margin)
     }

@@ -28,7 +28,15 @@ fn a_text_column_keeps_clear_of_what_the_platform_covers() {
     let column = column(600, 4, LANDSCAPE_IPHONE);
 
     assert_eq!((column.text_width(), column.text_left()), (476, 62));
-    assert_eq!(column.room_beside_text(), 0);
+    assert_eq!(column.narrow_room_beside_text(), Some(0));
+}
+
+#[test]
+fn the_room_beside_the_text_is_narrow_below_the_default_side_margin() {
+    let rooms = [4, 23, 24, 48]
+        .map(|side_margin| column(402, side_margin, Insets::ZERO).narrow_room_beside_text());
+
+    assert_eq!(rooms, [Some(4), Some(23), None, None]);
 }
 
 fn column(width: u16, side_margin: u16, covered: Insets) -> TextColumn {

@@ -1,4 +1,3 @@
-use crate::theme::DEFAULT_SIDE_MARGIN;
 use text_layout::{FontFamily, fingerprint_with};
 
 /// The line height at which each kind keeps its line height of the 17 px table, in ten-thousandths of the text size.
@@ -100,9 +99,10 @@ const fn family_number(family: FontFamily) -> u32 {
 pub struct TextLayoutEnvironment {
     /// The width given to text, in whole pixels.
     pub text_width: u16,
-    /// The room on the screen between the text and each side of the app area, in whole pixels, at most
-    /// [`DEFAULT_SIDE_MARGIN`]: how far a list item's number reaches left of the text before it moves the item right.
-    pub room_beside_text: u16,
+    /// The room on the screen between the text and each side of the app area, in whole pixels, where it is narrower
+    /// than [`DEFAULT_SIDE_MARGIN`](crate::DEFAULT_SIDE_MARGIN), or `None` where it is not. A list item whose number reaches further left of the
+    /// text moves right, and the caret stops at its end after spaces that run on past the end of a full line.
+    pub narrow_room_beside_text: Option<u16>,
     /// The settings of its type and spacing.
     pub type_settings: TypeSettings,
 }
@@ -113,9 +113,8 @@ impl TextLayoutEnvironment {
     #[must_use]
     pub fn fingerprint(self, layout_fingerprint: [u8; 8]) -> [u8; 8] {
         let with_settings = self.type_settings.fingerprint(layout_fingerprint);
-        if self.room_beside_text >= DEFAULT_SIDE_MARGIN {
-            return with_settings;
-        }
-        fingerprint_with(with_settings, &[u32::from(self.room_beside_text)])
+        self.narrow_room_beside_text.map_or(with_settings, |room| {
+            fingerprint_with(with_settings, &[u32::from(room)])
+        })
     }
 }

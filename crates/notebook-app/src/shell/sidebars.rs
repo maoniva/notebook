@@ -141,7 +141,7 @@ impl NotebookShell {
         let column = self.text_column(state);
         TextLayoutEnvironment {
             text_width: column.text_width(),
-            room_beside_text: column.room_beside_text(),
+            narrow_room_beside_text: column.narrow_room_beside_text(),
             type_settings: self.type_settings(),
         }
     }
@@ -301,7 +301,7 @@ impl NotebookShell {
         };
         let column = self.text_column(state);
         let before = self.sidebars.laid_out_column.replace(column);
-        if before.is_some_and(|before| before.width != column.width) {
+        if before.is_some_and(|before| !column.lays_out_as(before)) {
             let kept: Option<ViewportAnchor> = self
                 .view
                 .as_ref()

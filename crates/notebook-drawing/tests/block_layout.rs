@@ -6,7 +6,7 @@ use crate::blocks::{SAMPLE, block, block_with_spans};
 
 const NARROW: TextLayoutEnvironment = TextLayoutEnvironment {
     text_width: 360,
-    room_beside_text: 24,
+    narrow_room_beside_text: None,
     type_settings: TypeSettings::at_text_size(17),
 };
 
@@ -250,7 +250,7 @@ fn only_a_body_block_at_indent_0_starts_its_first_line_further_in() {
     }
 }
 
-fn laid_out_with_room_beside(kind: Kind, number: u32, room_beside_text: u16) -> BlockLayout {
+fn laid_out_with_room_beside(kind: Kind, number: u32, room: Option<u16>) -> BlockLayout {
     lay_out_block(
         &mut Fonts::bundled(),
         &block(kind, 0, SAMPLE),
@@ -259,7 +259,7 @@ fn laid_out_with_room_beside(kind: Kind, number: u32, room_beside_text: u16) -> 
             item_follows: false,
         },
         TextLayoutEnvironment {
-            room_beside_text,
+            narrow_room_beside_text: room,
             ..NARROW
         },
     )
@@ -267,37 +267,41 @@ fn laid_out_with_room_beside(kind: Kind, number: u32, room_beside_text: u16) -> 
 
 #[test]
 fn an_item_moves_right_by_as_much_as_its_number_would_leave_the_screen() {
-    let text_and_number_left = |number, room_beside_text| {
-        let layout = laid_out_with_room_beside(Kind::Numbered, number, room_beside_text);
+    let text_and_number_left = |number, room| {
+        let layout = laid_out_with_room_beside(Kind::Numbered, number, room);
         let number_left = layout.list_marker_rect().expect("an item").origin.x;
         (layout.text_left(), number_left.floor())
     };
 
-    assert_eq!(text_and_number_left(9, 4), (28, 4.0));
-    assert_eq!(text_and_number_left(100, 24), (28, -13.0));
-    assert_eq!(text_and_number_left(10_000, 24).0, 28);
-    assert_eq!(text_and_number_left(100, 14), (28, -13.0));
-    assert_eq!(text_and_number_left(100, 4), (37, -4.0));
+    assert_eq!(text_and_number_left(9, Some(4)), (28, 4.0));
+    assert_eq!(text_and_number_left(100, None), (28, -13.0));
+    assert_eq!(text_and_number_left(10_000, None).0, 28);
+    assert_eq!(text_and_number_left(100, Some(14)), (28, -13.0));
+    assert_eq!(text_and_number_left(100, Some(4)), (37, -4.0));
 }
 
 #[test]
 fn an_item_with_a_narrow_marker_stays_where_it_is_however_little_room_is_beside_the_text() {
     for kind in [Kind::Bullet, Kind::Dash, Kind::Checkbox { checked: false }] {
-        assert_eq!(laid_out_with_room_beside(kind, 100, 4).text_left(), 28);
+        assert_eq!(
+            laid_out_with_room_beside(kind, 100, Some(4)).text_left(),
+            28
+        );
     }
 }
 
 #[test]
-fn a_caret_after_spaces_that_run_past_a_full_line_stops_at_the_end_of_the_room_beside_the_text() {
+fn a_caret_after_spaces_that_run_past_a_full_line_stops_only_at_the_end_of_a_narrow_room_beside_the_text()
+ {
     let spaces = " ".repeat(120);
-    let caret_left = |room_beside_text| {
+    let caret_left = |room| {
         let block = block(Kind::Body, 0, &spaces);
         let layout = lay_out_block(
             &mut Fonts::bundled(),
             &block,
             ListPlace::default(),
             TextLayoutEnvironment {
-                room_beside_text,
+                narrow_room_beside_text: room,
                 ..NARROW
             },
         );
@@ -307,5 +311,6 @@ fn a_caret_after_spaces_that_run_past_a_full_line_stops_at_the_end_of_the_room_b
             .x
     };
 
-    assert_eq!((caret_left(24), caret_left(4)), (382.0, 362.0));
+    assert_eq!(caret_left(Some(4)), 362.0);
+    assert!(caret_left(None) > 480.0);
 }
