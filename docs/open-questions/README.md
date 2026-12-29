@@ -27,3 +27,4 @@ This is not the list of things not built yet (`docs/not-yet.md`) and not the lis
 | [0024 Apple's spell checkers off the main thread](0024-apples-spell-checkers-off-the-main-thread.md) | A checker crashes or answers wrongly on its thread, or Apple says whether it may be called there |
 | [0028 Frame layers](0028-frame-layers.md) | The app shows content that is expensive to draw, such as large images or blur, or an iPhone with a 120 Hz screen misses frames |
 | [0029 Glass behind floating controls](0029-glass-behind-floating-controls.md) | The owner minds the floating controls beside native menus, an iPhone can be used to try things, or Apple's glass can see a Metal layer |
+| [0030 Going to a note with the keyboard up](0030-going-to-a-note-with-the-keyboard-up.md) | The owner opens a note with the keyboard up and minds its end lying under it, or a touch screen shows the note list and the keyboard together |
