@@ -561,9 +561,11 @@ their places from the sidebar's content, and the switcher takes the width the tw
 - **Why 36 on the desktop**, where the info sidebar's are 28: the switcher held two lines, the notebook's name over
   its count, when #956 chose it, and the three are one height. Whether they go to 28 now is
   put off (`docs/open-questions/0031-height-of-the-notes-sidebar-controls-on-the-desktop.md`).
-- **They look alike**, each with the shadow, see-through fill and hairline of a bar (`draw_glass`). The search button,
-  New Note and Close Search are the kit's floating controls (`FloatingControlDrawing`), with the held fill while
-  pressed. The notebook switcher is a capsule that draws itself (`SwitcherLook`), with the on fill while its menu is
+- **They look alike**, each with the shadow and hairline of a bar round a see-through fill (`draw_floating_glass`).
+  The fill is the paper's colour at 92%, as a bar's is, and at 98% with a finger, where the rows under them are not
+  faded and at 92% showed through the words of the switcher and the search field. The search
+  button, New Note and Close Search are the kit's floating controls (`FloatingControlDrawing`), with the held fill
+  while pressed. The notebook switcher is a capsule that draws itself (`SwitcherLook`), with the on fill while its menu is
   open, and the grown search field is the kit's text field, in a capsule.
 - **They take every press on them**, a right click too, so a note row under one opens no menu through it.
 - **The note list fades under them** beside the notebook view: the paper is drawn over it from clear 24 above the
@@ -1115,7 +1117,7 @@ the sidebar's chrome:
 - **They are mounted only while the sidebar shows**, so that a closed one adds one view to a frame's walks and not one
   for each control. The switches are mounted together, and on a host with no checker of spelling they too add one view.
 - **They are the kit's floating controls** (`FloatingControlDrawing`, with the theme's `FloatingControlSizes`): the
-  shadow, see-through fill and hairline of a bar, filled with the on fill while a switch is on and with the held fill
+  shadow, see-through fill and hairline of the notes sidebar's, filled with the on fill while a switch is on and with the held fill
   while pressed.
 - **The headers fade under them** beside the notebook view: the paper is drawn over the headers from clear 24 above the
   buttons to whole at the buttons' foot, and whole below it. On a phone's strip they fade at the screen's bottom as the

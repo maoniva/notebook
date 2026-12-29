@@ -1415,8 +1415,8 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
 A floating control (#958) is a button over a sidebar's foot, such as one of the info sidebar controls or, since #956,
 the search and New Note buttons of the notes sidebar controls. It is round, or a capsule with its picture in the round
 part at its leading end where it is wider than tall, as the search button is while it shrinks back from the field. The
-notebook switcher beside them is none: it is a capsule with a name that draws itself with the same `draw_glass`.
-`FloatingControlDrawing` draws it from its view's corner: a bar's shadow, fill and hairline (`draw_glass`), the on
+notebook switcher beside them is none: it is a capsule with a name that draws itself with the same `draw_floating_glass`.
+`FloatingControlDrawing` draws it from its view's corner: a bar's shadow and hairline round the theme's `floating_control_fill` (`draw_floating_glass`), the on
 fill while it is a switch that is on or the held fill while a press holds it, and its picture, turned by an angle
 where the control turns into another, as New Note's + does into an X. `FloatingControlSizes`, a part of the theme's
 sizes, holds its size, picture, gap and rooms for a finger and for a mouse. How far above it the fade begins,
@@ -1547,7 +1547,8 @@ pub enum TextFieldShape { Capsule, Rounded }
   the leading picture if it has one, 11 / 15 across, then 5, the text, and at the trailing side the clear button
   and 6, or 10 when no clear button shows. `Capsule` has fully rounded ends, for a field that stands alone, such as
   search; `Rounded` has corners of radius 6, for a field in a dialog.
-- **Its look.** `Capsule` takes the toolbar's look: the paper's colour at 92%, its hairline and its shadow.
+- **Its look.** `Capsule` takes a floating control's look: `floating_control_fill`, with the toolbar's hairline and its
+  shadow.
   `Rounded` is `field_fill` with the hairline and no shadow. A field with a problem (below, in a dialog, and a marked
   text field in a form) draws its hairline in the destructive colour.
 - **The text** is one line and holds no line break: a line break in typed, composed or pasted text becomes a space.
@@ -2167,6 +2168,7 @@ The colours of the panels and fields, with the ink and the paper those of the to
 |---|---|---|---|
 | `panel_fill` | 255, 254, 252 | 28, 27, 24 | A menu, a dialog and the calendar's panel: the paper, opaque |
 | `marked_row_fill` | 248, 247, 245 | 22, 21, 19 | A list's marked row: about halfway between the paper and `menu_highlight_fill`, opaque |
+| `floating_control_fill` | the row's fill, at 92% with a mouse or a pen and at 98% with a finger | the same | A control over a sidebar's foot, and a `Capsule` text field |
 | `secondary_ink` | the ink at 50% | the ink at 50% | A second line, a placeholder, a message, weekdays, a picture that is not pressed |
 | `destructive` | 201, 52, 37 | 255, 105, 97 | A destructive item's label, a destructive button's fill, a problem line, a swipe past its threshold |
 | `on_destructive` | 255, 255, 255 | 28, 27, 24 | The word on a destructive button |

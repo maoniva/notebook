@@ -66,9 +66,18 @@ pub fn draw_raised_fill(theme: &Theme, rect: Rect, display_list: &mut DisplayLis
     );
 }
 
-/// Adds to a display list the glass behind a bar, or behind a control that floats over a sidebar's foot: its
-/// shadow, see-through fill and hairline edge, rounded to a capsule.
+/// Adds to a display list the glass behind a bar: its shadow, see-through fill and hairline edge, rounded to a capsule.
 pub fn draw_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
+    draw_filled_glass(theme, rect, theme.row_fill, display_list);
+}
+
+/// Adds to a display list the glass behind a control that floats over a sidebar's foot: a bar's, in the theme's fill for
+/// such a control.
+pub fn draw_floating_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
+    draw_filled_glass(theme, rect, theme.floating_control_fill, display_list);
+}
+
+fn draw_filled_glass(theme: &Theme, rect: Rect, fill: Colour, display_list: &mut DisplayList) {
     let radius = rect.size.height / 2.0;
     display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
         rect,
@@ -77,7 +86,7 @@ pub fn draw_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
         blur_deviation: f32::from(theme.sizes.row_shadow_blur_deviation),
         colour: theme.row_shadow,
     }));
-    rounded(display_list, rect, radius, theme.row_fill);
+    rounded(display_list, rect, radius, fill);
     let edge_width = f32::from(theme.sizes.row_edge_width);
     display_list.push(DisplayItem::StrokePath {
         path: capsule_path(inset(rect, edge_width / 2.0)),

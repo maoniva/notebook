@@ -1,7 +1,7 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 
-use crate::bar_drawing::draw_glass;
+use crate::bar_drawing::draw_floating_glass;
 use crate::{BottomFade, Picture, Theme};
 
 /// The sizes of the round controls that float over a sidebar's foot, in pixels, for one kind of pointer.
@@ -43,7 +43,7 @@ impl FloatingControlDrawing {
     pub fn draw(&self, theme: &Theme, display_list: &mut DisplayList) {
         let height = self.size.height;
         let place = Rect::new(Point::new(0.0, 0.0), self.size);
-        draw_glass(theme, place, display_list);
+        draw_floating_glass(theme, place, display_list);
         let state_fill = if self.held {
             Some(theme.held_fill)
         } else if self.on {

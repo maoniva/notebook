@@ -77,7 +77,7 @@ pub use animation::{
 };
 pub use bar_button_content::{BarButtonContent, Letters};
 pub use bar_coming::{BarComing, bar_coming, bar_group_numbers, bar_look};
-pub use bar_drawing::draw_glass;
+pub use bar_drawing::{draw_floating_glass, draw_glass};
 pub use bar_items::{BarItemSized, BarItems, bar_items_by_key, bar_size};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use bar_segments::{BarSegment, bar_segmented_control};

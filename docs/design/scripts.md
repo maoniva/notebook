@@ -412,7 +412,8 @@ these, written in `expect drawn in` as shown:
 | A glyph run | `text <colour> <x> <y> <w> by <h> "<font's full name>" <axis> <value> ... size <s> baseline <b>` | Its ink: the boxes of its glyphs' outlines |
 
 A colour is written by its name in the notebook's theme or the kit's, for the appearance the app draws in now, which
-is what it last asked the host for, or the platform's own where it asked for that (`paper`, `ink`, `checked ink`, `highlight`, `separator`, `selection`, `found word`, `misspelled word`, `row edge`, `row fill`, `row shadow`,
+is what it last asked the host for, or the platform's own where it asked for that (`paper`, `ink`, `checked ink`, `highlight`, `separator`, `selection`, `found word`, `misspelled word`, `row edge`, `row fill`, `floating control
+fill`, which is a finger's, `row shadow`,
 `menu highlight fill`, `on fill`, `held fill`, `divider`, `segment track`, `segment on fill`, `slider fill`, `focus ring`, `disabled
 ink`, `label highlight`, `marked row fill`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field
 fill`, `text selection`, `scrim`, `panel shadow`; a failure writes the first of these that has the colour), and as
