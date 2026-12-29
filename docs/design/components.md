@@ -207,7 +207,7 @@ own result. It holds exactly what its view shows.
   tree follow, hit by place, followed for hovering, held while pressed and scrolled by its scroll views, and one
   anywhere else goes to the topmost of the open overlays of views under it with a view at that point (#760), and to the
   tree when none has one, but for a primary press outside one that names its closing action. Its views lie over the
-  tree's: where they lie, no row of the tree is hovered or held, no panes take a finger and a scroll no view of the
+  tree's: where they lie, no row of the tree is held, no panes take a finger and a scroll no view of the
   overlay takes is taken by nothing. Its scroll views are offered the events about the app and the host's scrollers
   beside the tree's, and moved on and drained with them, and a finger one of them follows stays its own when it leaves
   the overlay's views. A press on a view of it that is a drag handle starts its drag, which is followed and let go as

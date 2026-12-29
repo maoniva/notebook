@@ -532,7 +532,7 @@ A control is written `<role> "<label>"`:
 - A number after the role, as in `list row 3 "Groceries"`, names the third control of that role and label, in the
   order the app describes them. A list row's number is its place in its list, from 1, so a row keeps its number
   whichever rows are built, and `list row 3` with no label names the third row whatever it says.
-- `in <role> "<label>"` after it, as in `button "Delete Note" in list row "Groceries"`, names the one inside that
+- `in <role> "<label>"` after it, as in `button "Restore" in list row "Groceries"`, names the one inside that
   control, at any depth.
 - A step fails when no control matches, saying which controls of that role the app describes, and when more than
   one matches, saying where each is. While a dialog shows, only the dialog's own controls match.

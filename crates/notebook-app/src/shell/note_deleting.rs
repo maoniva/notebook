@@ -14,16 +14,27 @@ use super::view::note_entry;
 
 impl NotebookShell {
     pub(super) fn take_note_list_ask(&mut self, ask: NoteListAsk, time: HostTime) {
+        self.carry_out_note_list_ask(ask, NotesSidebarDialog::note, time);
+    }
+
+    fn carry_out_note_list_ask(
+        &mut self,
+        ask: NoteListAsk,
+        dialog_that_asks: fn(NoteDialogAsks) -> NotesSidebarDialog,
+        time: HostTime,
+    ) {
         self.end_composition_for_own_change();
         match ask {
             NoteListAsk::Delete(note) => match self
                 .note_summary(note)
                 .map(|summary| summary.preview.clone())
             {
-                Some(Some(preview)) => self.open_note_dialog(NoteDialogAsks::Delete {
-                    note,
-                    preview: Some(preview),
-                }),
+                Some(Some(preview)) => {
+                    self.show_notes_sidebar_dialog(dialog_that_asks(NoteDialogAsks::Delete {
+                        note,
+                        preview: Some(preview),
+                    }));
+                }
                 Some(None) => self.delete_note(note, time),
                 None => {}
             },
@@ -36,7 +47,9 @@ impl NotebookShell {
                     .find(|deleted| deleted.summary.id == note)
                     .map(|deleted| deleted.summary.preview.clone());
                 if let Some(preview) = preview {
-                    self.open_note_dialog(NoteDialogAsks::DeletePermanently { note, preview });
+                    self.show_notes_sidebar_dialog(dialog_that_asks(
+                        NoteDialogAsks::DeletePermanently { note, preview },
+                    ));
                 }
             }
             NoteListAsk::Menu { row, note, at } => self.open_note_row_menu(row, note, at),
@@ -256,9 +269,11 @@ impl NotebookShell {
             .take()
             .and_then(|menu| menu.ask_of(item));
         if let Some(ask) = ask {
-            self.take_note_list_ask(ask, self.last_event_time);
-            self.sidebars.notes_sidebar_dialog = (self.sidebars.notes_sidebar_dialog.take())
-                .map(NotesSidebarDialog::opened_by_row_menu);
+            self.carry_out_note_list_ask(
+                ask,
+                NotesSidebarDialog::note_from_row_menu,
+                self.last_event_time,
+            );
         }
         self.requests.push(HostRequest::Frame);
     }

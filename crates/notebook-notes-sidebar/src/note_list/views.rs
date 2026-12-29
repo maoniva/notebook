@@ -10,8 +10,8 @@ use notebook_model::NoteId;
 use reactive_values::{Derived, Reactive, Readable, Worker, derived};
 use text_layout::TextColours;
 
-use super::NoteRow;
 use super::row_lists::row_lists;
+use super::{NoteRow, NoteRowAction};
 use crate::note_list_rows::NotesFound;
 use crate::row_menu::{NoteRowMenu, NoteRowMenuProps, note_row_menu};
 use crate::sidebar_dialogs::{
@@ -129,8 +129,8 @@ pub struct NoteListProps<A> {
     pub dialog_answered: fn(DialogAnswer) -> A,
     /// The action of a finger's swipe of a row.
     pub row_swiped: fn(u64) -> A,
-    /// The action of a press on one of a row's actions, by its place among them.
-    pub row_action: fn(u64, usize) -> A,
+    /// The action of a press on one of a row's actions.
+    pub row_action: fn(u64, NoteRowAction) -> A,
 }
 
 impl<A> Clone for NoteListProps<A> {
@@ -190,8 +190,8 @@ pub(super) fn note_row<A: Clone + 'static>(
         theme: look.with(|look| look.theme),
     });
     column((
-        action_slot(data, props, key, 0),
-        action_slot(data, props, key, 1),
+        action_slot(data, props, key, NoteRowAction::Restore),
+        action_slot(data, props, key, NoteRowAction::DeletePermanently),
     ))
     .named("note list")
     .hit_kind(HitKind::Control)
@@ -247,7 +247,7 @@ struct SlotProps<A> {
     data: Reactive<NoteRow>,
     props: NoteListProps<A>,
     key: u64,
-    place_in_row: usize,
+    action: NoteRowAction,
 }
 
 impl<A> Clone for SlotProps<A> {
@@ -264,18 +264,18 @@ fn action_slot<A: Clone + 'static>(
     data: Reactive<NoteRow>,
     props: NoteListProps<A>,
     key: u64,
-    place_in_row: usize,
+    action: NoteRowAction,
 ) -> View<A> {
-    let (name, set_up): (&'static str, SlotSetUp<A>) = match place_in_row {
-        0 => ("note list restore shown", |slot| {
+    let (name, set_up): (&'static str, SlotSetUp<A>) = match action {
+        NoteRowAction::Restore => ("note list restore shown", |slot| {
             row_action_view(slot).named("note list restore")
         }),
-        _ => ("note list delete permanently shown", |slot| {
+        NoteRowAction::DeletePermanently => ("note list delete permanently shown", |slot| {
             row_action_view(slot).named("note list delete permanently")
         }),
     };
     let shown = derived(name, move || {
-        data.with(|row| row.row.actions.len() > place_in_row)
+        data.with(|row| row.row.actions.len() > action.place_in_row())
     });
     shown_when(
         shown,
@@ -284,7 +284,7 @@ fn action_slot<A: Clone + 'static>(
             data,
             props,
             key,
-            place_in_row,
+            action,
         },
         set_up,
     )
@@ -296,9 +296,9 @@ fn row_action_view<A: Clone + 'static>(slot_props: SlotProps<A>) -> View<A> {
         data,
         props,
         key,
-        place_in_row,
+        action,
     } = slot_props;
-    let shown = action_shown(data, props.look, place_in_row);
+    let shown = action_shown(data, props.look, action.place_in_row());
     column(())
         .style_from(shown, |shown| {
             placed_at(shown.action.as_ref().map_or(
@@ -308,7 +308,7 @@ fn row_action_view<A: Clone + 'static>(slot_props: SlotProps<A>) -> View<A> {
         })
         .draw_from(shown, draw_row_action)
         .hit_kind(HitKind::Control)
-        .on_press((props.row_action)(key, place_in_row))
+        .on_press((props.row_action)(key, action))
         .describe(
             Role::Button,
             shown.map(|shown| {

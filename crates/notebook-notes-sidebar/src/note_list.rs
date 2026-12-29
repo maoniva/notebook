@@ -66,18 +66,27 @@ pub enum NoteListBands {
     },
 }
 
+/// An action of a row of Recently Deleted, the only rows of the note list that have any.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoteRowAction {
+    /// Restore.
+    Restore,
+    /// Delete Permanently.
+    DeletePermanently,
+}
+
 /// A press the note list's views sent: on a row, by its key, on one of its actions, a finger's swipe of it, or a
 /// secondary press asking for its menu.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum NoteRowPress {
     /// A press on the row.
     Row(u64),
-    /// A press on the row's action at `action`, counted from its leading side.
+    /// A press on one of the actions of a row of Recently Deleted.
     Action {
         /// The row's key.
         row: u64,
-        /// The action's place among the row's actions.
-        action: usize,
+        /// Which action.
+        action: NoteRowAction,
     },
     /// A swipe of the row past its threshold.
     Swiped(u64),
@@ -245,9 +254,9 @@ impl NoteList {
     }
 
     /// Gives the list its rows, one for each of `rows`, with the dates of `note_order` as they read at `now` in
-    /// `time_zone`, and lays out what an empty list says. A row of the notebook's notes has an action that deletes
-    /// its note, shown under the mouse; a row of Recently Deleted has Restore and Delete Permanently. While it is
-    /// searched it keeps no rows: its views draw the notes found from the search's worker value.
+    /// `time_zone`, and lays out what an empty list says. A row of the notebook's notes has no action, since its menu
+    /// deletes its note; a row of Recently Deleted has Restore and Delete Permanently. While it is searched it keeps no
+    /// rows: its views draw the notes found from the search's worker value.
     pub fn give_rows(
         &mut self,
         (rows, note_order): (NoteListRows<'_>, NoteOrder),
@@ -333,14 +342,14 @@ impl NoteList {
                         }),
                 );
             }
-            NoteRowPress::Row(_) => {}
-            NoteRowPress::Action { action: 0, .. } if rows.are_deleted() => {
-                answer.ask = Some(NoteListAsk::Restore(note));
+            NoteRowPress::Action { action, .. } if rows.are_deleted() => {
+                answer.ask = Some(match action {
+                    NoteRowAction::Restore => NoteListAsk::Restore(note),
+                    NoteRowAction::DeletePermanently => NoteListAsk::DeletePermanently(note),
+                });
             }
-            NoteRowPress::Action { .. } if rows.are_deleted() => {
-                answer.ask = Some(NoteListAsk::DeletePermanently(note));
-            }
-            NoteRowPress::Action { .. } | NoteRowPress::Swiped(_) => {
+            NoteRowPress::Row(_) | NoteRowPress::Action { .. } => {}
+            NoteRowPress::Swiped(_) => {
                 answer.ask = Some(NoteListAsk::Delete(note));
             }
             NoteRowPress::Menu { at, .. } => {

@@ -89,9 +89,8 @@ pub struct ListRowLook<'a> {
 }
 
 impl ListRowLook<'_> {
-    /// Adds the row, of `size`, to a display list at its own origin: the marked row's fill, its outline,
-    /// then its lines. The
-    /// actions are left to views of their own, at [`list_row_action_places`].
+    /// Adds the row, of `size`, to a display list at its own origin: the marked row's fill, its outline, then its
+    /// lines. The actions are left to views of their own, at [`list_row_action_places`].
     pub fn draw(&self, size: Size, display_list: &mut DisplayList) {
         let theme = self.theme;
         let sizes = theme.sizes;

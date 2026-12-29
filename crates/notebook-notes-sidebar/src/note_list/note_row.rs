@@ -1,10 +1,10 @@
 use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, OnceLock};
 
-use interface_kit::{ListRow, ListRowLines, Picture, RowAction, Theme, with_kit_fonts};
+use interface_kit::{ListRow, ListRowLines, RowAction, Theme, with_kit_fonts};
 use notebook_model::NoteId;
 
-use super::{DELETE_PERMANENTLY, RESTORE};
+use super::{DELETE_PERMANENTLY, NoteRowAction, RESTORE};
 use crate::note_list_rows::FoundNote;
 use crate::row_pictures::{ARROW_TURNING_BACK, TRASH};
 
@@ -63,23 +63,29 @@ impl PartialEq for NoteRow {
 
 pub(super) fn row_actions(deleted: bool) -> Vec<RowAction> {
     if deleted {
-        vec![
-            row_action(RESTORE, ARROW_TURNING_BACK),
-            RowAction {
-                destructive: true,
-                ..row_action(DELETE_PERMANENTLY, TRASH)
-            },
-        ]
+        NoteRowAction::IN_A_ROW.map(NoteRowAction::shown).to_vec()
     } else {
         Vec::new()
     }
 }
 
-fn row_action(label: &str, picture: Picture) -> RowAction {
-    RowAction {
-        label: label.to_owned(),
-        picture,
-        destructive: false,
+impl NoteRowAction {
+    const IN_A_ROW: [Self; 2] = [Self::Restore, Self::DeletePermanently];
+
+    pub(super) fn place_in_row(self) -> usize {
+        usize::from(self == Self::DeletePermanently)
+    }
+
+    fn shown(self) -> RowAction {
+        let (label, picture) = match self {
+            Self::Restore => (RESTORE, ARROW_TURNING_BACK),
+            Self::DeletePermanently => (DELETE_PERMANENTLY, TRASH),
+        };
+        RowAction {
+            label: label.to_owned(),
+            picture,
+            destructive: self == Self::DeletePermanently,
+        }
     }
 }
 

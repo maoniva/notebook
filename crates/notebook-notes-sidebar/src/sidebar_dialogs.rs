@@ -21,8 +21,19 @@ pub enum NotesSidebarDialogOpener {
     NotebookSwitcher,
     /// The note list filter button, whose menu asks to delete every note in Recently Deleted.
     NoteListFilter,
-    /// The note list row of this key, whose action, swipe or menu asks to delete its note.
+    /// The note list row of this key, whose action or swipe asks to delete its note, or whose note's Note Actions do.
     Row(u64),
+    /// The menu of the note list row of this key, over which the dialog lies as it does for [`Self::Row`].
+    RowMenu(u64),
+}
+
+impl NotesSidebarDialogOpener {
+    fn lies_over(self, control: Self) -> bool {
+        match self {
+            Self::RowMenu(row) => control == Self::Row(row),
+            _ => control == self,
+        }
+    }
 }
 
 /// What a dialog of the notes sidebar asks: about a notebook, checking a name against the other notebooks' names, or
@@ -62,8 +73,6 @@ pub struct NotesSidebarDialog {
     pub content: DialogContent,
     /// What it asks.
     pub asks: NotesSidebarDialogAsks,
-    /// Whether a row's menu opened it, so that the row keeps the outline it had under the menu.
-    pub opened_by_row_menu: bool,
 }
 
 impl NotesSidebarDialog {
@@ -81,7 +90,6 @@ impl NotesSidebarDialog {
             opener: NotesSidebarDialogOpener::NotebookSwitcher,
             content: notebook_dialog_content(scene),
             asks: NotesSidebarDialogAsks::Notebook { kind, other_names },
-            opened_by_row_menu: false,
         }
     }
 
@@ -100,20 +108,24 @@ impl NotesSidebarDialog {
             opener,
             content: note_dialog_content(&asks),
             asks: NotesSidebarDialogAsks::Note(asks),
-            opened_by_row_menu: false,
         }
     }
 
-    /// This dialog, opened by an item of its row's menu.
+    /// The note dialog that asks `asks`, opened by an item of the menu of the note's row, which keeps the outline it had
+    /// under the menu.
     #[must_use]
-    pub const fn opened_by_row_menu(mut self) -> Self {
-        self.opened_by_row_menu = true;
-        self
+    pub fn note_from_row_menu(asks: NoteDialogAsks) -> Self {
+        let dialog = Self::note(asks);
+        let opener = match dialog.opener {
+            NotesSidebarDialogOpener::Row(row) => NotesSidebarDialogOpener::RowMenu(row),
+            elsewhere => elsewhere,
+        };
+        Self { opener, ..dialog }
     }
 
     pub(crate) const fn row_of_menu_that_opened_it(&self) -> Option<u64> {
         match self.opener {
-            NotesSidebarDialogOpener::Row(row) if self.opened_by_row_menu => Some(row),
+            NotesSidebarDialogOpener::RowMenu(row) => Some(row),
             _ => None,
         }
     }
@@ -184,7 +196,9 @@ impl<A: 'static> NotesSidebarDialogProps<A> {
     pub fn is_open(self) -> reactive_values::Derived<bool> {
         let (look, opener) = (self.look, self.opener);
         derived("notes sidebar dialog open", move || {
-            look.with(|look| (look.dialog.as_ref()).is_some_and(|dialog| dialog.opener == opener))
+            look.with(|look| {
+                (look.dialog.as_ref()).is_some_and(|dialog| dialog.opener.lies_over(opener))
+            })
         })
     }
 }
@@ -194,7 +208,11 @@ impl<A: 'static> NotesSidebarDialogProps<A> {
 pub fn notes_sidebar_dialog<A: 'static>(props: NotesSidebarDialogProps<A>) -> View<A> {
     let (look, opener) = (props.look, props.opener);
     let open = derived("notes sidebar dialog", move || {
-        look.with(|look| look.dialog.clone().filter(|open| open.opener == opener))
+        look.with(|look| {
+            look.dialog
+                .clone()
+                .filter(|open| open.opener.lies_over(opener))
+        })
     });
     let shown = derived("notes sidebar dialog shown", move || {
         open.with(|open| open.as_ref().map(|open| open.content.clone()))

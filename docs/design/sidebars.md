@@ -390,10 +390,10 @@ Built by #135. Since #952 a note a person emptied stays, so that Undo can always
 Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete, restore and purge"):
 
 - **Where a note is deleted from.** A secondary press on a row of the note list, or a finger held on it, opens its
-  menu, the `NoteRowMenu` of `notebook-notes-sidebar`, at the point: Delete on a note's row; Restore and Delete Permanently… on a
-  row of Recently Deleted. A row of the notebook's notes has no button of its own, under the mouse or away from it: the ×
-  it had there went, and its room to the row's words, at the owner's word (#1095). A note header's Note Actions menu in the info sidebar (#132) holds Delete Note too. Every
-  one of them asks the same thing of the app, `NoteListAsk::Delete(note)`.
+  menu, the `NoteRowMenu` of `notebook-notes-sidebar`, at the point: Delete on a note's row; Restore and Delete
+  Permanently… on a row of Recently Deleted. A row of the notebook's notes has no button of its own, under the mouse or
+  away from it: the × it had there went, and its room to the row's words, at the owner's word (#1095). A note header's
+  Note Actions menu in the info sidebar (#132) holds Delete Note too. Every one of them asks the same thing of the app, `NoteListAsk::Delete(note)`.
 - **Asking first.** A note that holds text asks first, in a dialog over the note's row, a `NotesSidebarDialog` of
   `notebook-notes-sidebar`: “Delete “<note preview>”?”, "You can restore it from Recently Deleted.", Cancel and a
   destructive Delete, with the focus on Cancel. A blank note is deleted at once, without asking, and for good, as an
