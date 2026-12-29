@@ -37,7 +37,7 @@ refresh
 expect menu button "Journal" reads "1 note"
 expect text size 17
 expect block tops 332 366
-expect drawn again notebook view, note list row 7216025584097764656, shown when, shown when, shown when, note list delete, notebook switcher drawing, notes sidebar menu
+expect drawn again notebook view, note list row 7216025584097764656, shown when, shown when, shown when, note list delete, notebook switcher drawing, notebook switcher, notes sidebar menu
 
 wait 1000 ms
 refresh
