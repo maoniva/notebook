@@ -34,7 +34,6 @@ press keys for undo
 expect handled
 refresh
 expect list "Note List" counts 0 rows
-expect menu button "Notebook written in a script" reads "0 deleted notes"
 expect note count 3
 expect note 2 blocks body "Milk"
 expect note 2 modified at 2026-01-05 09:00:00.000

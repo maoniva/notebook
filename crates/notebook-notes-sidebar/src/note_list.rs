@@ -1,7 +1,7 @@
 use crate::theme::{NOTE_LIST_HEADER_BAND, NOTE_LIST_ROOM_ABOVE_ROWS};
 use geometry::{Point, Rect, Size};
 use host_contract::{HostTime, KeyConventions, PointerKind, ScrollerName};
-use interface_kit::{ListRooms, RowGlide, RowReveal, Theme};
+use interface_kit::{ListRooms, RevealPace, RowGlide, RowReveal, Theme};
 use notebook_editor::Action;
 use notebook_model::{NoteId, NoteOrder, NotebookId, Time, TimeZone};
 use std::sync::atomic::Ordering;
@@ -295,16 +295,17 @@ impl NoteList {
             return false;
         }
         self.marked = marked;
-        self.reveal_marked_row();
+        self.reveal_marked_row(RevealPace::Eased);
         true
     }
 
     /// Asks its views to reveal the marked row, if there is one, wherever the list is scrolled to.
-    pub fn reveal_marked_row(&mut self) {
+    pub fn reveal_marked_row(&mut self, pace: RevealPace) {
         if let Some(key) = self.marked {
             self.revealed = Some(RowReveal {
                 key,
                 asked: self.revealed.map_or(1, |revealed| revealed.asked + 1),
+                pace,
             });
         }
     }

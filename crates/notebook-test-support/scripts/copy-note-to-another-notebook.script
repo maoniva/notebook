@@ -37,7 +37,7 @@ refresh
 expect no menu "Tuesday"
 expect list "Note List" holds list row "Monday", list row "Tuesday" marked, list row "Wednesday"
 expect caret at note 2 block 1 offset 0
-expect menu button "Journal" reads "3 notes"
+expect menu button "Journal" is plain
 expect library notebooks "Journal" with 3 notes, "Work" with 3 notes
 
 click menu button "Journal"

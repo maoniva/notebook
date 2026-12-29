@@ -46,6 +46,7 @@ mod leaf_pointer;
 mod left_out_branches;
 mod list_drag_begun;
 mod list_opening;
+mod list_revealing;
 mod list_rooms;
 mod menu;
 mod overlay_inside_an_overlay;

@@ -1,4 +1,4 @@
-use notebook_store::{SavedChoices, SavedSidebars};
+use notebook_store::{SavedChoices, SavedSidebar, SavedSidebars};
 
 use crate::OpenLibrary;
 
@@ -13,6 +13,17 @@ impl OpenLibrary {
     /// Notes the sidebars as they are now, to be saved with the next save when they differ from those saved.
     pub const fn keep_sidebars(&mut self, sidebars: SavedSidebars) {
         self.saving.keep_sidebars(sidebars);
+    }
+
+    /// Notes whether the notes sidebar is open, to be saved with the next save when it differs from what is saved,
+    /// beside the sidebars' widths as they stand; `first_width` is the notes sidebar's where none was ever saved.
+    pub fn keep_notes_sidebar_open(&mut self, open: bool, first_width: u32) {
+        let sidebars = self.saving.sidebars_to_keep();
+        let width = sidebars.notes.map_or(first_width, |notes| notes.width);
+        self.saving.keep_sidebars(SavedSidebars {
+            notes: Some(SavedSidebar { open, width }),
+            ..sidebars
+        });
     }
 
     /// What the person chose in the sidebars on this device, which [`Self::open`] asked for right after opening the
