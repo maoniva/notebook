@@ -1,17 +1,17 @@
-# Sourced by tools/setup-linux.sh, tools/setup-mac.sh and tools/sync-mac.sh after they set repository_root. Skia's
-# prebuilt files, which skia-bindings' build script would otherwise download from GitHub on a cold build, are kept in
-# one folder outside the checkout that every worktree shares, and every build reads them from there through
-# SKIA_BINARIES_URL, set in cargo's own configuration, so that no build needs the network.
+# Sourced by tools/setup-linux.sh, tools/setup-mac.sh, tools/sync-mac.sh and tools/cloud-agent-image/Dockerfile after
+# they set repository_root. Skia's prebuilt files, which skia-bindings' build script would otherwise download from
+# GitHub on a cold build, are kept in one folder outside the checkout that every worktree shares, and every build reads
+# them from there through SKIA_BINARIES_URL, set in cargo's own configuration, so that no build needs the network.
 #
-# tools/skia-binaries.sha256 names every file kept, with its checksum: for Linux, the Mac, the iPhone and the
-# simulator, one file with Skia's processor target alone, which a build without a graphics card feature reads, and
-# one with Ganesh on the platform's graphics library, and one with Graphite on it in place of Ganesh, which only the
-# Graphite comparison builds (docs/tasks.md). The release is the version of skia-bindings in Cargo.lock.
+# tools/skia-binaries.sha256 names every file kept, with its checksum: for Linux, the Mac, the iPhone and the simulator,
+# one file with Skia's processor target alone, which a build without a graphics card feature reads, and one with Ganesh
+# on the platform's graphics library, and one with Graphite on it in place of Ganesh, which only the Graphite comparison
+# builds (docs/tasks.md). The release is the version of skia-bindings in Cargo.lock.
 #
-# `fetch_skia_binaries` downloads each file not yet in the folder and checks every file against its checksum,
-# refusing one that differs and naming it. `set_skia_binaries_url <cargo config file>` points SKIA_BINARIES_URL at
-# the folder in that file's [env] table, in place of the value that table held, leaving the rest of the file as it
-# was.
+# `fetch_skia_binaries` downloads each file not yet in the folder and checks every file against its checksum, refusing
+# one that differs and naming it; `fetch_skia_binaries <platform>` keeps to the files whose platform starts with that,
+# such as x86_64-unknown-linux-gnu. `set_skia_binaries_url <cargo config file>` points SKIA_BINARIES_URL at the folder
+# in that file's [env] table, in place of the value that table held, leaving the rest of the file as it was.
 #
 # The folder is in the home folder, not under /var/tmp, whose files systemd-tmpfiles deletes 30 days after they were
 # last used, which would leave a cold build with no file to read.
@@ -43,9 +43,15 @@ refuse_changed_skia_file() {
 }
 
 fetch_skia_binaries() {
+    skia_platform=${1:-}
     mkdir -p "$skia_release_folder"
     skia_files_fetched=0
+    skia_files_checked=0
     while read -r skia_checksum skia_file_name; do
+        case $skia_file_name in
+            *"-$skia_platform"*) ;;
+            *) continue ;;
+        esac
         skia_file=$skia_release_folder/$skia_file_name
         if [ ! -f "$skia_file" ]; then
             curl -sSfL -o "$skia_file.part" \
@@ -58,8 +64,13 @@ fetch_skia_binaries() {
             echo "Delete it and run this script again to download it anew" >&2
             exit 1
         }
+        skia_files_checked=$((skia_files_checked + 1))
     done <"$skia_binaries_list"
-    echo "Skia's prebuilt files of release $skia_release: $(wc -l <"$skia_binaries_list" | tr -d ' ') checked," \
+    [ "$skia_files_checked" -gt 0 ] || {
+        echo "tools/skia-binaries.sha256 names no file for $skia_platform" >&2
+        exit 1
+    }
+    echo "Skia's prebuilt files of release $skia_release: $skia_files_checked checked," \
         "$skia_files_fetched downloaded, in $skia_release_folder"
 }
 

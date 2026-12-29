@@ -92,6 +92,15 @@ impl TextSelection {
     pub fn caret_position(&self) -> Option<TextPosition> {
         self.is_caret().then_some(self.head)
     }
+
+    /// The same text selected from its other end: the anchor and the head change places.
+    #[must_use]
+    pub const fn reversed(&self) -> Self {
+        Self {
+            anchor: self.head,
+            head: self.anchor,
+        }
+    }
 }
 
 impl From<TextSelection> for Selection {
@@ -181,12 +190,18 @@ impl Selection {
     pub const fn with_note_date_above(&self, first_block: BlockId) -> Self {
         let note_date = Self::of_note_date(first_block);
         if self.head.is_note_date_start() {
-            Self {
-                anchor: note_date.head,
-                head: note_date.anchor,
-            }
+            note_date.reversed()
         } else {
             note_date
+        }
+    }
+
+    /// The same stretch selected from its other end: the anchor and the head change places.
+    #[must_use]
+    pub const fn reversed(&self) -> Self {
+        Self {
+            anchor: self.head,
+            head: self.anchor,
         }
     }
 

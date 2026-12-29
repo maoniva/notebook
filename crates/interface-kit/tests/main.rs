@@ -64,11 +64,13 @@ mod panes;
 mod part_timing;
 #[cfg(feature = "part-timing")]
 mod plain_rows;
+mod platform_alert;
 mod platform_menu;
 mod platform_sheet;
 mod platform_view_slots;
 mod platform_view_slots_in_sheet;
 mod pointer_following;
+mod resting_finger;
 mod scrolled_list;
 mod scrolled_views;
 mod scrolling_to_focus;

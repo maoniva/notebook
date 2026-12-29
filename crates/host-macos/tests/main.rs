@@ -1,8 +1,10 @@
 //! Tests of `host-macos` through its public interface, driving small apps.
 
+mod macos_control_click;
 mod macos_host;
 mod macos_key_routes;
 mod macos_keys;
+mod macos_menu_pictures;
 mod macos_menu_placing;
 #[cfg(target_os = "macos")]
 mod macos_pasteboard;

@@ -120,8 +120,8 @@ pub const DEFAULT_TEXT_SIZE: u16 = 13;
 /// The text width where the person's own is not read, in pixels: with a finger, and before the settings are held.
 pub const DEFAULT_TEXT_WIDTH: u16 = 544;
 
-/// The least room between the text and each side of the app area, in pixels.
-pub const SIDE_MARGIN: u16 = 24;
+/// The side margin where the person's own is not read, in pixels: under a mouse, and before the settings are held.
+pub const DEFAULT_SIDE_MARGIN: u16 = 24;
 
 /// The widths a sidebar beside the notebook view opens at first and may be dragged between, in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

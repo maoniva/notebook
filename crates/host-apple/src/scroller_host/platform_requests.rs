@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use host_contract::{
     App, AppearanceAsked, EventOutcome, HostEventKind, HostTime, MenuBar, PointerShape, RequestId,
-    ScrollEvent, ServiceRequest, WindowGrowth, WindowPlace,
+    ScrollEvent, ServiceRequest, TextToLookUp, WindowGrowth, WindowPlace,
 };
 
 use geometry::Size;
@@ -28,6 +28,7 @@ pub(super) struct PlatformRequests {
     pub(super) wake_at: Option<HostTime>,
     pub(super) pointer_shape: Option<PointerShape>,
     pub(super) edit_menu_wanted: bool,
+    pub(super) text_to_look_up: Option<TextToLookUp>,
     pub(super) pasted_formats: Option<Vec<String>>,
     window_place: Option<WindowPlace>,
     window_changes: Vec<WindowChange>,
@@ -238,6 +239,11 @@ impl<A: App> ScrollerHost<A> {
         std::mem::replace(&mut self.platform.edit_menu_wanted, false)
     }
 
+    /// The text the app asked the platform to show what it knows of since the last call, which the caller shows.
+    pub const fn take_text_to_look_up(&mut self) -> Option<TextToLookUp> {
+        self.platform.text_to_look_up.take()
+    }
+
     /// The formats the app last asked to read from or check the clipboard for, since the last call: those it pastes,
     /// which the platform's paste control accepts.
     pub const fn take_pasted_formats(&mut self) -> Option<Vec<String>> {
@@ -392,7 +398,8 @@ fn ask_spell_checker(
         | ServiceRequest::ReadSecrets { .. }
         | ServiceRequest::WriteSecret { .. }
         | ServiceRequest::DeleteSecret { .. }
-        | ServiceRequest::ShowMenu(_) => return false,
+        | ServiceRequest::ShowMenu(_)
+        | ServiceRequest::ShowAlert(_) => return false,
     }
     true
 }

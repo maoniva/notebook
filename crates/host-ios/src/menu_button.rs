@@ -1,11 +1,12 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use block2::RcBlock;
 use geometry::Rect;
 use host_contract::PlatformMenu;
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::{NSObject, NSString};
 use objc2_quartz_core::CATransaction;
@@ -73,6 +74,7 @@ define_class!(
                 ];
             };
             self.setIsAccessibilityElement(false, self.mtm());
+            self.leave_its_view_once_closed(animator);
             if self.ivars().menu_shows.replace(false)
                 && let Some(scroll_view) = self.ivars().scroll_view.load()
             {
@@ -83,7 +85,8 @@ define_class!(
 );
 
 impl MenuButton {
-    /// A button that tells `scroll_view` when its menu closes, on no view until it is placed.
+    /// A button for one opening of a menu, on no view until it is placed. It tells `scroll_view` when its menu closes,
+    /// and leaves its view once the menu has gone from the screen.
     pub fn new(scroll_view: &HostScrollView, mtm: MainThreadMarker) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(MenuButtonIvars {
             scroll_view: Weak::from(scroll_view),
@@ -121,6 +124,18 @@ impl MenuButton {
             self.setIsAccessibilityElement(true, self.mtm());
         }
         shows
+    }
+
+    fn leave_its_view_once_closed(
+        &self,
+        animator: Option<&ProtocolObject<dyn UIContextMenuInteractionAnimating>>,
+    ) {
+        let button = self.retain();
+        if let Some(animator) = animator {
+            animator.addCompletion(&RcBlock::new(move || button.removeFromSuperview()));
+        } else {
+            button.removeFromSuperview();
+        }
     }
 
     /// Closes the menu that is open, if one is, with nothing chosen.

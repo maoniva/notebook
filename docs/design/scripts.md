@@ -70,7 +70,7 @@ host starts the app there, at host time zero:
 | `library file <name>` | Open a copy of a saved library file of an earlier version, `crates/notebook-store-sqlite/tests/library-files/<name>.sqlite`, such as `library file version-15`, which the app upgrades at launch as it would a person's. Its notes and blocks have their names once the app has read them, and the runner refuses `launch again with the viewport anchor saved at ...` on it and a scene of several devices (`docs/not-yet.md`). |
 | `note`, then block lines | Open a library written in the script instead (below) |
 | `notebook "<name>"` | Start a notebook of a library written in the script: the `note` lines after it are its notes (below) |
-| `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics`, `host ios leaving scrolling to the app`, `host macos desktop signed for the keychain` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far; `ios leaving scrolling to the app` is iOS's with `scrolling: AppMomentum`, as a platform with a touch screen and no scrollers of its own would report, which no host is yet; `macos desktop signed for the keychain` is macOS's with `secrets: Shared`, as a Mac app signed with a profile reports them, since the unsigned one keeps no secrets and so syncs nothing. After any of them, `with a spell checker` reports `spell_checker: FindsAndReplaces`, as the Mac's does, and `that finds misspelled words` reports `FindsAndSuggests`, as iOS's does, such as `host linux desktop with a spell checker`; without either it is `None`. At the end, `showing the platform's menus` reports `menus: Platform`, as the Mac's and the iPhone's do, such as `host macos desktop showing the platform's menus`; without it the kit draws the menus, as in the driven window on the Mac ("Menus of the platform's"). Only the test host can. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. A script whose values differ between hosts is a script for each host, the one for a host but Linux named after it, as `arrow-keys-by-line` and `arrow-keys-by-line-on-macos`, where the Mac's title bar band moves the viewport offsets. `macos desktop` reports the band of 66 the title bar covers at the top and the window's own buttons where the macOS host reports them for its window with an empty toolbar, at 19 19, 60 by 14, so the sidebars' buttons sit level with them, the notes sidebar's at 87 13 (`docs/design/sidebars.md`, "The buttons"); `linux desktop` and `ios` report no window buttons. |
+| `host linux desktop`, `host macos desktop`, `host ios`, `host ios without haptics`, `host ios leaving scrolling to the app`, `host macos desktop signed for the keychain` | The host abilities and preferences the test host reports, as that platform's host reports them; `ios without haptics` is iOS's with `haptics: NotPlayed`, as the iOS host reports so far; `ios leaving scrolling to the app` is iOS's with `scrolling: AppMomentum`, as a platform with a touch screen and no scrollers of its own would report, which no host is yet; `macos desktop signed for the keychain` is macOS's with `secrets: Shared`, as a Mac app signed with a profile reports them, since the unsigned one keeps no secrets and so syncs nothing. After any of them, `with a spell checker` reports `spell_checker: FindsAndReplaces`, as the Mac's does, and `that finds misspelled words` reports `FindsAndSuggests`, as iOS's does, such as `host linux desktop with a spell checker`; without either it is `None`. At the end, `showing the platform's menus` reports `menus: Platform`, as the Mac's does, or on `ios` `PlatformWithButtonRows`, as the iPhone's does, such as `host macos desktop showing the platform's menus`. `showing the platform's menus and alerts` reports `alerts: Platform` beside it, so that the kit's dialogs are alerts of the platform's ("Alerts of the platform's"). `looking text up`, the last of all, reports `text_look_up: Panel`, as the Mac's does; the driven window reports `None`. Without either `showing` the kit draws the menus, as in the driven window on the Mac ("Menus of the platform's"). Only the test host can. Several hosts separated by commas, such as `host linux desktop, macos desktop`, run the script once under each, in order, on a new library each time; a failure then names the host it failed under, as in `on macos desktop: expected ...`. A script whose values differ between hosts is a script for each host, the one for a host but Linux named after it, as `arrow-keys-by-line` and `arrow-keys-by-line-on-macos`, where the Mac's title bar band moves the viewport offsets. `macos desktop` reports the band of 66 the title bar covers at the top and the window's own buttons where the macOS host reports them for its window with an empty toolbar, at 19 19, 60 by 14, so the sidebars' buttons sit level with them, the notes sidebar's at 87 13 (`docs/design/sidebars.md`, "The buttons"); `linux desktop` and `ios` report no window buttons. |
 | `reduced motion` | The host's preferences ask for less motion (`Preferences::reduce_motion`) from the launch, as the platform's accessibility setting does; without it they do not. Only the test host can set it: the script driver passes over a script with this line, since a real window's platform reports its own setting. |
 | `time zone <zone>` | The host's preferences give the zone (`Preferences::time_zone`) from the launch: `UTC`, or an IANA name such as `America/New_York` or `Asia/Tokyo`, read from the machine's zone file of that name under `/usr/share/zoneinfo` through `host-shared`'s reader. A name with no file fails the script and names the zone. Without it the zone is UTC. In a scene of several devices it is every device's. Only the test host can set it: the script driver passes over a script whose line names a zone other than UTC, since a driven window's zone is UTC. |
 | `test host only` | Only the test host runs the script, and the script driver passes it over and says so: for a script with a step only the test host can take, such as a finger's touch, which has to have this line when its `host` is one the Linux window runs, and take it out once the driven window takes the step; and for a script that takes too long on a real window, such as `scroll-large-library-to-start`, whose 7,941 frames took 200 s of `drive` on the software driver. A script beside such a long one runs a part of the same on the real program, such as `scroll-large-library-part-way`, so `drive` still covers the behaviour. |
@@ -293,6 +293,7 @@ A step the app panics on is reported the same way, with the panic's message.
 | `expect paste control ink <r> <g> <b> <a> on <r> <g> <b> <a>` | The colours the last frame named for the platform's paste control's word and for behind it, each as red, green, blue and alpha from 0 to 255 |
 | `platform paste control pressed` | The person presses the platform's own paste control the last frame named, whole or on the part that shows of a partly clipped one, which comes to the app as `PlatformPasteControlPressed`; it fails on a host without one, when the last frame named none, or when it named one taking no presses |
 | `expect edit menus shown <n>` | How many times the app asked the host to show the platform's edit menu (`ShowEditMenu`) |
+| `expect looked up "<text>" at <x> <y> size <s>`, `expect nothing looked up` | The one text the app asked the host to look up (`LookUp`) since the last such expectation, where its first line's baseline starts to the nearest pixel, and the size it is drawn at; or that it asked for none |
 | `expect control for <action> at <x> <y>, <w> by <h>` | The app describes the control that names the action, such as `new note`, as showing with its top left corner at that point of the app area and that size, cut to the toolbar's bar; `expect no control for <action>` when none of it shows (below) |
 | `expect control for <action> ink at <x> <y>, <w> by <h> device pixels` | The last frame, drawn as a screen of its scale shows it, put the ink of the control that names the action in that rectangle of device pixels, counted from the app area's top left corner: the device pixels inside the circle of the control's fill that differ by more than 16 in a channel from the colour most of that circle is. It holds where a label or picture sits in its control at each scale; the control should be drawn with no fill, or with one fill across the circle |
 | `expect device pixels at <x> <y> <r> <g> <b>, <r> <g> <b>, ...` | The last frame, drawn as a screen of its scale shows it, gave the device pixels from that one rightwards, counted from the app area's top left corner, these colours, each as red, green and blue from 0 to 255: it shows how lines a fraction of a pixel apart fall on a screen's pixels |
@@ -412,9 +413,10 @@ these, written in `expect drawn in` as shown:
 | A glyph run | `text <colour> <x> <y> <w> by <h> "<font's full name>" <axis> <value> ... size <s> baseline <b>` | Its ink: the boxes of its glyphs' outlines |
 
 A colour is written by its name in the notebook's theme or the kit's, for the appearance the app draws in now, which
-is what it last asked the host for, or the platform's own where it asked for that (`paper`, `ink`, `checked ink`, `highlight`, `separator`, `selection`, `found word`, `misspelled word`, `row edge`, `row fill`, `row shadow`,
+is what it last asked the host for, or the platform's own where it asked for that (`paper`, `ink`, `checked ink`, `highlight`, `separator`, `selection`, `found word`, `misspelled word`, `row edge`, `row fill`, `floating control
+fill`, which is a finger's, `row shadow`,
 `menu highlight fill`, `on fill`, `held fill`, `divider`, `segment track`, `segment on fill`, `slider fill`, `focus ring`, `disabled
-ink`, `label highlight`, `marked row fill`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field
+ink`, `label highlight`, `marked row fill`, `list row outline`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field
 fill`, `text selection`, `scrim`, `panel shadow`; a failure writes the first of these that has the colour), and as
 `#rrggbbaa` otherwise, as a faded item's is. A glyph run's font is its full name from the font's `name` table, such as
 `"Inter Italic"`, followed by each variation axis the run sets, by its tag, at its value in the axis's units to a tenth,
@@ -457,12 +459,29 @@ they do from one the kit draws, so a script may name a host of each kind. The te
   since which item the platform highlights is its own (`docs/not-yet.md`).
 - A submenu's items are always there, inside the line that opens it, and are named with it where two would read the
   same, such as `menu item "Work" in menu item "Move to Notebook"`.
+- A row of buttons is a `group "Button Row"` in the place where the app lists it, though the iPhone shows it at the top.
+  Its buttons are menu items named by their whole label, and each reads its picture and its short word, as in
+  `expect menu item "New Notebook…" reads "plus over New"`.
 - An item has no place. The menu is described with no size at the point it opens at, or at the top left corner of the
   control it opens from, as in `expect menu "recieve" at 160 262, 0 by 0`. Where the platform then puts it is not checked.
 
 The spelling bar (`docs/design/spelling.md`, "The iPhone") is the app's own on such a host too, and is described as a
 menu whose items have places, so these steps and expectations read it and choose from it with its place and size, as in
 `expect menu "recieve" at 16 285, 241 by 50`, and its keys move among its items.
+
+### Alerts of the platform's
+
+On a host `showing the platform's menus and alerts`, the steps and expectations of controls read and answer the open
+alert as they do a dialog the kit draws. The test host holds the alert the app asked for:
+
+- It reads as a modal `dialog` with its `text`, its `text field`, with the problem the app last told of, and its buttons.
+  None has a place, and only the field is `focused`: the platform's focus among the buttons is its own. So an expectation
+  with `button "Cancel" focused` is for the kit's dialog alone.
+- `click`, `tap` or `release on` a button presses it, and does nothing on a disabled one.
+- `press key escape` presses Cancel. `press key return` presses the default button that is not disabled, and never a
+  destructive one.
+- `type`, `press key backspace`, select all and `input method commits` change the field's text, whose caret stays at its
+  end, and `expect field selection` reads its selection. Any other key, and a press anywhere else, does nothing.
 
 ### The menu bar
 
@@ -536,7 +555,7 @@ A control is written `<role> "<label>"`:
 - A number after the role, as in `list row 3 "Groceries"`, names the third control of that role and label, in the
   order the app describes them. A list row's number is its place in its list, from 1, so a row keeps its number
   whichever rows are built, and `list row 3` with no label names the third row whatever it says.
-- `in <role> "<label>"` after it, as in `button "Delete Note" in list row "Groceries"`, names the one inside that
+- `in <role> "<label>"` after it, as in `button "Restore" in list row "Groceries"`, names the one inside that
   control, at any depth.
 - A step fails when no control matches, saying which controls of that role the app describes, and when more than
   one matches, saying where each is. While a dialog shows, only the dialog's own controls match.

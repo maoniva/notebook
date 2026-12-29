@@ -7,7 +7,7 @@ use notebook_notes_sidebar::{NoteRowPress, NotesSidebarButton, NotesSidebarMenuI
 use notebook_settings_pane::SettingsPaneAction;
 use notebook_toolbar::SpellingMenuItem;
 
-use crate::shell::ControlUsedByKey;
+use crate::shell::{ContextMenuItem, ControlUsedByKey};
 
 #[derive(Clone, Debug)]
 pub(super) enum AppNews {
@@ -24,6 +24,8 @@ pub(super) enum AppNews {
     NotesSidebarMenuChose(NotesSidebarMenuItem),
     NotesSidebarMenuClosed,
     NotesSidebarDialogAnswered(DialogAnswer),
+    ContextMenuChose(ContextMenuItem),
+    ContextMenuClosed,
     SpellingMenuChose(SpellingMenuItem),
     SpellingMenuClosed,
     SearchEdited(String),

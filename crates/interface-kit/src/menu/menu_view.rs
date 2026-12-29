@@ -4,7 +4,7 @@ use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostState, HostTime, KeyEvent,
-    Menus, PointerEvent, RequestId, ServiceRequest, ServiceResult,
+    PointerEvent, RequestId, ServiceRequest, ServiceResult,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
@@ -80,7 +80,7 @@ struct MenuLeaf<K, A> {
 /// sends `events.chosen` with the key of an item chosen and `events.closed` when it closes, after which its opener's
 /// value turns false and it fades as a bar of controls does.
 ///
-/// On a host whose menus are the platform's ([`Menus::Platform`]) it draws nothing: it hands the host what it shows, and
+/// On a host whose menus are the platform's ([`host_contract::Menus`]) it draws nothing: it hands the host what it shows, and
 /// sends the same actions when the host says what was chosen or that it closed. A menu from text is the kit's there too
 /// ([`MenuFrom::Text`]).
 #[must_use]
@@ -105,14 +105,19 @@ pub fn menu<A: 'static, K: MenuItemKey + 'static>(
 
 impl<K: MenuItemKey + 'static, A> MenuLeaf<K, A> {
     fn hand_over_and_say_if_the_platforms(&self, state: &HostState, theme: &Theme) -> bool {
-        if state.abilities.menus != Menus::Platform || self.opened.borrow().is_some() {
+        if !state.abilities.menus.are_the_platforms() || self.opened.borrow().is_some() {
             return false;
         }
         let mut by_platform = self.by_platform.borrow_mut();
         if by_platform.is_none() {
             let MenuShown { content, from, .. } = self.shown.get();
-            *by_platform = platform_anchor(from, f32::from(theme.sizes.menu_gap))
-                .map(|anchor| MenuShownByPlatform::ToAsk { content, anchor });
+            *by_platform = platform_anchor(from, f32::from(theme.sizes.menu_gap)).map(|anchor| {
+                MenuShownByPlatform::ToAsk {
+                    content,
+                    menus: state.abilities.menus,
+                    anchor,
+                }
+            });
         }
         by_platform.is_some()
     }

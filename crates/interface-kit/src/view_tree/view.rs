@@ -35,7 +35,8 @@ mod press_views;
 mod reach_views;
 
 pub use press_views::{
-    Clipping, FingerPresses, PressSends, PressTaking, SecondaryPresses, ViewPressParts,
+    Clipping, FingerPresses, FingerRestForMenu, PressSends, PressTaking, SecondaryPresses,
+    ViewPressParts,
 };
 mod timed_views;
 
@@ -135,7 +136,6 @@ pub struct View<A> {
     pub(crate) list: Option<ListParts<A>>,
     pub(crate) rows: Option<RowsParts<A>>,
     pub(crate) keyed: Option<KeyedParts<A>>,
-    pub(crate) shown_while_row_hovered: bool,
     pub(crate) focused_at_start: bool,
     pub(crate) described_focus: DescribedFocus,
     pub(crate) clipping: Clipping,
@@ -189,7 +189,6 @@ impl<A> View<A> {
             list: None,
             rows: None,
             keyed: None,
-            shown_while_row_hovered: false,
             focused_at_start: false,
             described_focus: DescribedFocus::WithTheKeyboardFocus,
             clipping: Clipping::Free,

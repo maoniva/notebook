@@ -1,0 +1,152 @@
+name: Cloud agent image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Cargo.lock
+      - "**/Cargo.toml"
+      - rust-toolchain.toml
+      - tools/ci-image/**
+      - tools/ci-image-name.sh
+      - tools/setup-ci-linux.sh
+      - tools/install-nextest.sh
+      - tools/skia-binaries.sh
+      - tools/skia-binaries.sha256
+      - tools/cloud-agent-image/**
+      - tools/cloud-agent.sh
+      - .github/workflows/cloud-agent-image.yml
+  pull_request:
+    paths:
+      - tools/cloud-agent-image/**
+      - tools/cloud-agent.sh
+      - .github/workflows/cloud-agent-image.yml
+  workflow_dispatch:
+
+concurrency:
+  group: cloud-agent-image-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.build.outputs.image }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and push the image
+        id: build
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SUFFIX: ${{ github.ref == 'refs/heads/main' && 'candidate' || format('trial-{0}', github.event.pull_request.number || github.run_id) }}
+        run: |
+          image="ghcr.io/maoniva/notebook/checks:cloud-agent-$SUFFIX"
+          checks_image=$(tools/ci-image-name.sh)
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          until docker manifest inspect "$checks_image" >/dev/null; do
+            echo "waiting for the job image of checks.yml to push $checks_image"
+            sleep 60
+          done
+          docker build -f tools/cloud-agent-image/Dockerfile --build-arg "CHECKS_IMAGE=$checks_image" -t "$image" .
+          docker push "$image"
+          docker image inspect -f '{{.Size}}' "$image"
+          echo "image=$image" >>"$GITHUB_OUTPUT"
+
+  new-session:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CLOUD_AGENT_IMAGE: ${{ needs.build.outputs.image }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Pull the image within a cloud environment's five minutes, with no sign-in
+        run: |
+          df -h /
+          start=$(date +%s)
+          tools/cloud-agent.sh pull
+          seconds=$(($(date +%s) - start))
+          df -h /
+          echo "pulled in $seconds s" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$seconds" -lt 300 ]
+      - name: Keep the certificates in a file of the machine's own, as behind a cloud session's proxy
+        run: |
+          cp /etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/certificates.crt"
+          echo "SSL_CERT_FILE=$RUNNER_TEMP/certificates.crt" >>"$GITHUB_ENV"
+      - name: Compile the tests, and only the workspace's own crates
+        shell: bash
+        run: |
+          start=$(date +%s)
+          tools/cloud-agent.sh run true &
+          first=$!
+          tools/cloud-agent.sh run true
+          wait "$first"
+          container=$(docker ps --quiet --no-trunc)
+          tools/cloud-agent.sh run true
+          [ "$(docker ps --quiet --no-trunc)" = "$container" ]
+          echo "container started in $(($(date +%s) - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          start=$(date +%s)
+          tools/cloud-agent.sh run cargo nextest run --locked --workspace --no-run 2>&1 | tee compiled.log
+          echo "tests compiled in $(($(date +%s) - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -E '^ *Compiling ' compiled.log >compiled-crates.log || true
+          echo "$(wc -l <compiled-crates.log) crates compiled" | tee -a "$GITHUB_STEP_SUMMARY"
+          if grep -vF '(/notebook' compiled-crates.log; then
+            echo "::error::crates from the registry compiled again"
+            exit 1
+          fi
+      - name: Run clippy, and check only the workspace's own crates
+        shell: bash
+        run: |
+          start=$(date +%s)
+          tools/cloud-agent.sh run cargo clippy --locked --workspace --all-targets 2>&1 | tee checked.log
+          echo "clippy took $(($(date +%s) - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          if grep -E '^ *(Checking|Compiling) ' checked.log | grep -vF '(/notebook'; then
+            echo "::error::crates from the registry checked again"
+            exit 1
+          fi
+      - name: Reach GitHub from the container with those certificates
+        run: |
+          tools/cloud-agent.sh run sh -c '[ -s "$SSL_CERT_FILE" ] && [ "$SSL_CERT_FILE" = "$GIT_SSL_CAINFO" ]'
+          tools/cloud-agent.sh run git ls-remote https://github.com/maoniva/notebook HEAD
+          tools/cloud-agent.sh run curl -sSfI https://github.com
+      - name: Compile some of the crates, and the app for release, with no network
+        run: |
+          start=$(date +%s)
+          tools/cloud-agent.sh run cargo nextest run --locked --offline -p notebook-view -p notebook-app --no-run
+          tools/cloud-agent.sh run cargo build --locked --offline --release -p notebook-desktop
+          echo "some of the crates and a release build took $(($(date +%s) - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          https_proxy: http://127.0.0.1:9
+      - name: precheck
+        run: |
+          start=$(date +%s)
+          tools/cloud-agent.sh run tools/precheck.sh --base origin/main
+          echo "precheck took $(($(date +%s) - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          df -h /
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: [build, new-session]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - name: Point the tag that cloud sessions pull at the image that passed
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ needs.build.outputs.image }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create -t ghcr.io/maoniva/notebook/checks:cloud-agent "$IMAGE"

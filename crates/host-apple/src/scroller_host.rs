@@ -379,12 +379,14 @@ impl<A: App> ScrollerHost<A> {
                     self.platform.keep_service_to_answer(id, service);
                 }
                 HostRequest::CloseMenu(id) => self.platform.close_menu(id),
+                HostRequest::CloseAlert(_) | HostRequest::AlertFieldChecked(..) => {}
                 HostRequest::SetScroller(scroller) => self.keep_scroller_change(scroller),
                 HostRequest::RemoveScroller(name) => self.keep_scroller_removal(name),
                 HostRequest::Close => self.close_wanted = self.close_requested,
                 HostRequest::TextInput(request) => self.keep_text_input_request(request),
                 HostRequest::WakeAt(time) => self.platform.wake_at = Some(time),
                 HostRequest::PointerShape(shape) => self.platform.pointer_shape = Some(shape),
+                HostRequest::LookUp(text) => self.platform.text_to_look_up = Some(text),
                 HostRequest::ShowEditMenu => self.platform.edit_menu_wanted = true,
                 HostRequest::SetMinimumWindowSize(size) => {
                     self.platform.change_window(WindowChange::LeastSize(size));

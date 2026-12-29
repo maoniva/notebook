@@ -9,7 +9,7 @@ impl<A: Clone + 'static> Node<A> {
     /// What the view following the pointer that a press at `point` goes to sends: the topmost view under it that takes
     /// the pointer there, if it follows the pointer.
     pub fn follower_at(&self, point: Point) -> Option<OnPointer<A>> {
-        if self.is_hidden() || !self.rect.contains(point) {
+        if self.reach.is_out_of_reach() || !self.rect.contains(point) {
             return None;
         }
         if let Some(topmost) = self
@@ -25,7 +25,7 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Adds every view following the pointer whose rectangle holds `point`, by its path, in tree order.
     pub fn followers_under(&self, point: Point, followers: &mut Vec<(u64, OnPointer<A>)>) {
-        if self.is_hidden() || !self.rect.contains(point) {
+        if self.reach.is_out_of_reach() || !self.rect.contains(point) {
             return;
         }
         if let Some(on_pointer) = &self.on_pointer {

@@ -3,8 +3,9 @@ use std::time::Duration;
 use drawing::{Colour, DisplayItem, DisplayList, Group, PathStep};
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, EventOutcome, Frame, HostEventKind, HostRequest, Key, KeyEvent, KeyState, Modifiers,
-    NamedKey, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, TextInputRequest,
+    App, EventOutcome, Frame, HostEventKind, HostRequest, HostState, Key, KeyEvent, KeyState,
+    Menus, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
+    TextInputRequest,
 };
 use host_shared::offer_thread_working_time_to_time_limit;
 use interface_kit::{KitApp, KitParts, Length, Placing, Style, Theme};
@@ -42,6 +43,13 @@ pub fn finger_event_of(pointer_id: u64, phase: PointerPhase, x: f32, y: f32) -> 
 
 pub fn mouse(phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
     pointer(PointerKind::Mouse, phase, x, y)
+}
+
+/// The state of a host whose platform shows the menus, with an app area of `size`.
+pub fn showing_platform_menus(size: Size) -> HostState {
+    let mut state = crate::view_tree::state(size, 1.0);
+    state.abilities.menus = Menus::Platform;
+    state
 }
 
 /// A press and a release of the mouse at a point, a millisecond apart, and the frame after them.
@@ -214,4 +222,12 @@ pub fn text_input_requests(requests: &[HostRequest]) -> Vec<&'static str> {
             _ => None,
         })
         .collect()
+}
+
+/// Whether a display list holds nothing but empty groups.
+pub fn draws_nothing(display_list: &DisplayList) -> bool {
+    display_list.items().iter().all(|item| match item {
+        DisplayItem::Group(group) => draws_nothing(&group.items),
+        _ => false,
+    })
 }

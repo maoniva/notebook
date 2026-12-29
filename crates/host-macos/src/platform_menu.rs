@@ -1,11 +1,13 @@
 use crate::host_view::HostContentView;
-use host_contract::{PlatformMenu, PlatformMenuEntry, PlatformMenuItem};
+use crate::pictures_in_menu;
+use host_apple::menu_symbol_name;
+use host_contract::{MenuPicture, PlatformMenu, PlatformMenuEntry, PlatformMenuItem};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2::{AnyThread, MainThreadMarker, MainThreadOnly, sel};
 use objc2_app_kit::{
     NSColor, NSControlStateValueOn, NSFont, NSFontAttributeName, NSForegroundColorAttributeName,
-    NSMenu, NSMenuItem,
+    NSImage, NSMenu, NSMenuItem,
 };
 use objc2_foundation::{NSAttributedString, NSDictionary, NSString};
 
@@ -36,26 +38,33 @@ unsafe fn new_menu(
     let made = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(label));
     made.setAutoenablesItems(false);
     made.setDelegate(Some(ProtocolObject::from_ref(target)));
+    let blank_picture = blank_picture_as_wide_as_the_widest(&pictures_in_menu(entries));
+    let add_item = |item: &PlatformMenuItem, next_place: &mut isize| {
+        // SAFETY: the target outlives the menu, as the caller promises.
+        let line = unsafe { new_item(mtm, item, blank_picture.as_deref(), target) };
+        line.setTag(*next_place);
+        *next_place += 1;
+        made.addItem(&line);
+    };
     for entry in entries {
-        let line = match entry {
-            PlatformMenuEntry::Item(item) => {
-                // SAFETY: the target outlives the menu, as the caller promises.
-                let line = unsafe { new_item(mtm, item, target) };
-                line.setTag(*next_place);
-                *next_place += 1;
-                line
+        match entry {
+            PlatformMenuEntry::Item(item) => add_item(item, next_place),
+            PlatformMenuEntry::ButtonRow(buttons) => {
+                for button in buttons {
+                    add_item(&button.item, next_place);
+                }
             }
             PlatformMenuEntry::Submenu { label, entries } => {
                 // SAFETY: the target outlives the menu, as the caller promises.
                 let submenu = unsafe { new_menu(mtm, label, entries, target, next_place) };
                 let line = NSMenuItem::new(mtm);
                 line.setTitle(&NSString::from_str(label));
+                line.setImage(blank_picture.as_deref());
                 line.setSubmenu(Some(&submenu));
-                line
+                made.addItem(&line);
             }
-            PlatformMenuEntry::Separator => NSMenuItem::separatorItem(mtm),
-        };
-        made.addItem(&line);
+            PlatformMenuEntry::Separator => made.addItem(&NSMenuItem::separatorItem(mtm)),
+        }
     }
     made
 }
@@ -63,6 +72,7 @@ unsafe fn new_menu(
 unsafe fn new_item(
     mtm: MainThreadMarker,
     item: &PlatformMenuItem,
+    blank_picture: Option<&NSImage>,
     target: &HostContentView,
 ) -> Retained<NSMenuItem> {
     let made = NSMenuItem::new(mtm);
@@ -79,6 +89,10 @@ unsafe fn new_item(
     {
         made.setSubtitle(Some(&NSString::from_str(second_line)));
     }
+    match item.picture {
+        Some(picture) => made.setImage(symbol_image(picture).as_deref()),
+        None => made.setImage(blank_picture),
+    }
     if item.checked {
         made.setState(NSControlStateValueOn);
     }
@@ -88,6 +102,21 @@ unsafe fn new_item(
     // SAFETY: the target outlives the menu, as the caller promises.
     unsafe { made.setTarget(Some(target)) };
     made
+}
+
+fn symbol_image(picture: MenuPicture) -> Option<Retained<NSImage>> {
+    NSImage::imageWithSystemSymbolName_accessibilityDescription(
+        &NSString::from_str(menu_symbol_name(picture)),
+        None,
+    )
+}
+
+fn blank_picture_as_wide_as_the_widest(pictures: &[MenuPicture]) -> Option<Retained<NSImage>> {
+    let sizes = pictures
+        .iter()
+        .filter_map(|picture| Some(symbol_image(*picture)?.size()));
+    let widest = sizes.max_by(|one, other| one.width.total_cmp(&other.width))?;
+    Some(NSImage::initWithSize(NSImage::alloc(), widest))
 }
 
 /// Shows the deletions of a menu made by [`new_platform_menu`] in red but for the highlighted one, whose label is in

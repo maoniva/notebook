@@ -13,8 +13,9 @@ on A: window gains focus
 on A: refresh
 on A: refresh
 on A: right click at 200 262
+on A: clipboard answers
 on A: refresh
-on A: expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+on A: expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 on A: expect selection from note 1 block 1 offset 6 to note 1 block 1 offset 13
 on B: refresh
 on B: press key up
@@ -27,7 +28,7 @@ on B: wait 800 ms
 sync all
 on A: refresh
 on A: expect note 1 blocks body "I recieve", body "Next"
-on A: expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+on A: expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 on A: expect selection from note 1 block 1 offset 2 to note 1 block 1 offset 9
 on A: click menu item "receive"
 on A: refresh

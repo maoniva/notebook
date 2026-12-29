@@ -10,6 +10,7 @@
 mod application;
 #[cfg(target_os = "macos")]
 mod child_scroll_views;
+mod control_click;
 mod host_input;
 #[cfg(target_os = "macos")]
 mod host_view;
@@ -21,6 +22,7 @@ mod key_presses;
 mod key_store_check;
 #[cfg(target_os = "macos")]
 mod menu_bar;
+mod menu_pictures;
 mod menu_placing;
 #[cfg(target_os = "macos")]
 mod pasteboard;
@@ -78,11 +80,13 @@ use host_contract::{
     SpellChecker,
 };
 
+pub use control_click::MainButton;
 pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_presses::{
     KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
 };
 pub use key_store_check::check_key_store;
+pub use menu_pictures::pictures_in_menu;
 pub use menu_placing::MenuByControl;
 #[cfg(target_os = "macos")]
 pub use pasteboard::Pasteboard;
@@ -115,12 +119,14 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     haptics: Haptics::Played,
     edit_menu: EditMenu::None,
     menus: host_contract::Menus::Platform,
+    alerts: host_contract::Alerts::Drawn,
     paste_control: host_contract::PasteControl::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::Unavailable,
     window_growth: host_contract::WindowGrowth::EitherSide,
     spell_checker: SpellChecker::FindsAndReplaces,
     sheets: Sheets::NotShown,
+    text_look_up: host_contract::TextLookUp::Panel,
     settings_platform: "macos",
 };
 

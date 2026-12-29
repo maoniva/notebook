@@ -34,7 +34,7 @@ impl<A: Clone + 'static> Node<A> {
         &self,
         visit: &mut impl FnMut(ControlId, &dyn Fn() -> bool) -> ControlFlow<()>,
     ) -> ControlFlow<()> {
-        if self.is_hidden() {
+        if self.reach.is_out_of_reach() {
             return ControlFlow::Continue(());
         }
         if let (Some(description), Some(id)) = (&self.description, self.control_id())

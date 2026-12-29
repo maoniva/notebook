@@ -87,8 +87,7 @@ impl LoadedNotebook for AppNotebook<'_> {
     }
 
     fn note_date_words(&self, note: NoteId) -> Option<String> {
-        let notes = &self.library.notebook()?.notes;
-        let summary = notes.iter().find(|summary| summary.id == note)?;
+        let summary = self.library.note_summary(note)?;
         self.note_date_wording?.words(summary)
     }
 
@@ -371,8 +370,9 @@ impl NotebookShell {
     fn follow_model(&mut self, before: &Watched, time: HostTime) {
         let action = &before.action;
         if self.model.selection() != before.model.selection() {
-            self.mouse_buttons_held.follow_changed_selection();
-            self.forget_spelling_menu();
+            self.pointers_down.mouse_buttons.follow_changed_selection();
+            self.forget_menus_over_text();
+            self.let_toolbar_show_over_changed_selection();
         }
         let toolbar = self.model.toolbar();
         let toolbar_before = before.model.toolbar();

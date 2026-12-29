@@ -2,9 +2,9 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
-    ControlId, ControlState, ControlStates, DrawContext, FieldEnd, GroupNumbers,
+    ControlId, ControlState, ControlStates, DrawContext, FieldEnd, FingerRestForMenu, GroupNumbers,
     HeaderButtonDrawing, HeaderButtonLook, Length, Placing, Role, ShownHeaderButton, Style, View,
-    column, draw_glass, opens_menu, shown_when,
+    column, draw_floating_glass, opens_menu, shown_when,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
@@ -154,6 +154,7 @@ fn note_list_filter_button<A: Clone + 'static>(props: NotesSidebarProps<A>) -> V
         .hit_kind(HitKind::Control)
         .named(NOTE_LIST_FILTER_BUTTON.control)
         .on_release((props.pressed)(NotesSidebarButton::NoteListFilter))
+        .opens_menu_under_a_resting_finger(FingerRestForMenu::OnAStillButton)
         .on_keys(
             opens_menu,
             (props.used_by_key)(NotesSidebarButton::NoteListFilter),
@@ -198,7 +199,7 @@ fn draw_note_list_filter_button(
         button.place.size,
     );
     if look.note_list_filter_in_circle {
-        draw_glass(&button.theme, place, display_list);
+        draw_floating_glass(&button.theme, place, display_list);
     }
     let mut items = DisplayList::new();
     HeaderButtonDrawing {

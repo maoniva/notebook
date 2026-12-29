@@ -1,6 +1,5 @@
-use drawing::Colour;
 use geometry::{Point, Rect, Size};
-use interface_kit::{ControlId, ControlsFade, FloatingControlSizes, Theme};
+use interface_kit::{ControlId, ControlsFade, FloatingControlSizes, FootFade, Theme};
 use notebook_editor::SearchMode;
 
 use crate::theme::CONTROLS_LEAST_HEIGHT;
@@ -32,17 +31,17 @@ pub struct NotesSidebarControls {
     pub search_mode: SearchMode,
     /// How far the search button has grown into the search field: from 0 for the button to 1 for the field.
     pub search_grown: f32,
-    /// The paper the note list fades into under them.
-    pub paper: Colour,
+    /// How the note list fades into the paper at the sidebar's foot.
+    pub foot_fade: FootFade,
     /// Their theme, which sizes them.
     pub theme: Theme,
 }
 
 impl NotesSidebarControls {
-    /// The room below the last row that brings it clear of the controls and of what fades above them.
+    /// The room below the last row that brings it clear of the controls.
     #[must_use]
     pub fn room_below_rows(&self) -> f32 {
-        self.above_foot() + self.height() + FloatingControlSizes::FADE_ABOVE
+        self.above_foot() + self.height() + FloatingControlSizes::ROOM_ABOVE
     }
 
     /// Where the search button lies, grown towards the search field as far as it has.
@@ -101,7 +100,7 @@ impl NotesSidebarControls {
             content: self.content,
             controls_top: self.top(),
             controls_height: self.height(),
-            paper: self.paper,
+            foot_fade: self.foot_fade,
         }
     }
 

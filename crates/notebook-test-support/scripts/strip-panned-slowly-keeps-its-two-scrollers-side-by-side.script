@@ -1,0 +1,56 @@
+# On the iPhone the notebook view and the note list each have a scroller while the notes sidebar shows, neither inside
+# the other, so their regions may not overlap (docs/design/host-contract.md, "Scrollers nest by region"): the note
+# list's ends where the notebook's begins, at the strip's offset. A finger that pans slowly from the notebook view
+# moves the strip by less than a pixel at a time and between frames, and the two regions move together at each move,
+# not at the next frame (#913). The test host stops the script at any step after which they overlap.
+
+note
+  body "The only note."
+host ios
+app area 400 by 800
+launched at 2026-12-29 09:00:00
+
+refresh
+expect no scroller "note list"
+
+# The strip follows the finger from 112 on. The note list's scroller is first set with the frame that first shows the
+# notes sidebar.
+finger down at 100 300
+wait 16 ms
+finger moves to 112 300
+wait 16 ms
+finger moves to 113.5 300
+expect no scroller "note list"
+refresh
+expect scroller region notebook 1.5 0 400 800
+expect scroller region "note list" 0 0 1.5 800
+
+# Two moves before the next frame.
+wait 8 ms
+finger moves to 114 300
+expect scroller region notebook 2 0 400 800
+expect scroller region "note list" 0 0 2 800
+wait 8 ms
+finger moves to 114.75 300
+expect scroller region notebook 2.75 0 400 800
+expect scroller region "note list" 0 0 2.75 800
+refresh
+expect scroller region notebook 2.75 0 400 800
+expect scroller region "note list" 0 0 2.75 800
+
+# Back towards the notebook view.
+wait 16 ms
+finger moves to 114.25 300
+expect scroller region notebook 2.25 0 400 800
+expect scroller region "note list" 0 0 2.25 800
+
+# Let go at rest, the strip settles on the notebook view, and the note list's scroller goes with its sidebar.
+wait 100 ms
+finger up at 114.25 300
+wait 16 ms
+refresh
+wait 1000 ms
+refresh
+expect strip offset 0
+expect scroller region notebook 0 0 400 800
+expect no scroller "note list"

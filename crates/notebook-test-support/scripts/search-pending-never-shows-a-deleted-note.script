@@ -20,9 +20,9 @@ refresh
 expect list "Note List" holds list row "Banana bread", list row "Blueberry muffins" marked
 
 storage holds replies back
-move pointer to list row "Banana bread"
+right click list row "Banana bread"
 refresh
-click button "Delete Note" in list row "Banana bread"
+click menu item "Delete"
 refresh
 click button "Delete"
 refresh

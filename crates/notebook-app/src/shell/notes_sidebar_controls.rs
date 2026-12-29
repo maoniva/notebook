@@ -6,7 +6,6 @@ use notebook_notes_sidebar::NotesSidebarControls;
 
 use super::NotebookShell;
 use super::toolbar::theme_for;
-use crate::environment::paper;
 use crate::theme::SEARCH_FIELD_GROWS;
 
 /// How far the search button has grown towards where it goes. Nothing is held while the sidebar is put away,
@@ -40,9 +39,9 @@ impl NotebookShell {
     ) -> Option<NotesSidebarControls> {
         let state = self.host_state.as_ref()?;
         let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
-        let paper = paper(state);
+        let foot_fade = self.sidebar_foot_fade(state);
         let area = &state.area;
-        let on_strip = self.sidebars.laid_out_strip().is_some();
+        let on_strip = self.sidebars_on_strip();
         let covered_bottom = if on_strip { area.covered.bottom } else { 0.0 };
         let keyboard = area.keyboard.filter(|_| on_strip).map_or(0.0, |keyboard| {
             (area.size.height - keyboard.origin.y).max(0.0)
@@ -67,7 +66,7 @@ impl NotebookShell {
             keyboard,
             search_mode,
             search_grown: geometry::pixels_from_f64(growing.value(time)),
-            paper,
+            foot_fade,
             theme,
         })
     }

@@ -60,6 +60,8 @@ pub struct HostAbilities {
     pub haptics: Haptics,
     /// Who shows the app's menus.
     pub menus: Menus,
+    /// Who shows the app's dialogs.
+    pub alerts: Alerts,
     /// Whether the host shows the platform's edit menu when the app asks, and under what name the app offers it.
     pub edit_menu: EditMenu,
     /// Whether a paste from the toolbar is the platform's own paste control, laid over the toolbar's Paste control.
@@ -75,6 +77,8 @@ pub struct HostAbilities {
     pub spell_checker: SpellChecker,
     /// Whether the host shows a sheet of the platform's that holds views of the app's own.
     pub sheets: Sheets,
+    /// Whether the host shows what the platform knows of a text, such as its definition.
+    pub text_look_up: TextLookUp,
     /// The name of the platform that a setting's value travels under when it goes only to the devices of one platform,
     /// such as `macos`: at most 16 characters of `a-z0-9`, never empty, and the same on every device of the platform.
     /// Shared code stores it and compares it with stored names, and never with a name of its own.
@@ -152,6 +156,40 @@ pub enum Menus {
     /// [`ServiceRequest::ShowMenu`](crate::ServiceRequest::ShowMenu). A menu from text is never asked for: the
     /// app draws it on every host.
     Platform,
+    /// As [`Self::Platform`], and a menu may hold rows of buttons
+    /// ([`PlatformMenuEntry::ButtonRow`](crate::PlatformMenuEntry::ButtonRow)).
+    PlatformWithButtonRows,
+}
+
+impl Menus {
+    /// Whether the host shows them as the platform's own, with rows of buttons or without.
+    #[must_use]
+    pub const fn are_the_platforms(self) -> bool {
+        match self {
+            Self::Drawn => false,
+            Self::Platform | Self::PlatformWithButtonRows => true,
+        }
+    }
+
+    /// Whether a menu may hold rows of buttons.
+    #[must_use]
+    pub const fn have_button_rows(self) -> bool {
+        match self {
+            Self::Drawn | Self::Platform => false,
+            Self::PlatformWithButtonRows => true,
+        }
+    }
+}
+
+/// Who shows the app's dialogs, which ask one thing and wait for the answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Alerts {
+    /// The app draws them.
+    Drawn,
+    /// The host shows them as the platform's own alerts, each asked for with
+    /// [`ServiceRequest::ShowAlert`](crate::ServiceRequest::ShowAlert). A dialog that holds a calendar is never asked
+    /// for: the app draws it on every host.
+    Platform,
 }
 
 /// Whether a host shows the platform's edit menu, the menu of editing commands beside a selection.
@@ -164,6 +202,16 @@ pub enum EditMenu {
     /// this name, such as "Open iOS Menu". Beside a field in the platform sheet, where the app has no toolbar, the host
     /// shows it by itself.
     OnRequest(&'static str),
+}
+
+/// Whether a host shows what the platform knows of a text the app gives it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TextLookUp {
+    /// It cannot, and the app offers nothing of it.
+    None,
+    /// The platform's panel shows it at the text, when the app sends
+    /// [`HostRequest::LookUp`](crate::HostRequest::LookUp).
+    Panel,
 }
 
 /// Whether a host plays haptics.

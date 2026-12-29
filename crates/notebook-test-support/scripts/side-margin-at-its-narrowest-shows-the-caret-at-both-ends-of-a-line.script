@@ -1,0 +1,17 @@
+# At the narrowest side margin and the largest font size the 4 wide caret lies whole on the screen at the start of a full
+# line, and at its end, where the spaces typed on past it leave it. The paper beside a line stays the line's, so a tap
+# there is a tap on the text, as in a wider margin.
+note
+  body "Milk from the farm                                        "
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+setting side_margin 4
+setting text_size 32
+
+refresh
+expect block tops 352
+expect caret rect at 0 answered at 2 352 4 by 49
+expect caret rect at 58 answered at 386 352 4 by 49
+expect hit kind at 1 410 text
+expect hit kind at 389 410 text

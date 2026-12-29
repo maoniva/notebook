@@ -1,20 +1,39 @@
 use geometry::{Point, Rect, Size};
-use host_contract::{MenuAnchor, Menus, PlatformMenuEntry, PlatformMenuItem};
-use host_ios::{IOS_ABILITIES, MenuButtonPlace, entries_between_lines, menu_button_place};
+use host_contract::{MenuAnchor, Menus, PlatformMenuButton, PlatformMenuEntry, PlatformMenuItem};
+use host_ios::{
+    IOS_ABILITIES, MenuButtonPlace, MenuGroup, MenuLine, Placed, menu_button_place, menu_groups,
+    spoken_label,
+};
 
-fn item(label: &str) -> PlatformMenuEntry {
-    PlatformMenuEntry::Item(PlatformMenuItem {
+fn item(label: &str) -> PlatformMenuItem {
+    PlatformMenuItem {
         label: label.to_owned(),
         second_line: None,
+        picture: None,
         checked: false,
         enabled: true,
         destructive: false,
-    })
+    }
+}
+
+fn entry(label: &str) -> PlatformMenuEntry {
+    PlatformMenuEntry::Item(item(label))
+}
+
+fn button(label: &str, short_label: &str) -> PlatformMenuButton {
+    PlatformMenuButton {
+        item: item(label),
+        short_label: short_label.to_owned(),
+    }
+}
+
+const fn line(place: usize, shown: &PlatformMenuItem) -> MenuLine<'_> {
+    MenuLine::Item(Placed { place, shown })
 }
 
 #[test]
-fn the_ios_host_shows_the_platform_s_menus() {
-    assert_eq!(IOS_ABILITIES.menus, Menus::Platform);
+fn the_ios_host_shows_the_platform_s_menus_with_rows_of_buttons() {
+    assert_eq!(IOS_ABILITIES.menus, Menus::PlatformWithButtonRows);
 }
 
 #[test]
@@ -52,17 +71,17 @@ fn the_button_a_menu_opens_from_is_2_points_wide_around_a_point() {
 #[test]
 fn the_entries_of_a_menu_are_parted_at_its_lines() {
     let entries = [
-        item("Written"),
-        item("Created"),
+        entry("Written"),
+        entry("Created"),
         PlatformMenuEntry::Separator,
-        item("Recently Deleted"),
+        entry("Recently Deleted"),
     ];
 
     assert_eq!(
-        entries_between_lines(&entries),
+        menu_groups(&entries),
         [
-            &[item("Written"), item("Created")][..],
-            &[item("Recently Deleted")][..]
+            MenuGroup::Lines(vec![line(0, &item("Written")), line(1, &item("Created"))]),
+            MenuGroup::Lines(vec![line(2, &item("Recently Deleted"))]),
         ]
     );
 }
@@ -71,15 +90,67 @@ fn the_entries_of_a_menu_are_parted_at_its_lines() {
 fn a_line_with_nothing_on_one_side_of_it_parts_nothing() {
     let entries = [
         PlatformMenuEntry::Separator,
-        item("Written"),
+        entry("Written"),
         PlatformMenuEntry::Separator,
         PlatformMenuEntry::Separator,
-        item("Created"),
+        entry("Created"),
         PlatformMenuEntry::Separator,
     ];
 
     assert_eq!(
-        entries_between_lines(&entries),
-        [&[item("Written")][..], &[item("Created")][..]]
+        menu_groups(&entries),
+        [
+            MenuGroup::Lines(vec![line(0, &item("Written"))]),
+            MenuGroup::Lines(vec![line(1, &item("Created"))]),
+        ]
+    );
+}
+
+#[test]
+fn a_row_of_buttons_is_at_the_top_and_each_place_is_the_one_the_app_lists() {
+    let entries = [
+        entry("Journal"),
+        PlatformMenuEntry::Submenu {
+            label: "Others".to_owned(),
+            entries: vec![entry("Work")],
+        },
+        PlatformMenuEntry::Separator,
+        PlatformMenuEntry::ButtonRow(vec![
+            button("New Notebook…", "New"),
+            button("Rename Notebook…", "Rename"),
+        ]),
+        entry("Help"),
+    ];
+
+    assert_eq!(
+        menu_groups(&entries),
+        [
+            MenuGroup::ButtonRow(vec![
+                Placed {
+                    place: 2,
+                    shown: &button("New Notebook…", "New")
+                },
+                Placed {
+                    place: 3,
+                    shown: &button("Rename Notebook…", "Rename")
+                },
+            ]),
+            MenuGroup::Lines(vec![
+                line(0, &item("Journal")),
+                MenuLine::Submenu {
+                    label: "Others",
+                    groups: vec![MenuGroup::Lines(vec![line(1, &item("Work"))])],
+                },
+            ]),
+            MenuGroup::Lines(vec![line(4, &item("Help"))]),
+        ]
+    );
+}
+
+#[test]
+fn a_screen_reader_reads_a_button_s_whole_label_without_its_ellipsis() {
+    assert_eq!(
+        spoken_label(&button("New Notebook…", "New")),
+        "New Notebook"
     );
 }

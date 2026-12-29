@@ -2,8 +2,8 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::{HitKind, ScrollerName};
 use interface_kit::{
-    Alignment, ControlState, DrawContext, Length, ListLook, ListRows, Picture, PictureStep, Role,
-    RowReveal, RowSwipe, Style, TextLook, Theme, View, column, list, row, text,
+    Alignment, DrawContext, Length, ListLook, ListRows, Picture, PictureStep, Role, RowReveal,
+    RowSwipe, Style, TextLook, Theme, View, column, list, row, text,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
@@ -19,17 +19,15 @@ pub struct ListPageRow {
     pub first_line: String,
     /// The row's second line, its value.
     pub second_line: String,
-    /// Whether the row has an action that always shows.
+    /// Whether the row has an action.
     pub pinned: bool,
 }
 
 /// One of a row's actions on the list page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListPageRowAction {
-    /// The action that always shows on every fifth row.
+    /// The action on every fifth row.
     Pin,
-    /// The action that shows under the mouse.
-    Remove,
     /// The action a finger's swipe to the right sends.
     Swipe,
 }
@@ -100,55 +98,24 @@ fn draw_row(mark: &RowMark, context: &DrawContext, display_list: &mut DisplayLis
     }
 }
 
-struct ActionLook {
-    picture: Picture,
-    picture_side: u16,
-    colour: Colour,
-}
-
-fn draw_action(look: &ActionLook, context: &DrawContext, display_list: &mut DisplayList) {
+fn draw_pin(context: &DrawContext, display_list: &mut DisplayList) {
+    let theme = Theme::LIGHT;
     let size = context.size();
     if context.held() {
         display_list.push(DisplayItem::FillRoundedRect {
             rect: Rect::new(Point::new(0.0, 0.0), size),
             corner_radius: size.width / 2.0,
-            colour: Theme::LIGHT.held_fill,
+            colour: theme.held_fill,
         });
     }
-    let picture_length = f32::from(look.picture_side);
+    let picture_length = f32::from(theme.sizes.list_action_picture_size);
     let inset = (size.width - picture_length) / 2.0;
-    look.picture.draw(
+    PIN.draw(
         Rect::new(
             Point::new(inset, inset),
             Size::new(picture_length, picture_length),
         ),
-        look.colour,
-        display_list,
-    );
-}
-
-fn draw_pin(context: &DrawContext, display_list: &mut DisplayList) {
-    let theme = Theme::LIGHT;
-    draw_action(
-        &ActionLook {
-            picture: PIN,
-            picture_side: theme.sizes.list_action_picture_size,
-            colour: theme.ink,
-        },
-        context,
-        display_list,
-    );
-}
-
-fn draw_remove(context: &DrawContext, display_list: &mut DisplayList) {
-    let theme = Theme::LIGHT;
-    draw_action(
-        &ActionLook {
-            picture: CROSS,
-            picture_side: theme.sizes.list_hover_action_picture_size,
-            colour: theme.destructive,
-        },
-        context,
+        theme.ink,
         display_list,
     );
 }
@@ -173,21 +140,6 @@ fn pin_action(key: u64) -> View<ControlsAction> {
             key,
             ListPageRowAction::Pin,
         ))
-}
-
-fn remove_action(key: u64) -> View<ControlsAction> {
-    column(())
-        .named("row remove")
-        .style(square(Theme::LIGHT.sizes.list_hover_action_size))
-        .describe(Role::Button, "Remove")
-        .describe_state(ControlState::Destructive)
-        .draw(draw_remove)
-        .hit_kind(HitKind::Control)
-        .on_press(ControlsAction::RowActionPressed(
-            key,
-            ListPageRowAction::Remove,
-        ))
-        .shown_while_row_hovered()
 }
 
 fn row_lines(data: Reactive<ListPageRow>) -> View<ControlsAction> {
@@ -239,7 +191,6 @@ fn list_page_row(
     if pinned {
         parts.push(pin_action(key));
     }
-    parts.push(remove_action(key));
     row(parts)
         .style(Style {
             padding: Insets::new(
@@ -266,8 +217,7 @@ fn draw_page(context: &DrawContext, display_list: &mut DisplayList) {
 }
 
 /// A list labelled "Rows" of `rows`, the row `marked` names marked, whose press on a row sends
-/// [`ControlsAction::RowPressed`] and secondary press [`ControlsAction::RowMenuWanted`], and whose rows show a Remove
-/// action while hovered.
+/// [`ControlsAction::RowPressed`] and secondary press [`ControlsAction::RowMenuWanted`].
 pub fn rows_list(
     rows: Derived<Vec<ListPageRow>>,
     marked: Reactive<Option<u64>>,

@@ -3,7 +3,10 @@ use std::time::Duration;
 
 use geometry::Size;
 
-use crate::{Appearance, HostTime, MenuBar, PlatformMenu, Scroller, ScrollerName};
+use crate::{
+    AlertAnswer, AlertFieldCheck, Appearance, HostTime, MenuBar, PlatformAlert, PlatformMenu,
+    Scroller, ScrollerName, TextToLookUp,
+};
 
 /// Something the app asks of the host. The host takes requests after every call it makes to the app.
 #[derive(Clone, Debug, PartialEq)]
@@ -26,6 +29,9 @@ pub enum HostRequest {
     /// holds. Sent only to a host whose [`HostAbilities::edit_menu`](crate::HostAbilities) is
     /// [`EditMenu::OnRequest`](crate::EditMenu::OnRequest).
     ShowEditMenu,
+    /// Show the platform's panel of what it knows of this text, such as its definition. Sent only to a host whose
+    /// [`HostAbilities::text_look_up`](crate::HostAbilities) is [`TextLookUp::Panel`](crate::TextLookUp::Panel).
+    LookUp(TextToLookUp),
     /// A host service, which the host answers later with exactly one
     /// [`HostEventKind::ServiceReply`](crate::HostEventKind::ServiceReply).
     Service {
@@ -79,6 +85,11 @@ pub enum HostRequest {
     /// Close the menu this [`ServiceRequest::ShowMenu`] asked for, or never open it when it waits still. The request is
     /// answered as for any menu closed with nothing chosen. A menu that closed already is left alone.
     CloseMenu(RequestId),
+    /// Close the alert this [`ServiceRequest::ShowAlert`] asked for, by the rules of [`CloseMenu`](Self::CloseMenu).
+    CloseAlert(RequestId),
+    /// What the app says of the text in this alert's field, in answer to each
+    /// [`HostEventKind::AlertTextChanged`](crate::HostEventKind::AlertTextChanged).
+    AlertFieldChecked(RequestId, AlertFieldCheck),
 }
 
 /// The appearance the app asks the host to draw what the platform draws in.
@@ -293,9 +304,14 @@ pub enum ServiceRequest {
         word: String,
     },
     /// Show a menu of the platform's, once the call that made this request has returned. Asked only of a host whose
-    /// [`HostAbilities::menus`](crate::HostAbilities) is [`Menus::Platform`](crate::Menus::Platform). Answered with
+    /// [`HostAbilities::menus`](crate::HostAbilities) says the menus are the platform's ([`Menus`](crate::Menus)). Answered with
     /// [`ServiceResult::MenuClosed`] when the menu closes, and events go on reaching the app until then.
     ShowMenu(PlatformMenu),
+    /// Show an alert of the platform's, once the call that made this request has returned. Asked only of a host whose
+    /// [`HostAbilities::alerts`](crate::HostAbilities) is [`Alerts::Platform`](crate::Alerts::Platform). Answered with
+    /// [`ServiceResult::AlertAnswered`] when the alert closes. It is boxed, since a request is as large as its largest
+    /// kind and an alert is twice the size of any other.
+    ShowAlert(Box<PlatformAlert>),
 }
 
 /// Which misspelled words of text just typed the platform may correct. Every other kind of replacement comes all the
@@ -414,6 +430,8 @@ pub enum ServiceResult {
         /// The place of the item chosen among [`PlatformMenu::items`], from 0, or `None` when none was.
         chosen: Option<usize>,
     },
+    /// The alert closed.
+    AlertAnswered(AlertAnswer),
     /// The service did nothing.
     Failed(ServiceFailure),
 }

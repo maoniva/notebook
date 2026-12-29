@@ -436,12 +436,4 @@ impl<A: 'static> View<A> {
         });
         self
     }
-
-    /// The view shown, described and pressed only while the pointer is over the list's row it is in, as a row's
-    /// action that shows on hover. It keeps its room either way.
-    #[must_use]
-    pub const fn shown_while_row_hovered(mut self) -> Self {
-        self.shown_while_row_hovered = true;
-        self
-    }
 }

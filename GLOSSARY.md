@@ -294,8 +294,8 @@ _Avoid_: Guess
 
 **Notebook height**:
 The height of a whole notebook view: every note view and note separator, any blank paper kept above the first
-note, any room kept below the last note for an on-screen keyboard, a platform sheet or the new note control, and any
-room past the end.
+note, any room kept below the last note for an on-screen keyboard, a platform sheet, the last note info
+header or the new note control, and any room past the end.
 _Avoid_: Spine, height map
 _Not in code_: spine, height map
 
@@ -344,8 +344,9 @@ _Avoid_: Zoom
 **Text layout environment**:
 Everything outside a notebook's content that changes where lines break and how tall blocks are: the width given to
 text, the text size, the fonts, the weight, the line height, the space below body blocks and between list items,
-the first line indent, and whether a note date shows, its size and the space below it. The same content in the same
-text layout environment always lays out the same way.
+the first line indent, whether a note date shows, its size and the space below it, and the narrow room beside the
+text: what can be seen between the text and the screen's side, where that is narrower than the default side margin. The
+same content in the same text layout environment always lays out the same way.
 _Avoid_: Layout key, layout context, metrics
 _Not in code_: layout key
 
@@ -358,7 +359,7 @@ _Not in code_: formatting bar
 **Spelling bar**:
 The bar of choices beside a misspelled word tapped with a finger: the spellings suggested for it, and Ignore. It looks
 and moves as the toolbar does, but is another bar, and as wide as its choices.
-_Avoid_: Spelling menu (the menu a right-click opens on such a word), suggestion bar
+_Avoid_: Spelling menu, suggestion bar
 
 **List control**:
 The toolbar's one control for list kinds. It shows the list kind a press gives next, in the order bullet, dash,
@@ -371,6 +372,11 @@ The platform's own menu of editing commands beside a selection, such as the one 
 the person asks for it from the toolbar, but for a field in the platform sheet, beside which it shows by itself. The
 Edit menu of the Mac's menu bar is always "the menu bar's Edit menu".
 _Avoid_: Callout, context menu (for this menu)
+
+**Context menu**:
+The menu a right-click in the notebook view opens for the text under it or the selection. Notebook says what it holds, and
+on the Mac it is the platform's own. The iPhone has none.
+_Avoid_: Right-click menu, popup
 
 **Menu bar**:
 The platform's bar of menus at the top of the screen, which the Mac has. Notebook puts New Note, the items of the menu
@@ -537,6 +543,12 @@ The widest a block's text is laid out, however wide the app area. It is part of 
 screen its setting is labelled "Note width".
 _Avoid_: Note width (in code), line width, column width
 _Not in code_: note width
+
+**Side margin**:
+The least room between a note's text and each side of the screen, which a person chooses where the primary pointer is a
+finger; elsewhere it is always the default. On screen its setting is labelled "Margin". With a finger, where the
+platform covers more of a side, the text keeps clear of what is covered instead.
+_Avoid_: Margin (on its own, in code), padding, gutter
 
 ### Sync
 

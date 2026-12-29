@@ -99,6 +99,23 @@ const fn family_number(family: FontFamily) -> u32 {
 pub struct TextLayoutEnvironment {
     /// The width given to text, in whole pixels.
     pub text_width: u16,
+    /// The room on the screen between the text and each side of the app area, in whole pixels, where it is narrower
+    /// than [`DEFAULT_SIDE_MARGIN`](crate::DEFAULT_SIDE_MARGIN), or `None` where it is not. A list item whose number
+    /// reaches further left of the text moves right, and the caret stops at its end after spaces that run on past the
+    /// end of a full line.
+    pub narrow_room_beside_text: Option<u16>,
     /// The settings of its type and spacing.
     pub type_settings: TypeSettings,
+}
+
+impl TextLayoutEnvironment {
+    /// `layout_fingerprint` with the settings of the type and spacing mixed in, as [`TypeSettings::fingerprint`] does,
+    /// and the room beside the text where it is narrower than the default side margin.
+    #[must_use]
+    pub fn fingerprint(self, layout_fingerprint: [u8; 8]) -> [u8; 8] {
+        let with_settings = self.type_settings.fingerprint(layout_fingerprint);
+        self.narrow_room_beside_text.map_or(with_settings, |room| {
+            fingerprint_with(with_settings, &[u32::from(room)])
+        })
+    }
 }

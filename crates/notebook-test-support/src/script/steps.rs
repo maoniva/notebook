@@ -21,6 +21,7 @@ use crate::script::input_method_steps::{
     read_keyboard_corrects, read_platform_suggests, read_replaces,
 };
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
+use crate::script::looked_up_steps::LOOKED_UP_STEPS;
 use crate::script::menu_bar_steps::{MENU_BAR_STEPS, MenuBarStep};
 use crate::script::mouse_button_steps::MOUSE_BUTTON_STEPS;
 use crate::script::mouse_leave_and_cancel_steps::{
@@ -389,6 +390,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         TOOLBAR_STEPS,
         SLOT_STEPS,
         HAPTIC_STEPS,
+        LOOKED_UP_STEPS,
         TOUCH_STEPS,
         SCROLLER_STEPS,
         SIDEBAR_STEPS,

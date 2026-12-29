@@ -2,14 +2,14 @@ use std::rc::Rc;
 
 use geometry::Point;
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, InputSelection, PointerEvent, PointerKind,
-    PointerPhase, ScrollEvent,
+    EventOutcome, HostEvent, HostEventKind, InputSelection, PointerEvent, ScrollEvent,
 };
 
 use crate::describing::{ControlId, moved_from_place};
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::leaf::{Leaf, holds_text_input};
 use crate::view_tree::leaf_context::LeafContext;
+use crate::view_tree::node::OverlayTextInput;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn outcome_an_overlay_settles(&mut self, event: &HostEvent) -> Option<EventOutcome> {
@@ -39,14 +39,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         drop(context);
         let taken = outcome == EventOutcome::Handled;
-        if let (true, HostEventKind::Pointer(pointer)) = (taken, &event.kind) {
+        if taken && matches!(event.kind, HostEventKind::Pointer(_)) {
             self.leaf_hold = None;
             self.pointer_with_taken_press = None;
-            let point = match pointer.phase {
-                PointerPhase::Leave | PointerPhase::Cancel => None,
-                _ => (pointer.kind != PointerKind::Finger).then_some(pointer.position),
-            };
-            self.tree.show_views_of_hovered_row(point);
         }
         (taken || leaf.is_modal()).then_some(outcome)
     }
@@ -83,8 +78,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn text_input_leaf(&self) -> Option<(ControlId, Rc<dyn Leaf<A>>, Point)> {
-        if let Some(overlay) = self.tree.overlay_text_input_leaf() {
-            return Some(overlay);
+        match self.tree.text_input_of_topmost_overlay() {
+            OverlayTextInput::Held(control, leaf, place) => return Some((control, leaf, place)),
+            OverlayTextInput::StoppedUnderIt => return None,
+            OverlayTextInput::NotHeld => {}
         }
         let focused = self.focus.focused();
         self.focused_leaf_of_uncovered_overlay_of_views(focused)

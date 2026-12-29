@@ -34,8 +34,7 @@ pub use leaf_context::LeafContext;
 pub use leaf_shared_state::LeafSharedState;
 pub use list::{ListLook, ListRooms, ListRows, RevealPace, RowGlide, RowReveal, list};
 pub use list_row::{
-    ListRow, ListRowLines, ListRowLook, RowAction, RowActionShows, draw_list_row_action,
-    list_row_action_places,
+    ListRow, ListRowLines, ListRowLook, RowAction, draw_list_row_action, list_row_action_places,
 };
 pub use panned_panes::PanesParts;
 pub use property::Property;
@@ -46,8 +45,8 @@ pub use still_views::StillViews;
 pub use store::{Store, StoreParts, store};
 pub use style::{Alignment, Direction, Length, Placing, Style};
 pub use view::{
-    Children, OverlayOfViews, PageBehindSheet, PasteControlLook, PlatformSheet, View, animation,
-    animation_with, button, column, component, component_set_up_by, cut_text, leaf,
-    paste_control_slot, row, shown_when, shown_when_set_up_by, text,
+    Children, FingerRestForMenu, OverlayOfViews, PageBehindSheet, PasteControlLook, PlatformSheet,
+    View, animation, animation_with, button, column, component, component_set_up_by, cut_text,
+    leaf, paste_control_slot, row, shown_when, shown_when_set_up_by, text,
 };
 pub use views_seen::{FocusRequest, FocusSeen, ViewsSeen};

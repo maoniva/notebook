@@ -92,6 +92,14 @@ pub enum HostEventKind {
     /// state the app was sent last has none. It does not follow the app's own
     /// [`HostRequest::CloseSheet`](crate::HostRequest::CloseSheet).
     SheetDismissed,
+    /// The text in the field of an alert the platform shows changed, however the person changed it. The app answers with
+    /// [`HostRequest::AlertFieldChecked`](crate::HostRequest::AlertFieldChecked) among the requests of this call.
+    AlertTextChanged {
+        /// The [`ServiceRequest::ShowAlert`](crate::ServiceRequest::ShowAlert) that asked for the alert.
+        alert: RequestId,
+        /// All the text the field holds now.
+        text: String,
+    },
     /// The reply to a host service request.
     ServiceReply {
         /// The id the request was sent with.

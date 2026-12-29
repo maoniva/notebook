@@ -1,0 +1,48 @@
+# A misspelled word selected from its end and right-clicked keeps its anchor there, also when a remote change comes to
+# another block, or moves the word along its own, while the menu still waits for the clipboard.
+
+devices A B
+note
+  body "I recieve"
+  body "Next"
+host linux desktop with a spell checker, macos desktop signed for the keychain with a spell checker showing the platform's menus
+app area 800 by 600
+launched at 2026-12-29 09:00:00
+
+on A: window gains focus
+on A: refresh
+on A: refresh
+on B: refresh
+on A: click at 500 262
+on A: expect caret at note 1 block 1 offset 9
+on A: press keys for extend selection word left
+on A: expect selection from note 1 block 1 offset 9 to note 1 block 1 offset 2
+on A: right click at 160 262
+on A: refresh
+on A: expect selection from note 1 block 1 offset 9 to note 1 block 1 offset 2
+on B: type "x"
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: expect note 1 blocks body "I recieve", body "Nextx"
+on A: expect selection from note 1 block 1 offset 9 to note 1 block 1 offset 2
+on B: press key up
+on B: press keys for move to line start
+on B: type "Now "
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: expect note 1 blocks body "Now I recieve", body "Nextx"
+on A: expect selection from note 1 block 1 offset 13 to note 1 block 1 offset 6
+on A: clipboard answers
+on A: refresh
+on A: expect selection from note 1 block 1 offset 13 to note 1 block 1 offset 6
+on A: click menu item "receive"
+on A: refresh
+on A: expect note 1 blocks body "Now I receive", body "Nextx"
+on A: wait 800 ms
+on A: refresh
+on A: wait 400 ms
+on A: refresh
+on B: wait 400 ms
+on B: refresh

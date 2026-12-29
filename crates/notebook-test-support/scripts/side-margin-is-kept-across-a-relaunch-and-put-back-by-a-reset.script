@@ -1,0 +1,41 @@
+# The margin chosen on the iPhone is in effect from the first frame after the app is launched again, and Reset Appearance
+# puts it back at 24.
+note
+  body "Milk from the farm at the end of the lane, and bread from the baker on the corner by the station, before the rain"
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for appearance
+refresh
+finger pans 150 pixels up at 20 200 in sheet
+wait 1000 ms
+refresh
+finger down at 195 210 in sheet
+finger moves to 5 210 in sheet
+finger up at 5 210 in sheet
+refresh
+expect slider "Margin" reads "4"
+wait 1000 ms
+refresh
+close window
+expect window closes
+
+launch again
+refresh
+expect setting side_margin 4
+expect drawn in 0 0 390 by 700 fill paper 0 0 390 by 844, text ink 5.49 349.05 359.6 by 15.93 "Inter Regular" size 17 baseline 362, text ink 5.31 375.05 334.91 by 16.49 "Inter Regular" size 17 baseline 388, text ink 4.9 401.05 179.08 by 15.93 "Inter Regular" size 17 baseline 414 and no others
+press keys for appearance
+refresh
+finger pans 2000 pixels up at 20 200 in sheet
+refresh
+tap button "Reset Appearance"
+wait 400 ms
+refresh
+tap button "Reset"
+wait 400 ms
+refresh
+expect library setting side_margin cleared
+expect setting side_margin 24
+expect drawn in 0 0 390 by 700 fill paper 0 0 390 by 844, text ink 25.49 349.05 324.73 by 15.93 "Inter Regular" size 17 baseline 362, text ink 24.75 375.05 340.33 by 16.49 "Inter Regular" size 17 baseline 388, text ink 24.17 401.05 210.12 by 15.93 "Inter Regular" size 17 baseline 414 and no others

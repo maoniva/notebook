@@ -172,7 +172,8 @@ impl ScriptSpellChecker {
                 | ServiceRequest::ReadSecrets { .. }
                 | ServiceRequest::WriteSecret { .. }
                 | ServiceRequest::DeleteSecret { .. }
-                | ServiceRequest::ShowMenu(_) => continue,
+                | ServiceRequest::ShowMenu(_)
+                | ServiceRequest::ShowAlert(_) => continue,
             }
             self.unanswered.push_back((*id, service.clone()));
         }
@@ -247,7 +248,8 @@ impl ScriptSpellChecker {
             | ServiceRequest::ReadSecrets { .. }
             | ServiceRequest::WriteSecret { .. }
             | ServiceRequest::DeleteSecret { .. }
-            | ServiceRequest::ShowMenu(_) => {
+            | ServiceRequest::ShowMenu(_)
+            | ServiceRequest::ShowAlert(_) => {
                 unreachable!("the checker keeps no request but those about spelling")
             }
         };

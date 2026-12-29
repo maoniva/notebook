@@ -1,6 +1,6 @@
 [package]
 name = "host-apple"
-description = "What the macOS and iOS hosts share: the rules for an app in a scroll view the host owns, and how it draws."
+description = "What the macOS and iOS hosts share: the rules for an app in a scroll view the host owns, how it draws, and the symbols of a menu's pictures."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -104,7 +104,7 @@ impl NotebookShell {
         after_tap_in_place: bool,
         time: HostTime,
     ) -> EventOutcome {
-        if self.spelling_menu_holds_toolbar_back() {
+        if self.a_menu_over_text_holds_toolbar_back() {
             return EventOutcome::Ignored;
         }
         self.apply_action(Action::EditMenuWanted { after_tap_in_place }, time)
@@ -119,7 +119,7 @@ impl NotebookShell {
             return EventOutcome::Ignored;
         }
         let action = if started {
-            self.finger_in_margin = None;
+            self.pointers_down.finger_in_margin = None;
             Action::StartPlatformSelectionDrag
         } else {
             Action::EndPlatformSelectionDrag
@@ -162,6 +162,18 @@ impl NotebookShell {
         }
     }
 
+    pub(super) fn hold_toolbar_back_over_selection(&mut self) {
+        self.toolbar.hidden_over = self.selection();
+    }
+
+    pub(super) const fn let_toolbar_show_over_changed_selection(&mut self) {
+        self.toolbar.hidden_over = None;
+    }
+
+    pub(super) fn toolbar_is_held_back_over_selection(&self) -> bool {
+        self.toolbar.hidden_over.is_some() && self.toolbar.hidden_over == self.selection()
+    }
+
     pub(super) fn selection_holds_characters(&self) -> bool {
         self.selection()
             .is_some_and(|selection| !selection.text().is_caret())
@@ -170,7 +182,7 @@ impl NotebookShell {
     pub(super) fn show_toolbar_for_mouse_move(&mut self, time: HostTime) {
         if self.model.toolbar() == ToolbarShowing::Hidden
             && !self.model.settings_pane_open()
-            && !self.spelling_menu_holds_toolbar_back()
+            && !self.a_menu_over_text_holds_toolbar_back()
             && self.selection_holds_characters()
             && self.selection() != self.toolbar.hidden_over
         {

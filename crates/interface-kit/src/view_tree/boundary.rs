@@ -122,6 +122,10 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
         self.inner.text_input_content_type()
     }
 
+    fn stops_text_input_under_it(&self) -> bool {
+        self.inner.stops_text_input_under_it()
+    }
+
     fn takes_keys_before_text_input(&self) -> bool {
         self.inner.takes_keys_before_text_input()
     }
@@ -302,7 +306,6 @@ impl<B: 'static> View<B> {
             list: self.list.map(|list| list_across(list, map)),
             rows: self.rows.map(|rows| rows_parts_across(rows, map)),
             keyed: self.keyed.map(|keyed| keyed_parts_across(keyed, map)),
-            shown_while_row_hovered: self.shown_while_row_hovered,
             focused_at_start: self.focused_at_start,
             described_focus: self.described_focus,
             clipping: self.clipping,

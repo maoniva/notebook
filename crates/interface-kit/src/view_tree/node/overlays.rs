@@ -17,8 +17,6 @@ use crate::view_tree::view::{OverlayOpening, SheetOpening};
 
 const OVERLAY_STEP: usize = usize::MAX;
 
-const OVERLAY_INPUT_PART: u64 = u64::MAX;
-
 /// What a view that opens an overlay keeps: how to set it up, and the overlay while it is mounted, going once the
 /// value that shows it turned false, or once the overlay its opener lies in is going.
 pub struct NodeOverlay<A> {
@@ -424,7 +422,7 @@ impl<A: Clone + 'static> Node<A> {
     pub fn has_view_at(&self, point: Point) -> bool {
         self.children
             .iter()
-            .any(|child| !child.is_hidden() && child.rect.contains(point))
+            .any(|child| !child.reach.is_out_of_reach() && child.rect.contains(point))
     }
 
     /// Adds the descriptions of every open overlay, in tree order, each inside the control its opener is described
@@ -451,22 +449,9 @@ impl<A: Clone + 'static> Node<A> {
         self.topmost_open_overlay()?.own_leaf()
     }
 
-    fn own_leaf(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+    pub(super) fn own_leaf(&self) -> Option<(Rc<dyn Leaf<A>>, Point)> {
         let leaf = self.leaf.as_ref()?;
         Some((Rc::clone(leaf), self.drawn_place))
-    }
-
-    /// The leaf of the topmost open overlay when it is one leaf that holds a text input document, with the control id
-    /// the kit follows the host's text input by.
-    pub fn overlay_text_input_leaf(&self) -> Option<(ControlId, Rc<dyn Leaf<A>>, Point)> {
-        let overlay = self.topmost_open_overlay()?;
-        let (leaf, place) = overlay.own_leaf()?;
-        leaf.text_input_content_type()?;
-        Some((
-            ControlId::new(overlay.name, OVERLAY_INPUT_PART),
-            leaf,
-            place,
-        ))
     }
 
     /// Lays out this overlay as a tree of its own, over the whole area `place` shows.

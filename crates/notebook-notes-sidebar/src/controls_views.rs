@@ -2,8 +2,8 @@ use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Rect, Vector};
 use host_contract::HitKind;
 use interface_kit::{
-    ControlId, DrawContext, FloatingControlDrawing, Picture, PictureStep, Role, TextFieldEvents,
-    View, column, opens_menu, presses_button, shown_when, text_field_following,
+    ControlId, DrawContext, FingerRestForMenu, FloatingControlDrawing, Picture, PictureStep, Role,
+    TextFieldEvents, View, column, opens_menu, presses_button, shown_when, text_field_following,
 };
 use notebook_editor::SearchMode;
 use reactive_values::{Derived, Readable, derived};
@@ -240,8 +240,15 @@ fn notebook_switcher<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
     column(())
         .named("notebook switcher")
         .style_from(switcher, |switcher| placed_at(switcher.rect()))
+        .draw_from(switcher, |switcher, context, display_list| {
+            if context.held() {
+                switcher.draw_held(display_list);
+            }
+        })
         .hit_kind(HitKind::Control)
         .on_press_or_finger_release((props.pressed)(NotesSidebarButton::NotebookSwitcher))
+        .shown_held_by_a_finger_only()
+        .opens_menu_under_a_resting_finger(FingerRestForMenu::OnAStillButton)
         .on_keys(
             opens_menu,
             (props.used_by_key)(NotesSidebarButton::NotebookSwitcher),

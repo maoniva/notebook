@@ -4,7 +4,7 @@ use host_contract::{
     App, EventOutcome, HostEventKind, HostTime, MenuAnchor, PlatformMenu, PointerEvent, RequestId,
     ServiceFailure, ServiceResult,
 };
-use host_shared::PressesUnderMenus;
+use host_shared::PressesUnderMenusAndAlerts;
 
 use super::ScrollerHost;
 
@@ -13,7 +13,7 @@ pub(super) struct PlatformMenus {
     waiting: VecDeque<(RequestId, PlatformMenu)>,
     open: Option<RequestId>,
     close_open: bool,
-    presses: PressesUnderMenus,
+    presses: PressesUnderMenusAndAlerts,
 }
 
 impl PlatformMenus {
@@ -89,7 +89,7 @@ impl<A: App> ScrollerHost<A> {
         let (id, menu) = self.platform.menus.waiting.pop_front()?;
         self.platform.menus.open = Some(id);
         self.platform.menus.close_open = false;
-        for end in self.platform.menus.presses.taken_by_opening_menu() {
+        for end in self.platform.menus.presses.taken_as_one_opens() {
             self.deliver(now, HostEventKind::Pointer(end));
         }
         if self.take_open_menu_to_close() {

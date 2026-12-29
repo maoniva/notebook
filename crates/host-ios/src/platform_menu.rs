@@ -3,15 +3,17 @@ use std::ptr::NonNull;
 use std::rc::Rc;
 
 use block2::RcBlock;
-use host_contract::{PlatformMenu, PlatformMenuEntry, PlatformMenuItem};
+use host_apple::menu_symbol_name;
+use host_contract::{PlatformMenu, PlatformMenuItem};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
 use objc2_foundation::{NSArray, NSString};
 use objc2_ui_kit::{
-    UIAction, UIMenu, UIMenuElement, UIMenuElementAttributes, UIMenuElementState, UIMenuOptions,
+    NSObjectUIAccessibility as _, UIAction, UIImage, UIMenu, UIMenuElement,
+    UIMenuElementAttributes, UIMenuElementSize, UIMenuElementState, UIMenuOptions,
 };
 
-use crate::menu_shape::entries_between_lines;
+use crate::menu_shape::{MenuGroup, MenuLine, Placed, menu_groups, spoken_label};
 
 /// A menu of `UIKit`'s that shows what the app described. An item that is chosen puts its place among
 /// [`PlatformMenu::items`] in `chosen`.
@@ -20,64 +22,84 @@ pub fn new_platform_menu(
     menu: &PlatformMenu,
     chosen: &Rc<Cell<Option<usize>>>,
 ) -> Retained<UIMenu> {
-    let mut making = MenuMaking {
-        mtm,
-        chosen,
-        next_place: 0,
-    };
-    UIMenu::menuWithChildren(&making.elements(&menu.entries), mtm)
+    let making = MenuMaking { mtm, chosen };
+    UIMenu::menuWithChildren(&making.elements(&menu_groups(&menu.entries)), mtm)
 }
 
 struct MenuMaking<'chosen> {
     mtm: MainThreadMarker,
     chosen: &'chosen Rc<Cell<Option<usize>>>,
-    next_place: usize,
 }
 
 impl MenuMaking<'_> {
-    fn elements(&mut self, entries: &[PlatformMenuEntry]) -> Retained<NSArray<UIMenuElement>> {
-        let groups: Vec<Retained<UIMenuElement>> = entries_between_lines(entries)
-            .into_iter()
-            .map(|group| {
-                let lines: Vec<_> = group.iter().filter_map(|entry| self.line(entry)).collect();
-                Retained::into_super(UIMenu::menuWithTitle_image_identifier_options_children(
-                    &NSString::new(),
-                    None,
-                    None,
-                    UIMenuOptions::DisplayInline,
-                    &NSArray::from_retained_slice(&lines),
-                    self.mtm,
-                ))
-            })
+    fn elements(&self, groups: &[MenuGroup<'_>]) -> Retained<NSArray<UIMenuElement>> {
+        let groups: Vec<Retained<UIMenuElement>> = groups
+            .iter()
+            .map(|group| Retained::into_super(self.group(group)))
             .collect();
         NSArray::from_retained_slice(&groups)
     }
 
-    fn line(&mut self, entry: &PlatformMenuEntry) -> Option<Retained<UIMenuElement>> {
-        match entry {
-            PlatformMenuEntry::Item(item) => Some(Retained::into_super(self.item(item))),
-            PlatformMenuEntry::Submenu { label, entries } => {
-                let submenu = UIMenu::menuWithTitle_children(
-                    &NSString::from_str(label),
-                    &self.elements(entries),
-                    self.mtm,
-                );
-                Some(Retained::into_super(submenu))
+    fn group(&self, group: &MenuGroup<'_>) -> Retained<UIMenu> {
+        match group {
+            MenuGroup::ButtonRow(buttons) => {
+                let buttons: Vec<_> = buttons
+                    .iter()
+                    .map(|&Placed { place, shown }| {
+                        let action = self.item(place, &shown.item, &shown.short_label);
+                        let spoken = NSString::from_str(spoken_label(shown));
+                        action.setAccessibilityLabel(Some(&spoken), self.mtm);
+                        Retained::into_super(action)
+                    })
+                    .collect();
+                let row = self.inline_menu(&buttons);
+                row.setPreferredElementSize(UIMenuElementSize::Medium);
+                row
             }
-            PlatformMenuEntry::Separator => None,
+            MenuGroup::Lines(lines) => {
+                let lines: Vec<_> = lines.iter().map(|line| self.line(line)).collect();
+                self.inline_menu(&lines)
+            }
         }
     }
 
-    fn item(&mut self, item: &PlatformMenuItem) -> Retained<UIAction> {
-        let place = self.next_place;
-        self.next_place += 1;
+    fn inline_menu(&self, elements: &[Retained<UIMenuElement>]) -> Retained<UIMenu> {
+        UIMenu::menuWithTitle_image_identifier_options_children(
+            &NSString::new(),
+            None,
+            None,
+            UIMenuOptions::DisplayInline,
+            &NSArray::from_retained_slice(elements),
+            self.mtm,
+        )
+    }
+
+    fn line(&self, line: &MenuLine<'_>) -> Retained<UIMenuElement> {
+        match line {
+            MenuLine::Item(Placed { place, shown }) => {
+                Retained::into_super(self.item(*place, shown, &shown.label))
+            }
+            MenuLine::Submenu { label, groups } => {
+                Retained::into_super(UIMenu::menuWithTitle_children(
+                    &NSString::from_str(label),
+                    &self.elements(groups),
+                    self.mtm,
+                ))
+            }
+        }
+    }
+
+    fn item(&self, place: usize, item: &PlatformMenuItem, words: &str) -> Retained<UIAction> {
         let chosen = Rc::clone(self.chosen);
         let choose = RcBlock::new(move |_action: NonNull<UIAction>| chosen.set(Some(place)));
+        let picture = item.picture.and_then(|picture| {
+            UIImage::systemImageNamed(&NSString::from_str(menu_symbol_name(picture)))
+        });
         // SAFETY: the handler is a valid block that takes the action as its one argument, and the action copies it.
         let action = unsafe {
             UIAction::actionWithTitle_image_identifier_handler(
-                &NSString::from_str(&item.label),
-                None,
+                &NSString::from_str(words),
+                picture.as_deref(),
                 None,
                 RcBlock::as_ptr(&choose),
                 self.mtm,

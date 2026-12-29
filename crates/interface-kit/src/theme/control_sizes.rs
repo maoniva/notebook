@@ -5,8 +5,13 @@ use super::ControlSizes;
 use crate::FloatingControlSizes;
 
 impl FloatingControlSizes {
-    /// How far above the controls what scrolls under them begins to fade out into the paper, for every pointer.
+    /// How far above the controls what scrolls under them begins to fade out into the paper beside the notebook view,
+    /// for every pointer.
     pub const FADE_ABOVE: f32 = 24.0;
+
+    /// The room between the controls and the last row of what scrolls under them once it is scrolled to its end, for
+    /// every pointer.
+    pub const ROOM_ABOVE: f32 = 24.0;
 }
 
 impl ControlSizes {
@@ -57,12 +62,11 @@ impl ControlSizes {
         list_line_inset: 10,
         list_line_top: 9,
         list_line_gap: 2,
-        list_marked_corner_radius: 7,
+        list_marked_corner_radius: 12,
+        list_row_outline_width: 2,
         list_action_size: 20,
         list_action_picture_size: 11,
         list_action_gap: 6,
-        list_hover_action_size: 18,
-        list_hover_action_picture_size: 9,
         list_swipe_picture_size: 16,
         label: ParagraphStyle {
             family: FontFamily::System,
@@ -277,12 +281,11 @@ impl ControlSizes {
         list_line_inset: 12,
         list_line_top: 13,
         list_line_gap: 2,
-        list_marked_corner_radius: 9,
+        list_marked_corner_radius: 16,
+        list_row_outline_width: 2,
         list_action_size: 36,
         list_action_picture_size: 15,
         list_action_gap: 6,
-        list_hover_action_size: 18,
-        list_hover_action_picture_size: 9,
         list_swipe_picture_size: 16,
         label: ParagraphStyle {
             family: FontFamily::System,

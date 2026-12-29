@@ -8,8 +8,8 @@ use interface_kit::{
     SidePanelsSizes, SidePanelsStart, SidebarSide, SidebarWidthRange, SidebarWidths,
 };
 use notebook_drawing::{
-    DEFAULT_TEXT_WIDTH, INFO_SIDEBAR_WIDTHS, LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT,
-    NOTES_SIDEBAR_WIDTHS, SIDE_MARGIN, TextLayoutEnvironment,
+    DEFAULT_SIDE_MARGIN, DEFAULT_TEXT_WIDTH, INFO_SIDEBAR_WIDTHS, LEAST_TEXT_COLUMN_WIDTH,
+    LEAST_WINDOW_HEIGHT, NOTES_SIDEBAR_WIDTHS, TextColumn, TextLayoutEnvironment,
 };
 use notebook_editor::{Action, NamedAction, OpenSidebars, Sidebar};
 use notebook_store::{SavedSidebar, SavedSidebars};
@@ -20,7 +20,7 @@ mod warm_up;
 use super::NotebookShell;
 use super::note_list::NoteListAwaits;
 use super::toolbar::theme_for;
-use crate::environment::TextColumn;
+use crate::environment::area_width;
 use crate::time_zone::time_zone_from_offsets;
 
 /// The sidebars beside the notebook view on a desktop or on a strip with it on a phone, and the text column they
@@ -45,6 +45,7 @@ pub struct ShownSidebars {
     pub(super) info_sidebar_look: notebook_info_sidebar::InfoSidebarLook,
     pub(super) note_actions: Option<notebook_info_sidebar::NoteActionsOverlay>,
     pub(super) pressed_switch_label: Option<notebook_info_sidebar::PressedSwitchLabel>,
+    pub(super) room_for_last_note_info_header: u32,
     pub(super) settings_pane_after_slide: super::info_sidebar_controls::SettingsPaneAfterSlide,
     pub(super) note_actions_asks: Option<notebook_notes_sidebar::NoteDialogAsks>,
     pub(super) chrome: super::chrome_fading::ChromeFading,
@@ -118,14 +119,16 @@ impl NotebookShell {
 
     pub(super) fn text_column(&self, state: &HostState) -> TextColumn {
         let widest_text = self.widest_text(state);
+        let sides = self.text_column_sides(state);
         self.sidebar_places().map_or_else(
-            || TextColumn::whole_area(state, widest_text),
+            || TextColumn::whole_area(area_width(state), widest_text, sides),
             |places| {
                 let middle = places.middle;
                 TextColumn {
                     left: middle.origin.x,
                     width: u16::try_from(whole_pixels_at_most(middle.size.width)).unwrap_or(0),
                     widest_text,
+                    sides,
                 }
             },
         )
@@ -136,10 +139,8 @@ impl NotebookShell {
     }
 
     pub(super) fn text_layout_environment(&self, state: &HostState) -> TextLayoutEnvironment {
-        TextLayoutEnvironment {
-            text_width: self.text_column(state).text_width(),
-            type_settings: self.type_settings(),
-        }
+        self.text_column(state)
+            .text_layout_environment(self.type_settings())
     }
 
     pub(super) fn text_layout_environment_now(&self) -> Option<TextLayoutEnvironment> {
@@ -290,6 +291,7 @@ impl NotebookShell {
             panels.advance(time);
         }
         self.follow_text_column();
+        self.follow_room_for_last_note_info_header(time);
         self.open_settings_pane_once_the_strip_rests(time);
     }
 
@@ -298,8 +300,16 @@ impl NotebookShell {
             return;
         };
         let column = self.text_column(state);
+        if self.sidebars.laid_out_column == Some(column) {
+            return;
+        }
+        let type_settings = self.type_settings();
         let before = self.sidebars.laid_out_column.replace(column);
-        if before.is_some_and(|before| before.width != column.width) {
+        if before.is_some_and(|before| {
+            before.width != column.width
+                || before.text_layout_environment(type_settings)
+                    != column.text_layout_environment(type_settings)
+        }) {
             let kept: Option<ViewportAnchor> = self
                 .view
                 .as_ref()
@@ -307,7 +317,7 @@ impl NotebookShell {
             self.lay_out_anew(kept);
             self.requests.push(HostRequest::Frame);
             self.report_own_change(false);
-        } else if before != Some(column) {
+        } else {
             self.requests.push(HostRequest::Frame);
             self.place_input_again_after_a_move_within_a_device_pixel();
         }
@@ -431,7 +441,7 @@ pub fn side_panels_sizes() -> SidePanelsSizes {
 }
 
 fn middle_width_for(widest_text: u16) -> f32 {
-    f32::from(widest_text + SIDE_MARGIN * 2)
+    f32::from(widest_text + DEFAULT_SIDE_MARGIN * 2)
 }
 
 fn range_of(widths: notebook_drawing::SidebarWidths) -> SidebarWidthRange {

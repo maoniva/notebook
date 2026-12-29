@@ -1,14 +1,18 @@
 #!/bin/bash
-# The note list filter button, the notebook switcher, Note Actions and the date format's row open iOS's own menus (#968).
-# Each menu keeps the app's order from top to bottom, lies whole on the screen and opens over its button, also the first
-# of a launch: downwards from the filter button and Note Actions at the screen's top, upwards from the switcher at its
-# foot. A tap outside closes the filter's menu and does nothing else, though it falls on a row of the note list, which
-# would close the sidebar and go to its note. The search field keeps the keyboard, its text and its caret while the
-# filter's menu opens and closes. "New Notebook…" opens the dialog that asks for a name, "Set Written Date" its calendar,
-# over which nothing but the dialog lies under a finger, and a date format chosen in the settings pane's sheet is saved. Only the app runs it, on a
-# library made by `generate-library` with `--text note.txt` given 20 times, so that rows of the note list lie under the
-# taps, in the simulator of an iPhone 17 Pro, where the buttons lie under theirs. The last line says whether every check
-# is as expected; the pictures are for looking at, dark.png among them, a menu of the app in dark while iOS is in light.
+# The note list filter button, the notebook switcher, Note Actions and the date format's row open iOS's own menus
+# (#968). Each menu keeps the app's order from top to bottom, lies whole on the screen and opens over its button, also
+# the first of a launch: downwards from the filter button and Note Actions at the screen's top, upwards from the
+# switcher at its foot. The switcher's menu has New, Rename and Delete side by side at its top, over the notebooks
+# though it opens upwards, each read in full (#1105), and the notebook read with its count of notes (#1098), in words
+# UIKit puts together from the item's title and subtitle. With one notebook a tap on Delete does nothing. A tap
+# outside closes the filter's menu and does nothing else, though it falls on a row of the note list, which would close
+# the sidebar and go to its note. The search field keeps the keyboard, its text and its caret while the filter's menu
+# opens and closes. New opens the dialog that asks for a name, "Set Written Date" its calendar, over which nothing but
+# the dialog lies under a finger, and a date format chosen in the settings pane's sheet is saved. Only the app runs
+# it, on a library made by `generate-library` with `--text note.txt` given 20 times, so that rows of the note list lie
+# under the taps, in the simulator of an iPhone 17 Pro, where the buttons lie under theirs. The last line says whether
+# every check is as expected; the pictures are for looking at, dark.png among them, a menu of the app in dark while
+# iOS is in light.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -31,12 +35,8 @@ bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 \
   "$filter" sleep:1.5 "tap:150,500" wait:0.1 "$filter" sleep:1.5 everylabel:filter-soon-again >/dev/null
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 \
   "tap:200,803" sleep:1.5 everylabel:switcher shot:switcher \
-  "label:New Notebook…" sleep:2 dump:new-notebook shot:new-notebook >/dev/null
-written="$out/note-dates-shown.sqlite"
-cp "$SCENARIO_LIBRARY" "$written"
-sqlite3 "$written" "INSERT INTO synced_settings (notebook_row, setting, platform, value, changed)
-  VALUES (NULL, 'note_date_shown', '', 'written', 1)"
-export SCENARIO_LIBRARY="$written"
+  "label:Delete Notebook" sleep:1.5 everylabel:delete-tapped "label:New Notebook" sleep:2 dump:new-notebook shot:new-notebook >/dev/null
+show_note_dates_in_a_copy_at "$out/note-dates-shown.sqlite"
 to_info_sidebar="timeddrag:0.02,0.15,0,330,128,30,128"
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 kinds:info-sidebar \
   "tap:380,96" sleep:1.5 everylabel:actions shot:actions \
@@ -58,7 +58,9 @@ FILTER, SWITCHER, ACTIONS, FORMAT = (346, 74, 390, 118), (74, 781, 328, 825), (3
 SCREEN_WIDTH, SCREEN_HEIGHT = 402, 874
 ORDERS = ["Written", "Created", "Edited", "Recently Deleted"]
 EDITED_NOTE_ORDER = "2"
-NOTEBOOK_ACTIONS = ["New Notebook…", "Rename Notebook…"]
+NOTEBOOK_BUTTONS = ["New Notebook", "Rename Notebook", "Delete Notebook"]
+NOTEBOOK = "Notebook of a text file"
+NOTEBOOK_WITH_ITS_COUNT = f"{NOTEBOOK}, 20 notes"
 NOTE_ACTIONS = ["Set Written Date", "Delete Note"]
 FORMATS = [today_in_words, today, "Custom"]
 def state(name):
@@ -72,19 +74,21 @@ def saved(name):
 def items(name, labels):
     shown = json.load(open(os.path.join(out, f"app-every-label-{name}.txt")))
     return sorted((frame["y"], frame["x"], frame["y"] + frame["height"], frame["x"] + frame["width"], label)
-                  for label, _, frame in shown if label in labels)
+                  for label, _, frame in shown if label in labels or (label or "").startswith(f"{NOTEBOOK}, ") and NOTEBOOK in labels)
 def in_order(found, labels):
     return [label for *_, label in found] == labels
 def on_the_screen(found):
     return bool(found) and all(0 <= top and 0 <= left and bottom <= SCREEN_HEIGHT and right <= SCREEN_WIDTH
                                for top, left, bottom, right, _ in found)
+def side_by_side(found):
+    return max(item[0] for item in found) - min(item[0] for item in found) < 1 if found else False
 def opens_over(found, button):
     if not on_the_screen(found):
         return False
     left, top, right, bottom = button
     return (min(item[1] for item in found) < right and max(item[3] for item in found) > left
             and found[0][0] < bottom + 20 and found[-1][2] > top - 20)
-filter_menu, switcher_menu = items("filter", ORDERS), items("switcher", NOTEBOOK_ACTIONS)
+filter_menu, switcher_menu = items("filter", ORDERS), items("switcher", NOTEBOOK_BUTTONS + [NOTEBOOK])
 actions_menu, format_menu = items("actions", NOTE_ACTIONS), items("format", FORMATS)
 searching, searched = state("searching"), state("searched")
 checks = [
@@ -99,9 +103,12 @@ checks = [
     ("it opens over the keyboard", in_order(items("filter-over-keyboard", ORDERS), ORDERS), items("filter-over-keyboard", ORDERS)),
     ("which stays up once it closes", keys("searched") == keys("searching") > 20, (keys("searching"), keys("searched"))),
     ("with the field's text and caret as they were", searching["text"] == "lorem" and searched == searching, searched),
-    ("the switcher's menu holds its items in the app's order", in_order(switcher_menu, NOTEBOOK_ACTIONS), switcher_menu),
+    ("the switcher's menu holds New, Rename and Delete side by side", in_order(switcher_menu[:3], NOTEBOOK_BUTTONS) and side_by_side(switcher_menu[:3]), switcher_menu),
+    ("over the notebook", any(item[4].startswith(NOTEBOOK) and item[0] >= switcher_menu[0][2] for item in switcher_menu[3:]), switcher_menu),
+    ("read with its count of notes", NOTEBOOK_WITH_ITS_COUNT in [label for *_, label in switcher_menu], switcher_menu),
+    ("a tap on Delete with one notebook leaves it open", in_order(items("delete-tapped", NOTEBOOK_BUTTONS), NOTEBOOK_BUTTONS), items("delete-tapped", NOTEBOOK_BUTTONS)),
     ("it opens over its button, upwards", opens_over(switcher_menu, SWITCHER) and switcher_menu[-1][2] <= SWITCHER[3], switcher_menu),
-    ("New Notebook… opens a dialog whose field has the focus", state("new-notebook")["text"] == "", state("new-notebook")["text"]),
+    ("New opens a dialog whose field has the focus", state("new-notebook")["text"] == "", state("new-notebook")["text"]),
     ("Note Actions holds its items in the app's order", in_order(actions_menu, NOTE_ACTIONS), actions_menu),
     ("it opens over its button, downwards", opens_over(actions_menu, ACTIONS) and actions_menu[-1][2] > ACTIONS[3], actions_menu),
     ("Set Written Date closes it", items("actions-chosen", NOTE_ACTIONS) == [], items("actions-chosen", NOTE_ACTIONS)),

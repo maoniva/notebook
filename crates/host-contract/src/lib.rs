@@ -8,6 +8,7 @@ mod emoji_font;
 mod event;
 mod input;
 mod menu_bar;
+mod platform_alert;
 mod platform_menu;
 mod request;
 mod scroller;
@@ -15,6 +16,7 @@ mod sheet;
 mod state;
 mod system_font;
 mod text_input;
+mod text_to_look_up;
 mod thread_waker;
 mod time_zone_offsets;
 mod utf16;
@@ -31,7 +33,12 @@ pub use input::{
 pub use menu_bar::{
     MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarKey, MenuBarMenu,
 };
-pub use platform_menu::{MenuAnchor, PlatformMenu, PlatformMenuEntry, PlatformMenuItem};
+pub use platform_alert::{
+    AlertAnswer, AlertButton, AlertButtonKind, AlertField, AlertFieldCheck, PlatformAlert,
+};
+pub use platform_menu::{
+    MenuAnchor, MenuPicture, PlatformMenu, PlatformMenuButton, PlatformMenuEntry, PlatformMenuItem,
+};
 pub use request::{
     AppearanceAsked, Capitalize, ClipboardContent, ClipboardRepresentation, CorrectedWords, Haptic,
     HostRequest, InputChanges, InputContentType, PLAIN_TEXT_FORMAT, PlatformReplacement,
@@ -41,14 +48,16 @@ pub use request::{
 pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};
 pub use sheet::{SheetArea, SheetFrame, Sheets};
 pub use state::{
-    AppArea, Appearance, CoveredTop, EditMenu, Haptics, HostAbilities, HostState, KeyConventions,
-    Menus, PasteControl, PointerKind, Preferences, Scrolling, Secrets, SpellChecker, WindowGrowth,
+    Alerts, AppArea, Appearance, CoveredTop, EditMenu, Haptics, HostAbilities, HostState,
+    KeyConventions, Menus, PasteControl, PointerKind, Preferences, Scrolling, Secrets,
+    SpellChecker, TextLookUp, WindowGrowth,
 };
 pub use system_font::SystemFontFiles;
 pub use text_input::{
     ComposingClause, Composition, InputOffset, InputRange, InputSelection, RangeRect,
     TextDirection, TextInputDocument, TextUnit, WritingDirection,
 };
+pub use text_to_look_up::TextToLookUp;
 pub use thread_waker::ThreadWaker;
 pub use time_zone_offsets::{TimeZoneOffsetChange, TimeZoneOffsets};
 pub use utf16::{input_offset_from_utf16, utf16_from_input_offset};

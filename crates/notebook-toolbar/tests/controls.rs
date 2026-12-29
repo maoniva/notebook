@@ -23,12 +23,14 @@ fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolba
         haptics: Haptics::NotPlayed,
         edit_menu,
         menus: host_contract::Menus::Drawn,
+        alerts: host_contract::Alerts::Drawn,
         paste_control: PasteControl::Drawn,
         covered_top: host_contract::CoveredTop::Backed,
         secrets: host_contract::Secrets::Unavailable,
         window_growth: host_contract::WindowGrowth::EitherSide,
         spell_checker: SpellChecker::None,
         sheets: Sheets::NotShown,
+        text_look_up: host_contract::TextLookUp::None,
         settings_platform: "linux",
     };
     let mut toolbar = Toolbar::new(&mut fonts, Theme::LIGHT, abilities);

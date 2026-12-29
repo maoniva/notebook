@@ -1,5 +1,5 @@
 # On the iPhone the notes sidebar is a pane of its own. Its note list runs from the top of the screen to its foot, and
-# fades behind the status bar as the notebook view does and under the controls at its foot. The note list filter button,
+# fades behind the status bar and at its foot as the notebook view does. The note list filter button,
 # a floating circle 44 across, is alone at the top, 12 in from the trailing edge. The rows start 54 below the status
 # bar, 12 in from each side of the list, and scroll under the button and the controls. The controls rise with the
 # on-screen keyboard, to 12 above it.
@@ -49,9 +49,9 @@ refresh
 expect menu button "Note List Filter" at 344 49, 44 by 44
 expect list row 1 at 12 101, 376 by 64
 expect frame like notes-sidebar-on-the-strip
-expect drawn in 344 49 44 by 44 rounded rect row fill 344 49 44 by 44 radius 22
+expect drawn in 344 49 44 by 44 rounded rect floating control fill 344 49 44 by 44 radius 22
 expect drawn in 0 0 300 by 100 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, text ink 25.07 62.99 78.19 by 16.29 "Inter Regular" opsz 14 wght 700 size 22 baseline 79, fill fading down paper 0 0 400 by 70.5 and no others
-expect drawn in 0 700 400 by 100 fill fading up paper 0 682 400 by 70, rounded rect row fill 16 706 46 by 46 radius 23, rounded rect row fill 74 706 252 by 46 radius 23, rounded rect row fill 338 706 46 by 46 radius 23
+expect drawn in 0 700 400 by 100 fill #fffefc06 0 756 400 by 1, fill #fffefc7d 0 777 400 by 1, fill #fffefcf9 0 799 400 by 1, rounded rect floating control fill 16 706 46 by 46 radius 23, rounded rect floating control fill 74 706 252 by 46 radius 23, rounded rect floating control fill 338 706 46 by 46 radius 23
 
 # As the list scrolls, the button stays where it is.
 move scroller "note list" to 55 settled
