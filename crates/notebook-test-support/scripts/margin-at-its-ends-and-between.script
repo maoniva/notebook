@@ -1,0 +1,54 @@
+# On the iPhone Margin is the room between the text and each side of the screen, so a block wraps at it with the next
+# frame, and a list item's text keeps its place 28 from the text column's left edge. The slider goes a pixel at a time
+# from 4, the narrowest margin that shows an italic letter's tail and, at every font size, the whole caret at both ends
+# of a full line (docs/design/settings.md, "The side margin"), to 48. A double tap puts it back at 24.
+note
+  body "Milk from the farm at the end of the lane, and bread from the baker on the corner by the station, before the rain"
+  bullet "Tea"
+  checkbox unchecked "Eggs"
+note
+  body "Bread"
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+setting note_spacing 0
+
+refresh
+platform selects 0 to 122
+refresh
+expect block tops 26 112 146 233
+expect selection rects answered 23 26 328 by 26, 23 52 342 by 26, 23 78 217 by 26, 51 112 34 by 26, 51 146 40 by 26
+press keys for appearance
+refresh
+expect slider "Margin" reads "24"
+expect no slider "Note width"
+finger pans 150 pixels up at 20 200 in sheet
+wait 1000 ms
+refresh
+expect slider "Margin" at 20 8384, 350 by 36
+
+finger down at 195 210 in sheet
+finger moves to 185 210 in sheet
+refresh
+expect slider "Margin" reads "23"
+finger moves to 5 210 in sheet
+refresh
+expect slider "Margin" reads "4"
+expect block tops 26 112 146 233
+expect drawn in 0 0 390 by 300 fill paper 0 0 390 by 844, fill separator 4 206 382 by 1, text ink 5.49 32.05 359.6 by 15.93 "Inter Regular" size 17 baseline 45, text ink 5.31 58.05 334.91 by 16.49 "Inter Regular" size 17 baseline 71, text ink 4.9 84.05 179.08 by 15.93 "Inter Regular" size 17 baseline 97, text ink 16.56 123.41 5.31 by 5.31 "Inter Regular" size 17 baseline 131, text ink 32.81 118.63 27.14 by 12.58 "Inter Regular" size 17 baseline 131, fill ink 9 151 15 by 1.5, fill ink 9 164.5 15 by 1.5, fill ink 9 152.5 1.5 by 12, fill ink 22.5 152.5 1.5 by 12, text ink 33.49 152.63 37.7 by 16.04 "Inter Regular" size 17 baseline 165, text ink 5.49 239.63 44.47 by 12.58 "Inter Regular" size 17 baseline 252 and no others
+finger moves to 385 210 in sheet
+refresh
+finger up at 385 210 in sheet
+refresh
+expect slider "Margin" reads "48"
+expect library setting side_margin 48
+expect block tops 26 138 172 259
+expect drawn in 0 0 390 by 300 fill paper 0 0 390 by 844, fill separator 48 232 294 by 1, text ink 49.49 32.05 282 by 13.17 "Inter Regular" size 17 baseline 45, text ink 49.31 58.05 269.78 by 15.93 "Inter Regular" size 17 baseline 71, text ink 48.17 84.05 288.14 by 16.49 "Inter Regular" size 17 baseline 97, text ink 49.31 110.23 27.48 by 12.99 "Inter Regular" size 17 baseline 123, text ink 60.56 149.41 5.31 by 5.31 "Inter Regular" size 17 baseline 157, text ink 76.81 144.63 27.14 by 12.58 "Inter Regular" size 17 baseline 157, fill ink 53 177 15 by 1.5, fill ink 53 190.5 15 by 1.5, fill ink 53 178.5 1.5 by 12, fill ink 66.5 178.5 1.5 by 12, text ink 77.49 178.63 37.7 by 16.04 "Inter Regular" size 17 baseline 191, text ink 49.49 265.63 44.47 by 12.58 "Inter Regular" size 17 baseline 278 and no others
+
+wait 1000 ms
+tap slider "Margin"
+tap slider "Margin"
+refresh
+expect slider "Margin" reads "24"
+expect block tops 26 112 146 233
+expect drawn in 0 0 390 by 300 fill paper 0 0 390 by 844, fill separator 24 206 342 by 1, text ink 25.49 32.05 324.73 by 15.93 "Inter Regular" size 17 baseline 45, text ink 24.75 58.05 340.33 by 16.49 "Inter Regular" size 17 baseline 71, text ink 24.17 84.05 210.12 by 15.93 "Inter Regular" size 17 baseline 97, text ink 36.56 123.41 5.31 by 5.31 "Inter Regular" size 17 baseline 131, text ink 52.81 118.63 27.14 by 12.58 "Inter Regular" size 17 baseline 131, fill ink 29 151 15 by 1.5, fill ink 29 164.5 15 by 1.5, fill ink 29 152.5 1.5 by 12, fill ink 42.5 152.5 1.5 by 12, text ink 53.49 152.63 37.7 by 16.04 "Inter Regular" size 17 baseline 165, text ink 25.49 239.63 44.47 by 12.58 "Inter Regular" size 17 baseline 252 and no others

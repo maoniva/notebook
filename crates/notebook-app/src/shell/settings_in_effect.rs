@@ -4,8 +4,8 @@ use host_contract::{
     Appearance, AppearanceAsked, HostRequest, HostState, HostTime, PointerKind, Sheets,
 };
 use notebook_drawing::{
-    DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, NOTE_VIEW_MARGINS, NoteDateTypeSettings,
-    NoteSeparatorLook, TypeSettings, Typography,
+    DEFAULT_SIDE_MARGIN, DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, NOTE_VIEW_MARGINS,
+    NoteDateTypeSettings, NoteSeparatorLook, TypeSettings, Typography,
 };
 use notebook_editor::Action;
 use notebook_model::{NotebookId, SettingValue};
@@ -18,6 +18,7 @@ use notebook_view::{NoteSpacing, NoteViewMargins, ViewportAnchor};
 use text_layout::FontFamily;
 
 use super::NotebookShell;
+use crate::environment::TextColumnSides;
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct ShellSettings {
@@ -103,6 +104,16 @@ impl NotebookShell {
             .filter(|_| state.abilities.primary_pointer != PointerKind::Finger)
             .and_then(|in_effect| u16::try_from(in_effect.text_width).ok())
             .unwrap_or(DEFAULT_TEXT_WIDTH)
+    }
+
+    pub(super) fn text_column_sides(&self, state: &HostState) -> TextColumnSides {
+        let side_margin = self
+            .settings
+            .in_effect
+            .as_ref()
+            .filter(|_| state.abilities.primary_pointer == PointerKind::Finger)
+            .map_or(DEFAULT_SIDE_MARGIN, |in_effect| in_effect.side_margin);
+        TextColumnSides::of(state, side_margin)
     }
 
     pub(crate) const fn settings_in_effect(&self) -> Option<&SettingsInEffect> {

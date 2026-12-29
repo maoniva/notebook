@@ -4,6 +4,7 @@ use notebook_drawing::{
 
 const NARROW: TextLayoutEnvironment = TextLayoutEnvironment {
     text_width: 360,
+    room_beside_text: 24,
     type_settings: TypeSettings::at_text_size(17),
 };
 

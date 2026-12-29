@@ -33,6 +33,9 @@ press key right
 expect setting line_height 15400
 press key tab
 press key right
+expect setting side_margin 25
+press key tab
+press key right
 expect setting block_spacing 4000
 press key tab
 press key right

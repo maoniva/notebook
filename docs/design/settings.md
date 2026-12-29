@@ -78,6 +78,7 @@ a record hold. The rows are in the spec's order, which is the pane's.
 | `text_size` | Font size | whole pixels | 10 to 32 | the host's `body_text_size`: 13 on the Mac and Linux, 17 on the iPhone | this device |
 | `line_height` | Line height | ten-thousandths of the text size | 10000 to 25000 | 15294 | every device |
 | `text_width` | Note width | whole pixels | 400 to 1200 | 544 | every device |
+| `side_margin` | Margin | whole pixels | 4 to 48 | 24 | this device |
 | `block_spacing` | Paragraph spacing | ten-thousandths of a line | 0 to 10000 | 3077 | every device |
 | `first_line_indent` | First line indent | ten-thousandths of the width of the digit 0 | 0 to 100000 | 0 | every device |
 | `list_item_spacing` | List item spacing | ten-thousandths of a line | 0 to 10000 | 3077 | every device |
@@ -175,6 +176,19 @@ and rounded once, at the end:
   margin on each side where that is narrower. Where the primary pointer is a finger the row is not shown and the
   setting is not read (#201): the column is at most its default, 544, so an iPhone in landscape or a wide touch screen
   keeps today's column, and a width chosen on the Mac travels to the iPhone without changing its look.
+- **The side margin** (#1103) is the other half: shown, as "Margin" in Note width's place, and read only where the
+  primary pointer is a finger. Elsewhere it is its default, 24. The text column is the room less the side margin on each
+  side, still at most 544 wide and in the middle. Where the platform covers more of a side than the side margin, as the
+  camera's cut-out does in landscape, the text keeps clear of what is covered instead.
+  - Its least is 4 and not 0. At 0 half of the caret's width is off the screen at the start and at the end of a full
+    line, 1 pixel of 2 at a text size of 17 and 2 of 4 at 32, and so are the tails of italic letters: EB Garamond's f and
+    j reach 0.2 of their size left of where they start, which is 3.4 pixels at 17. 4 shows both whole with no rule for the
+    edge. A tail of a larger text can still lose its tip: 1.2 pixels of a large heading's at a text size of 17.
+  - Bullets, dashes, checkboxes and numbers keep their places beside their items' text. A number wider than its step has
+    always reached into the side margin. Where that is narrower than 24, the item moves right by as much of the number as
+    24 would have shown and it does not, so the whole number is on the screen. At a text size of 32 and a margin of 4,
+    that is 7 pixels for item 20. A child block of such an item does not move with it.
+  - The caret stops where the side margin ends after spaces typed on past the end of a full line, up to 24 from the text.
 - **Note spacing.** Each margin of a note view is one line of body text at 0, what it is today at 10000, and evenly
   in between: `line + note_spacing / 10000 × (today's margin − line)`, rounded. Today's margin still depends on the
   viewport's height and the note's (`notebook-view`, `NoteViewMargins`). The new note control, the margins' clicks and
@@ -650,7 +664,7 @@ settings in effect, and applies the actions it names.
   event or frame, of the day. An open menu keeps the items and the check mark it opened with until it closes. The menu's last
   item is Custom ("The custom format", below).
   Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown where the primary pointer is
-  a finger. Format, Opacity, Size and Space below show only while Show is not None.
+  a finger, and Margin only there. Format, Opacity, Size and Space below show only while Show is not None.
 - **The custom format** (#707, `custom_note_date_format.rs`). The row Format reads "Custom" for a stored pattern none of
   the seven has, and once Custom is chosen, which stores nothing. Below the row are then a text field, "Custom format",
   holding the pattern in use, so it starts from the format before; today's date in that pattern, in the person's time
@@ -663,11 +677,11 @@ settings in effect, and applies the actions it names.
     when that pattern returns.
   - Escape in the field puts a text that does not read back to the pattern in use, and closes the pane when the text
     reads. Return does nothing.
-- **A slider's words.** The text size and the note width in pixels, such as "13" and "544"; the line height as a
+- **A slider's words.** The text size, the note width and the margin in pixels, such as "13" and "544"; the line height as a
   factor, such as "1.53"; the spacings in lines, such as "0.3"; the first line indent in widths of 0, such as "1.5";
   the note spacing as a percentage; the opacities from 0 to 1, such as "0.6"; the divider width and the date's size as
   percentages.
-- **A slider's step** is 1 pixel for the text size and 10 for the note width, 0.01 for the line height, 0.1 of a line
+- **A slider's step** is 1 pixel for the text size and the margin and 10 for the note width, 0.01 for the line height, 0.1 of a line
   for the spacings, half a width of 0 for the first line indent, 5% for the note spacing and the divider width, 0.1 for
   the opacities of the divider and the note date, and 1% for the note date's size.
 - **It shows and writes the library's values**, whatever the current notebook holds, since no interface sets a
@@ -885,7 +899,8 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
 
 - **What enters it.** The font, the weight, the line height, the block spacing, the list item spacing and the
   first line indent, and of the note date whether it shows, its size and its space below. The text width and the text
-  size already do. Not the note spacing, the separator's opacity and width, the note date's words, format and opacity,
+  size already do. So does the room beside the text where it is narrower than 24, since a wide list number then moves its
+  item (`TextLayoutEnvironment::fingerprint`), which leaves the heights saved at the default side margin valid. Not the note spacing, the separator's opacity and width, the note date's words, format and opacity,
   or the mode, since none changes a note height. Margins are not part of a note height.
 - **They enter the fingerprint**, and `layout_environments` keeps its columns. `notebook-drawing` mixes the values in
   effect into `text-layout`'s 8 bytes, in a fixed order, to make the 8 bytes storage is given. Storage only ever

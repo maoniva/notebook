@@ -1,5 +1,7 @@
 use host_contract::PointerKind;
-use interface_kit::{View, choice, form, form_group, form_row, form_row_across, shown_when};
+use interface_kit::{
+    View, choice, column, form, form_group, form_row, form_row_across, shown_when,
+};
 use notebook_model::SettingValue;
 use notebook_settings::{
     APPEARANCE_MODE, APPEARANCE_MODE_CHOICES, AppearanceMode, FONT, FONT_CHOICES, FONT_WEIGHT, Font,
@@ -13,7 +15,7 @@ use crate::setting_segment::setting_segment;
 use crate::setting_sliders::{
     block_spacing_slider, first_line_indent_slider, line_height_slider, list_item_spacing_slider,
     note_separator_opacity_slider, note_separator_width_slider, note_spacing_slider,
-    text_size_slider, text_width_slider,
+    side_margin_slider, text_size_slider, text_width_slider,
 };
 use crate::settings_pane::{SettingsPaneAction, SettingsPaneProps};
 
@@ -35,7 +37,7 @@ pub fn appearance_page<A: Clone + From<SettingsPaneAction> + 'static>(
                 weight_row(props),
                 form_row_across(text_size_slider(props)),
                 form_row_across(line_height_slider(props)),
-                text_width_row(props),
+                column((text_width_row(props), side_margin_row(props))),
             ),
         ),
         form_group(
@@ -160,9 +162,7 @@ fn weight_choice<A: Clone + From<SettingsPaneAction> + 'static>(
 
 fn text_width_row<A: From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {
     let pointer_is_no_finger = derived("settings pane shows the text width", move || {
-        props
-            .primary_pointer
-            .with(|pointer| *pointer != PointerKind::Finger)
+        !primary_pointer_is_a_finger(props)
     });
     shown_when(
         pointer_is_no_finger,
@@ -170,4 +170,22 @@ fn text_width_row<A: From<SettingsPaneAction> + 'static>(props: SettingsPaneProp
         props,
         |props| form_row_across(text_width_slider(props)),
     )
+}
+
+fn side_margin_row<A: From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {
+    let pointer_is_a_finger = derived("settings pane shows the side margin", move || {
+        primary_pointer_is_a_finger(props)
+    });
+    shown_when(
+        pointer_is_a_finger,
+        "settings pane side margin row",
+        props,
+        |props| form_row_across(side_margin_slider(props)),
+    )
+}
+
+fn primary_pointer_is_a_finger(props: SettingsPaneProps) -> bool {
+    props
+        .primary_pointer
+        .with(|pointer| *pointer == PointerKind::Finger)
 }
