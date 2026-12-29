@@ -26,6 +26,12 @@ pub struct TextColumnSides {
 }
 
 impl TextColumnSides {
+    /// The default side margin, with nothing covered.
+    pub const DEFAULT: Self = Self {
+        side_margin: DEFAULT_SIDE_MARGIN,
+        covered: 0,
+    };
+
     /// The side margin given, clear of what the platform covers at the left and the right.
     #[must_use]
     pub fn clear_of(covered: Insets, side_margin: u16) -> Self {

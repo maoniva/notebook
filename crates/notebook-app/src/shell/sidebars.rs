@@ -298,12 +298,15 @@ impl NotebookShell {
             return;
         };
         let column = self.text_column(state);
+        if self.sidebars.laid_out_column == Some(column) {
+            return;
+        }
         let type_settings = self.type_settings();
-        let environment = column.text_layout_environment(type_settings);
         let before = self.sidebars.laid_out_column.replace(column);
         if before.is_some_and(|before| {
             before.width != column.width
-                || before.text_layout_environment(type_settings) != environment
+                || before.text_layout_environment(type_settings)
+                    != column.text_layout_environment(type_settings)
         }) {
             let kept: Option<ViewportAnchor> = self
                 .view
@@ -312,7 +315,7 @@ impl NotebookShell {
             self.lay_out_anew(kept);
             self.requests.push(HostRequest::Frame);
             self.report_own_change(false);
-        } else if before != Some(column) {
+        } else {
             self.requests.push(HostRequest::Frame);
             self.place_input_again_after_a_move_within_a_device_pixel();
         }
