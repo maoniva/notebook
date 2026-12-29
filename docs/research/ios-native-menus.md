@@ -177,6 +177,8 @@ screen and a log of the interaction's calls.
   closes come `willEndForConfiguration`, the dismissal preview in the same moment, and the animator's completion about
   1 s later. For a finger lifted before the menu, `willEndForConfiguration` comes with an animator whose completion runs
   at once, and neither the action provider nor the dismissal preview is asked for.
+  When the action provider gives no menu, `willEndForConfiguration` and its completion come at once too, within 2 ms,
+  and the row is back in the list as it was.
 - **What UIKit can lift.** A preview over a view with a Metal layer lifts blank: UIKit copies nothing of it. A view outside
   the hierarchy fades in place of rising. Until the menu opens UIKit raises the view itself, so one behind the app's drawing does
   not show rising. An image view that lies over the row in the hierarchy lifts as it looks.
