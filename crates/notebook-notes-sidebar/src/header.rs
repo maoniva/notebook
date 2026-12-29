@@ -45,7 +45,8 @@ pub struct NotesSidebarHeaderPlace {
     pub content: Rect,
     /// The part of the app area the sidebar covers now.
     pub shown: Rect,
-    /// The top of the button that opens the sidebar, which the header's button lines up with.
+    /// The top of the button that opens the sidebar, in the sidebar's coordinates, which the header's button lines up
+    /// with.
     pub sidebar_button_top: f32,
 }
 
@@ -214,7 +215,16 @@ impl NotesSidebarHeader {
             note_list_filter_menu_open,
             controls,
             opacity,
+            header_band_height: self.band_height(),
             strip_paper: None,
+        }
+    }
+
+    const fn band_height(&self) -> u16 {
+        if self.note_list_filter.is_some() && !self.button_in_circle {
+            self.theme.sizes.header_band_height
+        } else {
+            0
         }
     }
 }

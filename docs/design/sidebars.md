@@ -1051,8 +1051,8 @@ Rewritten by #335 (spec #308, the component kit). `notebook-info-sidebar`'s `inf
 under the toolbar, the keyboard's focus, the menus and the dialogs.
 
 - **Its props**, `InfoSidebarProps`: two reactive values that `notebook-app` stamps after each action, event and
-  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top, the header
-  band, the wall clock's time now, how dates read, the theme, the opacity the chrome fades it to and how the controls
+  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top,
+  the wall clock's time now, how dates read, the theme, the opacity the chrome fades it to and how the controls
   over its foot show) and the notes whose headers may show, each where its content lies on screen, its place in the
   notebook and its dates; and the plain functions that make the actions a press on a date line and on a Note Actions
   button send.

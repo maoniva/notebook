@@ -46,6 +46,8 @@ pub struct NotesSidebarLook {
     pub controls: Option<NotesSidebarControls>,
     /// How much of the sidebar shows: from 0 for none of it to 255 for all of it.
     pub opacity: u8,
+    /// How tall the header band over the note list is: 0 for none, as on a phone's strip.
+    pub header_band_height: u16,
     /// The paper it is filled with on a phone's strip, where it is a pane of its own, and nothing where it lies beside
     /// the notebook view.
     pub strip_paper: Option<Colour>,
@@ -60,6 +62,7 @@ impl NotesSidebarLook {
         note_list_filter_menu_open: false,
         controls: None,
         opacity: u8::MAX,
+        header_band_height: 0,
         strip_paper: None,
     };
 }
@@ -120,10 +123,7 @@ impl<A> Copy for NotesSidebarProps<A> {}
 pub fn notes_sidebar_beside<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let look = props.look;
     let band_height = derived("notes sidebar header band height", move || {
-        look.with(|look| {
-            look.note_list_filter
-                .map_or(0, |button| button.theme.sizes.header_band_height)
-        })
+        look.with(|look| look.header_band_height)
     });
     notes_sidebar(
         props,
