@@ -70,6 +70,8 @@ written_date="$(place_of actions-held "Set Written Date")"
 labels actions-before-the-slide
 film "$out/actions-slid" "timeddrag:0.6,0.3,0.1,380,96,$written_date"
 labels actions-slid
+steps "tap:64,408" wait:1.5
+labels actions-after-the-slide
 launch_past_the_keyboards_tip
 steps "$info_sidebar_from_note" wait:1.5
 not_opened actions-scrolled "drag:0.03,0.3,0.3,380,96,380,300"
@@ -130,7 +132,7 @@ checks += [
     ("a finger slid on to Edited chooses it", saved == EDITED_NOTE_ORDER and not shows("filter-slid", "Recently Deleted"), saved),
     ("a finger slid on to New Notebook chooses it, whose dialog raises the keyboard", shows("switcher-slid", "q") and not shows("switcher-slid", "Rename Notebook"), "q"),
     ("a finger slid on to Set Written Date chooses it, whose calendar dims the screen, more of it than a menu covers", (dimmed := share_changed("actions-slid")) > 0.4, dimmed),
-    ("a slide from Note Actions scrolls no notebook", notebook_offset("actions-slid") == notebook_offset("actions-before-the-slide"), notebook_offset("actions-slid")),
+    ("a slide from Note Actions scrolls no notebook", notebook_offset("actions-after-the-slide") == notebook_offset("actions-before-the-slide"), notebook_offset("actions-after-the-slide")),
     ("a finger slid on to a date format chooses it", format_saved == ISO_DATE_FORMAT, format_saved),
     ("a pan from the filter button opens nothing", not shows("filter-panned", "Recently Deleted"), ""),
     ("a pan from the switcher opens nothing", not shows("switcher-panned", "New Notebook"), ""),

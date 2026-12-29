@@ -86,9 +86,6 @@ impl HostScrollView {
         Some(top)
     }
 
-    /// Closes `shown`, which the app closed, with no animation, and calls `closed` once it is gone. While it still comes
-    /// or goes, it is closed after that if `is_open` says that it is still open then, as it is after a drag that let it
-    /// back.
     pub(super) fn close_for_app(
         &self,
         shown: &UIViewController,
