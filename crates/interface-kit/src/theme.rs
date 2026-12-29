@@ -1,9 +1,10 @@
 use drawing::Colour;
 use host_contract::{Appearance, HostState, PointerKind};
-use text_layout::{ParagraphStyle, TextColours};
+use text_layout::ParagraphStyle;
 
 mod bar_motions;
 mod control_sizes;
+mod label_colours;
 
 use bar_motions::{FINGER_BAR_MOTION, MOUSE_BAR_MOTION};
 
@@ -182,16 +183,12 @@ pub struct ControlSizes {
     pub list_marked_corner_radius: u16,
     /// How thick the outline of the list row a menu was opened on is, inside the row.
     pub list_row_outline_width: u16,
-    /// The width and height of a list row's action that always shows.
+    /// The width and height of a list row's action.
     pub list_action_size: u16,
-    /// The width and height of the picture on a list row's action that always shows.
+    /// The width and height of the picture on a list row's action.
     pub list_action_picture_size: u16,
     /// The room between a list row's actions, and between its lines and its first action.
     pub list_action_gap: u16,
-    /// The width and height of a list row's action that shows under the mouse.
-    pub list_hover_action_size: u16,
-    /// The width and height of the picture on a list row's action that shows under the mouse.
-    pub list_hover_action_picture_size: u16,
     /// How wide the picture a finger's swipe of a row uncovers is.
     pub list_swipe_picture_size: u16,
     /// The type of a control's letters.
@@ -491,17 +488,6 @@ impl Theme {
                 PointerKind::Mouse | PointerKind::Pen => MOUSE_BAR_MOTION,
             },
             ..self
-        }
-    }
-
-    pub(crate) const fn ink_for(&self, enabled: bool) -> Colour {
-        if enabled { self.ink } else { self.disabled_ink }
-    }
-
-    pub(crate) const fn label_colours(&self, enabled: bool) -> TextColours {
-        TextColours {
-            ink: self.ink_for(enabled),
-            highlight: self.label_highlight,
         }
     }
 }

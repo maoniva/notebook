@@ -106,14 +106,12 @@ impl NotesSidebarDialog {
 
     /// This dialog, opened by an item of its row's menu.
     #[must_use]
-    pub fn opened_by_row_menu(self) -> Self {
-        Self {
-            opened_by_row_menu: true,
-            ..self
-        }
+    pub const fn opened_by_row_menu(mut self) -> Self {
+        self.opened_by_row_menu = true;
+        self
     }
 
-    pub(crate) fn row_of_menu_that_opened_it(&self) -> Option<u64> {
+    pub(crate) const fn row_of_menu_that_opened_it(&self) -> Option<u64> {
         match self.opener {
             NotesSidebarDialogOpener::Row(row) if self.opened_by_row_menu => Some(row),
             _ => None,

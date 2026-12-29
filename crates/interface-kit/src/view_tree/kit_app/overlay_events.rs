@@ -2,8 +2,7 @@ use std::rc::Rc;
 
 use geometry::Point;
 use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, InputSelection, PointerEvent, PointerKind,
-    PointerPhase, ScrollEvent,
+    EventOutcome, HostEvent, HostEventKind, InputSelection, PointerEvent, ScrollEvent,
 };
 
 use crate::describing::{ControlId, moved_from_place};
@@ -39,14 +38,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         drop(context);
         let taken = outcome == EventOutcome::Handled;
-        if let (true, HostEventKind::Pointer(pointer)) = (taken, &event.kind) {
+        if taken && matches!(event.kind, HostEventKind::Pointer(_)) {
             self.leaf_hold = None;
             self.pointer_with_taken_press = None;
-            let point = match pointer.phase {
-                PointerPhase::Leave | PointerPhase::Cancel => None,
-                _ => (pointer.kind != PointerKind::Finger).then_some(pointer.position),
-            };
-            self.tree.show_views_of_hovered_row(point);
         }
         (taken || leaf.is_modal()).then_some(outcome)
     }

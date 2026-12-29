@@ -67,8 +67,6 @@ impl ControlSizes {
         list_action_size: 20,
         list_action_picture_size: 11,
         list_action_gap: 6,
-        list_hover_action_size: 18,
-        list_hover_action_picture_size: 9,
         list_swipe_picture_size: 16,
         label: ParagraphStyle {
             family: FontFamily::System,
@@ -288,8 +286,6 @@ impl ControlSizes {
         list_action_size: 36,
         list_action_picture_size: 15,
         list_action_gap: 6,
-        list_hover_action_size: 18,
-        list_hover_action_picture_size: 9,
         list_swipe_picture_size: 16,
         label: ParagraphStyle {
             family: FontFamily::System,

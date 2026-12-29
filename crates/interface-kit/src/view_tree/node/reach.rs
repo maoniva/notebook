@@ -2,18 +2,14 @@ use reactive_values::{Derived, GatheredReads, Readable};
 
 use crate::view_tree::node::Node;
 
-/// Whether the view and the views inside it are out of the person's reach, and whether they were when last laid out.
+/// Whether the view and the views inside it are out of the person's reach.
 pub struct NodeReach {
     out_of_reach: Option<Derived<bool>>,
-    out_of_reach_when_laid_out: bool,
 }
 
 impl NodeReach {
     pub const fn new(out_of_reach: Option<Derived<bool>>) -> Self {
-        Self {
-            out_of_reach,
-            out_of_reach_when_laid_out: false,
-        }
+        Self { out_of_reach }
     }
 
     pub fn is_out_of_reach(&self) -> bool {
@@ -34,15 +30,6 @@ impl NodeReach {
 }
 
 impl<A: Clone + 'static> Node<A> {
-    pub(super) fn hide_views_of_hovered_row_if_out_of_reach(&mut self) -> bool {
-        let out_of_reach = self.reach.is_out_of_reach();
-        if out_of_reach && !self.reach.out_of_reach_when_laid_out {
-            self.show_views_of_hovered_row(None);
-        }
-        self.reach.out_of_reach_when_laid_out = out_of_reach;
-        out_of_reach
-    }
-
     /// Whether the view at `path`, in this view's subtree, lets go of a press held on it: it is disabled, or it or a
     /// view around it is out of reach.
     pub fn view_of_path_lets_go(&self, path: u64) -> bool {

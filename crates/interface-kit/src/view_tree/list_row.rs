@@ -20,24 +20,13 @@ pub struct ListRow {
     pub actions: Vec<RowAction>,
 }
 
-/// When a row's action shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RowActionShows {
-    /// Always, at the full size.
-    Always,
-    /// Only under a mouse while it is over the row, smaller; with a finger never.
-    OnHover,
-}
-
-/// A button at a row's trailing end, such as the note list's delete.
+/// A button at a row's trailing end, such as Restore in Recently Deleted.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RowAction {
     /// What it does, its label.
     pub label: String,
     /// What it shows.
     pub picture: Picture,
-    /// When it shows.
-    pub shows: RowActionShows,
     /// Whether it destroys something, so that its picture is in the destructive colour.
     pub destructive: bool,
 }
@@ -160,20 +149,9 @@ fn outline_inside(row: Rect, theme: &Theme) -> DisplayItem {
     }
 }
 
-fn action_side(action: &RowAction, sizes: &ControlSizes) -> f32 {
-    f32::from(match action.shows {
-        RowActionShows::Always => sizes.list_action_size,
-        RowActionShows::OnHover => sizes.list_hover_action_size,
-    })
-}
-
 fn actions_room(actions: &[RowAction], sizes: &ControlSizes) -> u16 {
-    let gap = f32::from(sizes.list_action_gap);
-    let room: f32 = actions
-        .iter()
-        .map(|action| action_side(action, sizes) + gap)
-        .sum();
-    u16::try_from(geometry::whole_pixels_at_most(room).max(0)).unwrap_or(u16::MAX)
+    let count = u16::try_from(actions.len()).unwrap_or(u16::MAX);
+    count.saturating_mul(sizes.list_action_size + sizes.list_action_gap)
 }
 
 /// Where each of a row's actions lies in a row of `size`, from its own origin, in the order of `actions`: at its
@@ -189,8 +167,8 @@ pub fn list_row_action_places(
     let mut places: Vec<Rect> = actions
         .iter()
         .rev()
-        .map(|action| {
-            let length = action_side(action, sizes);
+        .map(|_| {
+            let length = f32::from(sizes.list_action_size);
             let left = trailing - length;
             trailing = left - f32::from(sizes.list_action_gap);
             Rect::new(
@@ -219,10 +197,7 @@ pub fn draw_list_row_action(
             colour: theme.held_fill,
         });
     }
-    let picture_side = f32::from(match action.shows {
-        RowActionShows::Always => theme.sizes.list_action_picture_size,
-        RowActionShows::OnHover => theme.sizes.list_hover_action_picture_size,
-    });
+    let picture_side = f32::from(theme.sizes.list_action_picture_size);
     let inset = (size.width - picture_side) / 2.0;
     let colour = if action.destructive {
         theme.destructive

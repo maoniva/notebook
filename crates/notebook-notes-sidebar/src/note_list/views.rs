@@ -2,9 +2,9 @@ use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
-    ControlState, ControlStates, DialogAnswer, DrawContext, Length, ListRooms, ListRow,
-    ListRowLook, Placing, Role, RowGlide, RowReveal, Style, Theme, View, column,
-    draw_list_row_action, list_row_action_places, shown_when,
+    ControlState, ControlStates, DialogAnswer, DrawContext, Length, ListRooms, ListRowLook,
+    Placing, Role, RowGlide, RowReveal, Style, Theme, View, column, draw_list_row_action,
+    list_row_action_places, shown_when,
 };
 use notebook_model::NoteId;
 use reactive_values::{Derived, Reactive, Readable, Worker, derived};
@@ -190,9 +190,8 @@ pub(super) fn note_row<A: Clone + 'static>(
         theme: look.with(|look| look.theme),
     });
     column((
-        action_slot(data, props, key, ActionSlot::Always(0)),
-        action_slot(data, props, key, ActionSlot::Always(1)),
-        action_slot(data, props, key, ActionSlot::OnHover),
+        action_slot(data, props, key, 0),
+        action_slot(data, props, key, 1),
     ))
     .named("note list")
     .hit_kind(HitKind::Control)
@@ -238,21 +237,6 @@ fn draw_note_row(shown: &RowShown, context: &DrawContext, display_list: &mut Dis
     .draw(context.size(), display_list);
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ActionSlot {
-    Always(usize),
-    OnHover,
-}
-
-impl ActionSlot {
-    fn index(self, row: &ListRow) -> Option<usize> {
-        match self {
-            Self::Always(place) => (row.actions.len() > 1).then_some(place),
-            Self::OnHover => (row.actions.len() == 1).then_some(0),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq)]
 struct ActionShown {
     action: Option<(interface_kit::RowAction, Rect)>,
@@ -263,7 +247,7 @@ struct SlotProps<A> {
     data: Reactive<NoteRow>,
     props: NoteListProps<A>,
     key: u64,
-    slot: ActionSlot,
+    place_in_row: usize,
 }
 
 impl<A> Clone for SlotProps<A> {
@@ -280,21 +264,18 @@ fn action_slot<A: Clone + 'static>(
     data: Reactive<NoteRow>,
     props: NoteListProps<A>,
     key: u64,
-    slot: ActionSlot,
+    place_in_row: usize,
 ) -> View<A> {
-    let (name, set_up): (&'static str, SlotSetUp<A>) = match slot {
-        ActionSlot::Always(0) => ("note list restore shown", |slot| {
+    let (name, set_up): (&'static str, SlotSetUp<A>) = match place_in_row {
+        0 => ("note list restore shown", |slot| {
             row_action_view(slot).named("note list restore")
         }),
-        ActionSlot::Always(_) => ("note list delete permanently shown", |slot| {
+        _ => ("note list delete permanently shown", |slot| {
             row_action_view(slot).named("note list delete permanently")
-        }),
-        ActionSlot::OnHover => ("note list delete shown", |slot| {
-            row_action_view(slot).named("note list delete")
         }),
     };
     let shown = derived(name, move || {
-        data.with(|row| slot.index(&row.row).is_some())
+        data.with(|row| row.row.actions.len() > place_in_row)
     });
     shown_when(
         shown,
@@ -303,7 +284,7 @@ fn action_slot<A: Clone + 'static>(
             data,
             props,
             key,
-            slot,
+            place_in_row,
         },
         set_up,
     )
@@ -315,14 +296,10 @@ fn row_action_view<A: Clone + 'static>(slot_props: SlotProps<A>) -> View<A> {
         data,
         props,
         key,
-        slot,
+        place_in_row,
     } = slot_props;
-    let shown = action_shown(data, props.look, slot);
-    let index = match slot {
-        ActionSlot::Always(place) => place,
-        ActionSlot::OnHover => 0,
-    };
-    let view = column(())
+    let shown = action_shown(data, props.look, place_in_row);
+    column(())
         .style_from(shown, |shown| {
             placed_at(shown.action.as_ref().map_or(
                 Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
@@ -331,7 +308,7 @@ fn row_action_view<A: Clone + 'static>(slot_props: SlotProps<A>) -> View<A> {
         })
         .draw_from(shown, draw_row_action)
         .hit_kind(HitKind::Control)
-        .on_press((props.row_action)(key, index))
+        .on_press((props.row_action)(key, place_in_row))
         .describe(
             Role::Button,
             shown.map(|shown| {
@@ -350,17 +327,13 @@ fn row_action_view<A: Clone + 'static>(slot_props: SlotProps<A>) -> View<A> {
                     .as_ref()
                     .is_some_and(|(action, _)| action.destructive),
             )
-        });
-    match slot {
-        ActionSlot::Always(_) => view,
-        ActionSlot::OnHover => view.shown_while_row_hovered(),
-    }
+        })
 }
 
 fn action_shown(
     data: Reactive<NoteRow>,
     look: Derived<NoteListLook>,
-    slot: ActionSlot,
+    place_in_row: usize,
 ) -> Derived<ActionShown> {
     derived("note row action shown", move || {
         let theme = look.with(|look| look.theme);
@@ -372,12 +345,9 @@ fn action_shown(
             ),
             f32::from(theme.sizes.list_row_height),
         );
-        let action = slot.index(&row).and_then(|index| {
-            let place = list_row_action_places(&row.actions, size, &theme.sizes)
-                .get(index)
-                .copied()?;
-            Some((row.actions.get(index)?.clone(), place))
-        });
+        let places = list_row_action_places(&row.actions, size, &theme.sizes);
+        let action =
+            (row.actions.get(place_in_row).cloned()).zip(places.get(place_in_row).copied());
         ActionShown { action, theme }
     })
 }

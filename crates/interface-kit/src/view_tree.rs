@@ -33,8 +33,7 @@ pub use leaf_context::LeafContext;
 pub use leaf_shared_state::LeafSharedState;
 pub use list::{ListLook, ListRooms, ListRows, RowGlide, RowReveal, list};
 pub use list_row::{
-    ListRow, ListRowLines, ListRowLook, RowAction, RowActionShows, draw_list_row_action,
-    list_row_action_places,
+    ListRow, ListRowLines, ListRowLook, RowAction, draw_list_row_action, list_row_action_places,
 };
 pub use panned_panes::PanesParts;
 pub use property::Property;

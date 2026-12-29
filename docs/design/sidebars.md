@@ -319,6 +319,14 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
 - **The marked row** is the row of the note being read: the note of the viewport anchor's block, worked out each
   frame and after each event. When it changes the list reveals it over 180 ms; the first marking, as the sidebar
   opens, reveals it at once.
+- **The row a menu was opened on** has an outline while the menu shows (#1095), so that the person sees which note the
+  menu is for: the marked row's rounded rectangle, with no fill (`docs/design/components.md`, "The list"). It is there on
+  the desktop, over the kit's menu and the platform's alike, on rows of the notebook's notes, of search hits and of
+  Recently Deleted. The marked row keeps its fill under it, and the menu marks no other row and opens no note. It stays
+  on its note as the list changes under the open menu, and goes with a row that goes. It goes as the menu closes, but
+  for an item that opens a dialog over the row, such as Delete, where it stays until the dialog closes; a dialog that
+  something else opened there, such as Note Actions or a button in Recently Deleted, brings none. With a finger's sizes
+  no row has it: on the iPhone the held row is to lift instead (#1092).
 - **A press on a row** sends `GoToNote` for its note. The note list takes the wheel and its scroller's moves over
   it, and a press on a row, before the sidebars and the notebook view.
 - **A new note's row glides into its place** (#135): a note a patch puts in the notebook, as New Note and an undo
@@ -381,10 +389,10 @@ Built by #135. Since #952 a note a person emptied stays, so that Undo can always
 
 Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete, restore and purge"):
 
-- **Where a note is deleted from.** A row of the note list has an action that shows under the mouse, "Delete Note",
-  an × at its trailing end (`RowActionShows::OnHover`). A secondary press on a row opens its menu, the
-  `NoteRowMenu` of `notebook-notes-sidebar`, at the point: Delete on a note's row; Restore and Delete Permanently… on a
-  row of Recently Deleted. A note header's Note Actions menu in the info sidebar (#132) holds Delete Note too. Every
+- **Where a note is deleted from.** A secondary press on a row of the note list, or a finger held on it, opens its
+  menu, the `NoteRowMenu` of `notebook-notes-sidebar`, at the point: Delete on a note's row; Restore and Delete Permanently… on a
+  row of Recently Deleted. A row of the notebook's notes has no button of its own, under the mouse or away from it: the ×
+  it had there went, and its room to the row's words, at the owner's word (#1095). A note header's Note Actions menu in the info sidebar (#132) holds Delete Note too. Every
   one of them asks the same thing of the app, `NoteListAsk::Delete(note)`.
 - **Asking first.** A note that holds text asks first, in a dialog over the note's row, a `NotesSidebarDialog` of
   `notebook-notes-sidebar`: “Delete “<note preview>”?”, "You can restore it from Recently Deleted.", Cancel and a
@@ -832,7 +840,7 @@ Actions without a name carry what a control or a gesture made:
 | `OpenSearchHit(SearchHitPlace)` | A press on a row while searching, Return on it | Reads around the block first when it is not loaded (`ReadFirst::AroundBlock`). Selects the found word, hides the toolbar and asks `ShowSearchHit`, which puts the block's top a third of the way down the viewport and marks the match (#137, "Opening a search hit"). Under `Strip` it closes the notes sidebar. |
 | `Search(String)` | The search field, as its text changes | Sets the search text, turning search mode on when there is any, and goes back to `Notes` |
 | `LeaveSearch` | Close Search, Escape in an empty search field, and a finger's scroll of the note list while the field is empty | Turns search mode off and empties the search text |
-| `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its hover action, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | `DeleteNote` is an undo step, and the others are edits with none. `RestoreNote` then goes to the note as `GoToNote` does. As built (#133), these are not actions of the interface model, for the reason the notebook's are not: a deleted note need not be loaded, so no patch of the loaded run can carry it. The note list answers a `NoteListAsk`, and the app makes the change on `OpenLibrary` (`delete_note`, `restore_note`, `delete_notes_for_good`), moving the selection first with `GoToNote` ("Deleting and Recently Deleted"). |
+| `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | `DeleteNote` is an undo step, and the others are edits with none. `RestoreNote` then goes to the note as `GoToNote` does. As built (#133), these are not actions of the interface model, for the reason the notebook's are not: a deleted note need not be loaded, so no patch of the loaded run can carry it. The note list answers a `NoteListAsk`, and the app makes the change on `OpenLibrary` (`delete_note`, `restore_note`, `delete_notes_for_good`), moving the selection first with `GoToNote` ("Deleting and Recently Deleted"). |
 | `MoveNote { note, to }`, `CopyNote { note, to }`, `DuplicateNote(NoteId)` | A row's menu | Each an edit with no undo step. `DuplicateNote` goes to the copy. As built (#134), these are not actions of the interface model, as #130's are not: the row's menu asks `NoteListAsk::Move`, `Copy` or `Duplicate` of the app, which makes the change on `OpenLibrary` (`move_note`, `copy_note`) and saves at once ("Moving, copying and duplicating"). |
 | `SetWrittenDay { note, day }` | The calendar's Set, and Clear Written Date, with no day | An edit with no undo step that changes no block and keeps the note's modified time |
 

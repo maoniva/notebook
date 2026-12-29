@@ -59,17 +59,15 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         match pointer.phase {
             PointerPhase::Up if ends_press(pointer) => {
                 self.release_drag(drag);
-                self.show_views_of_hovered_row(Some(pointer.position));
             }
             PointerPhase::Cancel => {
                 drag.cancel();
-                self.tree.show_views_of_hovered_row(None);
             }
-            PointerPhase::Leave => {
-                self.dragging = Some(BegunDrag::Holding(drag));
-                self.tree.show_views_of_hovered_row(None);
-            }
-            PointerPhase::Enter | PointerPhase::Move | PointerPhase::Down | PointerPhase::Up => {
+            PointerPhase::Enter
+            | PointerPhase::Move
+            | PointerPhase::Down
+            | PointerPhase::Up
+            | PointerPhase::Leave => {
                 self.dragging = Some(BegunDrag::Holding(drag));
             }
         }
