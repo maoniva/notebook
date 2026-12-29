@@ -332,7 +332,7 @@ impl NotebookShell {
                 let selection = Selection::of_text(word);
                 let size = bar.size();
                 let beside = BarToPlace { selection, size };
-                self.place_bar_beside(state, shift, beside, placement)
+                self.place_bar_beside(state, shift, &beside, placement)
             });
             *placed = place.is_some();
             if let Some(place) = place {

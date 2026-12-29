@@ -280,7 +280,7 @@ impl NotebookShell {
             selection,
             size: toolbar.size(),
         };
-        let placed = self.place_bar_beside(state, shift, bar, placement)?;
+        let placed = self.place_bar_beside(state, shift, &bar, placement)?;
         let room = input_room(state).uncovered();
         let row_offset = shown.row_offset.map_or(0.0, |offset| offset.get());
         toolbar.place_at(placed.top_left, room, pixels_from_f64(row_offset));
@@ -292,7 +292,7 @@ impl NotebookShell {
         &self,
         state: &HostState,
         shift: NotesShift,
-        bar: BarToPlace,
+        bar: &BarToPlace,
         placement: &mut ToolbarPlacement,
     ) -> Option<PlacedBar> {
         let placing = self.placing_caret_shifted(shift)?;
