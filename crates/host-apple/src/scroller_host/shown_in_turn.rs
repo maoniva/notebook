@@ -2,8 +2,6 @@ use std::collections::VecDeque;
 
 use host_contract::RequestId;
 
-/// What the platform shows one of at a time, each asked for by a request of the app's: those that wait, and the one
-/// that is open.
 #[derive(Debug)]
 pub(super) struct ShownInTurn<T> {
     waiting: VecDeque<(RequestId, T)>,
@@ -33,8 +31,7 @@ impl<T> ShownInTurn<T> {
         self.waiting.len() < waiting_before
     }
 
-    /// The first that waits, or `None` when one is open or none waits.
-    pub(super) fn next(&self) -> Option<&(RequestId, T)> {
+    pub(super) fn next_to_open(&self) -> Option<&(RequestId, T)> {
         self.waiting.front().filter(|_| self.open.is_none())
     }
 
@@ -56,7 +53,6 @@ impl<T> ShownInTurn<T> {
         std::mem::replace(&mut self.close_open, false)
     }
 
-    /// The request of the one that was open and closed now.
     pub(super) const fn take_closed(&mut self) -> Option<RequestId> {
         self.close_open = false;
         self.open.take()

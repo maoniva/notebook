@@ -19,16 +19,24 @@ pub struct AlertShowing {
     next_alert_wake: OnceCell<MainThreadWake>,
 }
 
-pub fn menus_and_alerts_to_follow(
-    host: &mut ScrollerHost<Box<dyn App>>,
-) -> (MenusToFollow, AlertsToFollow) {
-    (host.take_menus_to_follow(), host.take_alerts_to_follow())
+pub struct MenusAndAlertsToFollow {
+    menus: MenusToFollow,
+    alerts: AlertsToFollow,
+}
+
+impl MenusAndAlertsToFollow {
+    pub fn of(host: &mut ScrollerHost<Box<dyn App>>) -> Self {
+        Self {
+            menus: host.take_menus_to_follow(),
+            alerts: host.take_alerts_to_follow(),
+        }
+    }
 }
 
 impl HostScrollView {
-    pub(super) fn follow_menus_and_alerts(&self, (menus, alerts): (MenusToFollow, AlertsToFollow)) {
-        self.follow_menus(menus);
-        self.follow_alerts(alerts);
+    pub(super) fn follow_menus_and_alerts(&self, to_follow: &MenusAndAlertsToFollow) {
+        self.follow_menus(to_follow.menus);
+        self.follow_alerts(to_follow.alerts);
     }
 
     pub(super) fn install_next_alert_wake(&self) {
@@ -69,7 +77,7 @@ impl HostScrollView {
             && is_moving(top)
         {
             let scroll_view = Weak::new(self);
-            self.once_settled(top, move || {
+            once_settled(top, move || {
                 if let Some(scroll_view) = scroll_view.load() {
                     scroll_view.wake_next_alert();
                 }
@@ -95,21 +103,6 @@ impl HostScrollView {
             top = presented;
         }
         Some(top)
-    }
-
-    fn once_settled(&self, moving: &UIViewController, settled: impl Fn() + 'static) {
-        let settled = Rc::new(settled);
-        let on_completion = Rc::clone(&settled);
-        let coordinator = moving.transitionCoordinator();
-        let follows = coordinator.is_some_and(|coordinator| {
-            coordinator.animateAlongsideTransition_completion(
-                None,
-                Some(&RcBlock::new(move |_| on_completion())),
-            )
-        });
-        if !follows {
-            settled();
-        }
     }
 
     fn close_alert(&self, alert: Rc<AlertOnScreen>) {
@@ -185,4 +178,19 @@ impl HostScrollView {
 
 fn is_moving(controller: &UIViewController) -> bool {
     controller.isBeingPresented() || controller.isBeingDismissed()
+}
+
+fn once_settled(moving: &UIViewController, settled: impl Fn() + 'static) {
+    let settled = Rc::new(settled);
+    let on_completion = Rc::clone(&settled);
+    let coordinator = moving.transitionCoordinator();
+    let follows = coordinator.is_some_and(|coordinator| {
+        coordinator.animateAlongsideTransition_completion(
+            None,
+            Some(&RcBlock::new(move |_| on_completion())),
+        )
+    });
+    if !follows {
+        settled();
+    }
 }

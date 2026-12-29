@@ -41,7 +41,7 @@ impl<A: App> ScrollerHost<A> {
     }
 
     fn wants_alert_opened(&self) -> bool {
-        self.platform.alerts.shown.next().is_some()
+        self.platform.alerts.shown.next_to_open().is_some()
             && !self.platform.menus.waits_or_is_open()
             && !self.wants_text_input_followed()
     }

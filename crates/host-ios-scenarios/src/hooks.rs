@@ -13,10 +13,10 @@ use objc2_foundation::NSRange;
 use objc2_quartz_core::CACurrentMediaTime;
 use objc2_ui_kit::{UIScrollView, UITextInput, UITextPosition, UITextRange, UITextView, UIView};
 
-use super::alert_reading::{alert_reading, replace_selection_in_alert_field};
+use super::alert_reading::{replace_selection_in_alert_field, write_alert};
 use super::caret_views::caret_views_on_screen;
 use super::child_readings::{child_readings, children_across};
-use super::json_text::quoted;
+use super::input_state::{InputState, write_state};
 use super::recording::{RecordingFiles, record_scrolling};
 use super::touch_timing::{end_touch_timing, start_touch_timing};
 use super::{Scenario, bar_readings::bars_across};
@@ -52,12 +52,6 @@ pub enum HookTarget {
     App(AppScene),
     /// The `UITextView` the program shows in place of the app.
     Reference(Weak<UITextView>),
-}
-
-struct InputState {
-    text: String,
-    selection: Utf16Range,
-    marked: Option<Utf16Range>,
 }
 
 thread_local! {
@@ -250,9 +244,7 @@ fn act_on_app_scrolling(scene: &AppScene, scroll_view: &UIScrollView, verb: &str
             write_scrolled(scroll_view, argument, &children);
         }
         "record" => record_app(scene, scroll_view, argument),
-        "alert" => {
-            let _ = std::fs::write(documents().join("alert.json"), alert_reading(scroll_view));
-        }
+        "alert" => write_alert(scroll_view),
         "alertreplace" => replace_selection_in_alert_field(scroll_view, argument),
         "touchtiming" if argument == "start" => start_touch_timing(scroll_view),
         "touchtiming" if argument == "end" => end_touch_timing(&documents()),
@@ -488,19 +480,4 @@ fn write_point(rect: CGRect) {
         rect.size.height
     );
     let _ = std::fs::write(documents().join("point.txt"), point);
-}
-
-fn write_state(state: &InputState) {
-    let mut json = String::from("{");
-    if let Some(marked) = state.marked {
-        let _ = write!(json, "\"marked\": [{}, {}], ", marked.start, marked.end);
-    }
-    let _ = write!(
-        json,
-        "\"selection\": [{}, {}], \"text\": {}}}",
-        state.selection.start,
-        state.selection.end,
-        quoted(&state.text)
-    );
-    let _ = std::fs::write(documents().join("state.json"), json);
 }

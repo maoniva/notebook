@@ -7,12 +7,17 @@ use objc2_ui_kit::{
     UITraitEnvironment, UIUserInterfaceStyle, UIView, UIViewController,
 };
 
+use super::hooks::documents;
 use super::json_text::quoted;
 
 /// The alert of `UIKit`'s that shows in `view`'s window as `UIKit` holds it, for a scenario to read: its words, its
-/// buttons with how each looks and whether it can be pressed, its field, and how many controllers show under it. It is
-/// `null` when none shows.
-pub fn alert_reading(view: &UIView) -> String {
+/// buttons with how each looks and whether it can be pressed, its field, and how many controllers show under it. It goes
+/// to `Documents/alert.json` in the app's container, and is `null` when none shows.
+pub fn write_alert(view: &UIView) {
+    let _ = std::fs::write(documents().join("alert.json"), alert_reading(view));
+}
+
+fn alert_reading(view: &UIView) -> String {
     let Some((alert, controllers_under)) = shown_alert(view) else {
         return "null".to_owned();
     };

@@ -21,7 +21,7 @@ export SCENARIO_LIBRARY="$with_work"
 notebooks_saved() {
   local data
   data="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)"
-  sqlite3 "$data/Documents/scenario.sqlite" "SELECT name FROM notebooks WHERE deleted IS NULL ORDER BY name" > "$out/notebooks-$1.txt"
+  sqlite3 "$data/Documents/scenario.sqlite" "SELECT name FROM notebooks ORDER BY name" > "$out/notebooks-$1.txt"
 }
 open_notes="drag:0.05,0.4,0.2,10,450,330,450"
 switcher="tap:200,803"

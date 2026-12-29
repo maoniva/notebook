@@ -47,7 +47,7 @@ bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 "tap:39,803" slee
   "drag:0.3,0.3,0.1,100,250,290,250" sleep:1.5 alert:searching shot:searching "button:Cancel" sleep:2 dump:searched keyson:searched away:2 >/dev/null
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 "tap:200,803" sleep:1.5 "label:Delete Notebook" sleep:1.5 \
   alert:notebook shot:notebook "button:Delete" sleep:2 alert:notebook-deleted away:2 >/dev/null
-saved "SELECT name FROM notebooks WHERE deleted IS NULL" > "$out/notebooks.txt"
+saved "SELECT name FROM notebooks" > "$out/notebooks.txt"
 settings_pane="timeddrag:0.02,0.15,0,330,128,30,128 sleep:1.5 tap:315,803 sleep:2"
 end="drag:0.05,0.4,0.2,90,830,90,570 sleep:1.5"
 ask_for_a_reset="$end $end $end tap:90,810 sleep:1.5"

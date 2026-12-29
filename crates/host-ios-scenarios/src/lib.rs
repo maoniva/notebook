@@ -24,6 +24,8 @@ mod finger_recording;
 #[cfg(target_os = "ios")]
 mod hooks;
 #[cfg(target_os = "ios")]
+mod input_state;
+#[cfg(target_os = "ios")]
 mod json_text;
 #[cfg(target_os = "ios")]
 mod recording;

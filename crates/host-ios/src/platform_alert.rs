@@ -33,9 +33,9 @@ impl AlertOnScreen {
             mtm,
         );
         if let Some(field) = &described.field {
-            add_field(&controller, field, scroll_view);
+            put_field_on(&controller, field, scroll_view);
         }
-        let actions = add_buttons(&controller, &described, scroll_view, mtm);
+        let actions = put_actions_on(&controller, &described, scroll_view, mtm);
         let alert = Self {
             controller,
             described,
@@ -93,13 +93,13 @@ impl AlertOnScreen {
     }
 }
 
-fn add_buttons(
+fn put_actions_on(
     controller: &UIAlertController,
     described: &PlatformAlert,
     scroll_view: &HostScrollView,
     mtm: MainThreadMarker,
 ) -> Vec<Retained<UIAlertAction>> {
-    let add_button = |(place, button): (usize, &host_contract::AlertButton)| {
+    let put_action = |(place, button): (usize, &host_contract::AlertButton)| {
         let scroll_view = Weak::from(scroll_view);
         let press = RcBlock::new(move |_action: NonNull<UIAlertAction>| {
             if let Some(scroll_view) = scroll_view.load() {
@@ -124,11 +124,15 @@ fn add_buttons(
         action
     };
     (described.buttons.iter().enumerate())
-        .map(add_button)
+        .map(put_action)
         .collect()
 }
 
-fn add_field(controller: &UIAlertController, described: &AlertField, scroll_view: &HostScrollView) {
+fn put_field_on(
+    controller: &UIAlertController,
+    described: &AlertField,
+    scroll_view: &HostScrollView,
+) {
     let (text, placeholder, label) = (
         NSString::from_str(&described.text),
         NSString::from_str(&described.placeholder),

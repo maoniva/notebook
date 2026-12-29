@@ -45,7 +45,7 @@ impl<A: App> ScrollerHost<A> {
         if self.platform.alerts.shown.open().is_some() {
             return None;
         }
-        (self.platform.menus.next()).map(|(id, menu)| (*id, menu.anchor))
+        (self.platform.menus.next_to_open()).map(|(id, menu)| (*id, menu.anchor))
     }
 
     /// Takes the menu [`Self::next_menu_to_open`] says, which the caller opens at once, and calls [`Self::menu_closed`]
