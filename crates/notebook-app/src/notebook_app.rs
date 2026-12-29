@@ -246,7 +246,7 @@ fn root(values: &RootValues) -> View<AppNews> {
         height: Length::Fill,
         ..Style::COLUMN
     });
-    let views = values.spelling_menu.menu_over(views);
+    let views = values.spelling_menu.menu_and_bar_over(views);
     let views = settings_pane_views::settings_pane_over(views, values);
     values.warm_up_dialog.dialog_over(views)
 }

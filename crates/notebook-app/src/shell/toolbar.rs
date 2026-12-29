@@ -37,6 +37,12 @@ pub struct ShownToolbar {
     pub(super) row_offset: Option<Reactive<f64>>,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(super) struct PlacedBar {
+    pub(super) top_left: Point,
+    pub(super) grows_from: Point,
+}
+
 /// A toolbar control as the last frame drew it: the name of its action and the state it showed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DrawnToolbarControl {
@@ -249,7 +255,6 @@ impl NotebookShell {
         shift: NotesShift,
     ) -> Option<()> {
         let selection = self.selection()?;
-        let text = selection.text();
         let pointer = state.abilities.primary_pointer;
         if selection.holds_a_note_date_alone() && pointer != PointerKind::Finger {
             return None;
@@ -261,11 +266,26 @@ impl NotebookShell {
         let toolbar = shown.toolbar.as_mut()?;
         let placement = &mut shown.placement;
         if self.model.keyboard_floats_caret() {
-            placement.carry_to(text);
+            placement.carry_to(selection.text());
         }
         toolbar.set_theme(theme_for(state));
         toolbar.show_state(&mut self.fonts, toolbar_state);
         toolbar.arrange_within(toolbar_width(state));
+        let placed = self.place_bar_beside(state, shift, (selection, toolbar.size()), placement)?;
+        let room = input_room(state).uncovered();
+        let row_offset = shown.row_offset.map_or(0.0, |offset| offset.get());
+        toolbar.place_at(placed.top_left, room, pixels_from_f64(row_offset));
+        shown.coming_and_going.grows_from = placed.grows_from;
+        Some(())
+    }
+
+    pub(super) fn place_bar_beside(
+        &self,
+        state: &HostState,
+        shift: NotesShift,
+        (selection, bar): (Selection, Size),
+        placement: &mut ToolbarPlacement,
+    ) -> Option<PlacedBar> {
         let placing = self.placing_caret_shifted(shift)?;
         let rect = self.selection_rect(selection)?;
         let block_top = |block: BlockId| self.block_top_on_screen(block);
@@ -273,22 +293,21 @@ impl NotebookShell {
             placing.comes_before(SelectionEnd::Text(one), SelectionEnd::Text(other))
         };
         let input = placement_input(
-            pointer,
+            state.abilities.primary_pointer,
             SelectionOnScreen {
-                selection: text,
+                selection: selection.text(),
                 rect,
                 block_top: &block_top,
                 comes_before: &comes_before,
             },
             input_room(state),
-            toolbar.size(),
+            bar,
         );
         let top_left = placement.place(&input)?;
-        let room = input_room(state).uncovered();
-        let row_offset = shown.row_offset.map_or(0.0, |offset| offset.get());
-        toolbar.place_at(top_left, room, pixels_from_f64(row_offset));
-        shown.coming_and_going.grows_from = toolbar_grows_from(toolbar.rect(), rect);
-        Some(())
+        Some(PlacedBar {
+            top_left,
+            grows_from: toolbar_grows_from(Rect::new(top_left, bar), rect),
+        })
     }
 
     fn toolbar_state(&self, selection: Selection) -> ToolbarState {

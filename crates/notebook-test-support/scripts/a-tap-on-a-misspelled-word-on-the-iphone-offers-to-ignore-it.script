@@ -1,4 +1,4 @@
-# A tap on a misspelled word on the iPhone selects it and opens a menu of the app's own under it: the spellings the
+# A tap on a misspelled word on the iPhone selects it and opens the app's spelling bar above it: the spellings the
 # platform suggests, best first, then Ignore. The platform's tap does not begin there, so its own menu, which has no
 # Ignore, stays away. A suggestion goes in place of the word, in the word's formats, as one undo step. Ignore takes the
 # underline from the word at once, wherever it is written so, and keeps it as an ignored word, also once the app has
@@ -29,7 +29,7 @@ spell checker answers
 refresh
 expect no toolbar
 expect misspelled words underlined "recieve" at 89.83,370.33 width 58.67, "recieve" at 68.94,404.33 width 54.67, "xqzvk" at 132.29,404.33 width 46.67
-expect menu "recieve" at 89.825195 191, 220 by 155
+expect menu "recieve" at 16 285, 241 by 50
 expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
 tap menu item "receive"
 refresh

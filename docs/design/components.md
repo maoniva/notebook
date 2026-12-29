@@ -1433,9 +1433,9 @@ On a host whose `menus` is `Platform`, the Mac's and the iPhone's, the view draw
 what lies under it: it hands its content to the host with `ShowMenu` as it is mounted, and sends `chosen` and `closed`
 when the host answers
 (`docs/design/host-contract.md`, "Menus the platform shows"). It sends `CloseMenu` when it goes before the answer. So
-whoever shows a menu says the same on every host, and what follows is of the menu the kit draws. A menu from text, such as
-the iPhone's on a misspelled word, is the kit's on every host: iOS opens its own over what it opens from, which would hide
-the word the menu is about.
+whoever shows a menu says the same on every host, and what follows is of the menu the kit draws. A menu from text is
+the kit's on every host: iOS opens its own over what it opens from, which would hide the word the menu is about. The
+iPhone's choices for a misspelled word are no menu of the kit's but a bar (`docs/design/spelling.md`, "The iPhone").
 
 ```rust
 pub enum MenuItem<K> {

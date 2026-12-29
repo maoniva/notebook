@@ -1,0 +1,39 @@
+# The spelling bar is placed as the toolbar is with a finger: above the word where it fits below what the platform
+# covers, and else below the word. It lies across from the word's middle, but no nearer than 16 to the screen's sides, and
+# never under the keyboard. Escape and Tab close it.
+
+note
+  body "recieve"
+  body "Then one such line that ends in recieve"
+host ios that finds misspelled words showing the platform's menus
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+window gains focus
+keyboard shows 336 pixels tall
+refresh
+platform selects 0 to 0
+refresh
+refresh
+expect misspelled words underlined "recieve" at 279.8,404.33 width 54.67
+tap at 290 396
+refresh
+expect menu "recieve" at 133 319, 241 by 50
+press key escape
+refresh
+expect no menu "recieve"
+wait 300 ms
+refresh
+
+app area 390 by 510
+covered insets 47 0 34 0
+keyboard shows 336 pixels tall
+platform selects 0 to 0
+refresh
+expect misspelled words underlined "recieve" at 279.8,103.33 width 54.67
+tap at 290 95
+refresh
+expect menu "recieve" at 133 124, 241 by 50
+press key tab
+refresh
+expect no menu "recieve"

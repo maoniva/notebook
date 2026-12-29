@@ -51,7 +51,7 @@ expect no menu "recieve"
 wait 10 ms
 refresh
 expect misspelled words underlined "recieve" at 89.83,437.33 width 54.67
-expect menu "recieve" at 89.825195 258, 220 by 155
+expect menu "recieve" at 16 352, 241 by 50
 press key escape
 refresh
 
@@ -76,7 +76,7 @@ refresh
 wait 200 ms
 refresh
 expect misspelled words underlined "recieve" at 89.83,437.33 width 54.67
-expect menu "recieve" at 89.825195 258, 220 by 155
+expect menu "recieve" at 16 352, 241 by 50
 press key escape
 refresh
 
@@ -102,4 +102,4 @@ refresh
 wait 100 ms
 refresh
 expect misspelled words underlined "recieve" at 89.83,437.33 width 54.67
-expect menu "recieve" at 89.825195 258, 220 by 155
+expect menu "recieve" at 16 352, 241 by 50
