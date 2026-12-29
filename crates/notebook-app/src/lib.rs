@@ -27,7 +27,6 @@ mod drift_log;
 mod environment;
 mod interface_values;
 mod key_store_services;
-mod new_ids;
 mod notebook_app;
 mod program;
 mod program_words;
