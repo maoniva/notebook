@@ -2,7 +2,7 @@ use geometry::{Insets, Point};
 use host_contract::{HitKind, ScrollAxis, ScrollBar};
 use interface_kit::{
     Alignment, ControlSizes, FloatingControlDrawing, Length, Picture, PictureStep, Placing, Role,
-    ScrollViewOptions, Style, Theme, View, column, panel_title, presses_button, scroll_view,
+    ScrollViewOptions, Style, View, column, panel_title, presses_button, scroll_view,
 };
 
 use crate::appearance_page::appearance_page;
@@ -62,13 +62,6 @@ pub fn settings_pane_in_sheet<A: Clone + From<SettingsPaneAction> + 'static>(
         .focused_at_start()
 }
 
-const fn with_a_hairline(theme: &Theme) -> Theme {
-    Theme {
-        floating_control_has_hairline: true,
-        ..*theme
-    }
-}
-
 fn tick<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {
     let button = column(())
         .named("settings pane done")
@@ -88,7 +81,7 @@ fn tick<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPaneProps)
                 on: false,
                 held: context.held(),
             }
-            .draw(&with_a_hairline(theme), display_list);
+            .draw_with_hairline(theme, display_list);
         })
         .hit_kind(HitKind::Control)
         .on_release(SettingsPaneAction::Close.into())

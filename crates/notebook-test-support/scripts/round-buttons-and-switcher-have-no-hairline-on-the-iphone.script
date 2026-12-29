@@ -55,6 +55,26 @@ tap at 200 300
 wait 300 ms
 refresh
 
+finger down on menu button "Note List Filter"
+refresh
+expect drawn in 344 70 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 344 49 44 by 44 radius 22 drop 6 blur 16, rounded rect floating control fill 344 49 44 by 44 radius 22, rounded rect held fill 344 49 44 by 44 radius 22, fill fading down paper 0 0 400 by 70.5 and no others
+finger up at 366 71
+refresh
+expect menu button "Note List Filter" is expanded
+expect drawn in 344 70 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 344 49 44 by 44 radius 22 drop 6 blur 16, rounded rect floating control fill 344 49 44 by 44 radius 22, fill fading down paper 0 0 400 by 70.5 and no others
+tap at 200 300
+wait 300 ms
+refresh
+
+appearance changes to dark
+refresh
+expect drawn in 344 70 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 344 49 44 by 44 radius 22 drop 6 blur 16, rounded rect floating control fill 344 49 44 by 44 radius 22, fill fading down paper 0 0 400 by 70.5 and no others
+expect drawn in 16 728 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 16 706 46 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 16 706 46 by 46 radius 23 and no others
+expect drawn in 74 728 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 74 706 252 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 74 706 252 by 46 radius 23 and no others
+expect drawn in 338 728 1 by 2 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 338 706 46 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 338 706 46 by 46 radius 23 and no others
+appearance changes to light
+refresh
+
 finger pans 300 pixels left at 300 400
 wait 1000 ms
 refresh

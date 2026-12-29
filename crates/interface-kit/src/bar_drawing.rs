@@ -77,10 +77,21 @@ pub fn draw_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
 /// It is a bar's shadow, the theme's fill for such a control, and a bar's hairline edge where the theme gives such a
 /// control one.
 pub fn draw_floating_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
-    draw_shadow_and_fill(theme, rect, theme.floating_control_fill, display_list);
     if theme.floating_control_has_hairline {
-        draw_hairline(theme, rect, display_list);
+        draw_floating_glass_with_hairline(theme, rect, display_list);
+    } else {
+        draw_shadow_and_fill(theme, rect, theme.floating_control_fill, display_list);
     }
+}
+
+/// Adds to a display list the glass behind a floating control that has a bar's hairline edge.
+pub fn draw_floating_glass_with_hairline(
+    theme: &Theme,
+    rect: Rect,
+    display_list: &mut DisplayList,
+) {
+    draw_shadow_and_fill(theme, rect, theme.floating_control_fill, display_list);
+    draw_hairline(theme, rect, display_list);
 }
 
 fn draw_shadow_and_fill(theme: &Theme, rect: Rect, fill: Colour, display_list: &mut DisplayList) {

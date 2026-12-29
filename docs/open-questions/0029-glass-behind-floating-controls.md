@@ -4,7 +4,8 @@
 again to try things, or Apple gives a way for its glass to see a Metal layer beneath it.
 
 **The idea:** the notes sidebar controls, the toolbar and the other floating controls show the content behind them
-blurred, as iOS 26's glass does, in place of a nearly opaque fill with a shadow and a hairline.
+blurred, as iOS 26's glass does, in place of a nearly opaque fill with a shadow, and on
+the toolbar a hairline.
 
 **For it:** it is how the platform's own floating controls look, and native menus open from glass.
 

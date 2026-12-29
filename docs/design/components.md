@@ -1424,8 +1424,8 @@ a finger and for a mouse.
 
 It has no hairline as a trial the owner asked for (#1102): its fill and its shadow alone set it off from what scrolls
 under it. The theme's `floating_control_has_hairline` says so for all of them, the switcher and the search field too;
-`true` puts the hairline back. The settings pane's tick is no control of a sidebar and keeps its hairline
-(`docs/design/settings.md`), as a bar, a menu, a dialog and a panel do.
+`true` puts the hairline back. The settings pane's tick is no control of a sidebar and keeps its hairline,
+by `draw_with_hairline` (`docs/design/settings.md`), as a bar, a menu, a dialog and a panel do.
 
 Where the controls lie, and the room kept for what is scrolled clear above them, are the sidebar's: the note list keeps
 24 below its last row, and the info sidebar a note info header's height (`docs/design/sidebars.md`, "The notes
