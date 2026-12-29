@@ -1,0 +1,41 @@
+# A right click while a press holds Restore on a row of Recently Deleted opens the row's menu, which takes both releases.
+# The press is let go of all the same: once the menu is closed, Restore is drawn with no fill, and nothing is restored.
+note
+  body "Monday"
+note
+  body "Tuesday"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+right click list row "Monday"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+wait 300 ms
+refresh
+click menu button "Note List Filter"
+refresh
+click menu item "Recently Deleted"
+wait 400 ms
+refresh
+expect button "Restore" at 186 62, 20 by 20
+press at 196 72
+refresh
+expect drawn in 186 62 20 by 20 rounded rect held fill 186 62 20 by 20 radius 10
+right click at 196 72
+refresh
+release at 196 72
+press key escape
+wait 400 ms
+refresh
+move pointer to 600 400
+refresh
+move pointer to 196 72
+refresh
+expect drawn in 188 62 3 by 20 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800 and no others
+expect list "Note List" holds list row "Monday"
+expect note count 1

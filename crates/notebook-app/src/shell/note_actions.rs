@@ -111,6 +111,7 @@ impl NotebookShell {
 
     fn ask_before_deleting_from_note_actions(&mut self, note: NoteId, time: HostTime) {
         let preview = self
+            .library
             .note_summary(note)
             .map(|summary| summary.preview.clone());
         match preview {
@@ -144,7 +145,7 @@ impl NotebookShell {
         else {
             return;
         };
-        let Some(summary) = self.notes().iter().find(|summary| summary.id == note) else {
+        let Some(summary) = self.library.note_summary(note) else {
             return;
         };
         let dates = NoteDates {

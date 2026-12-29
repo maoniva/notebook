@@ -80,6 +80,7 @@ const COLOUR_NAMES_IN_THE_ORDER_A_FAILURE_PREFERS: &[(&str, ThemeColour)] = &[
     ("disabled ink", |_, kit| kit.disabled_ink),
     ("label highlight", |_, kit| kit.label_highlight),
     ("marked row fill", |_, kit| kit.marked_row_fill),
+    ("list row outline", |_, kit| kit.list_row_outline),
     ("secondary ink", |_, kit| kit.secondary_ink),
     ("panel fill", |_, kit| kit.panel_fill),
     ("destructive", |_, kit| kit.destructive),

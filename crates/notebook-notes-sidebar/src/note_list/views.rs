@@ -2,16 +2,16 @@ use drawing::{Colour, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
-    ControlState, ControlStates, DialogAnswer, DrawContext, Length, ListRooms, ListRow,
-    ListRowLook, Placing, Role, RowGlide, RowReveal, Style, Theme, View, column,
-    draw_list_row_action, list_row_action_places, shown_when,
+    ControlState, ControlStates, DialogAnswer, DrawContext, Length, ListRooms, ListRowLook,
+    Placing, Role, RowGlide, RowReveal, Style, Theme, View, column, draw_list_row_action,
+    list_row_action_places, shown_when,
 };
 use notebook_model::NoteId;
 use reactive_values::{Derived, Reactive, Readable, Worker, derived};
 use text_layout::TextColours;
 
-use super::NoteRow;
 use super::row_lists::row_lists;
+use super::{NoteRow, NoteRowAction};
 use crate::note_list_rows::NotesFound;
 use crate::row_menu::{NoteRowMenu, NoteRowMenuProps, note_row_menu};
 use crate::sidebar_dialogs::{
@@ -85,6 +85,14 @@ impl NoteListLook {
         Self::hidden(&Theme::LIGHT)
     }
 
+    fn outlined_row(&self) -> Option<u64> {
+        if self.is_finger_sized() {
+            return None;
+        }
+        let row_of_menu = self.row_menu.as_ref().map(|menu| menu.row);
+        row_of_menu.or_else(|| self.dialog.as_ref()?.row_of_menu_that_opened_it())
+    }
+
     pub(super) fn words_shown(
         &self,
         words: Option<&(SidebarWords, Rect)>,
@@ -135,8 +143,8 @@ pub struct NoteListProps<A> {
     pub dialog_answered: fn(DialogAnswer) -> A,
     /// The action of a finger's swipe of a row.
     pub row_swiped: fn(u64) -> A,
-    /// The action of a press on one of a row's actions, by its place among them.
-    pub row_action: fn(u64, usize) -> A,
+    /// The action of a press on one of a row's actions.
+    pub row_action: fn(u64, NoteRowAction) -> A,
 }
 
 impl<A> Clone for NoteListProps<A> {
@@ -178,6 +186,7 @@ pub fn note_list<A: Clone + 'static>(props: NoteListProps<A>) -> View<A> {
 struct RowShown {
     row: NoteRow,
     marked: bool,
+    outlined: bool,
     theme: Theme,
 }
 
@@ -191,12 +200,12 @@ pub(super) fn note_row<A: Clone + 'static>(
     let shown = derived("note row shown", move || RowShown {
         row: data.get(),
         marked: marked.get() == Some(key),
+        outlined: look.with(NoteListLook::outlined_row) == Some(key),
         theme: look.with(|look| look.theme),
     });
     column((
-        action_slot(data, props, key, ActionSlot::Always(0)),
-        action_slot(data, props, key, ActionSlot::Always(1)),
-        action_slot(data, props, key, ActionSlot::OnHover),
+        action_slot(data, props, key, NoteRowAction::Restore),
+        action_slot(data, props, key, NoteRowAction::DeletePermanently),
     ))
     .named("note list")
     .hit_kind(HitKind::Control)
@@ -236,24 +245,10 @@ fn draw_note_row(shown: &RowShown, context: &DrawContext, display_list: &mut Dis
     ListRowLook {
         lines: shown.row.lines(),
         marked: shown.marked,
+        outlined: shown.outlined,
         theme: &shown.theme,
     }
     .draw(context.size(), display_list);
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ActionSlot {
-    Always(usize),
-    OnHover,
-}
-
-impl ActionSlot {
-    fn index(self, row: &ListRow) -> Option<usize> {
-        match self {
-            Self::Always(place) => (row.actions.len() > 1).then_some(place),
-            Self::OnHover => (row.actions.len() == 1).then_some(0),
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -266,7 +261,7 @@ struct SlotProps<A> {
     data: Reactive<NoteRow>,
     props: NoteListProps<A>,
     key: u64,
-    slot: ActionSlot,
+    action: NoteRowAction,
 }
 
 impl<A> Clone for SlotProps<A> {
@@ -283,21 +278,18 @@ fn action_slot<A: Clone + 'static>(
     data: Reactive<NoteRow>,
     props: NoteListProps<A>,
     key: u64,
-    slot: ActionSlot,
+    action: NoteRowAction,
 ) -> View<A> {
-    let (name, set_up): (&'static str, SlotSetUp<A>) = match slot {
-        ActionSlot::Always(0) => ("note list restore shown", |slot| {
+    let (name, set_up): (&'static str, SlotSetUp<A>) = match action {
+        NoteRowAction::Restore => ("note list restore shown", |slot| {
             row_action_view(slot).named("note list restore")
         }),
-        ActionSlot::Always(_) => ("note list delete permanently shown", |slot| {
+        NoteRowAction::DeletePermanently => ("note list delete permanently shown", |slot| {
             row_action_view(slot).named("note list delete permanently")
-        }),
-        ActionSlot::OnHover => ("note list delete shown", |slot| {
-            row_action_view(slot).named("note list delete")
         }),
     };
     let shown = derived(name, move || {
-        data.with(|row| slot.index(&row.row).is_some())
+        data.with(|row| row.row.actions.len() > action.place_in_row())
     });
     shown_when(
         shown,
@@ -306,7 +298,7 @@ fn action_slot<A: Clone + 'static>(
             data,
             props,
             key,
-            slot,
+            action,
         },
         set_up,
     )
@@ -318,14 +310,10 @@ fn row_action_view<A: Clone + 'static>(slot_props: SlotProps<A>) -> View<A> {
         data,
         props,
         key,
-        slot,
+        action,
     } = slot_props;
-    let shown = action_shown(data, props.look, slot);
-    let index = match slot {
-        ActionSlot::Always(place) => place,
-        ActionSlot::OnHover => 0,
-    };
-    let view = column(())
+    let shown = action_shown(data, props.look, action.place_in_row());
+    column(())
         .style_from(shown, |shown| {
             placed_at(shown.action.as_ref().map_or(
                 Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
@@ -334,7 +322,7 @@ fn row_action_view<A: Clone + 'static>(slot_props: SlotProps<A>) -> View<A> {
         })
         .draw_from(shown, draw_row_action)
         .hit_kind(HitKind::Control)
-        .on_press((props.row_action)(key, index))
+        .on_press((props.row_action)(key, action))
         .describe(
             Role::Button,
             shown.map(|shown| {
@@ -353,17 +341,13 @@ fn row_action_view<A: Clone + 'static>(slot_props: SlotProps<A>) -> View<A> {
                     .as_ref()
                     .is_some_and(|(action, _)| action.destructive),
             )
-        });
-    match slot {
-        ActionSlot::Always(_) => view,
-        ActionSlot::OnHover => view.shown_while_row_hovered(),
-    }
+        })
 }
 
 fn action_shown(
     data: Reactive<NoteRow>,
     look: Derived<NoteListLook>,
-    slot: ActionSlot,
+    place_in_row: usize,
 ) -> Derived<ActionShown> {
     derived("note row action shown", move || {
         let theme = look.with(|look| look.theme);
@@ -375,12 +359,9 @@ fn action_shown(
             ),
             f32::from(theme.sizes.list_row_height),
         );
-        let action = slot.index(&row).and_then(|index| {
-            let place = list_row_action_places(&row.actions, size, &theme.sizes)
-                .get(index)
-                .copied()?;
-            Some((row.actions.get(index)?.clone(), place))
-        });
+        let places = list_row_action_places(&row.actions, size, &theme.sizes);
+        let action =
+            (row.actions.get(place_in_row).cloned()).zip(places.get(place_in_row).copied());
         ActionShown { action, theme }
     })
 }
