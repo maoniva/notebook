@@ -1,5 +1,5 @@
-# The marked row of the note list follows the note being read as the notebook view scrolls: the note of the viewport
-# anchor's block.
+# The marked row of the note list follows the note being read as the notebook view scrolls: the first note whose
+# text has not left the top of the viewport.
 library small
 host linux desktop
 app area 1200 by 800
