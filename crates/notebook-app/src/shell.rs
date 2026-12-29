@@ -340,6 +340,7 @@ impl NotebookShell {
             .set_interval(state.preferences.caret_blink_interval);
         self.follow_time_zone(before.as_deref(), state);
         self.follow_room_with_sidebars(state, time);
+        self.keep_opened_note_list_clear_of_the_first_covered_parts(state, time);
         if before.as_ref().map(|before| before.area.size) == Some(state.area.size) {
             self.follow_text_column();
         } else {

@@ -1195,8 +1195,8 @@ by the ticket that builds it.
     a list whose rows in view break either panics naming the list and the key.
   - **The marked row** comes from the app, through `.marked_row(property)`: it is described as marked and is where
     the keys start. How it looks is the row's set-up, which reads the marked key through its props.
-  - **Revealing a row**, through `.revealed_row(property)` of a `RowReveal { key, asked }`: each change of the value
-    scrolls the row whole into view, as little as it must, over the theme's reveal ease, once the row is among the
+  - **Revealing a row**, through `.revealed_row(property)` of a `RowReveal { key, asked, pace }`: each change of
+    the value scrolls the row whole into view, as little as it must, over the theme's reveal ease or `AtOnce`, once the row is among the
     rows and the list has been laid out; asking again for the same row counts up `asked`. A scroll by the person
     ends a reveal where it is. A list set up again, as under `shown_when`, takes the value it is given as newly asked
     for, so it opens eased to that row, unless it opens where it was left, below.

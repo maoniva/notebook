@@ -154,7 +154,7 @@ impl NotebookShell {
             && !self.search.leaving_search_keeps_note_list_in_place
             && let Some(note_list) = self.sidebars.note_list.as_mut()
         {
-            note_list.reveal_marked_row();
+            note_list.reveal_marked_row(interface_kit::RevealPace::Eased);
         }
         self.requests.push(HostRequest::Frame);
     }

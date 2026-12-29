@@ -58,25 +58,65 @@ launch again
 refresh
 expect strip offset 400
 expect list row "Note 20" is marked
+expect list row "Note 20" at 12 652, 376 by 64
 expect text input requests start, changed geometry, stop, start, changed geometry, start, changed geometry
 wait 100 ms
 refresh
 expect strip offset 400
 
-# Closed by the person.
-close window
+# The iPhone tells what it covers only after the app started, after the first frame or before it. The marked row, the
+# last, is kept clear of the controls over the list's foot, at once.
+covered insets 62 0 34 0
+refresh
+expect list row "Note 20" at 12 618, 376 by 64
+wait 1000 ms
+refresh
+expect list row "Note 20" at 12 618, 376 by 64
+covered insets 0 0 0 0
+refresh
+app goes to background
 launch again
+covered insets 62 0 34 0
 refresh
 expect strip offset 400
-expect list row "Note 20" is marked
+expect list row "Note 20" at 12 618, 376 by 64
+
+# Covered parts that come later leave the list where the person scrolled it.
+move scroller "note list" to 0 settled
+refresh
+expect list row "Note 1" at 12 116, 376 by 64
+covered insets 0 0 0 0
+refresh
+covered insets 62 0 34 0
+refresh
+wait 1000 ms
+refresh
+expect list row "Note 1" at 12 116, 376 by 64
+covered insets 0 0 0 0
+refresh
 
 # From the notebook view.
-tap list row "Note 20"
+finger pans 300 pixels left at 350 400
 wait 1000 ms
 refresh
 expect strip offset 0
 app goes to background
 launch again
+refresh
+expect strip offset 0
+
+# Closed by the person, with nothing saved since the note list opened.
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+close window
+launch again
+refresh
+expect strip offset 400
+expect list row "Note 20" is marked
+finger pans 300 pixels left at 350 400
+wait 1000 ms
 refresh
 expect strip offset 0
 

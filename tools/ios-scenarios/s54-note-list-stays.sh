@@ -33,12 +33,14 @@ keep_what_was_saved left-from-the-notebook
 SCENARIO_LIBRARY="$out/left-from-the-notebook.sqlite" bash "$here/drive.sh" "$out" app \
   scrolled:notebook-again shot:notebook-again >/dev/null
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
-import os, sys
+import os, re, sys
 out = sys.argv[1]
 def read(name):
     return open(os.path.join(out, name)).read().strip()
 def list_shows(name):
     return "note list=" in read(f"app-scrolled-{name}.txt")
+def list_offset(name):
+    return re.search(r"note list=(-?[0-9.]+)", read(f"app-scrolled-{name}.txt")).group(1)
 def keyboard_is_down(name):
     return read(f"app-keys-{name}.txt").endswith("[]")
 checks = [
@@ -48,6 +50,7 @@ checks = [
     ("and the note list still shows", list_shows("deleted"), read("app-scrolled-deleted.txt")),
     ("with the keyboard down", keyboard_is_down("deleted"), read("app-keys-deleted.txt")),
     ("left from the note list the app opens at it", list_shows("list-again"), read("app-scrolled-list-again.txt")),
+    ("with the last row, the marked one, as clear of the controls as before", list_offset("list-again") == list_offset("deleted"), read("app-scrolled-list-again.txt")),
     ("with the keyboard down there too", keyboard_is_down("list-again"), read("app-keys-list-again.txt")),
     ("the pan back closes the note list", not list_shows("closed"), read("app-scrolled-closed.txt")),
     ("left from the notebook view the app opens at it", not list_shows("notebook-again"), read("app-scrolled-notebook-again.txt")),
