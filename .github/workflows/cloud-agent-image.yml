@@ -11,6 +11,8 @@ on:
       - tools/ci-image-name.sh
       - tools/setup-ci-linux.sh
       - tools/install-nextest.sh
+      - tools/skia-binaries.sh
+      - tools/skia-binaries.sha256
       - tools/cloud-agent-image/**
       - tools/cloud-agent.sh
       - .github/workflows/cloud-agent-image.yml
@@ -78,6 +80,10 @@ jobs:
           df -h /
           echo "pulled in $seconds s" | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$seconds" -lt 300 ]
+      - name: Keep the certificates in a file of the machine's own, as behind a cloud session's proxy
+        run: |
+          cp /etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/certificates.crt"
+          echo "SSL_CERT_FILE=$RUNNER_TEMP/certificates.crt" >>"$GITHUB_ENV"
       - name: Compile the tests, and only the workspace's own crates
         shell: bash
         run: |
@@ -109,6 +115,19 @@ jobs:
             echo "::error::crates from the registry checked again"
             exit 1
           fi
+      - name: Reach GitHub from the container with those certificates
+        run: |
+          tools/cloud-agent.sh run sh -c '[ -s "$SSL_CERT_FILE" ] && [ "$SSL_CERT_FILE" = "$GIT_SSL_CAINFO" ]'
+          tools/cloud-agent.sh run git ls-remote https://github.com/maoniva/notebook HEAD
+          tools/cloud-agent.sh run curl -sSfI https://github.com
+      - name: Compile some of the crates, and the app for release, with no network
+        run: |
+          start=$(date +%s)
+          tools/cloud-agent.sh run cargo nextest run --locked --offline -p notebook-view -p notebook-app --no-run
+          tools/cloud-agent.sh run cargo build --locked --offline --release -p notebook-desktop
+          echo "some of the crates and a release build took $(($(date +%s) - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          https_proxy: http://127.0.0.1:9
       - name: precheck
         run: |
           start=$(date +%s)

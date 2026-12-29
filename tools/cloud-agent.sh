@@ -7,7 +7,9 @@
 #
 # `pull` fetches the image, for the cloud environment's setup script, and needs no checkout. `run` starts the container
 # the first time and keeps it, so later commands build on earlier ones. CLOUD_AGENT_IMAGE names another image; when the
-# image differs from the container's, `run` makes the container and its target anew.
+# image or the file of SSL_CERT_FILE differs from the container's, `run` makes the container and its target anew. Where
+# the machine's connections go through a proxy with certificates of its own, SSL_CERT_FILE names the file that holds
+# them, and curl, cargo and git in the container trust it too.
 set -eu
 
 image=${CLOUD_AGENT_IMAGE:-ghcr.io/maoniva/notebook/checks:cloud-agent}
@@ -37,8 +39,8 @@ start_docker() {
 
 start_container() {
     docker image inspect "$image" >/dev/null 2>&1 || docker pull --quiet "$image" >/dev/null
-    wanted_image=$(docker image inspect -f '{{.Id}}' "$image")
-    if [ "$(docker inspect -f '{{index .Config.Labels "made-from"}}' "$container" 2>/dev/null)" = "$wanted_image" ]; then
+    made_from="$(docker image inspect -f '{{.Id}}' "$image") ${SSL_CERT_FILE:-}"
+    if [ "$(docker inspect -f '{{index .Config.Labels "made-from"}}' "$container" 2>/dev/null)" = "$made_from" ]; then
         docker start "$container" >/dev/null
         return
     fi
@@ -46,9 +48,11 @@ start_container() {
     docker volume rm --force "$container-target" >/dev/null
     checkout=$(cd "$(dirname "$0")/.." && pwd)
     mkdir -p "$scratch_folder"
-    docker run --detach --init --name "$container" --label "made-from=$wanted_image" --network host \
+    set --
+    [ -z "${SSL_CERT_FILE:-}" ] || set -- --volume "$SSL_CERT_FILE:$SSL_CERT_FILE:ro"
+    docker run --detach --init --name "$container" --label "made-from=$made_from" --network host \
         --volume "$checkout:/notebook" --volume "$container-target:/notebook/target" \
-        --volume "$scratch_folder:$scratch_folder" \
+        --volume "$scratch_folder:$scratch_folder" "$@" \
         "$image" sleep infinity >/dev/null
 }
 
@@ -69,9 +73,11 @@ run)
     start_docker
     start_container
     exec 9>&-
+    set -- "$container" "$@"
+    [ -z "${SSL_CERT_FILE:-}" ] || set -- --env SSL_CERT_FILE --env "GIT_SSL_CAINFO=$SSL_CERT_FILE" "$@"
     exec docker exec --interactive \
         --env HTTP_PROXY --env HTTPS_PROXY --env NO_PROXY --env http_proxy --env https_proxy --env no_proxy \
-        "$container" "$@"
+        "$@"
     ;;
 *) usage ;;
 esac
