@@ -107,7 +107,7 @@ impl InterfaceModel {
 }
 
 impl Action {
-    const fn changes_selected_text(&self) -> bool {
+    pub(super) const fn changes_selected_text(&self) -> bool {
         match self {
             Self::Type { .. }
             | Self::Compose { .. }

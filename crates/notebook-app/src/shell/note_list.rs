@@ -128,7 +128,7 @@ impl NotebookShell {
         self.place_notes_header(place, shows);
         let bands = self.note_list_bands();
         let now = self.wall_time(self.last_event_time);
-        let note_read = self.note_read();
+        let note_read = self.row_of_note_being_read();
         let search_found = self.search_found();
         let rows = sample_notes.map_or_else(
             || {
@@ -347,7 +347,7 @@ impl NotebookShell {
             .is_some_and(|place| place.shows())
     }
 
-    fn note_read(&self) -> Option<usize> {
+    fn row_of_note_being_read(&self) -> Option<usize> {
         let note = self.note_being_read()?;
         self.library
             .notebook()?

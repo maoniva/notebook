@@ -51,5 +51,31 @@ refresh
 move scroller notebook to 1019 settled
 refresh
 expect list row "Delta" is marked
+click list row "Bravo"
+refresh
+expect list row "Bravo" is marked
+app area 1200 by 700
+refresh
+expect list row "Bravo" is marked
+app area 1200 by 800
+refresh
+expect list row "Bravo" is marked
+move scroller notebook to 1419 dragging
+refresh
+expect list row "Echo" is marked
+move scroller notebook to 1019 dragging
+refresh
+expect list row "Delta" is marked
+move scroller notebook to 719 dragging
+refresh
+expect list row "Charlie" is marked
+move scroller notebook to 319 dragging
+refresh
+expect list row "Bravo" is marked
+move scroller notebook to 0 dragging
+refresh
+move scroller notebook to 0 settled
+refresh
+expect list row "Alpha" is marked
 wait 1000 ms
 refresh

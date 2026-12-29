@@ -1,6 +1,7 @@
 use host_contract::PointerButton;
 
 use super::Action;
+use crate::NamedAction;
 
 impl Action {
     /// Whether the action may give a change to the settings, before which the app notes the place in the notebook
@@ -12,6 +13,24 @@ impl Action {
             Self::SetSetting { .. } | Self::ResetAppearance => true,
             _ => false,
         }
+    }
+
+    /// Whether the person acts at the selection head with the action, by placing, moving or extending the selection or
+    /// by changing its text, so that the note the head is in afterwards is one they went to. A move the app makes, such
+    /// as the caret's at launch, is none, and neither is one that names its note itself, as [`Action::GoToNote`] does.
+    #[must_use]
+    pub const fn is_made_at_selection_head(&self) -> bool {
+        matches!(
+            self,
+            Self::Press { .. }
+                | Self::SelectMisspelledWord(_)
+                | Self::DragSelection(_)
+                | Self::SelectFromPlatform(_)
+                | Self::EditMenuWanted {
+                    after_tap_in_place: true,
+                }
+        ) || self.is_named_and_goes_to_selection_head()
+            || self.changes_selected_text()
     }
 
     /// Whether the action comes from the platform's text input or from the clipboard's reply, after which the caret's
@@ -126,5 +145,22 @@ impl Action {
             | Self::SetSetting { .. }
             | Self::ResetAppearance => false,
         }
+    }
+
+    const fn is_named_and_goes_to_selection_head(&self) -> bool {
+        matches!(
+            self.named(),
+            Some(
+                NamedAction::Move(_)
+                    | NamedAction::Extend(_)
+                    | NamedAction::MoveToNotebookEnd(_)
+                    | NamedAction::MoveToNoteEnd(_)
+                    | NamedAction::ExtendToNoteEnd(_)
+                    | NamedAction::SelectAll
+                    | NamedAction::NewNote
+                    | NamedAction::Undo
+                    | NamedAction::Redo
+            )
+        )
     }
 }

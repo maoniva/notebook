@@ -325,6 +325,16 @@ so that the block keeps that distance. It is also what is saved so that a notebo
 _Avoid_: Scroll anchor, pin; anchor on its own
 _Not in code_: scroll anchor
 
+**Note being read**:
+The note whose row the note list marks: the one the person went to last, until they scroll the notebook view, and
+otherwise the one at the reading line.
+_Avoid_: Selected note, active note
+
+**Reading line**:
+The height in the notebook view that says which note a scrolled notebook is at: the first whose blocks end below it. It
+is the top of the viewport, and goes down to the last note's last line as the viewport nears the notebook's end.
+_Avoid_: Scroll line, focus line
+
 **Text size**:
 The size of body text a person chooses; headings scale from it. It is part of the text layout environment. On screen
 its setting is labelled "Font size".

@@ -20,7 +20,7 @@ pub(super) struct NotebookViewScrolling {
     kit_scroller: KitScroller,
     place: Option<KitScrollerPlace>,
     followed_viewport_offset: Option<u64>,
-    pub(super) note_gone_to: Option<NoteId>,
+    note_gone_to: Option<NoteId>,
 }
 
 impl Default for NotebookViewScrolling {
@@ -52,6 +52,18 @@ enum ViewportMove {
 }
 
 impl NotebookViewScrolling {
+    pub(super) const fn note_gone_to(&self) -> Option<NoteId> {
+        self.note_gone_to
+    }
+
+    pub(super) const fn go_to_note(&mut self, note: NoteId) {
+        self.note_gone_to = Some(note);
+    }
+
+    pub(super) const fn forget_note_gone_to(&mut self) {
+        self.note_gone_to = None;
+    }
+
     fn bounce(&self, view: &NotebookView) -> i32 {
         self.bounce_at(self.kit_scroller.offset(), view)
     }
@@ -268,11 +280,8 @@ impl NotebookShell {
             .handle_event(&event);
         if response.moved {
             self.follow_notebook_view_scrolling(offset_before, ScrolledBy::Person);
-        } else if response.taken
-            && self.is_pushed_past_end(&scroll)
-            && self.notebook_view_scrolling.note_gone_to.take().is_some()
-        {
-            self.requests.push(HostRequest::Frame);
+        } else if response.taken && wheel_goes_down(&scroll) {
+            self.forget_note_gone_to_when_pushed_past_end();
         }
         if !response.taken {
             let line_length = self.notebook_scroll_line_length();
@@ -280,13 +289,15 @@ impl NotebookShell {
         }
     }
 
-    fn is_pushed_past_end(&self, scroll: &ScrollEvent) -> bool {
-        let (ScrollDelta::Lines(delta) | ScrollDelta::Pixels(delta)) = scroll.delta;
-        delta.y > 0.0
-            && self
-                .view
-                .as_ref()
-                .is_some_and(|view| view.viewport_bottom() >= view.notebook_height())
+    fn forget_note_gone_to_when_pushed_past_end(&mut self) {
+        let is_at_end = self
+            .view
+            .as_ref()
+            .is_some_and(|view| view.viewport_bottom() >= view.notebook_height());
+        if is_at_end && self.notebook_view_scrolling.note_gone_to().is_some() {
+            self.notebook_view_scrolling.forget_note_gone_to();
+            self.requests.push(HostRequest::Frame);
+        }
     }
 
     pub(super) fn notebook_scroll_line_length(&self) -> f32 {
@@ -369,7 +380,7 @@ impl NotebookShell {
             Some(view.viewport_offset() + paper_put_right);
         let bounce = self.notebook_view_scrolling.bounce(view);
         if scrolled_by == ScrolledBy::Person && (scrolled || bounce > 0) {
-            self.notebook_view_scrolling.note_gone_to = None;
+            self.notebook_view_scrolling.forget_note_gone_to();
         }
         let fraction_moved = fraction_before
             .total_cmp(&self.notebook_view_scrolling.scroller_fraction(scale))
@@ -382,6 +393,11 @@ impl NotebookShell {
             ViewportMove::None
         }
     }
+}
+
+fn wheel_goes_down(scroll: &ScrollEvent) -> bool {
+    let (ScrollDelta::Lines(delta) | ScrollDelta::Pixels(delta)) = scroll.delta;
+    delta.y > 0.0
 }
 
 fn only_leading_edge_moved(from: Rect, to: Rect) -> bool {

@@ -90,7 +90,7 @@ impl NotebookShell {
         self.pointer_selecting.scroll_past_edge(view, time);
         if view.viewport_offset() != viewport_offset_before {
             self.scroller_move = Some(ScrollerMove::Animate);
-            self.notebook_view_scrolling.note_gone_to = None;
+            self.notebook_view_scrolling.forget_note_gone_to();
         }
     }
 

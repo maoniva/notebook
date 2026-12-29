@@ -41,3 +41,17 @@ finger pans 300 pixels right at 50 400
 wait 1000 ms
 refresh
 expect list row "Echo" is marked
+tap list row "Charlie"
+wait 1000 ms
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect list row "Charlie" is marked
+tap list row "Echo"
+wait 1000 ms
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect list row "Echo" is marked

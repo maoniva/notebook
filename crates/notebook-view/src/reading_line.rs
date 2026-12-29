@@ -3,14 +3,14 @@ use notebook_model::NoteId;
 use crate::notebook_view::NotebookView;
 
 impl NotebookView {
-    /// The note being read where the viewport is: the first whose blocks end below the reading line, or `None` when
+    /// The note at the reading line: the first whose blocks end below the reading line, or `None` when
     /// there is no note.
     ///
     /// The reading line is the top of the viewport. Where the notes at the end are too short for the last one to be
     /// read there, the line goes down the viewport over the last viewport height of scrolling, and reaches the
     /// bottom of the last note's blocks as the viewport reaches the end, so that it crosses every note on the way.
     #[must_use]
-    pub fn note_being_read(&self) -> Option<NoteId> {
+    pub fn note_at_reading_line(&self) -> Option<NoteId> {
         let reading_line = self.reading_line();
         let contents = &self.placed.note_contents;
         let read = contents.partition_point(|content| content.bottom() <= reading_line);
@@ -29,14 +29,14 @@ impl NotebookView {
         if before_last.bottom() <= last_offset {
             return viewport_offset;
         }
-        let line_at_end = last.bottom();
-        let goes_down_over = last_offset.min(u64::from(self.viewport_height()));
-        let goes_down_from = last_offset - goes_down_over;
-        let Some(scrolled) = viewport_offset.checked_sub(goes_down_from) else {
+        let descent_length = last_offset.min(u64::from(self.viewport_height()));
+        let descent_start = last_offset - descent_length;
+        let descent_end = last.bottom();
+        let Some(scrolled_in_descent) = viewport_offset.checked_sub(descent_start) else {
             return viewport_offset;
         };
-        ((line_at_end - goes_down_from) * scrolled)
-            .checked_div(goes_down_over)
-            .map_or(line_at_end, |gone_down| goes_down_from + gone_down)
+        ((descent_end - descent_start) * scrolled_in_descent)
+            .checked_div(descent_length)
+            .map_or(descent_end, |descended| descent_start + descended)
     }
 }

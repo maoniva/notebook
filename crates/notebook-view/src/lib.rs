@@ -9,13 +9,13 @@
 
 mod drawn_places;
 mod far_places;
-mod note_being_read;
 mod note_contents_overlapping;
 mod note_dates;
 mod note_order;
 mod note_view_margins;
 mod notebook_view;
 mod placing;
+mod reading_line;
 mod room_and_held_margins;
 mod view_places;
 

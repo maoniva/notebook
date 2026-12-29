@@ -1,6 +1,5 @@
 # A press on a note list row takes the notebook view to that note: the viewport anchor is its first block, with the
-# caret at the block's start and the toolbar hidden. The notes sidebar stays open, and the row is marked once the
-# note is the one being read.
+# caret at the block's start and the toolbar hidden. The notes sidebar stays open, and the press marks the row.
 library small
 host linux desktop, macos desktop
 app area 1200 by 800

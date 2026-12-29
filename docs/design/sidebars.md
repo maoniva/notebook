@@ -317,16 +317,21 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
   "Dates"); under Written, a note with a written day shows that day, as "Nov 22" or "Nov 22, 2025", even when it is
   today. A row's key is a hash of its note's id, so its `ControlId` stays the same wherever the row is.
 - **The marked row** is the row of the note being read, worked out each frame and after each event (#1083):
-  - **The note the person went to**, by a press on its row, by opening a search hit, or by moving the caret or a
-    selection within one note into another note. It stays the note being read until the person scrolls the notebook
-    view, also when they only push it on past its end, and though the notebook cannot scroll its text to the top. A
-    reveal, a resize and a change of a setting scroll nothing in this sense. The caret placed at launch goes to no note.
+  - **The note the person went to**: by a press on its row, by opening a search hit, or by acting at the selection head
+    in it, which is a click, a move or an extending of the selection, or an edit there. A selection that reaches over
+    several notes goes to its head's. So using the caret's note again after a scroll marks it again. It stays the note
+    being read until the person scrolls the notebook view, also when they only push it on past its end, and though the
+    notebook cannot scroll its text to the top. A push past the start moves nothing and leaves it, since the note at the
+    start can be reached by scrolling. What the app does by itself goes to no note and scrolls nothing in this sense: a
+    reveal, a resize, a change of a setting, the caret placed at launch and the one moved out of a note another device
+    deleted.
   - **Otherwise the note the viewport is at**: the first note whose blocks end below the reading line
-    (`NotebookView::note_being_read`). The reading line is the top of the viewport, so that a note is read until its
+    (`NotebookView::note_at_reading_line`). The reading line is the top of the viewport, so that a note is read until its
     last line has left. Where the notes at the end are too short for the last one to be read there, the line goes evenly
     down the viewport over the last viewport height of scrolling, or over all there is where that is less, and reaches
     the last note's last line at the end. So the last note is the one being read at the notebook's end, and scrolling up
-    from there crosses every note in turn. Where the whole notebook shows and nothing scrolls, it is the last note.
+    from there crosses every note in turn, as far as pixels allow: a notebook that scrolls by fewer pixels than its last
+    screen holds notes, being barely taller than the viewport, passes some over. Where the whole notebook shows and nothing scrolls, it is the last note.
 
   The viewport anchor stays the block at the viewport's top, for layout and saving alone. When the marked row changes
   the list reveals it over 180 ms; the first marking, as the sidebar opens, reveals it at once. The info sidebar names

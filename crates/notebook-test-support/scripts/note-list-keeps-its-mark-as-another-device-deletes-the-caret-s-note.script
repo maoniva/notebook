@@ -1,0 +1,46 @@
+# When another device deletes the note the caret is in, far from the viewport, the caret moves to a block on screen, which
+# is no move of the person's: the note being read stays marked.
+devices A B
+notebook "Journal"
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "Echo"
+host linux desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+on A: setting note_spacing 5000
+on B: setting note_spacing 5000
+
+on A: refresh
+on B: refresh
+on B: click list row "Alpha"
+on B: refresh
+on B: wait 400 ms
+on B: refresh
+on B: scroll 9000 pixels down at 700 200
+on B: refresh
+on B: expect list row "Echo" is marked
+on A: right click list row "Alpha"
+on A: refresh
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+sync A
+sync B
+on B: refresh
+on B: wait 800 ms
+on B: refresh
+on B: expect note count 4
+on B: expect caret at note 3 block 1 offset 0
+on B: expect list row "Echo" is marked
+on A: refresh

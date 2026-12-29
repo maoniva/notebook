@@ -220,7 +220,9 @@ impl NotebookShell {
                 distance_below_viewport_top: i64::from(view.viewport_height() / 3),
             });
             self.scroller_move = Some(ScrollerMove::Jump);
-            self.notebook_view_scrolling.note_gone_to = self.note_of_block(block);
+            if let Some(note) = self.note_of_block(block) {
+                self.notebook_view_scrolling.go_to_note(note);
+            }
         }
         self.requests.push(HostRequest::Frame);
     }

@@ -1,5 +1,5 @@
 # At a note spacing of 0% each header of the info sidebar, 44 tall, is still level with its note's first line, beside a note
-# of one line too, but for the first note's, which stays below the pin top as the header of a note being read does.
+# of one line too, but for the first note's, which the pin top holds as its text runs on below it.
 note
   body "Monday 1"
   body "Monday 2"

@@ -194,7 +194,7 @@ impl NotebookShell {
             head: within(selection.head),
         };
         if kept != selection {
-            self.apply_action(Action::SelectFromPlatform(kept), time);
+            self.apply_action_going_to_no_note(Action::SelectFromPlatform(kept), time);
         }
     }
 

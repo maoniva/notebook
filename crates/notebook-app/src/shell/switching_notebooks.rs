@@ -30,7 +30,7 @@ impl NotebookShell {
         self.note_text_column_laid_out(&state);
         self.launch_environment = Some(environment);
         self.drop_notebook_view();
-        self.notebook_view_scrolling.note_gone_to = None;
+        self.notebook_view_scrolling.forget_note_gone_to();
         self.forget_spelling();
         self.far_read_place = None;
         if let Some(note_list) = self.sidebars.note_list.as_mut() {
