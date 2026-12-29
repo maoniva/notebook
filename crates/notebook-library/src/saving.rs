@@ -167,6 +167,16 @@ impl Saving {
         self.last_edit = Some(time);
     }
 
+    /// The notebook of each note put in a notebook other than the open one, moved or copied there, that no save sent
+    /// yet: one for each note.
+    pub fn notebooks_of_notes_put_outside_unsaved(&self) -> Vec<NotebookId> {
+        let outside = self.unsaved.notes_outside.iter();
+        outside
+            .filter(|put| put.deleted.is_none())
+            .map(|put| put.notebook)
+            .collect()
+    }
+
     pub fn keep_blocks_put(&mut self, blocks: &[NoteBlock], time: Time) {
         for put in blocks {
             self.unsaved.change_block(put.block.id(), Some(put.clone()));

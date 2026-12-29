@@ -278,6 +278,9 @@ impl OpenLibrary {
     fn follow_remote_notes(&mut self, written: &RemoteChangeWritten) -> Option<Vec<NoteId>> {
         if let Some(notebooks) = &written.notebooks {
             self.notebooks.clone_from(notebooks);
+            for notebook in self.saving.notebooks_of_notes_put_outside_unsaved() {
+                self.count_note_in(notebook);
+            }
         }
         let notebook = self.notebook.as_mut()?;
         if let Some(listed) = self

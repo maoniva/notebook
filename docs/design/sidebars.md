@@ -413,7 +413,7 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   switched. Its rows are the deleted notes in the note order, each reading the date of that order, with two actions
   that always show: Restore, an arrow turning back, and Delete Permanently, a trash can in the destructive colour. A
   press on a row itself does nothing. Nothing is marked. An empty Recently Deleted reads "No Recently Deleted Notes",
-  and the notebook switcher's count reads "1 deleted note" or "<n> deleted notes".
+  and nothing counts them.
 - **Leaving it.** Besides the tick, `SwitchNotebook`, `NewNote` and opening search go back to the notes. Choosing a note order
   does not.
 - **Restoring** puts the note back among the notebook's notes where the note order places it, with its id, its blocks
@@ -478,19 +478,25 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
 
 - **Where it lies.** In the middle of the notes sidebar controls (below), which give its place. It keeps one size
   whatever it says, and has their look.
-- **What it shows.** The current notebook's name over the count, both from 14 in, and two chevrons at its trailing
-  end. The name is 13 on the desktop and 15 on the phone, weight 600, cut with an ellipsis to its room; the count, "1
-  note" or "<n> notes", or "1 deleted note" or "<n> deleted notes" while the note list shows Recently Deleted, is 11
-  and 13 in the secondary ink. Where the count of deleted notes is wider than that room, it is drawn as "<n> deleted"
-  and still described in full. The Swift app showed a book before the name, which is left out: the name says which
-  notebook it is.
-- **Described** as a `MenuButton` labelled with the name, the count its value, `Expanded` while its menu is open,
+- **What it shows.** The current notebook's name alone (#1098), from 14 in and in the middle of its height, and two
+  chevrons at its trailing end. The name is 13 on the desktop and 15 on the phone, weight 600, cut with an ellipsis to
+  its room. It says no count, also not of the deleted notes while the note list shows Recently Deleted. The Swift app
+  showed a book before the name, which is left out: the name says which notebook it is.
+- **Described** as a `MenuButton` labelled with the name, with no value, `Expanded` while its menu is open,
   inside the group "Notes Sidebar". It is there only outside search mode.
 - **Its menu** opens from it, above it since there is no room below, labelled with the name, and lists every notebook by
-  name without regard to case, each a `MenuItem` labelled with its name, the current one checked. A press of a mouse on
+  name without regard to case, each a `MenuItem` labelled with its name, the current one checked. Its count of notes is
+  its second line, "No notes", "1 note" or "<n> notes", which a screen reader reads after the name. A press of a mouse on
   it, or a finger lifted from it, opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus.
   Choosing another notebook sends `SwitchNotebook`. A section line follows the notebooks, then New Notebook…, Rename
   Notebook… and, while there is more than one notebook, Delete Notebook…, each opening its dialog (#130, below).
+- **The counts in the menu** (#1098) are of the notes each notebook's note list shows, so never of Recently Deleted. An
+  untouched note counts in the open notebook, as its row shows there, and in no other, since it is let go of as the
+  person leaves. They are worked out from what the open library holds in memory (`OpenLibrary::notebooks`): the open
+  notebook's from its notes, and the others' from the last read of the notebooks, which each switch and each change
+  from another device makes anew, with a note moved or copied to a notebook added as it goes, also while it is unsaved.
+  So opening the menu reads nothing from storage. An open menu keeps the counts it opened with, whoever draws it: the
+  platform's cannot be told of new ones, and the kit's does as the platform's.
 - **The notebook dialogs** (#130) are the kit's dialog, shown as an overlay of the notebook switcher from the
   `NotesSidebarDialog` of `notebook-notes-sidebar` that the shell keeps while one is open (#339). New Notebook… and
   Rename Notebook… hold a field labelled "Name", Rename's starting with the current name selected; Create or Rename is
@@ -522,8 +528,8 @@ their places from the sidebar's content, and the switcher takes the width the tw
 | Above the foot, or what the platform covers of it | 14 | 10 |
 | Above an on-screen keyboard | 12 | none shows |
 
-- **Why 36 on the desktop**, where the info sidebar's are 28: the switcher holds two lines, the notebook's name over its
-  count, which 28 has no room for, and the three are one height.
+- **Why 36 on the desktop**, where the info sidebar's are 28: the switcher held two lines, the notebook's name over
+  its count, when #956 chose it, and the three are one height. #1098 took the count away and left the height.
 - **They look alike**, each with the shadow, see-through fill and hairline of a bar (`draw_glass`). The search button,
   New Note and Close Search are the kit's floating controls (`FloatingControlDrawing`), with the held fill while
   pressed. The notebook switcher is a capsule that draws itself (`SwitcherLook`), with the on fill while its menu is
@@ -544,8 +550,8 @@ their places from the sidebar's content, and the switcher takes the width the tw
   stay. With none the scroll leaves search, and then the list stays under the finger rather than going to the current
   note's row. A mouse or a trackpad on the desktop scrolls the list and changes nothing of the search, and neither does
   a scroll while a dialog or the settings pane is open.
-- **The count of the search hits** is a label in a capsule over the field, "1 result" or "<n> results", since the
-  switcher, which counts the notes otherwise, is hidden then. A search that finds nothing shows none: the list says
+- **The count of the search hits** is a label in a capsule over the field, "1 result" or "<n> results", since the note
+  list then shows only some of the notebook's notes. A search that finds nothing shows none: the list says
   "No Matches", which "0 results" would only say again.
 - **While the sidebar is put away** nothing of them moves, so it comes back with them where they go.
 - **They rise with the keyboard** over its own 250 ms, easing out, and sink as it goes.

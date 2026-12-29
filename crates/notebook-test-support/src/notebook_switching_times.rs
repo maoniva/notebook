@@ -11,7 +11,7 @@ use notebook_store_sqlite::start_storage_thread;
 
 use crate::generated_library::refuse_protected_data_folder;
 use crate::recipe::Recipe;
-use crate::timing_host::{FRAME_INTERVAL, click, control_rect, open_app, settle};
+use crate::timing_host::{FRAME_INTERVAL, click, open_app, settle};
 
 const SWITCHES: u32 = 40;
 const NOTEBOOK_SWITCHER: ControlId = ControlId::new("notebook switcher", 0);
@@ -39,12 +39,10 @@ pub fn time_notebook_switching(library_file: PathBuf, out: &mut dyn Write) -> Re
     settle(&mut host);
     let mut other_name = Recipe::SMALL.notebook_name.to_owned();
     for _ in 0..SWITCHES {
-        let (switcher, current_name, _) = notebook_switcher(&host)?;
+        let (switcher, current_name) = notebook_switcher(&host)?;
         click(&mut host, switcher);
         settle(&mut host);
-        let other = control_rect(&host, "other notebook's menu item", |description| {
-            description.role == Role::MenuItem && description.label == other_name
-        })?;
+        let (other, notes) = notebook_menu_item(&host, &other_name)?;
         let started = Instant::now();
         click(&mut host, other);
         host.advance_time(FRAME_INTERVAL);
@@ -55,7 +53,7 @@ pub fn time_notebook_switching(library_file: PathBuf, out: &mut dyn Write) -> Re
                 "pressing {other_name} in the notebook switcher's menu drew no frame"
             ));
         }
-        let (_, switched_into, notes) = notebook_switcher(&host)?;
+        let (_, switched_into) = notebook_switcher(&host)?;
         if switched_into != other_name {
             return Err(format!(
                 "the frame after pressing {other_name} in the notebook switcher's menu showed {switched_into}"
@@ -69,24 +67,29 @@ pub fn time_notebook_switching(library_file: PathBuf, out: &mut dyn Write) -> Re
     Ok(())
 }
 
-fn notebook_switcher(host: &TestHost<NotebookApp>) -> Result<(Rect, String, u64), String> {
+fn notebook_switcher(host: &TestHost<NotebookApp>) -> Result<(Rect, String), String> {
     let descriptions = host.app().control_descriptions();
     let switcher = descriptions
         .as_slice()
         .iter()
         .find(|description| description.id == NOTEBOOK_SWITCHER)
         .ok_or_else(|| "no notebook switcher shows".to_owned())?;
-    let notes = switcher
+    Ok((switcher.rect, switcher.label.clone()))
+}
+
+fn notebook_menu_item(host: &TestHost<NotebookApp>, name: &str) -> Result<(Rect, u64), String> {
+    let descriptions = host.app().control_descriptions();
+    let item = descriptions
+        .as_slice()
+        .iter()
+        .find(|description| description.role == Role::MenuItem && description.label == name)
+        .ok_or_else(|| format!("no menu item {name} shows"))?;
+    let notes = item
         .value
         .as_deref()
         .and_then(|value| value.split_whitespace().next()?.parse().ok())
-        .ok_or_else(|| {
-            format!(
-                "the notebook switcher counts no notes: {:?}",
-                switcher.value
-            )
-        })?;
-    Ok((switcher.rect, switcher.label.clone(), notes))
+        .ok_or_else(|| format!("the menu item {name} counts no notes: {:?}", item.value))?;
+    Ok((item.rect, notes))
 }
 
 fn add_second_notebook(library_file: &std::path::Path) -> Result<(), String> {

@@ -1,6 +1,5 @@
 # An untouched note that vanishes when the caret leaves it goes for good and never into Recently Deleted, though
-# spaces were typed in it: no save holds it, Recently Deleted stays empty, and the notebook switcher counts no deleted
-# note.
+# spaces were typed in it: no save holds it, and Recently Deleted stays empty.
 
 note
   body "Eggs"
@@ -33,7 +32,6 @@ click menu item "Recently Deleted"
 refresh
 expect list "Note List" counts 0 rows
 expect group "Notes Sidebar" holds menu button "Note List Filter" on, list "Note List", text "No Recently Deleted Notes", button "Search", menu button "Notebook written in a script", button "New Note"
-expect menu button "Notebook written in a script" reads "0 deleted notes"
 
 # The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms

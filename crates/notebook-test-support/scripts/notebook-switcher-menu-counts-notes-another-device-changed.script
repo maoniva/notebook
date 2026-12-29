@@ -1,0 +1,67 @@
+# The notebook switcher's menu counts the notes a sync brought when it opens: those of the open notebook and those of
+# another. A note this device moved to another notebook a moment before the sync, and has not saved yet, stays counted
+# there. A menu that is open as a sync comes keeps the counts it opened with.
+devices A B
+notebook "Journal"
+note
+  body "Monday"
+note
+  body "Tuesday"
+notebook "Work"
+note
+  body "Plan the launch"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on A: press keys for new note
+on A: type "Wednesday"
+on A: refresh
+on A: wait 1000 ms
+on A: refresh
+on A: right click list row "Tuesday"
+on A: refresh
+on A: click menu item "Duplicate"
+on A: refresh
+on A: wait 1000 ms
+on A: refresh
+sync A
+
+on B: right click list row "Monday"
+on B: refresh
+on B: move pointer to menu item "Move to Notebook"
+on B: wait 200 ms
+on B: refresh
+on B: click menu item "Work" in menu item "Move to Notebook"
+on B: refresh
+on B: click menu button "Journal"
+on B: refresh
+on B: expect menu item "Journal" reads "1 note"
+on B: expect menu item "Work" reads "2 notes"
+sync B
+on B: refresh
+on B: expect menu item "Journal" reads "1 note"
+on B: expect menu item "Work" reads "2 notes"
+on B: press key escape
+on B: wait 400 ms
+on B: refresh
+on B: click menu button "Journal"
+on B: refresh
+on B: expect menu item "Journal" reads "3 notes"
+on B: expect menu item "Work" reads "2 notes"
+on B: press key escape
+on B: wait 400 ms
+on B: refresh
+
+sync A
+on A: refresh
+on A: click menu button "Journal"
+on A: refresh
+on A: expect menu item "Journal" reads "3 notes"
+on A: expect menu item "Work" reads "2 notes"
+on A: press key escape
+on A: wait 400 ms
+on A: refresh

@@ -15,12 +15,14 @@ launched at 2026-01-01 12:00:00
 sidebars at first launch of the app
 
 refresh
-expect menu button "Journal" reads "1 note"
+expect menu button "Journal" is plain
+expect list "Note List" counts 1 rows
 click menu button "Journal"
 refresh
 click menu item "Work"
 refresh
-expect menu button "Work" reads "2 notes"
+expect menu button "Work" is plain
+expect list "Note List" counts 2 rows
 wait 300 ms
 refresh
 
@@ -30,7 +32,7 @@ expect window closes
 
 launch again
 refresh
-expect menu button "Work" reads "2 notes"
+expect menu button "Work" is plain
 expect list "Note List" holds list row "Plan the launch", list row "Order paper" marked
 expect note 2 blocks body "Order paper"
 expect caret at note 2 block 1 offset 0
