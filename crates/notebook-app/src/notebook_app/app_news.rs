@@ -5,8 +5,9 @@ use notebook_info_sidebar::{InfoSidebarControl, NoteActionsItem};
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{NoteRowPress, NotesSidebarButton, NotesSidebarMenuItem};
 use notebook_settings_pane::SettingsPaneAction;
+use notebook_toolbar::SpellingMenuItem;
 
-use crate::shell::{ControlUsedByKey, SpellingMenuItem};
+use crate::shell::ControlUsedByKey;
 
 #[derive(Clone, Debug)]
 pub(super) enum AppNews {

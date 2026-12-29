@@ -48,6 +48,7 @@ mod floating_control;
 mod form;
 mod header_button;
 mod keyboard_focus;
+mod keys_among_choices;
 mod kit_scroller;
 mod menu;
 mod menu_row;
@@ -101,6 +102,7 @@ pub use form::{
 };
 pub use header_button::{HeaderButtonDrawing, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, opens_menu, presses_button};
+pub use keys_among_choices::{KeyAmongChoices, MoveAmongChoices};
 pub use kit_scroller::{
     FINGER_DRAG_DISTANCE, KitScroller, KitScrollerPlace, KitScrollerResponse, is_host_scroller_move,
 };

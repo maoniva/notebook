@@ -16,7 +16,7 @@ use notebook_view::ViewportAnchor;
 
 use super::NotebookShell;
 use super::note_dates::NoteDateWording;
-use crate::new_ids::NewIds;
+use notebook_model::NewIds;
 
 struct AppNotebook<'a> {
     library: &'a OpenLibrary,

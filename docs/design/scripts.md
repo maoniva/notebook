@@ -460,6 +460,10 @@ they do from one the kit draws, so a script may name a host of each kind. The te
 - An item has no place. The menu is described with no size at the point it opens at, or at the top left corner of the
   control it opens from, as in `expect menu "recieve" at 160 262, 0 by 0`. Where the platform then puts it is not checked.
 
+The spelling bar (`docs/design/spelling.md`, "The iPhone") is the app's own on such a host too, and is described as a
+menu whose items have places, so these steps and expectations read it and choose from it with its place and size, as in
+`expect menu "recieve" at 16 285, 241 by 50`, and its keys move among its items.
+
 ### The menu bar
 
 | Step | Meaning |
