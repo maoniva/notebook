@@ -3,9 +3,9 @@
 # notes sidebar is opened with a pan from the left edge with the keyboard down, and its list flicked to its start. Only the
 # app runs it, on a library longer than the list: one made by `generate-library` with `--text note.txt` given 20 times.
 # Each picture is taken in the light and the dark appearance, for looking at: `top` with the name level with the button,
-# `scrolling` with the rows a little up and the name under the status bar's fade, `pulled` while a finger holds the list
-# past its top, `scrolled` with the name gone, `deleted` with "Recently Deleted" in its place, and `closed` after a pan to
-# the left that starts on the name. A tap on the name comes before `top`, and does nothing.
+# `scrolling` with the rows a little up and the name under the status bar's fade, `scrolled` with the name gone,
+# `deleted` with "Recently Deleted" in its place, and `closed` after a pan to the left that starts on the name. A tap on
+# the name comes before `top`, and does nothing.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
