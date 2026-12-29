@@ -3,7 +3,9 @@ use std::io::Write;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use host_shared::{FrameLog, FrameLogClocks, FramesDrawnBy, GraphicsCardPreparation};
+use host_shared::{
+    FrameLog, FrameLogClocks, FramesDrawnBy, GraphicsCardPreparation, LayerDrawingParts,
+};
 
 #[derive(Clone, Default)]
 struct WrittenLines(Rc<RefCell<Vec<u8>>>);
@@ -145,6 +147,26 @@ fn a_frame_drawn_in_stretches_says_how_many_after_its_presented_line() {
             "frame 1 stretches: drawn=2 split_ms=0.125",
             "frame 2 stretches: drawn=1 split_ms=0.008"
         ]
+    );
+}
+
+#[test]
+fn a_frame_drawn_onto_a_layer_says_how_long_each_part_of_its_drawing_took() {
+    let written = WrittenLines::default();
+    let mut frame_log = FrameLog::writing_to(Instant::now(), Box::new(written.clone()));
+    let now = Instant::now();
+
+    frame_log.frame_presented(now, now);
+    frame_log.frame_drawing_parts(LayerDrawingParts {
+        waiting_for_drawables: Duration::from_micros(305_250),
+        drawing_commands: Duration::from_micros(1_500),
+        waiting_until_scheduled: Duration::from_micros(125),
+    });
+
+    let log = String::from_utf8(written.0.borrow().clone()).expect("the log is text");
+    assert_eq!(
+        log.lines().last(),
+        Some("frame 1 drawing: drawables_ms=305.250 commands_ms=1.500 scheduled_ms=0.125")
     );
 }
 
