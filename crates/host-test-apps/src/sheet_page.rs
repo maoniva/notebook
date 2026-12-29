@@ -246,7 +246,6 @@ fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
     )
     .style(WHOLE_AREA),))
     .style(WHOLE_AREA)
-    .draw(fill_paper)
 }
 
 /// The sheet page: a button "Open Sheet" that opens a sheet of the platform's, over a list of `rows`, marked as `marked`

@@ -1,9 +1,8 @@
-use drawing::{DisplayItem, DisplayList};
-use geometry::{Insets, Point, Rect};
+use geometry::{Insets, Point};
 use host_contract::{HitKind, ScrollAxis, ScrollBar};
 use interface_kit::{
-    Alignment, ControlSizes, DrawContext, FloatingControlDrawing, Length, Picture, PictureStep,
-    Placing, Role, ScrollViewOptions, Style, Theme, View, column, presses_button, scroll_view,
+    Alignment, ControlSizes, FloatingControlDrawing, Length, Picture, PictureStep, Placing, Role,
+    ScrollViewOptions, Style, View, column, presses_button, scroll_view,
 };
 
 use crate::appearance_page::appearance_page;
@@ -20,15 +19,21 @@ const TICK: Picture = Picture {
     ],
 };
 
-const WHOLE_SHEET: Style = Style {
+const FILLING: Style = Style {
     width: Length::Fill,
     height: Length::Fill,
-    placing: Placing::At(Point::new(0.0, 0.0)),
     ..Style::COLUMN
 };
 
-/// The settings pane in a sheet of the platform's: the page of theme settings, which scrolls, under a tick at the top
-/// right that closes it, with no title in sight.
+const WHOLE_SHEET: Style = Style {
+    placing: Placing::At(Point::new(0.0, 0.0)),
+    ..FILLING
+};
+
+/// The settings pane in a sheet of the platform's: a tick at the top right that closes it, over the page of settings.
+///
+/// The page scrolls out of sight below the header the tick lies in, so no row goes under the tick. The pane draws no
+/// background, which is the platform's.
 ///
 /// Its user opens it as a platform sheet [`SETTINGS_PANE_HEIGHT_IN_SHEET`](crate::SETTINGS_PANE_HEIGHT_IN_SHEET) tall, and turns each
 /// [`SettingsPaneAction`] into an action of its own.
@@ -36,7 +41,7 @@ const WHOLE_SHEET: Style = Style {
 pub fn settings_pane_in_sheet<A: Clone + From<SettingsPaneAction> + 'static>(
     props: SettingsPaneProps,
 ) -> View<A> {
-    let page = scroll_view(
+    let page = column((scroll_view(
         ScrollViewOptions {
             scroller: SETTINGS_PANE_SCROLLER,
             axis: ScrollAxis::Vertical,
@@ -45,17 +50,22 @@ pub fn settings_pane_in_sheet<A: Clone + From<SettingsPaneAction> + 'static>(
         },
         appearance_page(props),
     )
-    .style(WHOLE_SHEET);
-    column((page, tick(props)))
+    .style(FILLING),))
+    .style_from(props.theme, |theme| Style {
+        padding: Insets::new(f32::from(theme.sizes.panel_header_height), 0.0, 0.0, 0.0),
+        ..WHOLE_SHEET
+    });
+    column((page, header_with_tick(props)))
         .named(SETTINGS_PANE)
         .style(WHOLE_SHEET)
-        .draw_from(props.theme, fill_with_the_panels_colour)
         .hit_kind(HitKind::Control)
         .describe(Role::Dialog, SETTINGS_PANE_TITLE)
         .focused_at_start()
 }
 
-fn tick<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {
+fn header_with_tick<A: Clone + From<SettingsPaneAction> + 'static>(
+    props: SettingsPaneProps,
+) -> View<A> {
     let button = column(())
         .named("settings pane done")
         .style_from(props.theme, |theme| {
@@ -80,25 +90,17 @@ fn tick<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPaneProps)
         .on_release(SettingsPaneAction::Close.into())
         .on_keys(presses_button, SettingsPaneAction::Close.into())
         .describe(Role::Button, "Done");
-    column((button,)).style_from(props.theme, |theme| {
-        let room_around = f32::from(theme.sizes.panel_header_side_room);
-        Style {
-            width: Length::Fill,
-            placing: Placing::At(Point::new(0.0, 0.0)),
-            padding: Insets::new(room_around, room_around, 0.0, 0.0),
-            align_children: Alignment::End,
-            ..Style::COLUMN
-        }
-    })
-}
-
-fn fill_with_the_panels_colour(
-    theme: &Theme,
-    context: &DrawContext,
-    display_list: &mut DisplayList,
-) {
-    display_list.push(DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
-        colour: theme.panel_fill,
-    });
+    column((button,))
+        .hit_kind(HitKind::Background)
+        .style_from(props.theme, |theme| {
+            let room_around = f32::from(theme.sizes.panel_header_side_room);
+            Style {
+                width: Length::Fill,
+                height: Length::Fixed(f32::from(theme.sizes.panel_header_height)),
+                placing: Placing::At(Point::new(0.0, 0.0)),
+                padding: Insets::new(room_around, room_around, 0.0, 0.0),
+                align_children: Alignment::End,
+                ..Style::COLUMN
+            }
+        })
 }

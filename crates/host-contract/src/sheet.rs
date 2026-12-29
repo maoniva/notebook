@@ -76,6 +76,7 @@ impl SheetArea {
 pub struct SheetFrame {
     /// The size of the sheet area it was drawn for.
     pub size: Size,
-    /// What to draw, in the sheet area's own coordinates, whose origin is its top left corner.
+    /// What to draw, in the sheet area's own coordinates, whose origin is its top left corner. The platform draws the
+    /// sheet's background, which shows wherever this draws nothing.
     pub display_list: DisplayList,
 }

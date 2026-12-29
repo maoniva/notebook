@@ -31,7 +31,7 @@ refresh
 expect sheet 400 by 300
 expect dialog "Appearance" is focused
 expect slider "Font size" reads "17"
-expect scroller region "settings pane" 0 8192 400 300
+expect scroller region "settings pane" 0 8244 400 248
 expect scroller region notebook 0 0 400 800
 
 tap button "Done"

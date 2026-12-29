@@ -501,6 +501,7 @@ The steps about a platform sheet (`docs/design/platform-sheet.md`) are for a sce
 | `expect sheet <w> by <h>` | The host shows a platform sheet whose area is this large |
 | `expect no sheet` | The host shows no platform sheet |
 | `expect sheet drawn`, `expect no sheet drawn` | Whether the last frame holds a display list for the sheet area that draws something |
+| `expect sheet draws no background` | The last frame draws something in the sheet area and fills no rectangle as large as the area, so that the platform's own background shows |
 
 A point or a rectangle followed by `in sheet` is one of the sheet area, counted from its top left corner, in every step
 that takes a point and in `expect <control> at`, such as `finger down at 100 40 in sheet` and `expect button "First" at 20

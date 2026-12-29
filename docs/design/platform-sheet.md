@@ -24,8 +24,9 @@ while one shows.
   grows the sheet while the keyboard is up. The scale is the app area's.
 - **The safe area** is `SheetArea::covered`, how far in from each edge the platform covers the sheet area or makes it
   unsafe. An on-screen keyboard raised for text in the sheet counts at the foot, and one raised for text in the app
-  area does not, though it may lie over the sheet. The app fills the whole sheet area with its own paper, covered or
-  not, since what it leaves out shows black.
+  area does not, though it may lie over the sheet.
+- **The platform draws the background**, and the app draws only its words and controls over it (#973). So on iOS 26 the
+  notebook shows through the sheet's own glass, and an app's paper would hide it.
 
 Weighed and set aside:
 
@@ -71,7 +72,7 @@ SheetFrame { size: Size, display_list: DisplayList }
 - **A platform view slot** lies in the display list of the area its view lies in, so each area can have a paste control,
   and the selection views' slot is in the sheet's list while a field of the sheet has the text input. In the sheet it
   is in that list's own coordinates. A frame with no sheet leaves the sheet its slots with its picture.
-- The host draws it onto a layer inside the sheet, and presents that in the commit that presents the app area's. So
+- The host draws it onto a see-through layer inside the sheet, and presents that in the commit that presents the app area's. So
   there is at most one presented frame in each commit, as without a sheet. A layer whose display list did not change
   is not drawn again, so scrolling the notebook behind the sheet draws no sheet.
 - **The app draws nothing while the platform moves the sheet.** The host sends no event for such a move, and a layout
@@ -222,6 +223,10 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   one, and a tap there would dismiss the sheet. While the sheet's field has the keyboard its delegate lets nothing
   dismiss it, so such a tap does nothing. A drag down puts the keyboard away first in any case, and the next closes the
   sheet. The notebook can't be scrolled meanwhile either, since `UIKit` keeps the fingers on what it dims.
+- **The background** is `UIKit`'s: from iOS 26 on the glass it gives every sheet that is not at full height, which
+  shows only while the sheet's view has no background colour and its layers are not opaque, and before that
+  `systemBackgroundColor`, which `SheetView` sets. The glass follows the appearance the app asked for and the person's
+  Reduce Transparency by itself.
 - On an iPhone held sideways the sheet keeps to the foot of the screen at its height, with the notebook above it
   (`prefersEdgeAttachedInCompactHeight`), in place of the whole screen.
 - While a sheet shows, `UIKit` adds a gesture of its own to a finger on the app area. Only a gesture on the text input

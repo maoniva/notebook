@@ -8,8 +8,10 @@ use objc2_quartz_core::{CAMetalLayer, CATransaction};
 use super::around_selection::LayersAroundSelection;
 use super::{DrawnInStretches, LayerDrawing, NotPresented, presenting_layer};
 
-/// The two layers what the app draws in a platform sheet goes onto: an opaque one under the platform's selection views,
-/// and a see-through one over them.
+/// The two layers what the app draws in a platform sheet goes onto, one under the platform's selection views and one
+/// over them.
+///
+/// Both are see-through, so that the sheet's own background shows behind what the app draws.
 pub struct SheetLayers {
     under_selection: Retained<CAMetalLayer>,
     over_selection: Retained<CAMetalLayer>,
@@ -42,7 +44,7 @@ impl LayerDrawing {
     #[must_use]
     pub fn sheet_layers(&self) -> SheetLayers {
         let under_selection = presenting_layer(&self.renderer);
-        under_selection.setOpaque(true);
+        under_selection.setOpaque(false);
         let over_selection = presenting_layer(&self.renderer);
         over_selection.setOpaque(false);
         over_selection.setHidden(true);

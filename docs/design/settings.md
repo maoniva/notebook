@@ -664,9 +664,12 @@ that returns the same form for the iPhone's sheet.
 - **On the iPhone it lies in a sheet of the platform's** (#973, `settings_pane_in_sheet.rs`,
   `docs/design/platform-sheet.md`), 300 pixels tall and with that about as tall as the keyboard, so the notebook above it
   shows each change as the person makes it.
-  - The page scrolls over the whole sheet. Over it, 10 pixels from the sheet's top and trailing edges, lies a tick, a
-    floating control described as the button "Done". No title is drawn; the pane is still described as the dialog
-    "Appearance".
+  - At its top lies a header as tall as the panel's, with nothing in it but a tick 10 pixels from the sheet's top and
+    trailing edges, a floating control described as the button "Done". The page scrolls out of sight below the header, as
+    the panel's body does, so the tick never lies over a row. No title is drawn; the pane is still described as the
+    dialog "Appearance".
+  - It draws no paper. The background is the platform's (`docs/design/platform-sheet.md`), glass from iOS 26 on, over
+    which the labels and values are in the kit's ink and the sliders, choices and the field have the kit's fills.
   - The tick, Escape and a drag down that finds the page at its top close it. With the keyboard up for the custom
     format's field, `UIKit` takes a first drag down to put the keyboard away, and the next closes the pane.
   - The page behind it can only be scrolled (`PageBehindSheet::OnlyScrolls`): a press there edits, selects, opens and

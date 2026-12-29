@@ -12,12 +12,12 @@ press keys for appearance
 refresh
 finger pans 2000 pixels up at 20 200 in sheet
 refresh
-expect menu button "Format" at 207 22, 163 by 36 in sheet
+expect menu button "Format" at 207 52, 163 by 6 in sheet
 
-finger pans 20 pixels down at 288 130 in sheet
+finger pans 40 pixels down at 288 55 in sheet
 refresh
 expect no menu "Format"
-expect menu button "Format" at 207 42, 163 by 36 in sheet
+expect menu button "Format" at 207 62, 163 by 36 in sheet
 tap menu button "Format"
 refresh
 expect menu "Format" in menu button "Format" at 74 8, 308 by 284 in sheet

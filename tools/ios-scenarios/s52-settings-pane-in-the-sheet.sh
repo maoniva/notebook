@@ -39,13 +39,14 @@ read_as() {
 tick="tap:366,573"
 end="drag:0.05,0.4,0.2,90,830,90,570 sleep:1.5"
 to_the_end="$end $end $end"
-custom="tap:270,583 sleep:1.5 everylabel:menu shot:menu label:Custom sleep:2 tap:250,630 sleep:2 soft:d sleep:1"
+back_to_the_format="timeddrag:0.1,0.4,0.6,200,640,200,700 sleep:1.5"
+custom="$back_to_the_format tap:270,633 sleep:1.5 everylabel:menu shot:menu label:Custom sleep:2 tap:250,680 sleep:2 soft:d sleep:1"
 drag_while_typing="timeddrag:0.1,0.3,0,300,430,300,700 sleep:1.5"
 drag_from_the_top="timeddrag:0.1,0.3,0,200,600,200,860 sleep:1.5"
 drag_up="timeddrag:0.1,0.3,0,200,430,200,130 sleep:1.5"
 run changed $(read_as open) $drag_up $drag_up scrolled:end shot:end timeddrag:0.1,0.5,0.5,200,430,200,700 sleep:1.5 scrolled:behind shot:behind \
   tap:200,300 sleep:1 dtap:200,300 sleep:1 scrolled:tapped $(read_as tapped) \
-  drag:0.05,0.4,0.2,100,795,200,795 sleep:1.5 scrolled:slid shot:slid away:1 \
+  drag:0.05,0.4,0.2,100,845,200,845 sleep:1.5 scrolled:slid shot:slid away:1 \
   "$tick" sleep:1.5 $(read_as closed)
 run dragged tap:200,300 sleep:1 dtap:200,300 sleep:1 $drag_from_the_top $(read_as closed) dump:closed
 run typed $to_the_end $custom $(read_as typing) away:1 tap:200,150 sleep:1.5 $(read_as tapped) \

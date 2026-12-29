@@ -1,4 +1,4 @@
-use drawing::{DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{App, Frame, HostState, SheetArea};
 use host_test::{KeyboardOverSheet, TestHost};
@@ -20,6 +20,7 @@ pub enum ExpectedSheet {
     Shown(Size),
     NotShown,
     Drawn(bool),
+    DrawnWithoutBackground,
 }
 
 /// The steps about a platform sheet.
@@ -47,6 +48,11 @@ pub const SHEET_STEPS: &[(&str, ReadStep)] = &[
     }),
     ("expect no sheet drawn", |_| {
         Ok(Step::Sheet(SheetStep::Expect(ExpectedSheet::Drawn(false))))
+    }),
+    ("expect sheet draws no background", |_| {
+        Ok(Step::Sheet(SheetStep::Expect(
+            ExpectedSheet::DrawnWithoutBackground,
+        )))
     }),
 ];
 
@@ -150,6 +156,10 @@ pub fn check_sheet(
             said(shown)
         )),
         ExpectedSheet::Drawn(expected) => check_drawn(last_frame, expected),
+        ExpectedSheet::DrawnWithoutBackground => {
+            check_drawn(last_frame, true)?;
+            check_no_background(last_frame)
+        }
     }
 }
 
@@ -171,6 +181,34 @@ fn check_drawn(frame: Option<&Frame>, expected: bool) -> Result<(), String> {
         "expected the last frame to draw the sheet, but it draws nothing there".to_owned()
     } else {
         "expected the last frame to draw no sheet, but it draws one".to_owned()
+    })
+}
+
+fn check_no_background(frame: Option<&Frame>) -> Result<(), String> {
+    let sheet = frame.and_then(|frame| frame.sheet.as_ref());
+    let background = sheet.and_then(|sheet| {
+        let whole = Rect::new(Point::new(0.0, 0.0), sheet.size);
+        fill_over(whole, &sheet.display_list)
+    });
+    background.map_or(Ok(()), |colour| {
+        Err(format!(
+            "expected the last frame to leave the sheet's background to the platform, but it fills the sheet with {colour:?}"
+        ))
+    })
+}
+
+fn fill_over(whole: Rect, display_list: &DisplayList) -> Option<Colour> {
+    display_list.items().iter().find_map(|item| match item {
+        DisplayItem::Group(group) => {
+            let offset = Vector::new(-group.offset.x, -group.offset.y);
+            fill_over(whole.moved_by(offset), &group.items)
+        }
+        DisplayItem::Clip { items, .. } => fill_over(whole, items),
+        DisplayItem::FillRect { rect, colour }
+        | DisplayItem::FillRoundedRect { rect, colour, .. } => {
+            (rect.overlap(whole) == Some(whole)).then_some(*colour)
+        }
+        _ => None,
     })
 }
 

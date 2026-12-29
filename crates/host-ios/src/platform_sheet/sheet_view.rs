@@ -111,7 +111,9 @@ impl SheetView {
         });
         // SAFETY: `init` is UIView's initialiser that takes no arguments, and gives a view with an empty frame.
         let view: Retained<Self> = unsafe { msg_send![super(this), init] };
-        view.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
+        if !the_sheet_has_a_background_of_glass() {
+            view.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
+        }
         view.setMultipleTouchEnabled(true);
         let text_input_view = TextInputView::in_sheet(mtm, scroll_view, &view);
         add_filling(&view, &text_input_view);
@@ -324,4 +326,8 @@ impl SheetView {
             PointerPhase::Down | PointerPhase::Enter => {}
         }
     }
+}
+
+fn the_sheet_has_a_background_of_glass() -> bool {
+    objc2::available!(ios = 26.0)
 }
