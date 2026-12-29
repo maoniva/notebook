@@ -7,12 +7,13 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
-    NSEvent, NSMenu, NSMenuDelegate, NSMenuItem, NSPasteboard, NSPasteboardType, NSResponder,
-    NSServicesMenuRequestor, NSTextInputClient, NSView,
+    NSControl, NSControlTextEditingDelegate, NSEvent, NSMenu, NSMenuDelegate, NSMenuItem,
+    NSPasteboard, NSPasteboardType, NSResponder, NSServicesMenuRequestor, NSTextFieldDelegate,
+    NSTextInputClient, NSTextView, NSView,
 };
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSAttributedStringKey, NSObject, NSPoint, NSRange, NSRect,
-    NSString, NSTimer,
+    NSArray, NSAttributedString, NSAttributedStringKey, NSNotification, NSObject, NSPoint, NSRange,
+    NSRect, NSString, NSTimer,
 };
 
 use super::application::stop_application;
@@ -30,6 +31,7 @@ mod laying_out;
 mod menu_bar_items;
 mod mouse;
 mod placing;
+mod platform_alerts;
 mod platform_menus;
 mod platform_services;
 mod text_services;
@@ -188,6 +190,11 @@ define_class!(
             self.choose_platform_menu_item(item);
         }
 
+        #[unsafe(method(alertFieldSelectionChanged:))]
+        fn alert_field_selection_changed(&self, _notification: &NSNotification) {
+            self.follow_alert_field_s_selection();
+        }
+
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             self.menu_bar_item_is_enabled(item)
@@ -211,6 +218,25 @@ define_class!(
             show_highlight(menu, item);
         }
     }
+
+    unsafe impl NSControlTextEditingDelegate for HostContentView {
+        #[unsafe(method(controlTextDidChange:))]
+        fn control_text_did_change(&self, _notification: &NSNotification) {
+            self.tell_of_alert_text();
+        }
+
+        #[unsafe(method(control:textView:doCommandBySelector:))]
+        fn control_text_view_do_command(
+            &self,
+            _control: &NSControl,
+            _text_view: &NSTextView,
+            selector: Sel,
+        ) -> bool {
+            self.press_alert_button_for(selector)
+        }
+    }
+
+    unsafe impl NSTextFieldDelegate for HostContentView {}
 
     unsafe impl NSServicesMenuRequestor for HostContentView {
         #[unsafe(method(writeSelectionToPasteboard:types:))]
@@ -416,6 +442,7 @@ impl HostContentView {
             eprintln!("notebook: the frames left to finish went uncounted: the window was busy");
         }
         self.close_open_menu();
+        self.close_open_alert();
         if let Some(window) = self.window() {
             window.close();
         }

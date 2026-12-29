@@ -14,19 +14,20 @@ use crate::host_views::draw_window_in;
 use crate::host_window::{set_window_buttons_opacity, set_window_edge_opacity};
 use crate::menu_bar::show_app_menu_bar;
 use crate::system_spell_checker::watch_typing_switches;
-use crate::{MainButton, WindowGrowing, WindowMoving};
+use crate::{MainButton, MenusAndAlertsToFollow, WindowGrowing, WindowMoving};
 
 use super::HostContentView;
 use super::input::unmark;
+use super::platform_alerts::AlertShowing;
 use super::platform_menus::OpenMenu;
 use host_apple::{
-    MenusToFollow, ScrollerHost, WakeTimer, WindowChange, system_time_zone_offsets,
-    watch_system_time_zone,
+    ScrollerHost, WakeTimer, WindowChange, system_time_zone_offsets, watch_system_time_zone,
 };
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
 /// that wakes the app and the pointer's shape, with the window's place before it was zoomed, what tells a drag that
-/// moves the window from the app's presses, the button the mouse's main one stands for, the number of the press that activates the window, the menu that is open,
+/// moves the window from the app's presses, the button the mouse's main one stands for, the number of the press that activates the window, the menu and the
+/// alert that are open,
 /// and a growth of the window under way with the timer that steps it.
 #[derive(Debug, Default)]
 pub struct Following {
@@ -35,6 +36,7 @@ pub struct Following {
     pub window_moving: WindowMoving<Retained<NSEvent>>,
     pub activating_press: Option<isize>,
     pub open_menu: OpenMenu,
+    pub alert: AlertShowing,
     pub main_button: MainButton,
     wake_timer: WakeTimer,
     pointer_shape: Option<PointerShape>,
@@ -49,6 +51,7 @@ impl HostContentView {
         self.follow_system_time_zone_changes();
         self.follow_typing_switches();
         self.open_menus_from_the_run_loop();
+        self.open_alerts_from_the_run_loop();
     }
 
     /// Tells the app the window became hidden or visible, if that changed.
@@ -102,7 +105,7 @@ impl HostContentView {
             pointer_shape,
             (window_changes, appearance),
             (menu_bar, text_to_look_up),
-            menus,
+            menus_and_alerts,
             (wake_at, now),
         )) = self.take_what_to_follow()
         else {
@@ -123,6 +126,7 @@ impl HostContentView {
             }
             if let Some(appearance) = appearance {
                 draw_window_in(&window, appearance);
+                self.draw_open_alert_as(&window);
                 self.setNeedsLayout(true);
             }
         }
@@ -133,7 +137,8 @@ impl HostContentView {
         if let Some(text) = text_to_look_up {
             self.show_what_the_platform_knows_of(&text);
         }
-        self.follow_menus(menus);
+        self.follow_menus(menus_and_alerts.menus);
+        self.follow_alerts(menus_and_alerts.alerts);
         self.set_wake_timer(wake_at, now);
     }
 
@@ -291,7 +296,7 @@ impl HostContentView {
             host.take_pointer_shape(),
             (host.take_window_changes(), host.take_appearance()),
             (host.take_menu_bar(), host.take_text_to_look_up()),
-            host.take_menus_to_follow(),
+            MenusAndAlertsToFollow::of(host),
             (host.wake_at(), now),
         ))
     }
@@ -343,7 +348,7 @@ type WhatToFollow = (
     Option<PointerShape>,
     (Vec<WindowChange>, Option<AppearanceAsked>),
     (Option<host_contract::MenuBar>, Option<TextToLookUp>),
-    MenusToFollow,
+    MenusAndAlertsToFollow,
     (Option<HostTime>, HostTime),
 );
 
