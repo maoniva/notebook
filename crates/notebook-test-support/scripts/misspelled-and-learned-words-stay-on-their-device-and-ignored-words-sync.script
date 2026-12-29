@@ -18,10 +18,12 @@ on B: refresh
 on A: expect library writes none
 on A: expect misspelled words underlined "recieve" at 137.35,286.33 width 54.67, "teh" at 200.7,286.33 width 22.67
 on A: right click at 210 276
+on A: clipboard answers
 on A: refresh
 on A: click menu item "Learn Spelling"
 on A: refresh
 on A: right click at 160 276
+on A: clipboard answers
 on A: refresh
 on A: click menu item "Ignore Spelling"
 on A: refresh

@@ -13,6 +13,7 @@ refresh
 wait 1000 ms
 storage refuses saves
 right click at 160 276
+clipboard answers
 refresh
 click menu item "Ignore Spelling"
 refresh

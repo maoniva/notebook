@@ -117,6 +117,20 @@ impl PlacingCaret<'_> {
             .collect()
     }
 
+    /// Where the character after `position` starts on its line's baseline, in the app area, once its block is laid out.
+    pub fn baseline_start(&self, position: TextPosition) -> Option<Point> {
+        let placed = self.placed(position.block)?;
+        let app_area_from_block = self.point_in_block(placed, Point::new(0.0, 0.0));
+        let start = self
+            .layouts
+            .get(&position.block)?
+            .baseline_start(position)?;
+        Some(Point::new(
+            start.x - app_area_from_block.x,
+            start.y - app_area_from_block.y,
+        ))
+    }
+
     fn position_in_block(&self, placed: &PlacedBlock, point: Point) -> Option<TextPosition> {
         let note_block = self.loaded(placed.block)?;
         let layout = self.layouts.get(&placed.block)?;

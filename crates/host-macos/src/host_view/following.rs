@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
 use host_contract::{
-    AppearanceAsked, HostTime, Lifecycle, PointerShape, TextInputRequest, WindowGrowthMotion,
-    WindowPlace,
+    AppearanceAsked, HostTime, Lifecycle, PointerShape, TextInputRequest, TextToLookUp,
+    WindowGrowthMotion, WindowPlace,
 };
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
@@ -14,7 +14,7 @@ use crate::host_views::draw_window_in;
 use crate::host_window::{set_window_buttons_opacity, set_window_edge_opacity};
 use crate::menu_bar::show_app_menu_bar;
 use crate::system_spell_checker::watch_typing_switches;
-use crate::{WindowGrowing, WindowMoving};
+use crate::{MainButton, WindowGrowing, WindowMoving};
 
 use super::HostContentView;
 use super::input::unmark;
@@ -26,7 +26,7 @@ use host_apple::{
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
 /// that wakes the app and the pointer's shape, with the window's place before it was zoomed, what tells a drag that
-/// moves the window from the app's presses, the number of the press that activates the window, the menu that is open,
+/// moves the window from the app's presses, the button the mouse's main one stands for, the number of the press that activates the window, the menu that is open,
 /// and a growth of the window under way with the timer that steps it.
 #[derive(Debug, Default)]
 pub struct Following {
@@ -35,6 +35,7 @@ pub struct Following {
     pub window_moving: WindowMoving<Retained<NSEvent>>,
     pub activating_press: Option<isize>,
     pub open_menu: OpenMenu,
+    pub main_button: MainButton,
     wake_timer: WakeTimer,
     pointer_shape: Option<PointerShape>,
     growing: Option<(WindowGrowing, Instant)>,
@@ -100,7 +101,7 @@ impl HostContentView {
             requests,
             pointer_shape,
             (window_changes, appearance),
-            menu_bar,
+            (menu_bar, text_to_look_up),
             menus,
             (wake_at, now),
         )) = self.take_what_to_follow()
@@ -128,6 +129,9 @@ impl HostContentView {
         if let Some(shape) = pointer_shape {
             self.ivars().following.borrow_mut().pointer_shape = Some(shape);
             self.show_pointer_shape();
+        }
+        if let Some(text) = text_to_look_up {
+            self.show_what_the_platform_knows_of(&text);
         }
         self.follow_menus(menus);
         self.set_wake_timer(wake_at, now);
@@ -286,7 +290,7 @@ impl HostContentView {
             host.take_text_input_requests(),
             host.take_pointer_shape(),
             (host.take_window_changes(), host.take_appearance()),
-            host.take_menu_bar(),
+            (host.take_menu_bar(), host.take_text_to_look_up()),
             host.take_menus_to_follow(),
             (host.wake_at(), now),
         ))
@@ -338,7 +342,7 @@ type WhatToFollow = (
     Vec<TextInputRequest>,
     Option<PointerShape>,
     (Vec<WindowChange>, Option<AppearanceAsked>),
-    Option<host_contract::MenuBar>,
+    (Option<host_contract::MenuBar>, Option<TextToLookUp>),
     MenusToFollow,
     (Option<HostTime>, HostTime),
 );

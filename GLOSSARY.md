@@ -358,7 +358,7 @@ _Not in code_: formatting bar
 **Spelling bar**:
 The bar of choices beside a misspelled word tapped with a finger: the spellings suggested for it, and Ignore. It looks
 and moves as the toolbar does, but is another bar, and as wide as its choices.
-_Avoid_: Spelling menu (the menu a right-click opens on such a word), suggestion bar
+_Avoid_: Spelling menu, suggestion bar
 
 **List control**:
 The toolbar's one control for list kinds. It shows the list kind a press gives next, in the order bullet, dash,
@@ -371,6 +371,11 @@ The platform's own menu of editing commands beside a selection, such as the one 
 the person asks for it from the toolbar, but for a field in the platform sheet, beside which it shows by itself. The
 Edit menu of the Mac's menu bar is always "the menu bar's Edit menu".
 _Avoid_: Callout, context menu (for this menu)
+
+**Context menu**:
+The menu a right-click in the notebook view opens for the text under it or the selection. Notebook says what it holds, and
+on the Mac it is the platform's own. The iPhone has none.
+_Avoid_: Right-click menu, popup
 
 **Menu bar**:
 The platform's bar of menus at the top of the screen, which the Mac has. Notebook puts New Note, the items of the menu
