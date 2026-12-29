@@ -9,4 +9,5 @@ mod note_view_margins;
 mod paper_above_first_note;
 mod reading_line;
 mod room_below_last_note;
+mod scroll_speed;
 mod scrolling;

@@ -1,9 +1,8 @@
 use host_contract::{HostRequest, HostTime};
-use notebook_editor::{Action, Applied, Ask, GoesToNote};
+use notebook_editor::{Action, GoesToNote};
 use notebook_model::NoteId;
 
 use super::NotebookShell;
-use super::applying::Watched;
 
 impl NotebookShell {
     pub(super) fn note_being_read(&self) -> Option<NoteId> {
@@ -13,18 +12,6 @@ impl NotebookShell {
             .note_gone_to()
             .filter(|gone_to| view.notes().iter().any(|entry| entry.id == *gone_to))
             .or_else(|| view.note_at_reading_line())
-    }
-
-    pub(super) fn did_something_for_person(&self, applied: &Applied, before: &Watched) -> bool {
-        let typing_format = self.model.fields().typing_format;
-        !applied.changes.is_empty()
-            || applied
-                .asks
-                .iter()
-                .any(|ask| !matches!(ask, Ask::TellTextInputAfterTyping))
-            || self.model.selection() != before.model.selection()
-            || self.model.composition() != before.model.composition()
-            || (typing_format.is_some() && typing_format != before.model.fields().typing_format)
     }
 
     pub(super) fn mark_note_acted_in(&mut self, action: &Action, did_something: bool) {

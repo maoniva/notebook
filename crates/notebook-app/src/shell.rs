@@ -13,11 +13,10 @@ use notebook_editor::{CaretBlink, EasingText, InterfaceModel, NoteDateHold, Poin
 use notebook_library::OpenLibrary;
 use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, Storage};
-use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
+use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock, ScrollSpeed};
 use text_layout::Fonts;
 
 use crate::new_ids::NewIds;
-use crate::scroll_speed::ScrollSpeed;
 use crate::service_ids::ServiceIds;
 use crate::settings::BLOCKS_LAID_OUT_IN_A_FRAME;
 use crate::wakes::Wakes;

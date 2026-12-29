@@ -17,6 +17,7 @@ mod notebook_view;
 mod placing;
 mod reading_line;
 mod room_and_held_margins;
+mod scroll_speed;
 mod view_places;
 
 pub use drawn_places::{DrawnPlaces, Drift};
@@ -26,3 +27,4 @@ pub use note_view_margins::{NoteSpacing, NoteViewMargins};
 pub use notebook_view::{
     CoveredEnds, LaidOutBlock, LaidOutRun, NoteEntry, NotebookView, PlacedBlock, ViewportAnchor,
 };
+pub use scroll_speed::{MOST_SCREENS_READ_AHEAD, ScrollSpeed};

@@ -299,7 +299,7 @@ impl NotebookShell {
             .flatten()
             .collect();
         self.let_go_of_found_word_edited(&put);
-        let did_something = self.did_something_for_person(&applied, before);
+        let did_something = applied.did_something(&before.model, &self.model);
         let asked_anything = !applied.changes.is_empty() || !applied.asks.is_empty();
         let reveals = applied.asks.iter().any(|ask| matches!(ask, Ask::Reveal(_)));
         for change in applied.changes {

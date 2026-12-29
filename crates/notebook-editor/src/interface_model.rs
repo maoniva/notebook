@@ -58,6 +58,7 @@ pub use selection_ending::SelectionShowing;
 pub use settings_pane::SettingsPaneShowing;
 pub use sidebars::{DatesRead, NoteListShows, OpenSidebars, SidebarArrangement};
 pub use toolbar::ToolbarShowing;
+pub use typing::TypingFormat;
 pub use window_focus::WindowFocus;
 
 /// The interface model: what the app holds about what the person is doing that is not content.
@@ -88,15 +89,6 @@ pub struct InterfaceModel {
     search_text: String,
     settings_pane: SettingsPaneShowing,
     custom_note_date_format: Option<String>,
-}
-
-/// The formats the next typed character takes, set by a format action at `caret`, which typing moves along.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TypingFormat {
-    /// The caret the formats were set at, or typing has moved them to.
-    pub caret: TextSelection,
-    /// The formats.
-    pub formats: Formats,
 }
 
 /// Something the interface asks the app to do: a named action, or one that carries what input made.
