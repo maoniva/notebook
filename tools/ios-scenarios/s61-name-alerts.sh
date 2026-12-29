@@ -39,7 +39,8 @@ SCENARIO_KEYBOARDS="ja_JP-Romaji@sw=QWERTY-Japanese;hw=Automatic" bash "$here/dr
 notebooks_saved composed
 printf 'Pasted name' | xcrun simctl pbcopy "$SCENARIO_UDID"
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 "$switcher" sleep:1.5 "label:New Notebook" sleep:2 \
-  chord:cmd+v sleep:1.5 maybe:"Allow Paste" sleep:1 alert:pasted chord:return sleep:2 alert:returned away:2 >/dev/null
+  tap:200,300 sleep:1.5 shot:edit-menu label:Paste sleep:1.5 maybe:"Allow Paste" sleep:1 alert:pasted chord:return sleep:2 \
+  alert:returned maybe:Cancel sleep:1 away:2 >/dev/null
 notebooks_saved pasted
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import json, os, sys
@@ -65,7 +66,7 @@ checks = [
     ("with Create disabled and no problem said yet", buttons("new") == asks("Create", False) and "needs" not in (new["message"] or ""), new["message"]),
     ("a taken name says so as it is typed", text("taken").lower() == "work" and alert("taken")["message"] == "There is already a notebook named “Work”." and buttons("taken") == asks("Create", False), alert("taken")),
     ("and Done on the keyboard closes nothing", alert("taken-done") is not None and saved("created").count("Work") == 1, alert("taken-done")),
-    ("a free name can be created", text("free").lower() == "works" and alert("free")["message"] == new["message"] and buttons("free") == asks("Create", True), alert("free")),
+    ("and leaves the taken name selected, for a free one typed over it", field("taken-done")["selection"] == [0, 4] and text("free").lower() == "s" and alert("free")["message"] == new["message"] and buttons("free") == asks("Create", True), (field("taken-done"), alert("free"))),
     ("another app leaves the alert with its text", text("back") == text("free") and buttons("back") == buttons("free"), alert("back")),
     ("an emptied name says so", alert("emptied")["message"] == "A notebook needs a name." and buttons("emptied") == asks("Create", False), alert("emptied")),
     ("a name put in with no key arrives whole", text("dictated") == "Garden and house" and buttons("dictated") == asks("Create", True), alert("dictated")),
