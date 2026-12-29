@@ -6,12 +6,21 @@ use notebook_notes_sidebar::{
 };
 
 use super::NotebookShell;
+use super::following_focus::NOTEBOOK_VIEW;
 use super::note_list::note_list_rows;
 
 impl NotebookShell {
     /// Forgets a menu, calendar or dialog of the sidebars once the control it opened from has gone, as its views drop
-    /// it then.
+    /// it then, and gives the notebook view its text input back once a dialog went so.
     pub fn forget_overlays_of_openers_gone(&mut self) {
+        let dialog_showed = self.sidebar_dialog_shows();
+        self.forget_each_overlay_of_an_opener_gone();
+        if dialog_showed && !self.sidebar_dialog_shows() && self.focus_is_on(NOTEBOOK_VIEW) {
+            self.start_text_input();
+        }
+    }
+
+    fn forget_each_overlay_of_an_opener_gone(&mut self) {
         let opener_shows = self
             .sidebars
             .notes_sidebar_menu

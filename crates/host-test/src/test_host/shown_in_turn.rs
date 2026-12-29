@@ -40,14 +40,14 @@ impl<T> ShownInTurn<T> {
         self.asked_for.retain(|(asked, _)| *asked != id);
     }
 
-    pub(super) fn open(&self) -> Option<(RequestId, &T)> {
+    pub(super) fn now_open(&self) -> Option<(RequestId, &T)> {
         self.asked_for
             .front()
             .map(|(id, shown)| (*id, shown))
             .filter(|(id, _)| self.opened == Some(*id))
     }
 
-    pub(super) fn open_mut(&mut self) -> Option<(RequestId, &mut T)> {
+    pub(super) fn now_open_mut(&mut self) -> Option<(RequestId, &mut T)> {
         let opened = self.opened;
         self.asked_for
             .front_mut()

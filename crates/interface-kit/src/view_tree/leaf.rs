@@ -230,8 +230,9 @@ pub trait Leaf<A>: 'static {
         None
     }
 
-    /// Whether no view takes the host's text input while this leaf is the topmost open overlay, as while the platform
-    /// shows it as an alert, whose field is the platform's. The view that had it takes it again once that is over.
+    /// Whether the focused field under it holds no text input while this leaf is the topmost open overlay, as while the
+    /// platform shows it as an alert, whose field is the platform's. The field takes it again once that is over. A leaf
+    /// that holds its own text input ([`Leaf::holds_own_text_input`]) stops and starts it itself.
     fn stops_text_input_under_it(&self) -> bool {
         false
     }

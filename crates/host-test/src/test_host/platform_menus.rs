@@ -9,7 +9,7 @@ impl<A: App> TestHost<A> {
     /// The menu of the platform's that is open, or `None`.
     #[must_use]
     pub fn platform_menu(&self) -> Option<&PlatformMenu> {
-        self.platform_menus.open().map(|(_, menu)| menu)
+        self.platform_menus.now_open().map(|(_, menu)| menu)
     }
 
     /// Chooses the item at `place` of the open menu of the platform's, counted as [`PlatformMenu::items`] does, which
@@ -47,7 +47,7 @@ impl<A: App> TestHost<A> {
     fn answer_open_menu(&mut self, chosen: Option<usize>) -> EventOutcome {
         let (id, _) = self
             .platform_menus
-            .open()
+            .now_open()
             .expect("a menu of the platform's is open");
         self.answer_service(id, ServiceResult::MenuClosed { chosen })
     }
@@ -77,8 +77,8 @@ impl<A: App> TestHost<A> {
                 if self.unanswered_request_ids.contains(&id) {
                     self.answer_service(id, ServiceResult::MenuClosed { chosen: None });
                 }
-            } else if self.platform_menus.open_next() {
-                self.cancel_presses_the_opening_one_takes();
+            } else if self.platform_alert().is_none() && self.platform_menus.open_next() {
+                self.cancel_presses_that_are_down();
             } else {
                 return;
             }

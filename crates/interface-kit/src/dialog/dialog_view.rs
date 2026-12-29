@@ -145,7 +145,7 @@ impl DialogContent {
 }
 
 impl<A> DialogLeaf<A> {
-    fn is_shown_by_platform_on(&self, state: &HostState) -> bool {
+    fn hands_over_to_platform_on(&self, state: &HostState) -> bool {
         if state.abilities.alerts != Alerts::Platform || self.opened.borrow().is_some() {
             return false;
         }
@@ -336,7 +336,7 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
     }
 
     fn follow_host(&self, state: &HostState) {
-        if self.is_shown_by_platform_on(state) {
+        if self.hands_over_to_platform_on(state) {
             return;
         }
         let theme = Theme::for_host(state);

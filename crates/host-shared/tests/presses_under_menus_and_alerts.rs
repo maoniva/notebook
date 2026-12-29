@@ -23,7 +23,7 @@ const fn press_at(x: f32) -> PointerEvent {
 const RELEASE: PointerEvent = mouse(PointerPhase::Up, Some(PointerButton::Primary), 30.0);
 
 #[test]
-fn a_press_that_is_down_is_cancelled_by_an_opening_menu_and_its_release_goes_no_further() {
+fn a_press_that_is_down_is_cancelled_by_an_opening_menu_or_alert_and_its_release_goes_no_further() {
     let mut presses = PressesUnderMenusAndAlerts::default();
     assert!(!presses.follow_and_say_if_taken(&press_at(30.0)));
 
@@ -50,7 +50,7 @@ fn a_press_whose_release_never_came_is_replaced_by_the_pointer_s_next() {
 }
 
 #[test]
-fn the_release_of_a_press_an_open_menu_took_goes_no_further() {
+fn the_release_of_a_press_an_open_menu_or_alert_took_goes_no_further() {
     let mut presses = PressesUnderMenusAndAlerts::default();
     presses.take_press(PointerId(0));
 

@@ -265,7 +265,8 @@ own result. It holds exactly what its view shows.
   dialogs over the switcher, the note list filter menu and Delete All over the note list filter button, a row's menu and its
   Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
   dialog over the Note Actions button of the note's header. The shell keeps which one is open, and forgets it once its
-  opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view.
+  opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view. A dialog that
+  goes so gives the notebook view its text input back, as an answered one does.
 - No script switches the notebook while a row's menu is open, as #339 asked, since nothing can switch it then. A
   press anywhere outside an open menu closes the menu and reaches nothing under it, and no key or menu bar item
   switches notebooks. Another device deleting the open notebook does not switch it either, menu or not

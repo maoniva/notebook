@@ -353,13 +353,36 @@ fn a_press_the_menu_took_is_not_cancelled_again_by_the_alert_its_item_opens() {
     host.close_platform_menu();
 
     assert!(host.platform_alert().is_some());
-    let cancels = heard_since(&host, 0)
-        .iter()
-        .filter(|kind| {
-            matches!(kind, HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Cancel)
-        })
-        .count();
-    assert_eq!(cancels, 1);
+    assert_eq!(
+        heard_since(&host, 1),
+        [
+            HostEventKind::Pointer(mouse(PointerPhase::Down)),
+            HostEventKind::Pointer(PointerEvent {
+                button: None,
+                ..mouse(PointerPhase::Cancel)
+            }),
+            HostEventKind::ServiceReply {
+                id: MENU,
+                result: ServiceResult::MenuClosed { chosen: None },
+            },
+        ]
+    );
+}
+
+#[test]
+fn a_menu_asked_for_while_an_alert_is_open_opens_once_the_alert_closed() {
+    let app = RecordingApp::responding(|kind| match kind {
+        HostEventKind::Started(_) => vec![ask_for_a_name()],
+        HostEventKind::WindowFocus(true) => vec![ask_for_a_menu()],
+        _ => Vec::new(),
+    });
+    let mut host = TestHost::new(app, showing_platform_menus_and_alerts());
+    host.set_window_focus(true);
+    assert_eq!(host.platform_menu(), None);
+
+    host.press_platform_alert_button(0);
+
+    assert!(host.platform_menu().is_some());
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use host_contract::{App, EventOutcome, HostEventKind};
+use host_contract::{App, EventOutcome, HostEventKind, InputContentType};
 
 use super::TestHost;
 
@@ -21,5 +21,16 @@ impl<A: App> TestHost<A> {
     /// Tells the app the platform ended the text input it started, as when the person dismisses the on-screen keyboard.
     pub fn send_text_input_ended(&mut self) -> EventOutcome {
         self.deliver(HostEventKind::TextInputEnded)
+    }
+
+    pub(super) fn start_text_input(&mut self, content_type: InputContentType) {
+        let alerts = &self.platform_alerts.shown;
+        assert!(
+            alerts
+                .now_open()
+                .is_none_or(|(id, _)| alerts.is_to_close(id)),
+            "the app started text input under an open alert of the platform's"
+        );
+        self.text_input_content_type = Some(content_type);
     }
 }

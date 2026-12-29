@@ -1043,7 +1043,8 @@ HostRequest::CloseAlert(RequestId)
   wakes, replies, frames and changes of state reach the app, so saving and sync go on. The host never runs an alert in a
   loop of its own.
 - **The alert's input is the platform's.** While it is open no pointer or key reaches the app, and the app takes no text
-  input: it sent `Stop` before it asked. A press that is down as the alert opens ends with a pointer `Cancel`. A press
+  input: it sends `Stop` in the call it asks in, or before. Which of the two comes first in that call's requests does not
+  matter, since the alert opens after the call has returned. A press that is down as the alert opens ends with a pointer `Cancel`. A press
   outside the alert does nothing.
 - **Which key presses what:** Escape presses the `Cancel` button. Return presses a `Default` button that is not
   disabled, and never a `Destructive` one. The kit's own dialog differs: there Return on a focused `Destructive` button
@@ -1062,7 +1063,7 @@ HostRequest::CloseAlert(RequestId)
 - **An answer the app refuses:** a dialog stays open until its opener closes it. When the opener keeps it open after an
   answer that was not `Cancel`, the kit asks for the alert again, with the text it was answered.
 - **One alert is open at a time.** A host asked for a second opens it once the first closed. One asked for by a menu's
-  item opens after that menu closed.
+  item opens after that menu closed, and a menu asked for while an alert is open opens after that alert closed.
 - **It follows the app's own appearance**, as asked with `SetAppearance`, and shows over a platform sheet, which stays
   open behind it.
 - **The warm-up waits** while an alert waits or is open, as for a menu (`AppActivity::platform_menu_or_alert_open`).

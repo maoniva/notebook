@@ -2,13 +2,14 @@ use geometry::{Point, Size};
 use host_contract::{
     AlertAnswer, AlertButton, AlertButtonKind, AlertField, AlertFieldCheck, Alerts, App,
     EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostState, Key, KeyEvent,
-    KeyState, Modifiers, NamedKey, PlatformAlert, PointerPhase, RequestId, ServiceFailure,
-    ServiceRequest, ServiceResult,
+    KeyState, Lifecycle, Modifiers, NamedKey, PlatformAlert, PointerPhase, RequestId,
+    ServiceFailure, ServiceRequest, ServiceResult, TextInputRequest,
 };
 use interface_kit::{
     CalendarContent, CalendarDay, CalendarWords, ControlId, DescribesControls, DialogAnswer,
     DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogEvents, KitApp, KitParts,
-    Role, View, Weekday, column, dialog_checking,
+    Role, TextFieldEvents, TextFieldLook, TextFieldShape, View, Weekday, column, dialog_checking,
+    text_field,
 };
 use reactive_values::{Reactive, Readable, derived, set_time_limit_clock};
 
@@ -22,6 +23,8 @@ const CONFIRM: u32 = 9;
 enum Action {
     Answered(DialogAnswer),
     ClosedFromOutside,
+    AskedFromOutside,
+    Searched,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +57,8 @@ fn apply(mut model: Model, action: Action) -> Model {
             model.answers.push(answer);
         }
         Action::ClosedFromOutside => model.open = false,
+        Action::AskedFromOutside => model.open = true,
+        Action::Searched => {}
     }
     model
 }
@@ -160,6 +165,32 @@ fn closed_from_outside(_: &Model, event: &HostEvent) -> Option<Action> {
     matches!(event.kind, HostEventKind::WindowFocus(false)).then_some(Action::ClosedFromOutside)
 }
 
+fn root_with_a_search_field(values: &Values) -> View<Action> {
+    column((text_field(
+        "search field",
+        "Search",
+        TextFieldLook {
+            shape: TextFieldShape::Rounded,
+            leading: None,
+            placeholder: "Search".to_owned(),
+        },
+        TextFieldEvents {
+            edited: |_| Action::Searched,
+            finished: |_| Action::Searched,
+        },
+    ),))
+    .named("root")
+    .overlay(values.open, "fruit dialog", values.asks, fruit_dialog)
+}
+
+fn asked_or_closed_from_outside(_: &Model, event: &HostEvent) -> Option<Action> {
+    match event.kind {
+        HostEventKind::Lifecycle(Lifecycle::Foreground) => Some(Action::AskedFromOutside),
+        HostEventKind::Lifecycle(Lifecycle::Background) => Some(Action::ClosedFromOutside),
+        _ => None,
+    }
+}
+
 type FruitApp = KitApp<Model, Values, Action>;
 
 fn showing_alerts() -> HostState {
@@ -169,14 +200,23 @@ fn showing_alerts() -> HostState {
 }
 
 fn asking_and_refusing(asks: Asks, refuses: Option<&'static str>) -> FruitApp {
+    let model = Model {
+        asks,
+        open: true,
+        refuses,
+        answers: Vec::new(),
+    };
+    started(model, root, closed_from_outside)
+}
+
+fn started(
+    model: Model,
+    root: fn(&Values) -> View<Action>,
+    other_events: fn(&Model, &HostEvent) -> Option<Action>,
+) -> FruitApp {
     set_time_limit_clock(stopped_clock);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
-        model: Model {
-            asks,
-            open: true,
-            refuses,
-            answers: Vec::new(),
-        },
+        model,
         make_values: |model: &Model| Values {
             open: Reactive::new("fruit dialog open", model.open),
             asks: Reactive::new("fruit dialog asks", model.asks),
@@ -188,7 +228,7 @@ fn asking_and_refusing(asks: Asks, refuses: Option<&'static str>) -> FruitApp {
         },
         root,
         apply,
-        other_events: closed_from_outside,
+        other_events,
         keeps_last_frame: never_kept,
     });
     app.handle_event(at(0, HostEventKind::Started(showing_alerts())));
@@ -450,4 +490,51 @@ fn a_dialog_with_no_cancel_button_is_the_kits_on_a_host_that_shows_alerts_too() 
 
     assert_eq!(alert_requests(&mut app), []);
     assert!(shows_a_dialog(&app));
+}
+
+#[test]
+fn an_alert_takes_text_input_from_the_field_under_it_and_is_closed_before_the_field_has_it_again() {
+    let model = Model {
+        asks: Asks::Deletion,
+        open: false,
+        refuses: None,
+        answers: Vec::new(),
+    };
+    let mut app = started(
+        model,
+        root_with_a_search_field,
+        asked_or_closed_from_outside,
+    );
+    mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 10.0);
+    mouse_at(&mut app, 11, PointerPhase::Up, 20.0, 10.0);
+    app.draw_frame(frame_at(12));
+    let starts = |request: &HostRequest| {
+        matches!(
+            request,
+            HostRequest::TextInput(TextInputRequest::Start { .. })
+        )
+    };
+    assert!(alert_requests(&mut app).iter().any(starts));
+
+    app.handle_event(at(20, HostEventKind::Lifecycle(Lifecycle::Foreground)));
+    app.draw_frame(frame_at(21));
+    let asked = alert_requests(&mut app);
+    assert!(asked.contains(&HostRequest::TextInput(TextInputRequest::Stop)));
+    let id = asked
+        .iter()
+        .find_map(|request| match request {
+            HostRequest::Service {
+                id,
+                service: ServiceRequest::ShowAlert(_),
+            } => Some(*id),
+            _ => None,
+        })
+        .expect("the app asks for an alert");
+
+    app.handle_event(at(30, HostEventKind::Lifecycle(Lifecycle::Background)));
+    app.draw_frame(frame_at(31));
+
+    let closed = alert_requests(&mut app);
+    assert_eq!(closed[0], HostRequest::CloseAlert(id));
+    assert!(starts(&closed[1]));
 }

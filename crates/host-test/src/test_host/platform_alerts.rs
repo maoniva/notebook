@@ -2,8 +2,8 @@ use super::TestHost;
 use super::shown_in_turn::ShownInTurn;
 use host_contract::{
     AlertAnswer, AlertButton, AlertButtonKind, AlertFieldCheck, Alerts, App, EventOutcome,
-    HostEventKind, InputContentType, InputOffset, InputSelection, Key, KeyEvent, KeyState,
-    ModifierKey, NamedKey, PlatformAlert, RequestId, ServiceRequest, ServiceResult,
+    HostEventKind, InputOffset, InputSelection, Key, KeyEvent, KeyState, ModifierKey, NamedKey,
+    PlatformAlert, RequestId, ServiceRequest, ServiceResult,
 };
 
 #[derive(Debug, Default)]
@@ -15,7 +15,7 @@ pub(super) struct PlatformAlerts {
 
 impl PlatformAlerts {
     fn text(&self) -> Option<&str> {
-        let (_, alert) = self.shown.open()?;
+        let (_, alert) = self.shown.now_open()?;
         alert.field.as_ref().map(|field| field.text.as_str())
     }
 }
@@ -25,7 +25,10 @@ impl<A: App> TestHost<A> {
     /// it, or `None`.
     #[must_use]
     pub fn platform_alert(&self) -> Option<&PlatformAlert> {
-        self.platform_alerts.shown.open().map(|(_, alert)| alert)
+        self.platform_alerts
+            .shown
+            .now_open()
+            .map(|(_, alert)| alert)
     }
 
     /// The selection of the open alert's field, in UTF-8 bytes of its text: all of it as the alert opens and after
@@ -64,7 +67,7 @@ impl<A: App> TestHost<A> {
         let (id, _) = self
             .platform_alerts
             .shown
-            .open()
+            .now_open()
             .expect("an alert of the platform's is open");
         self.answer_service(
             id,
@@ -93,7 +96,7 @@ impl<A: App> TestHost<A> {
 
     pub(super) fn show_alert_field_check(&mut self, id: RequestId, check: &AlertFieldCheck) {
         let alerts = &mut self.platform_alerts;
-        if let Some((open, alert)) = alerts.shown.open_mut()
+        if let Some((open, alert)) = alerts.shown.now_open_mut()
             && open == id
             && let Some(field) = alert.field.as_mut()
         {
@@ -115,21 +118,12 @@ impl<A: App> TestHost<A> {
     }
 
     fn close_alert_the_app_gave_up(&mut self, id: RequestId) {
-        let is_open = (self.platform_alerts.shown.open()).is_some_and(|(open, _)| open == id);
+        let is_open = (self.platform_alerts.shown.now_open()).is_some_and(|(open, _)| open == id);
         if is_open {
             self.answer_open_alert(None);
         } else if self.unanswered_request_ids.contains(&id) {
             self.answer_service(id, ServiceResult::AlertAnswered(AlertAnswer::default()));
         }
-    }
-
-    pub(super) fn start_text_input(&mut self, content_type: InputContentType) {
-        let alerts = &self.platform_alerts.shown;
-        assert!(
-            alerts.open().is_none_or(|(id, _)| alerts.is_to_close(id)),
-            "the app started text input under an open alert of the platform's"
-        );
-        self.text_input_content_type = Some(content_type);
     }
 
     fn follow_opened_alert(&mut self) {
@@ -138,7 +132,7 @@ impl<A: App> TestHost<A> {
             "the app still takes text input as an alert of the platform's opens"
         );
         self.platform_alerts.field_is_all_selected = true;
-        self.cancel_presses_the_opening_one_takes();
+        self.cancel_presses_that_are_down();
     }
 
     pub(super) fn platform_alert_takes_key(&mut self, key: &KeyEvent) -> bool {
@@ -212,7 +206,7 @@ impl<A: App> TestHost<A> {
 
     fn change_alert_field(&mut self, text: &str) {
         self.platform_alerts.field_is_all_selected = false;
-        let Some((alert_id, alert)) = self.platform_alerts.shown.open_mut() else {
+        let Some((alert_id, alert)) = self.platform_alerts.shown.now_open_mut() else {
             return;
         };
         let Some(field) = alert.field.as_mut().filter(|field| field.text != text) else {
