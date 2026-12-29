@@ -76,14 +76,16 @@ PIXELS_A_POINT = 3
 ACROSS, FIRST_ROW, ROWS = 1089, 1300, 1322
 FOOT_AT_REST, ABOVE_KEYBOARD = 825, 13
 MOVES = ["the first rise", "Close Search", "the second rise", "the emoji keyboard", "the letters again", "a scroll of the list",
-         "the rise before a hit", "opening a hit"]
+         "the rise before a hit", "opening a hit", "the tap on the opened note"]
 TOP_OF_LETTERS, TOP_OF_EMOJI, LEAST_TOP_WHEN_GONE = 566, 486, 850
-MOVE_THAT_SLIDES_THE_FIELD_AWAY = "opening a hit"
+ENDS_OF_MOVES = ["letters", "gone", "letters", "emoji", "letters", "gone", "letters", "gone", "letters"]
+MOVES_WITH_NO_FIELD_TO_MEASURE = ["opening a hit", "the tap on the opened note"]
 STILL_BETWEEN_MOVES_IN_SECONDS = 1
 FARTHEST_OFF = {"full-speed": 60, "slowed": 10, "slowed-reduced-motion": 10}
 LONGEST_BETWEEN_REFRESHES_READ_IN_MS, LATE_ALLOWED_IN_A_MOVE, LATE_ALLOWED_SHARE = 25, 2, 0.05
 LONGEST_UNTOLD_IN_MS, LONGEST_DRAWING_IN_MS, DRAWN_AFTER_A_MOVE_IN_MS = 100, 50, 500
-MOVES_ANNOUNCED = [*MOVES, "a tap on the opened note"]
+MOVES_AT_ONCE = ["the emoji keyboard", "the letters again"]
+MOVES_ANNOUNCED = [what for what in MOVES if what not in MOVES_AT_ONCE]
 
 
 def output_of(*command):
@@ -138,11 +140,17 @@ def whole_moves(moves):
     whole, top_before = [], None
     for move in filter(None, of_keyboard):
         top = move[-1][1]
-        at_rest = min(abs(top - TOP_OF_LETTERS), abs(top - TOP_OF_EMOJI)) <= 1 or top > LEAST_TOP_WHEN_GONE
-        if at_rest and top != top_before and any(foot for _, _, foot in move):
+        if end_of(move) and top != top_before and any(foot for _, _, foot in move):
             whole.append(move)
             top_before = top
     return whole
+
+
+def end_of(move):
+    top = move[-1][1]
+    if top > LEAST_TOP_WHEN_GONE:
+        return "gone"
+    return next((what for what, place in (("letters", TOP_OF_LETTERS), ("emoji", TOP_OF_EMOJI)) if abs(top - place) <= 1), None)
 
 
 class Announced:
@@ -196,14 +204,16 @@ for recording in ("full-speed", "slowed", "slowed-reduced-motion"):
         for number, move in enumerate(moves):
             for time, top, foot in move:
                 print(number, time, top, foot, foot and round(top - foot, 1), file=measured)
-    check(f"{recording}: the keyboard makes {len(MOVES)} moves with the field or New Note there to measure",
-          len(moves) == len(MOVES), len(moves))
+    # A recording shows the last tap's move only at times: over the note's text its keyboard's top is seldom read.
+    ends = [end_of(move) for move in moves]
+    check(f"{recording}: the keyboard makes the moves up to {MOVES[-2]}, and none but {MOVES[-1]}'s after",
+          ends in (ENDS_OF_MOVES[:-1], ENDS_OF_MOVES), ends)
     for what, move in zip(MOVES, moves):
         reached = [(top, foot) for _, top, foot in move if top <= FOOT_AT_REST + ABOVE_KEYBOARD]
         gaps = sorted(round(top - foot, 1) for top, foot in reached if foot)
         near = sum(abs(gap - ABOVE_KEYBOARD) <= 1 for gap in gaps)
         seen = f"{near} of {len(reached)} within a point, {gaps[0]} to {gaps[-1]}" if gaps else f"none of {len(reached)}"
-        if what == MOVE_THAT_SLIDES_THE_FIELD_AWAY:
+        if what in MOVES_WITH_NO_FIELD_TO_MEASURE:
             continue
         check(f"{recording}, {what}: never covered", len(gaps) == len(reached) and gaps[0] > 0, seen)
         off = max((abs(gap - ABOVE_KEYBOARD) for gap in gaps), default=0)
@@ -212,7 +222,7 @@ for recording in ("full-speed", "slowed", "slowed-reduced-motion"):
             continue
         check(f"{recording}, {what}: as far above the keyboard as at rest", bool(gaps) and abs(gaps[len(gaps) // 2] - ABOVE_KEYBOARD) <= 1, seen)
     announced = announced_moves(os.path.join(out, recording, "log.txt"))
-    check(f"{recording}: the app hears of {len(MOVES_ANNOUNCED)} moves", len(announced) == len(MOVES_ANNOUNCED), len(announced))
+    check(f"{recording}: the app hears of the {len(MOVES_ANNOUNCED)} moves that are not at once", len(announced) == len(MOVES_ANNOUNCED), len(announced))
     for what, move in zip(MOVES_ANNOUNCED, announced):
         check(f"{recording}, {what}: the app is told of the keyboard at each refresh, but for a few", move.followed(), move)
         if recording == "full-speed":
