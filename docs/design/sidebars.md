@@ -322,8 +322,7 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
 - **A press on a row** sends `GoToNote` for its note. The note list takes the wheel and its scroller's moves over
   it, and a press on a row, before the sidebars and the notebook view.
 - **Going to a note shows as much of it as fits** between what the platform covers at the top and at the foot (#1084;
-  `docs/design/settings.md`, "Note spacing", has the rule), whether by a press on its row, by restoring it or by
-  duplicating it. When the loaded blocks end inside the note's first screen, the app reads on and waits for the
+  `docs/design/settings.md`, "Note spacing", has the rule), in every way of going to one. When the loaded blocks end inside the note's first screen, the app reads on and waits for the
   blocks, since it cannot tell from an estimated note height whether the note fits.
 - **A new note's row glides into its place** (#135): a note a patch puts in the notebook, as New Note and an undo
   that brings a note back do, has its row start one row's pitch below its place and rise into it over 180 ms,

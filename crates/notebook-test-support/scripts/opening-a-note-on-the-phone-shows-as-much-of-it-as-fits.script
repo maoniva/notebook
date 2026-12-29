@@ -6,7 +6,7 @@
 #   screen. It ends at 1699, so the viewport goes to 1699 - 766 = 933, where it ends just above the home indicator.
 # - A note of 30 lines does not fit. Its note date is at 2100, so the viewport goes to 2100 - 47 = 2053, where the date is
 #   just below the status bar.
-# The blank space above the first line is still there to scroll up to.
+# The top margin of 200 is still there above the note date to scroll up to.
 note
   body "Milk"
 note
@@ -100,7 +100,8 @@ expect caret at note 3 block 1 offset 0
 expect viewport offset 2053
 expect block tops 2152 2186 2220 2254 2288 2322 2356 2390 2424 2458 2492 2526 2560 2594 2628 2662 2696 2730 2764 2798 2832
 
-finger pans 100 pixels down at 200 300
+finger pans 153 pixels down at 200 300
 wait 1000 ms
 refresh
-expect viewport offset 1953
+expect viewport offset 1900
+expect block tops 2152 2186 2220 2254 2288 2322 2356 2390 2424 2458 2492 2526 2560 2594 2628 2662 2696

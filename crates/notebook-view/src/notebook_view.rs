@@ -34,6 +34,15 @@ pub struct LaidOutBlock {
     pub height: u32,
 }
 
+/// How many pixels at each end of the viewport the platform covers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CoveredEnds {
+    /// At the viewport's top, as a status bar does.
+    pub top: u32,
+    /// At its foot, as a home indicator does.
+    pub bottom: u32,
+}
+
 /// Blocks next to each other in notebook order, each laid out.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct LaidOutRun {
@@ -283,28 +292,22 @@ impl NotebookView {
         )
     }
 
-    /// The viewport offset that goes to `note`, with `covered_top` pixels at the top of the viewport and
-    /// `covered_bottom` at its foot covered, so that as much of the note as fits shows between them. `None` when the
-    /// view holds no such note.
+    /// The viewport offset that goes to `note`, so that as much of it as fits shows between the `covered` ends of the
+    /// viewport. `None` when the view holds no such note.
     ///
-    /// That is its note view's top, or less where its top margin is shorter than `covered_top`. A note whose last
+    /// That is its note view's top, or less where its top margin is shorter than the covered top. A note whose last
     /// block would then end below the room between them is scrolled on until it ends there, but no further than its
-    /// note date, or its first block when no note date shows, just below `covered_top`.
+    /// note date, or its first block when no note date shows, just below the covered top.
     #[must_use]
-    pub fn viewport_offset_at_note(
-        &self,
-        note: NoteId,
-        covered_top: u32,
-        covered_bottom: u32,
-    ) -> Option<u64> {
+    pub fn viewport_offset_at_note(&self, note: NoteId, covered: CoveredEnds) -> Option<u64> {
         let content = self.placed.note_content(note)?;
-        let first_line_clear = content
+        let offset_with_note_start_clear = content
             .note_date_top()
-            .saturating_sub(u64::from(covered_top));
-        let end_clear = (content.bottom() + u64::from(covered_bottom))
+            .saturating_sub(u64::from(covered.top));
+        let offset_with_note_end_clear = (content.bottom() + u64::from(covered.bottom))
             .saturating_sub(u64::from(self.viewport_height));
-        let with_top_margin = self.note_view_top(note)?.min(first_line_clear);
-        Some(end_clear.clamp(with_top_margin, first_line_clear))
+        let offset_with_top_margin = self.note_view_top(note)?.min(offset_with_note_start_clear);
+        Some(offset_with_note_end_clear.clamp(offset_with_top_margin, offset_with_note_start_clear))
     }
 
     /// The top of each note separator, in notebook order.

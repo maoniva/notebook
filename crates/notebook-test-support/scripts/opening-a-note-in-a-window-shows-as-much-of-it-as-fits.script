@@ -4,6 +4,8 @@
 # - A note of 22 lines is 748 tall and fits, but its top margin of 200 would push its end off the screen. It ends at 1749,
 #   so the viewport goes to 1749 - 800 = 949.
 # - A note of 30 lines does not fit, so its first line, at 2150, is at the top of the viewport.
+# The top margin of 200 is still there above the first line to scroll up to.
+#
 # The copy of a note and a note restored open the same way: the copy ends at 2898, and the restored note's first line is
 # at 3299.
 note
@@ -82,6 +84,10 @@ click list row "Wednesday line 1"
 refresh
 expect viewport offset 2150
 expect block tops 2150 2184 2218 2252 2286 2320 2354 2388 2422 2456 2490 2524 2558 2592 2626 2660 2694 2728 2762 2796 2830 2864 2898 2932
+scroll 200 pixels up at 700 400
+refresh
+expect viewport offset 1950
+expect block tops 2150 2184 2218 2252 2286 2320 2354 2388 2422 2456 2490 2524 2558 2592 2626 2660 2694 2728
 
 right click list row "Tuesday line 1"
 refresh

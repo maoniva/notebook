@@ -197,7 +197,7 @@ and rounded once, at the end:
     up; the first note's does at a wider spacing or once the note is longer.
   - Going to a note shows as much of it as fits between what the platform covers at the top of the viewport, as an
     iPhone's status bar or a Mac window's title bar does, and at its foot, as the home indicator does (#1084). An
-    on-screen keyboard does not count. The margins stay as they are, there to be scrolled to:
+    on-screen keyboard does not count (`docs/open-questions/0030-going-to-a-note-with-the-keyboard-up.md`). The margins stay as they are, there to be scrolled to:
     - Its note view's top goes to the top of the viewport while the note's last block then ends clear of what is
       covered at the foot. Where the covered top is taller than the top margin, the viewport stops earlier, so the
       note's first line, or its note date where it has one, lies just below it.
@@ -205,6 +205,10 @@ and rounded once, at the end:
       covered at the foot, so all of it shows.
     - A note too tall for the room is scrolled on only until its first line, or its note date, lies just below the
       covered top.
+    - The notebook's two ends stop the viewport as ever. At a low note spacing on an iPhone the first note's first line
+      therefore stays under the status bar (`docs/open-questions/0023-the-first-line-under-the-status-bar.md`), and
+      a last note that only just fits can keep up to 8 pixels under the home indicator, whose 34 are more than a bottom
+      margin of 26.
 - **The note separator** is drawn at `note_separator_opacity` / 10000 of its colour's opacity, and `40 +
   note_separator_width / 10000 × (text column − 40)` wide, centred in the text column. At an opacity of 0 nothing is
   drawn and its space stays. A section break is drawn as it is today.
