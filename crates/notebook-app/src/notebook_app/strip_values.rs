@@ -1,9 +1,9 @@
 use drawing::Colour;
-use interface_kit::{BottomFade, PanesPlace, View, column};
+use interface_kit::{BottomFade, PanesPlace, View, bottom_fade};
 use reactive_values::{Derived, Reactive, Readable, derived};
 
+use super::AppNews;
 use super::host_values::HostValues;
-use super::{AppNews, WHOLE_AREA};
 use crate::environment::paper;
 use crate::shell::{NotebookShell, strip_bottom_fade};
 
@@ -34,13 +34,6 @@ impl StripValues {
     }
 
     pub(super) fn bottom_fade_view(self) -> View<AppNews> {
-        column(Vec::new())
-            .named("strip bottom fade")
-            .draw_from(self.bottom_fade, |fade, context, display_list| {
-                if let Some(fade) = fade {
-                    fade.draw(context.size(), display_list);
-                }
-            })
-            .style(WHOLE_AREA)
+        bottom_fade(self.bottom_fade)
     }
 }

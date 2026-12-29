@@ -17,7 +17,7 @@ refresh
 move pointer to button "Search"
 refresh
 expect no frame
-expect drawn in 16 754 36 by 36 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, fill fading up paper 0 730 250 by 60, shadow row shadow 16 754 36 by 36 radius 18 drop 6 blur 16, rounded rect row fill 16 754 36 by 36 radius 18, stroke row edge 16 754 36 by 36 width 1, stroke ink 28.08 766.08 11.83 by 11.83 width 1.17 and no others
+expect drawn in 16 754 36 by 36 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, shadow row shadow 16 754 36 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 16 754 36 by 36 radius 18, stroke row edge 16 754 36 by 36 width 1, stroke ink 28.08 766.08 11.83 by 11.83 width 1.17 and no others
 press button "Search"
 refresh
 expect drawn in 16 754 36 by 36 rounded rect held fill 16 754 36 by 36 radius 18
@@ -29,7 +29,7 @@ expect no text field "Search"
 move pointer to button "New Note" in group "Notes Sidebar"
 refresh
 expect no frame
-expect drawn in 198 754 36 by 36 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, fill fading up paper 0 730 250 by 60, shadow row shadow 198 754 36 by 36 radius 18 drop 6 blur 16, rounded rect row fill 198 754 36 by 36 radius 18, stroke row edge 198 754 36 by 36 width 1, stroke ink 210.08 766.08 11.83 by 11.83 width 1.17 and no others
+expect drawn in 198 754 36 by 36 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, shadow row shadow 198 754 36 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 198 754 36 by 36 radius 18, stroke row edge 198 754 36 by 36 width 1, stroke ink 210.08 766.08 11.83 by 11.83 width 1.17 and no others
 press button "New Note" in group "Notes Sidebar"
 refresh
 expect drawn in 198 754 36 by 36 rounded rect held fill 198 754 36 by 36 radius 18

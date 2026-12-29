@@ -211,12 +211,13 @@ and rounded once, at the end:
     none covers another. In a run of such notes each gives way to the next, so the differences add up: with starts 34
     apart, each header lies 10 further above its note than the one after it, and all of them move as a note comes into
     reach below the view.
-  - A header is pinned at its pin top, 54 beside the notebook view, and leaves with its note's last line. There, a note
-    whose text ends less than a header below the pin top therefore shows only the foot of its header, cut at the pin
-    top. At 0%, at the start of the notebook, that is a first note of one or two lines. One line is the worst: the note
-    starts at 26, so its header ends at 70 and 16 of the 44 pixels show; two lines lose 4 pixels. Any other note that
-    short is cut the same once it is scrolled that near the top. Another note's header comes whole again by scrolling
-    up; the first note's does at a wider spacing or once the note is longer.
+  - A header is pinned at its pin top, 12 below the header band and so at 54 beside the notebook view, and leaves with
+    its note's last line. There, a note whose text ends less than a header, 44, below the pin top therefore has its
+    header above the pin top, whole. Only where the text ends less than 32 below the pin top does the header reach under
+    the header band, 42 tall, which takes the presses there ("The desktop: three parts side by side" in
+    `docs/design/sidebars.md`). At 0%, at the start of the notebook, a first note of one or two lines has its header
+    above the pin top: with one line it starts at 26, so 16 of its 44 pixels lie under the band, and with two at 42,
+    clear of it. Any other note's header does the same once the end of its text is scrolled that near the top.
   - Going to a note shows as much of it as fits between what the platform covers at the top of the viewport, as an
     iPhone's status bar or a Mac window's title bar does, and at its foot, as the home indicator does (#1084). An
     on-screen keyboard does not count (`docs/open-questions/0030-going-to-a-note-with-the-keyboard-up.md`). The margins stay as they are, there to be scrolled to:

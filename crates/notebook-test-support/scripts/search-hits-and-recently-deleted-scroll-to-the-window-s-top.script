@@ -1,0 +1,146 @@
+# Search hits and the rows of Recently Deleted scroll behind the header band to the window's top as the note list's own
+# rows do, and a press in the band reaches none of them, nor the buttons on them.
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+note
+  body "Note 14"
+note
+  body "Note 15"
+note
+  body "Note 16"
+note
+  body "Note 17"
+note
+  body "Note 18"
+note
+  body "Note 19"
+note
+  body "Note 20"
+host linux desktop
+app area 1200 by 360
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+wait 400 ms
+refresh
+click button "Search"
+wait 250 ms
+refresh
+type "Note"
+refresh
+wait 400 ms
+refresh
+scroll 5000 pixels up at 100 20
+refresh
+expect list row 1 at 8 46, 234 by 52
+scroll 60 pixels down at 100 20
+refresh
+expect list row 1 at 8 0, 234 by 38
+right click at 100 20
+refresh
+expect no menu "Note 1"
+press key escape
+press key escape
+wait 400 ms
+refresh
+
+scroll 5000 pixels up at 100 200
+refresh
+right click at 100 72
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+wait 300 ms
+refresh
+scroll 5000 pixels up at 100 200
+refresh
+right click at 100 72
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+wait 300 ms
+refresh
+scroll 5000 pixels up at 100 200
+refresh
+right click at 100 72
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+wait 300 ms
+refresh
+scroll 5000 pixels up at 100 200
+refresh
+right click at 100 72
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+wait 300 ms
+refresh
+scroll 5000 pixels up at 100 200
+refresh
+right click at 100 72
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+wait 300 ms
+refresh
+scroll 5000 pixels up at 100 200
+refresh
+right click at 100 72
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+wait 300 ms
+refresh
+
+click menu button "Note List Filter"
+refresh
+click menu item "Recently Deleted"
+wait 300 ms
+refresh
+scroll 5000 pixels up at 100 200
+refresh
+expect list row 1 at 8 46, 234 by 52
+scroll 60 pixels down at 100 20
+refresh
+expect list row 1 at 8 0, 234 by 38
+right click at 100 20
+refresh
+expect no menu "Note 1"
+expect button "Restore" in list row 1 at 186 2, 20 by 20
+click at 196 12
+refresh
+expect list "Note List" counts 6 rows
+wait 400 ms
+refresh

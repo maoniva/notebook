@@ -31,7 +31,7 @@ pub use note_actions::{
 };
 pub use note_actions_views::NoteActionsEvents;
 pub use theme::{
-    HEADER_HEIGHT, PIN_TOP_BELOW_COVERED_TOP, PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW,
+    HEADER_HEIGHT, PIN_TOP_BELOW_COVERED_TOP, PIN_TOP_BELOW_HEADER_BAND,
     PRESSED_SWITCH_LABEL_SHOWS_FOR,
 };
-pub use views::{InfoSidebarProps, info_sidebar};
+pub use views::{InfoSidebarProps, info_sidebar_beside, info_sidebar_on_strip};

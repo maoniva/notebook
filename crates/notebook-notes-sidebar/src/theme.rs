@@ -1,8 +1,11 @@
 use text_layout::{FontFamily, ParagraphStyle};
 
-pub const NOTE_LIST_HEADER_BAND: f32 = 42.0;
+/// The room between the header band beside the notebook view, as tall as the theme's `header_band_height`, and the
+/// first row.
+pub const NOTE_LIST_ROOM_BELOW_HEADER_BAND: f32 = 4.0;
 
-pub const NOTE_LIST_ROOM_ABOVE_ROWS: f32 = 4.0;
+/// The room between the last row and the notes sidebar controls once the note list is scrolled to its end.
+pub const NOTE_LIST_ROOM_ABOVE_CONTROLS: f32 = 24.0;
 
 /// The least height of the notes sidebar controls.
 pub const CONTROLS_LEAST_HEIGHT: f32 = 36.0;

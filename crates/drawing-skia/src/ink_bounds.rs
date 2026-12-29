@@ -115,7 +115,6 @@ fn ink_of(drawn: &DisplayItem, typefaces: &mut Typefaces) -> Option<Ink> {
     match drawn {
         DisplayItem::FillRect { rect, .. }
         | DisplayItem::FillRectFadingDown { rect, .. }
-        | DisplayItem::FillRectFadingUp { rect, .. }
         | DisplayItem::FillRoundedRect { rect, .. } => Some(Ink {
             rect: skia_rect(*rect),
             margin: Margin::DevicePixelsUnlessOnWholePixels(

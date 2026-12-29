@@ -4,16 +4,6 @@ use text_layout::{FontFamily, ParagraphStyle};
 use super::ControlSizes;
 use crate::FloatingControlSizes;
 
-impl FloatingControlSizes {
-    /// How far above the controls what scrolls under them begins to fade out into the paper beside the notebook view,
-    /// for every pointer.
-    pub const FADE_ABOVE: f32 = 24.0;
-
-    /// The room between the controls and the last row of what scrolls under them once it is scrolled to its end, for
-    /// every pointer.
-    pub const ROOM_ABOVE: f32 = 24.0;
-}
-
 impl ControlSizes {
     /// The sizes for a mouse or a pen.
     pub const MOUSE: Self = Self {
@@ -53,6 +43,8 @@ impl ControlSizes {
         sidebar_button_gap: 8,
         sidebar_button_picture_size: 18,
         sidebar_button_corner_radius: 6,
+        header_band_height: 42,
+        paper_before_window_buttons: 6,
         view_button_padding_vertical: 4,
         view_button_padding_horizontal: 10,
         view_button_corner_radius: 6,
@@ -272,6 +264,8 @@ impl ControlSizes {
         sidebar_button_gap: 8,
         sidebar_button_picture_size: 18,
         sidebar_button_corner_radius: 6,
+        header_band_height: 42,
+        paper_before_window_buttons: 6,
         view_button_padding_vertical: 4,
         view_button_padding_horizontal: 10,
         view_button_corner_radius: 6,
