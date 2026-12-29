@@ -16,4 +16,4 @@ refresh
 expect scroller region "settings pane" 868 66 320 656
 expect scroller region notebook 0 0 1200 800
 expect info sidebar shown 970 0 230 by 800 progress 1
-expect scroller region "note list" 0 42 250 758
+expect scroller region "note list" 0 0 250 800

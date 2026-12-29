@@ -20,7 +20,7 @@ impl InfoSidebar {
     pub fn new(notes: &[HeaderNote], look: &InfoSidebarLook) -> Self {
         Self {
             headers: shown_headers(notes, look),
-            clip: look.clip(),
+            clip: look.shown,
             note_actions_size: look.note_actions_size(),
         }
     }

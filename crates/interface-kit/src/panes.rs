@@ -483,12 +483,7 @@ pub fn panes<A: 'static>(place: PanesPlace, panes: Vec<Pane<A>>) -> View<A> {
                 .layer(LayerKind::Pane)
         })
         .collect::<Vec<_>>();
-    let mut view = column(children).named("panes").style(Style {
-        width: Length::Fill,
-        height: Length::Fill,
-        placing: Placing::At(Point::new(0.0, 0.0)),
-        ..Style::COLUMN
-    });
+    let mut view = column(children).named("panes").style(Style::WHOLE_AREA);
     view.panes = Some(PanesParts {
         place,
         finger_pan: None,

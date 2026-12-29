@@ -16,14 +16,14 @@ wait 1000 ms
 refresh
 expect notes sidebar shown 0 0 250 by 800 progress 1
 expect info sidebar shown 970 0 230 by 800 progress 1
-expect drawn in 247 0 6 by 800 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, fill fading up paper 0 730 250 by 60, fill paper 0 790 250 by 10 and no others
-expect drawn in 967 0 6 by 800 fill paper 0 0 1200 by 800, fill paper 970 0 230 by 800, fill fading up paper 970 738 230 by 52, fill paper 970 790 230 by 10 and no others
+expect drawn in 247 0 6 by 800 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800 and no others
+expect drawn in 967 0 6 by 800 fill paper 0 0 1200 by 800, fill paper 970 0 230 by 800 and no others
 expect device pixels at 248 400 255 254 252, 255 254 252, 255 254 252, 255 254 252
 expect device pixels at 968 400 255 254 252, 255 254 252, 255 254 252, 255 254 252
 
 appearance changes to dark
 refresh
-expect drawn in 247 0 6 by 800 fill #000000ff 0 0 1200 by 800, fill #000000ff 0 0 250 by 800, fill fading up paper 0 730 250 by 60, fill #000000ff 0 790 250 by 10 and no others
-expect drawn in 967 0 6 by 800 fill #000000ff 0 0 1200 by 800, fill #000000ff 970 0 230 by 800, fill fading up #000000ff 970 738 230 by 52, fill #000000ff 970 790 230 by 10 and no others
+expect drawn in 247 0 6 by 800 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800 and no others
+expect drawn in 967 0 6 by 800 fill paper 0 0 1200 by 800, fill paper 970 0 230 by 800 and no others
 expect device pixels at 248 400 0 0 0, 0 0 0, 0 0 0, 0 0 0
 expect device pixels at 968 400 0 0 0, 0 0 0, 0 0 0, 0 0 0

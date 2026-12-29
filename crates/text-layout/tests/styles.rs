@@ -65,7 +65,6 @@ fn filled_rects(items: &[DisplayItem]) -> Vec<(Rect, Colour)> {
             | DisplayItem::FillPath { .. }
             | DisplayItem::Clip { .. }
             | DisplayItem::FillRectFadingDown { .. }
-            | DisplayItem::FillRectFadingUp { .. }
             | DisplayItem::Group(_)
             | DisplayItem::PlatformViewSlot(_) => None,
         })
@@ -113,7 +112,6 @@ fn italic_text_comes_from_the_italic_files() {
         | DisplayItem::FillPath { .. }
         | DisplayItem::Clip { .. }
         | DisplayItem::FillRectFadingDown { .. }
-        | DisplayItem::FillRectFadingUp { .. }
         | DisplayItem::Group(_)
         | DisplayItem::PlatformViewSlot(_) => {
             panic!("text draws glyphs")
@@ -184,7 +182,6 @@ fn a_styled_range_starts_and_ends_a_run_of_glyphs_inside_a_line() {
             | DisplayItem::FillPath { .. }
             | DisplayItem::Clip { .. }
             | DisplayItem::FillRectFadingDown { .. }
-            | DisplayItem::FillRectFadingUp { .. }
             | DisplayItem::Group(_)
             | DisplayItem::PlatformViewSlot(_) => None,
         })

@@ -1,8 +1,8 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 
 use crate::bar_drawing::draw_floating_glass;
-use crate::{BottomFade, Picture, Theme};
+use crate::{Picture, Theme};
 
 /// The sizes of the round controls that float over a sidebar's foot, in pixels, for one kind of pointer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -69,69 +69,5 @@ impl FloatingControlDrawing {
             theme.ink,
             display_list,
         );
-    }
-}
-
-/// How what scrolls under the controls over a sidebar's foot fades into the paper.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FootFade {
-    /// Beside the notebook view: from clear above the controls to whole at their foot in this paper, and whole below
-    /// that.
-    UnderControls(Colour),
-    /// On a phone's strip: over the screen's bottom, below the controls, as the notebook view fades.
-    ScreenBottom(BottomFade),
-}
-
-/// The paper that what scrolls in a sidebar fades into at its foot, drawn before the controls there.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ControlsFade {
-    /// Where the content of the sidebar lies.
-    pub content: Rect,
-    /// Where the controls begin.
-    pub controls_top: f32,
-    /// How tall the controls are.
-    pub controls_height: f32,
-    /// How it fades.
-    pub foot_fade: FootFade,
-}
-
-impl ControlsFade {
-    /// Where it lies, beside the content it was made for.
-    #[must_use]
-    pub fn place(&self) -> Rect {
-        let content = self.content;
-        match self.foot_fade {
-            FootFade::UnderControls(_) => {
-                let top = self.controls_top - FloatingControlSizes::FADE_ABOVE;
-                Rect::new(
-                    Point::new(content.origin.x, top),
-                    Size::new(
-                        content.size.width,
-                        content.origin.y + content.size.height - top,
-                    ),
-                )
-            }
-            FootFade::ScreenBottom(fade) => fade.place(content),
-        }
-    }
-
-    /// Adds it to a display list, from its own top left corner.
-    pub fn draw(self, display_list: &mut DisplayList) {
-        let size = self.place().size;
-        match self.foot_fade {
-            FootFade::UnderControls(paper) => {
-                let Size { width, height } = size;
-                let depth = FloatingControlSizes::FADE_ABOVE + self.controls_height;
-                display_list.push(DisplayItem::FillRectFadingUp {
-                    rect: Rect::new(Point::new(0.0, 0.0), Size::new(width, depth)),
-                    colour: paper,
-                });
-                display_list.push(DisplayItem::FillRect {
-                    rect: Rect::new(Point::new(0.0, depth), Size::new(width, height - depth)),
-                    colour: paper,
-                });
-            }
-            FootFade::ScreenBottom(fade) => fade.draw(size, display_list),
-        }
     }
 }
