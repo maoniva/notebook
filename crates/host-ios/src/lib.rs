@@ -84,7 +84,10 @@ pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_store_check::check_key_store;
 pub use keyboard_tops::{KeyboardTops, height_covered, height_covered_of_moving_view};
 pub use layout_pass_work::LayoutPassWork;
-pub use menu_shape::{MenuButtonPlace, entries_between_lines, menu_button_place};
+pub use menu_shape::{
+    MenuButtonPlace, MenuGroup, MenuLine, Placed, menu_button_place, menu_groups, spoken_label,
+    symbol_name,
+};
 pub use misspelled_in_every_language::{
     languages_checked, misspelled_in_every_language, spellings_in_turn,
 };
@@ -120,7 +123,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     key_conventions: KeyConventions::CommandKey,
     haptics: Haptics::Played,
     edit_menu: EditMenu::OnRequest("Open iOS Menu"),
-    menus: host_contract::Menus::Platform,
+    menus: host_contract::Menus::PlatformWithButtonRows,
     paste_control: host_contract::PasteControl::Platform,
     covered_top: host_contract::CoveredTop::TextOnly,
     secrets: host_contract::Secrets::Shared,

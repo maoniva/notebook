@@ -519,6 +519,11 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
   it, or a finger lifted from it, opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus.
   Choosing another notebook sends `SwitchNotebook`. A section line follows the notebooks, then New Notebook…, Rename
   Notebook… and, while there is more than one notebook, Delete Notebook…, each opening its dialog (#130, below).
+- **On the iPhone the three are a row of buttons** (#1105) at the menu's top, with a line between them and the notebooks:
+  New under a plus sign, Rename under a pencil and Delete under a trash can, in the platform's destructive look. Delete
+  is greyed while there is one notebook, so that the row keeps its three. VoiceOver reads New Notebook, Rename Notebook
+  and Delete Notebook. The switcher says once what the three are, each an item with a picture and a `MenuButton`, and
+  the host's `menus` decides between the row and the list.
 - **The counts in the menu** (#1098) are of the notes each notebook's note list shows, so never of Recently Deleted. An
   untouched note counts in the open notebook, as its row shows there, and in no other, since it is let go of as the
   person leaves. They are worked out from what the open library holds in memory (`OpenLibrary::notebooks`): the open

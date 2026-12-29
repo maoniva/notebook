@@ -152,6 +152,29 @@ pub enum Menus {
     /// [`ServiceRequest::ShowMenu`](crate::ServiceRequest::ShowMenu). A menu from text is never asked for: the
     /// app draws it on every host.
     Platform,
+    /// As [`Self::Platform`], and a menu may hold rows of buttons
+    /// ([`PlatformMenuEntry::ButtonRow`](crate::PlatformMenuEntry::ButtonRow)).
+    PlatformWithButtonRows,
+}
+
+impl Menus {
+    /// Whether the host shows them as the platform's own, with rows of buttons or without.
+    #[must_use]
+    pub const fn are_the_platforms(self) -> bool {
+        match self {
+            Self::Drawn => false,
+            Self::Platform | Self::PlatformWithButtonRows => true,
+        }
+    }
+
+    /// Whether a menu may hold rows of buttons.
+    #[must_use]
+    pub const fn have_button_rows(self) -> bool {
+        match self {
+            Self::Drawn | Self::Platform => false,
+            Self::PlatformWithButtonRows => true,
+        }
+    }
 }
 
 /// Whether a host shows the platform's edit menu, the menu of editing commands beside a selection.
