@@ -508,8 +508,9 @@ whatever the platform says. No notebook holds a value of it.
     frame: above the word, or below it where there is no room above, never over the word and never under the keyboard.
   - **A row wider than the room scrolls sideways** inside the bar, and a press on it takes the choice nearest the finger,
     both as in the toolbar.
-  - **It closes** at a choice, at a press beside it, which does nothing else, at Escape and at Tab, and whenever the
-    word goes or the selection moves. A hardware keyboard's other keys go to the text.
+  - **It closes** at a choice, at a press beside it, at Escape and at Tab, and whenever the word goes or the
+    selection moves. Where that press is a tap on the word, which stays selected, iOS then asks for the toolbar, as at
+    any tap on a selection. A hardware keyboard's other keys go to the text.
   - **For VoiceOver** it is described as a menu labelled with the word, each choice an item of it, "No Suggestions" as
     one that is disabled. No host gives the platform's screen reader the kit's descriptions yet (`docs/not-yet.md`).
   - **To the host** all of the bar is `HitKind::Toolbar`.
