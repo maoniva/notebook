@@ -14,6 +14,8 @@ use crate::ink_bounds::ink_bounds_of;
 use crate::shadow_images::ShadowImages;
 use crate::typefaces::Typefaces;
 
+const RADIUS_SHORT_OF_HALF_THE_SIDE: f32 = 0.001;
+
 /// Makes the canvas calls of `display_list` on `canvas`, at `scale`: the one translation of a display list into Skia's calls, which every target of the renderer shares.
 ///
 /// A clip with square corners lets through whole device pixels, those whose centres it holds, and covers none part
@@ -21,6 +23,10 @@ use crate::typefaces::Typefaces;
 /// graphics card's scissor wherever its edges fall, a clip narrower than half a device pixel among them, and compiles
 /// no program for them, which a sidebar sliding shut would otherwise ask for at a new place on most frames, and Metal
 /// compiled on the main thread on the Mac (#497).
+///
+/// A clip whose corners take half its shorter side is rounded by a hair less. Skia rounds its sides apart from its
+/// radii on the way to device pixels, and shortens the radii of single corners where two no longer fit their side,
+/// for which Ganesh compiles another program on some frames as a capsule changes its size (#1121).
 pub fn draw_display_list(
     canvas: &Canvas,
     kept_for_drawing: &mut KeptForDrawing,
@@ -48,6 +54,15 @@ fn draw_items(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, display_li
                 colour,
             } => {
                 canvas.draw_rrect(rounded_rect(*rect, *corner_radius), &fill_paint(*colour));
+            }
+            DisplayItem::StrokeRoundedRect {
+                rect,
+                corner_radius,
+                width,
+                colour,
+            } => {
+                let edge = rounded_rect(*rect, *corner_radius);
+                canvas.draw_rrect(edge, &stroke_paint(*width, *colour));
             }
             DisplayItem::StrokePath {
                 path,
@@ -234,6 +249,7 @@ pub fn fill_shadow(canvas: &Canvas, shadow: &RoundedRectShadow) {
 
 /// Lets what is drawn on `canvas` next through only inside `rect`, with its corners rounded.
 pub fn clip_to(canvas: &Canvas, rect: Rect, corner_radius: f32) {
+    let corner_radius = with_one_radius_at_every_corner(rect, corner_radius);
     if corner_radius > 0.0 {
         canvas.clip_rrect(rounded_rect(rect, corner_radius), ClipOp::Intersect, true);
     } else {
@@ -243,6 +259,11 @@ pub fn clip_to(canvas: &Canvas, rect: Rect, corner_radius: f32) {
             false,
         );
     }
+}
+
+fn with_one_radius_at_every_corner(rect: Rect, corner_radius: f32) -> f32 {
+    let half_the_side = rect.size.width.min(rect.size.height) / 2.0;
+    corner_radius.min(half_the_side - RADIUS_SHORT_OF_HALF_THE_SIDE)
 }
 
 fn on_whole_device_pixels(canvas: &Canvas, rect: skia_safe::Rect) -> skia_safe::Rect {

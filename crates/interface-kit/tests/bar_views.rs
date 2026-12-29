@@ -65,7 +65,7 @@ fn a_bar_draws_its_soft_shadow_glass_and_edge_then_its_buttons_and_dividers_clip
         &[
             "shadow 100,50 156x36 radius 18 drop 6 blur 16 #00000021",
             "rounded 100,50 156x36 radius 18 #fffefceb",
-            "stroke 118,50.5 238,50.5 255.5,68 255.5,68 238,85.5 118,85.5 100.5,68 100.5,68 118,50.5 width 1 #37342c1f",
+            "stroke rounded 100.5,50.5 155x35 radius 17.5 width 1 #37342c1f",
             "clip 100,50 156x36 radius 18",
             "  1 glyphs 113,73 #37342cff",
             "  rounded 133,55 26x26 radius 13 #e5e4e1ff",

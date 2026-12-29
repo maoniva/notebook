@@ -57,6 +57,12 @@ fn push_shapes(display_list: &mut DisplayList) {
         corner_radius: 6.0,
         colour: INK,
     });
+    display_list.push(DisplayItem::StrokeRoundedRect {
+        rect: rect(28.0, 28.0, 16.0, 8.0),
+        corner_radius: 4.0,
+        width: 1.0,
+        colour: INK,
+    });
     display_list.push(DisplayItem::StrokePath {
         path: Path::new(vec![
             PathStep::MoveTo(Point::new(28.0, 8.0)),
@@ -148,6 +154,7 @@ struct KindsOfItem {
     fill_rounded_rect: Held,
     rounded_rect_shadow: Held,
     glyph_run: Held,
+    stroke_rounded_rect: Held,
     stroke_path: Held,
     fill_path: Held,
     clip: Held,
@@ -164,6 +171,7 @@ impl KindsOfItem {
                 DisplayItem::FillRoundedRect { .. } => self.fill_rounded_rect = Held::Yes,
                 DisplayItem::RoundedRectShadow(_) => self.rounded_rect_shadow = Held::Yes,
                 DisplayItem::GlyphRun(_) => self.glyph_run = Held::Yes,
+                DisplayItem::StrokeRoundedRect { .. } => self.stroke_rounded_rect = Held::Yes,
                 DisplayItem::StrokePath { .. } => self.stroke_path = Held::Yes,
                 DisplayItem::FillPath { .. } => self.fill_path = Held::Yes,
                 DisplayItem::Clip { items, .. } => {
@@ -197,6 +205,7 @@ fn the_frame_holds_every_kind_of_display_item() {
             fill_rounded_rect: Held::Yes,
             rounded_rect_shadow: Held::Yes,
             glyph_run: Held::Yes,
+            stroke_rounded_rect: Held::Yes,
             stroke_path: Held::Yes,
             fill_path: Held::Yes,
             clip: Held::Yes,

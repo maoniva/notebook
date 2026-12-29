@@ -88,6 +88,17 @@ fn item_in_words(item: &DisplayItem) -> Vec<String> {
             format!("rect {} {}", rect_in_words(*rect), colour_in_words(*colour))
         }
         DisplayItem::RoundedRectShadow(shadow) => shadow_in_words(shadow),
+        DisplayItem::StrokeRoundedRect {
+            rect,
+            corner_radius,
+            width,
+            colour,
+        } => format!(
+            "stroke rounded {} width {} {}",
+            rounded_in_words(*rect, *corner_radius),
+            number(*width),
+            colour_in_words(*colour)
+        ),
         DisplayItem::StrokePath {
             path,
             width,

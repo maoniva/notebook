@@ -294,6 +294,21 @@ fn read_item(item: &DisplayItem, placing: &Placing) -> Option<DrawnItem> {
             placing.rect(*rect),
         ),
         DisplayItem::RoundedRectShadow(shadow) => read_shadow(shadow, placing),
+        DisplayItem::StrokeRoundedRect {
+            rect,
+            width,
+            colour,
+            ..
+        } => (
+            DrawnShape::Stroke {
+                width: placing.length(*width),
+            },
+            *colour,
+            placing.rect(Rect::new(
+                Point::new(rect.origin.x - width / 2.0, rect.origin.y - width / 2.0),
+                Size::new(rect.size.width + width, rect.size.height + width),
+            )),
+        ),
         DisplayItem::StrokePath {
             path,
             width,

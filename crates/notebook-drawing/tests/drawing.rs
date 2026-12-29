@@ -138,6 +138,7 @@ fn drawn_block_with(
             },
             DisplayItem::FillRoundedRect { .. }
             | DisplayItem::RoundedRectShadow(_)
+            | DisplayItem::StrokeRoundedRect { .. }
             | DisplayItem::StrokePath { .. }
             | DisplayItem::FillPath { .. }
             | DisplayItem::Clip { .. }

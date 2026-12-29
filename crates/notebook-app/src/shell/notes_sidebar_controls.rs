@@ -32,7 +32,7 @@ impl NotebookShell {
         self.place_notebook_switcher(controls.as_ref().filter(|_| shows));
     }
 
-    fn notes_sidebar_controls_over(
+    pub(in crate::shell) fn notes_sidebar_controls_over(
         &mut self,
         content: Rect,
         time: HostTime,

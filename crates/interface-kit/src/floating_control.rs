@@ -1,5 +1,5 @@
-use drawing::{DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size};
+use drawing::{DisplayItem, DisplayList, Group};
+use geometry::{Point, Rect, Size, Turn};
 
 use crate::bar_drawing::{draw_floating_glass, draw_floating_glass_with_edge};
 use crate::{Picture, Theme};
@@ -74,14 +74,17 @@ impl FloatingControlDrawing {
         }
         let picture_size = f32::from(theme.sizes.floating_control.picture_size);
         let inset = (height - picture_size) / 2.0;
-        self.picture.draw_turned(
-            Rect::new(
-                Point::new(inset, inset),
-                Size::new(picture_size, picture_size),
-            ),
-            self.picture_turned,
-            theme.ink,
-            display_list,
+        let picture_place = Rect::new(
+            Point::new(inset, inset),
+            Size::new(picture_size, picture_size),
         );
+        let turn = Turn::new(Point::new(height / 2.0, height / 2.0), self.picture_turned);
+        if turn.is_none() {
+            self.picture.draw(picture_place, theme.ink, display_list);
+        } else {
+            let mut picture = DisplayList::new();
+            self.picture.draw(picture_place, theme.ink, &mut picture);
+            display_list.push(DisplayItem::Group(Group::new(picture).turned(turn)));
+        }
     }
 }

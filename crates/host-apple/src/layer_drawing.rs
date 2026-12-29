@@ -5,7 +5,7 @@ use drawing::{DisplayList, FrameRenderer, FrameSize};
 use drawing_skia::{DrawnFrame, GraphicsCardRenderer, Image, MetalTexture, NotDrawn, TextureLike};
 use geometry::Scale;
 use host_contract::Frame;
-use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation};
+use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation, LayerDrawingParts};
 
 mod around_selection;
 mod sheet_layers;
@@ -56,6 +56,8 @@ pub struct DrawnInStretches {
     pub stretches: usize,
     /// How long splitting the display list into them took.
     pub splitting: Duration,
+    /// How long each part of drawing them took.
+    pub parts: LayerDrawingParts,
 }
 
 /// The app's frames drawn on the graphics card with Skia onto a `CAMetalLayer` that presents with Core Animation's
@@ -423,6 +425,13 @@ impl LayerDrawing {
 enum LastFrame {
     Unread(DrawnFrame),
     Read(Image),
+}
+
+fn adding_its_time_to<T>(part: &mut Duration, work: impl FnOnce() -> T) -> T {
+    let started = Instant::now();
+    let done = work();
+    *part += started.elapsed();
+    done
 }
 
 fn next_texture(layer: &CAMetalLayer) -> Result<(Drawable, MetalTexture), NotPresented> {

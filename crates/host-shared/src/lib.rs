@@ -42,7 +42,9 @@ pub mod zone_walk;
 
 pub use fallback_preferences::fallback_preferences;
 pub use first_use::{FirstUse, FirstUseArrangement};
-pub use frame_log::{FrameLog, FrameLogClocks, FramesDrawnBy, GraphicsCardPreparation};
+pub use frame_log::{
+    FrameLog, FrameLogClocks, FramesDrawnBy, GraphicsCardPreparation, LayerDrawingParts,
+};
 pub use key_store_check::{
     KEY_STORE_CHECK_ACCOUNT, KeyStoreCheck, UnavailableKeyStore, check_key_store,
 };
