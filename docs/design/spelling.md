@@ -511,7 +511,8 @@ whatever the platform says. No notebook holds a value of it.
   - **It closes** at a choice, at a press beside it, which does nothing else, at Escape and at Tab, and whenever the
     word goes or the selection moves. A hardware keyboard's other keys go to the text.
   - **For VoiceOver** it is described as a menu labelled with the word, each choice an item of it, "No Suggestions" as
-    one that is disabled. No host gives the platform's screen reader the kit's descriptions yet (`docs/not-yet.md`). To the host the bar is `HitKind::Toolbar`.
+    one that is disabled. No host gives the platform's screen reader the kit's descriptions yet (`docs/not-yet.md`).
+  - **To the host** all of the bar is `HitKind::Toolbar`.
   - **What it offers** comes from the description the kit's menu and the Mac's are made from too, `menu_items` in
     `shell/spelling_menu.rs`, so the hosts differ in how the choices look and not in which there are.
 - **iOS's menu is kept away** by the hit kind `TextTakingTaps` (`docs/design/host-contract.md`), which the app answers
