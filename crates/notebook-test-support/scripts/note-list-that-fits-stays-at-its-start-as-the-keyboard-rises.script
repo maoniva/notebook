@@ -1,0 +1,35 @@
+# On the iPhone a note list short enough to stand at its start stays there as the on-screen keyboard rises over its last
+# rows, so that its first rows stay in sight (#1090).
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+host ios
+app area 400 by 800
+launched at 2026-12-28 09:00:00
+covered insets 47 0 34 0
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect list row 1 at 12 101, 376 by 64
+tap button "Search"
+refresh
+keyboard shows 300 pixels tall
+wait 500 ms
+refresh
+expect list row 1 at 12 101, 376 by 64
+expect text field "Search" at 16 442, 310 by 46
