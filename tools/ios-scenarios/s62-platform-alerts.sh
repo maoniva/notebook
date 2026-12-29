@@ -1,12 +1,12 @@
 #!/bin/bash
 # The app's questions are iOS's own alerts (#1107). Deleting a note by its swipe asks in one, whose words are the kit's,
-# whose Cancel looks as Cancel does and whose Delete is red; Cancel keeps the note and Delete deletes it, and the keyboard
-# stays down; over a search the search field has its keyboard and text back after it. A press outside the alert does nothing. In Recently Deleted, Delete Permanently… asks so too,
-# and the switcher's Delete Notebook. In `keys` Return on a hardware keyboard deletes nothing. In `reset`
-# Reset Appearance asks over the settings pane's sheet, which stays open behind the alert, and in `dark`, with the app
-# set to dark while iOS is in light, the alert is dark. Another app in front for 2 seconds leaves the alert as it was. In
-# `away` it is in front for 301 seconds, after which the app closes both the alert over the sheet and the sheet, and
-# opens at a new note that takes typing, so it takes over five minutes; SCENARIO_LEAVE_OUT_AWAY leaves that part out.
+# whose Cancel looks as Cancel does and whose Delete is red; Cancel keeps the note and Delete deletes it, and the
+# keyboard stays down; over a search the search field has its keyboard and text back after it. A press outside the alert
+# does nothing, and another app in front for 2 seconds leaves it as it was. In Recently Deleted, Delete Permanently…
+# asks so too, and the switcher's Delete Notebook. Reset Appearance asks over the settings pane's sheet, which stays
+# open behind the alert, and with the app set to dark while iOS is in light the alert is dark. Another app in front for
+# 301 seconds closes both the alert over the sheet and the sheet, and the app opens at a new note that takes typing, so
+# it takes over five minutes; SCENARIO_LEAVE_OUT_AWAY leaves that part out. Return on a hardware keyboard cancels.
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 20 times, to a copy of which
 # it adds a notebook, "Work", in the simulator of an iPhone 17 Pro, where rows and buttons lie under its touches. The last
 # line says whether every check is as expected; the pictures are for looking at.
@@ -49,14 +49,15 @@ bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 "tap:200,803" sle
   alert:notebook shot:notebook "button:Delete" sleep:2 alert:notebook-deleted away:2 >/dev/null
 saved "SELECT name FROM notebooks" > "$out/notebooks.txt"
 settings_pane="timeddrag:0.02,0.15,0,330,128,30,128 sleep:1.5 tap:315,803 sleep:2"
+tick="tap:366,573"
 end="drag:0.05,0.4,0.2,90,830,90,570 sleep:1.5"
 ask_for_a_reset="$end $end $end tap:90,810 sleep:1.5"
-bash "$here/drive.sh" "$out" app sleep:1 $settings_pane "tap:335,611" sleep:1 $ask_for_a_reset alert:reset shot:reset \
-  "button:Cancel" sleep:1.5 alert:kept everylabel:kept shot:kept away:1 >/dev/null
-saved "SELECT count(*) FROM synced_settings" > "$out/settings-kept.txt"
-bash "$here/drive.sh" "$out" app sleep:1 $settings_pane "tap:335,611" sleep:1 $ask_for_a_reset \
-  "button:Reset" sleep:1.5 alert:reset-taken everylabel:reset-taken shot:reset-taken away:1 >/dev/null
-saved "SELECT group_concat(value) FROM synced_settings" > "$out/settings-reset.txt"
+bash "$here/drive.sh" "$out" app sleep:1 $settings_pane "tap:335,660" sleep:1 $ask_for_a_reset alert:reset shot:reset \
+  "button:Cancel" sleep:1.5 alert:kept everylabel:kept shot:kept "$tick" sleep:1.5 away:1 >/dev/null
+saved "SELECT value FROM device_settings WHERE setting = 'appearance_mode'" > "$out/settings-kept.txt"
+bash "$here/drive.sh" "$out" app sleep:1 $settings_pane "tap:335,660" sleep:1 $ask_for_a_reset \
+  "button:Reset" sleep:1.5 alert:reset-taken everylabel:reset-taken shot:reset-taken "$tick" sleep:1.5 away:1 >/dev/null
+saved "SELECT value FROM device_settings WHERE setting = 'appearance_mode'" > "$out/settings-reset.txt"
 if [ -z "${SCENARIO_LEAVE_OUT_AWAY:-}" ]; then
   bash "$here/drive.sh" "$out" app sleep:1 $settings_pane $ask_for_a_reset alert:left away:301 sleep:1 \
     alert:away everylabel:away shot:away "soft:jam" sleep:1 dump:away >/dev/null
@@ -98,9 +99,9 @@ checks = [
     ("and deletes it", alert("notebook-deleted") is None and read("notebooks.txt") == "Work", read("notebooks.txt")),
     ("Reset Appearance asks over the sheet", words("reset") == ("Reset Appearance?", "Every setting here goes back to its default.") and buttons("reset") == asks("Reset") and alert("reset")["controllers_under"] == 2, alert("reset")),
     ("dark as the app is, while iOS is light", alert("reset")["dark"] and not alert("delete")["dark"], alert("reset")["dark"]),
-    ("Cancel leaves the sheet open and the settings", alert("kept") is None and sheet_shows("kept") and read("settings-kept.txt") == "1", read("settings-kept.txt")),
+    ("Cancel leaves the sheet open and the settings", alert("kept") is None and sheet_shows("kept") and read("settings-kept.txt").lower() == "dark", read("settings-kept.txt")),
     ("Reset leaves the sheet open and takes the settings back", alert("reset-taken") is None and sheet_shows("reset-taken") and read("settings-reset.txt") == "", read("settings-reset.txt")),
-    ("Return on a hardware keyboard deletes nothing", read("notes-returned.txt") == "20|0", (alert("returned"), read("notes-returned.txt"))),
+    ("Return on a hardware keyboard cancels and deletes nothing", alert("returned") is None and read("notes-returned.txt") == "20|0", (alert("returned"), read("notes-returned.txt"))),
 ]
 if os.path.exists(os.path.join(out, "app-alert-away.json")):
     typed = json.loads(read("app-away.json"))

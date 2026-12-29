@@ -49,7 +49,7 @@ bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "tap:315,8
   "label:$today" sleep:1.5 everylabel:format-chosen shot:format-chosen "tap:366,573" sleep:1.5 away:2 >/dev/null
 data="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)"
 sqlite3 "$data/Documents/scenario.sqlite" "SELECT value FROM synced_settings WHERE setting = 'note_date_format'" > "$out/format-saved.txt"
-bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "tap:315,803" sleep:2 "tap:335,611" sleep:1 \
+bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "tap:315,803" sleep:2 "tap:335,660" sleep:1 \
   "tap:366,573" sleep:1.5 "$open_notes" sleep:2 "$filter" sleep:1.5 shot:dark "tap:150,500" sleep:1.5 >/dev/null
 python3 -I - "$out" "$today_in_words" "$today" <<'PY' | tee "$out/checks.txt"
 import json, os, sys

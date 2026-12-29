@@ -1,7 +1,7 @@
 use std::ptr::NonNull;
 
 use block2::RcBlock;
-use host_contract::{AlertButtonKind, AlertField, AlertFieldCheck, PlatformAlert};
+use host_contract::{AlertButton, AlertButtonKind, AlertField, AlertFieldCheck, PlatformAlert};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::AnyObject;
 use objc2::{MainThreadMarker, MainThreadOnly, sel};
@@ -118,14 +118,19 @@ fn put_actions_on(
             mtm,
         );
         controller.addAction(&action);
-        if button.kind == AlertButtonKind::Default {
-            controller.setPreferredAction(Some(&action));
-        }
         action
     };
-    (described.buttons.iter().enumerate())
+    let actions: Vec<_> = (described.buttons.iter().enumerate())
         .map(put_action)
-        .collect()
+        .collect();
+    let pressed_by_return = button_pressed_by_return(&described.buttons);
+    controller.setPreferredAction(pressed_by_return.map(|index| &*actions[index]));
+    actions
+}
+
+fn button_pressed_by_return(buttons: &[AlertButton]) -> Option<usize> {
+    let of_kind = |kind| buttons.iter().position(|button| button.kind == kind);
+    of_kind(AlertButtonKind::Default).or_else(|| of_kind(AlertButtonKind::Cancel))
 }
 
 fn put_field_on(

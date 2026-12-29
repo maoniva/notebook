@@ -1069,8 +1069,9 @@ HostRequest::CloseAlert(RequestId)
   matter, since the alert opens after the call has returned. A press that is down as the alert opens ends with a pointer `Cancel`. A press
   outside the alert does nothing.
 - **Which key presses what:** Escape presses the `Cancel` button. Return presses a `Default` button that is not
-  disabled, and never a `Destructive` one. The kit's own dialog differs: there Return on a focused `Destructive` button
-  presses it.
+  disabled, and never a `Destructive` one. In an alert with no `Default` button UIKit's Return would press the
+  `Destructive` one, so `host-ios` makes `Cancel` the preferred action there, which Return then presses and iOS draws
+  as the emphasized one. The kit's own dialog differs: there Return on a focused `Destructive` button presses it.
 - **The field** opens with the keyboard's focus and `text` selected. The host sends `AlertTextChanged` with all the text
   the field holds each time it changes, however it was changed: typed, composed, pasted or dictated. The app answers
   with `AlertFieldChecked` among the requests of that same call, so the host never shows a check of older text. While
