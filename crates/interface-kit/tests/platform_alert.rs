@@ -183,7 +183,7 @@ fn root_with_a_search_field(values: &Values) -> View<Action> {
     .overlay(values.open, "fruit dialog", values.asks, fruit_dialog)
 }
 
-fn asked_or_closed_from_outside(_: &Model, event: &HostEvent) -> Option<Action> {
+const fn asked_or_closed_from_outside(_: &Model, event: &HostEvent) -> Option<Action> {
     match event.kind {
         HostEventKind::Lifecycle(Lifecycle::Foreground) => Some(Action::AskedFromOutside),
         HostEventKind::Lifecycle(Lifecycle::Background) => Some(Action::ClosedFromOutside),
