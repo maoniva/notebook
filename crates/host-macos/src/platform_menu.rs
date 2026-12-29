@@ -1,11 +1,13 @@
 use crate::host_view::HostContentView;
-use host_contract::{PlatformMenu, PlatformMenuEntry, PlatformMenuItem};
+use crate::pictures_in_menu;
+use host_apple::symbol_name;
+use host_contract::{MenuPicture, PlatformMenu, PlatformMenuEntry, PlatformMenuItem};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObjectProtocol, ProtocolObject};
 use objc2::{AnyThread, MainThreadMarker, MainThreadOnly, sel};
 use objc2_app_kit::{
     NSColor, NSControlStateValueOn, NSFont, NSFontAttributeName, NSForegroundColorAttributeName,
-    NSMenu, NSMenuItem,
+    NSImage, NSMenu, NSMenuItem,
 };
 use objc2_foundation::{NSAttributedString, NSDictionary, NSString};
 
@@ -36,9 +38,13 @@ unsafe fn new_menu(
     let made = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(label));
     made.setAutoenablesItems(false);
     made.setDelegate(Some(ProtocolObject::from_ref(target)));
+    let room_of_a_picture = room_of_the_widest(&pictures_in_menu(entries));
     let add_item = |item: &PlatformMenuItem, next_place: &mut isize| {
         // SAFETY: the target outlives the menu, as the caller promises.
         let line = unsafe { new_item(mtm, item, target) };
+        if item.picture.is_none() {
+            line.setImage(room_of_a_picture.as_deref());
+        }
         line.setTag(*next_place);
         *next_place += 1;
         made.addItem(&line);
@@ -56,6 +62,7 @@ unsafe fn new_menu(
                 let submenu = unsafe { new_menu(mtm, label, entries, target, next_place) };
                 let line = NSMenuItem::new(mtm);
                 line.setTitle(&NSString::from_str(label));
+                line.setImage(room_of_a_picture.as_deref());
                 line.setSubmenu(Some(&submenu));
                 made.addItem(&line);
             }
@@ -84,6 +91,9 @@ unsafe fn new_item(
     {
         made.setSubtitle(Some(&NSString::from_str(second_line)));
     }
+    if let Some(picture) = item.picture {
+        made.setImage(symbol(picture).as_deref());
+    }
     if item.checked {
         made.setState(NSControlStateValueOn);
     }
@@ -93,6 +103,21 @@ unsafe fn new_item(
     // SAFETY: the target outlives the menu, as the caller promises.
     unsafe { made.setTarget(Some(target)) };
     made
+}
+
+fn symbol(picture: MenuPicture) -> Option<Retained<NSImage>> {
+    NSImage::imageWithSystemSymbolName_accessibilityDescription(
+        &NSString::from_str(symbol_name(picture)),
+        None,
+    )
+}
+
+fn room_of_the_widest(pictures: &[MenuPicture]) -> Option<Retained<NSImage>> {
+    let sizes = pictures
+        .iter()
+        .filter_map(|picture| Some(symbol(*picture)?.size()));
+    let widest = sizes.max_by(|one, other| one.width.total_cmp(&other.width))?;
+    Some(NSImage::initWithSize(NSImage::alloc(), widest))
 }
 
 /// Shows the deletions of a menu made by [`new_platform_menu`] in red but for the highlighted one, whose label is in

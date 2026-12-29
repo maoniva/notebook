@@ -982,7 +982,8 @@ HostRequest::CloseMenu(RequestId)
   `label` stays the whole one, which a screen reader reads. Only a host whose `menus` is `PlatformWithButtonRows` is
   handed one. For every other the kit lists the row's items in its place, without those the app keeps out of a list, so
   no host has to tell the two apart (`docs/design/components.md`, "The menu").
-- **A picture** is named by what it shows, and a host that shows it chooses the drawing, as iOS does a system symbol.
+- **A picture** is named by what it shows, and a host that shows it chooses the drawing, as iOS and macOS do a system symbol
+  (`host_apple::symbol_name`).
 - **The menu opens after the host's call has returned.** `AppKit` runs a loop of its own inside the call that opens a
   menu, until it closes. Opened while the host still holds the app, it would keep every wake, reply and frame waiting.
   So the host keeps the request, and opens the menu from a turn of its main loop in which it holds nothing.
@@ -1025,7 +1026,7 @@ HostRequest::CloseMenu(RequestId)
 | A ticked, greyed and destructive item | | the item's `state`, `isEnabled` false, and its label in `systemRedColor`, but over the highlight in the colour of every label there | the action's `state`, and its `Disabled` and `Destructive` attributes | kept for a script to read |
 | A second line | | the item's `subtitle`, from macOS 14.4; left out before | the action's `subtitle` | kept for a script to read |
 | A row of buttons | | never handed one | an inline `UIMenu` whose `preferredElementSize` is `Medium`, each action titled with the short label, its `accessibilityLabel` the whole one without its ellipsis | kept for a script to read, on a host that shows rows |
-| An item's picture | | left out (`docs/not-yet.md`) | the action's `image`, the system's symbol `plus`, `pencil` or `trash` | kept for a script to read in a row of buttons |
+| An item's picture | | the item's `image`, the system's symbol `plus`, `pencil` or `trash`, which `AppKit` draws in the ink of the menu's words, over the highlight too. In a menu with a picture, each line without one has an empty `image` of the widest one's size, since `AppKit` lines words up only between two separators | the action's `image`, the system's symbol `plus`, `pencil` or `trash` | kept for a script to read in a row of buttons |
 
 ### Requests that are not services
 

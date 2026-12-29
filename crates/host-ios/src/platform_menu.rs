@@ -3,6 +3,7 @@ use std::ptr::NonNull;
 use std::rc::Rc;
 
 use block2::RcBlock;
+use host_apple::symbol_name;
 use host_contract::{PlatformMenu, PlatformMenuItem};
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
@@ -12,7 +13,7 @@ use objc2_ui_kit::{
     UIMenuElementAttributes, UIMenuElementSize, UIMenuElementState, UIMenuOptions,
 };
 
-use crate::menu_shape::{MenuGroup, MenuLine, Placed, menu_groups, spoken_label, symbol_name};
+use crate::menu_shape::{MenuGroup, MenuLine, Placed, menu_groups, spoken_label};
 
 /// A menu of `UIKit`'s that shows what the app described. An item that is chosen puts its place among
 /// [`PlatformMenu::items`] in `chosen`.
