@@ -29,6 +29,7 @@ fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolba
         window_growth: host_contract::WindowGrowth::EitherSide,
         spell_checker: SpellChecker::None,
         sheets: Sheets::NotShown,
+        text_look_up: host_contract::TextLookUp::None,
         settings_platform: "linux",
     };
     let mut toolbar = Toolbar::new(&mut fonts, Theme::LIGHT, abilities);

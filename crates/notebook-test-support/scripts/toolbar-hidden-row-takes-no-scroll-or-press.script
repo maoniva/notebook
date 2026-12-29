@@ -16,16 +16,16 @@ scroll 1 lines right at 150 230
 refresh
 expect control for bold at 93 217, 26 by 26
 
-# Escape hides it, and it starts to fade. A scroll over it leaves its row where it was, as the toolbar drawn again
-# halfway through its fade shows.
-press keys for cancel
+# A scroll of the notebook hides it, and it starts to fade. A scroll over it leaves its row where it was, as the toolbar drawn again
+# halfway through its fade by a move of the mouse shows.
+scroll 1 lines down at 160 500
 refresh
 expect no toolbar
 wait 30 ms
 refresh
 scroll 30 pixels left at 150 230
 refresh
-right click at 60 268
+move pointer to 60 300
 refresh
 expect control for bold at 93 217, 26 by 26
 
@@ -39,10 +39,11 @@ refresh
 expect note 1 blocks body "Lunch with Sam on March 14 at noon."
 
 # Faded out wholly and shown again, the row is back at its leading end.
-wait 400 ms
+wait 1000 ms
 refresh
 expect toolbar opacity 0
-right click at 60 268
+click at 60 268
+click at 60 268
 refresh
 expect control for bold at 119 217, 26 by 26
 refresh

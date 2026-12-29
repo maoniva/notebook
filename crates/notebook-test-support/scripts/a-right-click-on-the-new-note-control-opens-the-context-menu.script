@@ -1,5 +1,5 @@
 # A right click on the new note control goes to the notebook view under it: it places the caret at the end of the last
-# note, shows the toolbar and fades the control out.
+# note, opens the context menu there and fades the control out.
 #
 # The place and the control are as in `new-note-control-fades-in-under-the-pointer`: 400, 568 is on the control's
 # button, and 384, 568 on its bar beside the button.
@@ -25,9 +25,15 @@ refresh
 expect control for new note at 387 555, 26 by 26
 
 right click at 400 568
+clipboard answers
 refresh
 expect caret at note 2 block 2 offset 5
-expect toolbar at 12 242 326 by 36
+expect menu "Edit" holds menu item "Cut" disabled, menu item "Copy" disabled, menu item "Copy as Markdown" disabled, menu item "Paste" disabled, menu item "Paste and Match Style" disabled
+expect no toolbar
+press key escape
+move pointer to 400 300
+refresh
+expect no toolbar
 wait 400 ms
 refresh
 expect no control for new note
@@ -43,9 +49,15 @@ wait 400 ms
 refresh
 expect control for new note at 387 555, 26 by 26
 right click at 384 568
+clipboard answers
 refresh
 expect caret at note 2 block 2 offset 5
-expect toolbar at 12 242 326 by 36
+expect menu "Edit" holds menu item "Cut" disabled, menu item "Copy" disabled, menu item "Copy as Markdown" disabled, menu item "Paste" disabled, menu item "Paste and Match Style" disabled
+expect no toolbar
+press key escape
+move pointer to 400 300
+refresh
+expect no toolbar
 wait 400 ms
 refresh
 refresh

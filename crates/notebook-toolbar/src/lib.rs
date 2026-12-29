@@ -10,7 +10,7 @@
 //!
 //! [`NewNoteBar`] is the bar of one button that makes a new note, and [`NewNoteBarValues`] the values its views read.
 //! [`spelling_menu_items`] are the choices for a misspelled word, [`SpellingBar`] the bar of them where a finger tapped
-//! the word, and [`SpellingChoicesValues`] the values that the views of the bar and of the menu read.
+//! the word, and [`SpellingBarValues`] the values that its views read.
 //! [`ButtonsTakenAsPrimary`] gives that bar each button of a mouse as the primary one.
 
 mod bar_controls;
@@ -38,10 +38,11 @@ pub use placement::{
     placement_input, selection_keeps_toolbar_place, toolbar_grows_from, toolbar_reach_below_caret,
     width_for_toolbar,
 };
-pub use spelling_bar::{SPELLING_BAR_SCROLLER, SpellingBar, SpellingBarKey, closes_spelling_bar};
+pub use spelling_bar::{
+    SPELLING_BAR_SCROLLER, SpellingBar, SpellingBarKey, SpellingBarValues, closes_spelling_bar,
+};
 pub use spelling_choices::{
-    SpellingChoicesValues, SpellingMenuItem, leaves_spelling_choices_waited_for,
-    spelling_menu_items,
+    SpellingMenuItem, leaves_spelling_choices_waited_for, spelling_menu_items,
 };
 pub use toolbar::{MoreMenu, SelectionHolds, Toolbar, ToolbarState};
 pub use toolbar_bar::{

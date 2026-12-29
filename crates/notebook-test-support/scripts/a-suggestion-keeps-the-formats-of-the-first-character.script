@@ -11,9 +11,10 @@ refresh
 refresh
 spell checker holds answers
 right click at 180 276
+clipboard answers
 spell checker answers
 refresh
-expect menu "anothr" holds menu item "another", menu item "Learn Spelling", menu item "Ignore Spelling"
+expect menu "anothr" holds menu item "another", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 click menu item "another"
 expect note 1 blocks body "Try another somethign now" bold 4 to 11
 wait 400 ms

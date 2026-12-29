@@ -1,0 +1,54 @@
+# A right-click on a selection keeps it, and hides the toolbar that showed over it. Closing the menu with nothing chosen
+# brings the toolbar back; choosing an item leaves it to the mouse's next move, as after the item's key. While the menu
+# is open no move of the mouse shows it.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+window gains focus
+refresh
+click at 398 279
+click at 398 279
+refresh
+expect toolbar at 241 222 326 by 36
+right click at 398 279
+refresh
+expect no toolbar
+clipboard answers
+refresh
+expect menu "Edit" at 398 279, 180 by 140
+move pointer to 300 500
+refresh
+expect no toolbar
+press key escape
+refresh
+expect no menu "Edit"
+expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
+expect toolbar at 241 222 326 by 36
+
+# A press outside the menu closes it and does nothing else.
+right click at 398 279
+clipboard answers
+refresh
+click at 100 500
+refresh
+expect no menu "Edit"
+expect selection from note 1 block 1 offset 30 to note 1 block 1 offset 34
+expect toolbar at 241 222 326 by 36
+
+right click at 398 279
+clipboard answers
+refresh
+click menu item "Copy"
+clipboard answers
+refresh
+expect clipboard plain text "noon"
+expect no toolbar
+move pointer to 300 500
+refresh
+expect toolbar at 241 222 326 by 36
+wait 400 ms
+refresh

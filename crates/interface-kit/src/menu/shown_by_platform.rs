@@ -32,6 +32,7 @@ pub const fn platform_anchor(from: MenuFrom, gap: f32) -> Option<MenuAnchor> {
     match from {
         MenuFrom::Control(rect) => Some(MenuAnchor::Control { rect, gap }),
         MenuFrom::Point(point) => Some(MenuAnchor::Point(point)),
+        MenuFrom::PointOverText(point) => Some(MenuAnchor::PointOverText(point)),
         MenuFrom::Text(_) => None,
     }
 }

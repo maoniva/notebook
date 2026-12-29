@@ -1,6 +1,7 @@
 # With the mouse no toolbar shows for a note date selected alone, which holds no text for its controls, and a right-click
-# on the note date keeps the selection. A click with Shift on the text goes on from the note date, and one on a note date
-# from the text holds it. A right-click on a note date in a selection of text shows the toolbar.
+# on the note date keeps the selection and opens the context menu, where the date can be copied and not cut. A click with Shift on the text goes on from the note date, and one on a note date
+# from the text holds it. A right-click on a note date in a selection of text keeps that
+# selection too.
 note written 2026-12-01
   body "Milk"
   body "Bread"
@@ -17,7 +18,9 @@ refresh
 expect no toolbar
 right click at 300 244
 refresh
+expect menu "Edit" holds menu item "Cut" disabled, menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 expect no toolbar
+press key escape
 expect selection drawn 228 232 146.79102 by 26
 
 wait 1000 ms
@@ -37,8 +40,11 @@ press keys for copy
 clipboard answers
 expect clipboard plain text "December 1, 2026\nMilk\nBread"
 right click at 300 244
+clipboard answers
 refresh
-expect toolbar opacity 255
+expect menu "Edit" holds menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste", menu item "Paste and Match Style"
+expect no toolbar
+press key escape
 expect selection from note 1 block 2 offset 5 to note 1 block 1 offset 0
 wait 1000 ms
 refresh

@@ -1,5 +1,5 @@
 # A right click on note text, with the search field focused, reaches the notebook view through its leaf: it gives the
-# notebook view the keyboard's focus and shows the toolbar, as a primary press on note text gives it the focus.
+# notebook view the keyboard's focus and opens its context menu, as a primary press on note text gives it the focus.
 library small
 host linux desktop
 app area 1200 by 800
@@ -16,12 +16,15 @@ expect text field "Search" is focused
 move pointer to 600 400
 refresh
 expect hit kind at 600 400 text
-expect no toolbar
 right click at 600 400
 expect handled
+clipboard answers
 refresh
 expect text area "Notebook" is focused
-expect toolbar at 442 340 326 by 36
+expect menu "Edit" at 600 400, 180 by 140
+
+press key escape
+refresh
 
 # The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms

@@ -8,6 +8,14 @@ use notebook_settings::SpellingInEffect;
 use super::NotebookShell;
 use super::clipboard::formats_that_allow_paste;
 
+const CLIPBOARD_ITEMS: [(&str, NamedAction); 5] = [
+    ("Cut", NamedAction::Cut),
+    ("Copy", NamedAction::Copy),
+    ("Copy as Markdown", NamedAction::CopyAsMarkdown),
+    ("Paste", NamedAction::Paste),
+    ("Paste and Match Style", NamedAction::PasteAndMatchStyle),
+];
+
 const MAKE_MENU_BAR: &str = "make_menu_bar";
 
 /// What the menu bar was last made from, and the selection of the text field that has the focus now, if one does.
@@ -196,22 +204,49 @@ impl NotebookShell {
         if in_dialog_or_pane {
             return MenuBarEditMenuActsOn::DialogOrPaneWithNoFieldFocused;
         }
-        let steps = StepsTheMenuBarOffers {
+        if self.model.notebook_view_focused() {
+            self.edit_menu_acts_on_notebook_view()
+        } else {
+            MenuBarEditMenuActsOn::AnotherControlFocused(self.steps_the_menu_bar_offers())
+        }
+    }
+
+    fn steps_the_menu_bar_offers(&self) -> StepsTheMenuBarOffers {
+        StepsTheMenuBarOffers {
             to_undo: TextInputDocument::has_step_to_undo(self),
             to_redo: TextInputDocument::has_step_to_redo(self),
-        };
-        if !self.model.notebook_view_focused() {
-            return MenuBarEditMenuActsOn::AnotherControlFocused(steps);
         }
+    }
+
+    fn edit_menu_acts_on_notebook_view(&self) -> MenuBarEditMenuActsOn {
         let selection = self.selection();
         MenuBarEditMenuActsOn::NotebookView {
             has_caret_or_selection: selection.is_some(),
             has_characters_selected: self.selection_holds_characters(),
             has_something_to_copy: selection.is_some_and(|selection| !selection.is_caret()),
-            has_a_place_to_paste: selection
-                .is_some_and(|selection| !selection.holds_a_note_date_alone()),
-            steps,
+            has_a_place_to_paste: self.selection_has_a_place_to_paste(),
+            steps: self.steps_the_menu_bar_offers(),
         }
+    }
+
+    pub(super) fn selection_has_a_place_to_paste(&self) -> bool {
+        self.selection()
+            .is_some_and(|selection| !selection.holds_a_note_date_alone())
+    }
+
+    pub(super) fn clipboard_items_over_selection(
+        &self,
+        clipboard_can_be_pasted: bool,
+    ) -> [(&'static str, NamedAction, bool); 5] {
+        let acts_on = self.edit_menu_acts_on_notebook_view();
+        CLIPBOARD_ITEMS.map(|(label, action)| {
+            let enabled = match acts_on.enabled(action) {
+                MenuBarItemEnabled::Always => true,
+                MenuBarItemEnabled::Never => false,
+                MenuBarItemEnabled::WhileClipboardHolds(_) => clipboard_can_be_pasted,
+            };
+            (label, action, enabled)
+        })
     }
 }
 
@@ -256,19 +291,20 @@ fn menu_bar_menus(shows: WhatTheMenuBarShows) -> Vec<MenuBarMenu> {
 
 fn menu_bar_edit_menu(shows: WhatTheMenuBarShows) -> MenuBarMenu {
     let acts_on = shows.menu_bar_edit_menu_acts_on;
-    let edit = |label: &str, action| item(label, action, acts_on.enabled(action));
+    let edit = |(label, action): (&str, NamedAction)| item(label, action, acts_on.enabled(action));
+    let [cut, copy, copy_as_markdown, paste, paste_and_match_style] = CLIPBOARD_ITEMS;
     let mut entries = vec![
-        edit("Undo", NamedAction::Undo),
-        edit("Redo", NamedAction::Redo),
+        edit(("Undo", NamedAction::Undo)),
+        edit(("Redo", NamedAction::Redo)),
         MenuBarEntry::Separator,
-        edit("Cut", NamedAction::Cut),
-        edit("Copy", NamedAction::Copy),
-        edit("Copy as Markdown", NamedAction::CopyAsMarkdown),
-        edit("Paste", NamedAction::Paste),
-        edit("Paste and Match Style", NamedAction::PasteAndMatchStyle),
-        edit("Select All", NamedAction::SelectAll),
+        edit(cut),
+        edit(copy),
+        edit(copy_as_markdown),
+        edit(paste),
+        edit(paste_and_match_style),
+        edit(("Select All", NamedAction::SelectAll)),
         MenuBarEntry::Separator,
-        edit("Find", NamedAction::StartSearch),
+        edit(("Find", NamedAction::StartSearch)),
     ];
     entries.extend(shows.spelling.map(spelling_submenu));
     MenuBarMenu {
