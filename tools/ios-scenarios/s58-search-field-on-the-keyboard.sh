@@ -11,6 +11,8 @@
 # opens it slides out from under the measure, so that move is recorded for looking at and only its frame log is checked.
 # The owner accepted these distances on 29 December 2026. The first Close Search at full speed can still fail its own, when
 # drawing one frame stalls (#1121).
+# Full speed is recorded last, in the third launch, so it is not the first opening after an install, whose frames draw
+# slowest (#1121). The last tap, on the opened note's text, gives the app a text input for its final state.
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 40 times, in the simulator
 # of an iPhone 17 Pro, whose places the touches and the measuring go by. It needs `ffmpeg`. The last line says whether
 # every check is as expected. The pictures are for looking at: the list's last rows above the field, and a hit opened.
@@ -58,7 +60,6 @@ record() {
   mv "$errors-app.txt" "$out/$pass/log.txt"
 }
 set_reduce_motion false
-set_slow_motion 0
 set_slow_motion 1
 record slowed 6
 set_reduce_motion true
@@ -76,7 +77,7 @@ FOOT_AT_REST, ABOVE_KEYBOARD = 825, 13
 MOVES = ["the first rise", "Close Search", "the second rise", "the emoji keyboard", "the letters again", "a scroll of the list",
          "the rise before a hit", "opening a hit"]
 TOP_OF_LETTERS, TOP_OF_EMOJI, LEAST_TOP_WHEN_GONE = 566, 486, 850
-OF_WHICH_THE_FIELD_SLIDES_AWAY = "opening a hit"
+MOVE_THAT_SLIDES_THE_FIELD_AWAY = "opening a hit"
 STILL_BETWEEN_MOVES_IN_SECONDS = 1
 FARTHEST_OFF = {"full-speed": 60, "slowed": 10, "slowed-reduced-motion": 10}
 LONGEST_BETWEEN_REFRESHES_READ_IN_MS, LATE_ALLOWED_IN_A_MOVE, LATE_ALLOWED_SHARE = 25, 2, 0.05
@@ -176,7 +177,7 @@ for recording in ("full-speed", "slowed", "slowed-reduced-motion"):
         gaps = sorted(round(top - foot, 1) for top, foot in reached if foot)
         near = sum(abs(gap - ABOVE_KEYBOARD) <= 1 for gap in gaps)
         seen = f"{near} of {len(reached)} within a point, {gaps[0]} to {gaps[-1]}" if gaps else f"none of {len(reached)}"
-        if what == OF_WHICH_THE_FIELD_SLIDES_AWAY:
+        if what == MOVE_THAT_SLIDES_THE_FIELD_AWAY:
             continue
         check(f"{recording}, {what}: never covered", len(gaps) == len(reached) and gaps[0] > 0, seen)
         off = max((abs(gap - ABOVE_KEYBOARD) for gap in gaps), default=0)
@@ -185,7 +186,7 @@ for recording in ("full-speed", "slowed", "slowed-reduced-motion"):
             continue
         check(f"{recording}, {what}: as far above the keyboard as at rest", bool(gaps) and abs(gaps[len(gaps) // 2] - ABOVE_KEYBOARD) <= 1, seen)
     late = late_refreshes(os.path.join(out, recording, "log.txt"))
-    check(f"{recording}: the app is told of the keyboard at each refresh of a move, but for two or 1 in 20",
+    check(f"{recording}: the app is told of the keyboard at each refresh of a move, but for a few",
           bool(late) and all(missed <= max(LATE_ALLOWED_IN_A_MOVE, LATE_ALLOWED_SHARE * told) for missed, told in late), late)
 print("ALL AS EXPECTED" if all(checks) else "NOT AS EXPECTED")
 PY

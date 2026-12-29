@@ -179,8 +179,8 @@ impl HostScrollView {
 
     /// Tells the app of the keyboard before a frame is drawn while the keyboard moves. UIKit can lay the view out in a
     /// refresh before the keyboard's display link calls, and then leaves the link out of it, so the frame would show
-    /// what stands on the keyboard where it was a refresh ago. A refresh has one place, so a second pass in it tells
-    /// nothing.
+    /// what stands on the keyboard where it was a refresh ago. While springs move the keyboard, it has one place in a
+    /// refresh, so a second pass in it tells nothing.
     pub fn report_keyboard_before_drawing(&self) {
         let keyboard = &self.ivars().keyboard;
         if let Some(refresh) = keyboard.last_refresh()

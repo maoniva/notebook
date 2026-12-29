@@ -233,6 +233,30 @@ fn a_list_away_from_its_end_stays_where_it_is_as_room_is_added_below_its_rows() 
 }
 
 #[test]
+fn a_list_hidden_away_from_its_end_keeps_its_place_when_it_shows_again_with_more_room_below() {
+    let mut app = started();
+    app.draw_frame(frame_at(0));
+    app.handle_event(at(10, wheel_lines_at(2.0, 100.0, 100.0)));
+    app.draw_frame(frame_at(20));
+    let resized_to = |app: &mut KitApp<_, _, _>, time, height| {
+        let area = state(Size::new(260.0, height), 1.0);
+        app.handle_event(at(time, HostEventKind::StateChanged(area)));
+    };
+
+    resized_to(&mut app, 30, 0.0);
+    app.draw_frame(frame_at(40));
+    app.handle_event(at(
+        50,
+        HostEventKind::Pointer(mouse(PointerPhase::Down, 200.0, 5.0)),
+    ));
+    resized_to(&mut app, 60, 300.0);
+    app.draw_frame(frame_at(70));
+
+    let kept = KEPT_OFFSET.get().expect("the app made the value");
+    assert_eq!(kept.get(), 116.0);
+}
+
+#[test]
 fn a_list_writes_how_far_it_scrolled_to_the_value_the_app_keeps_it_in() {
     let mut app = started();
     app.draw_frame(frame_at(0));

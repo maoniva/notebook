@@ -116,7 +116,7 @@ impl KeyboardGuideView {
 }
 
 /// Where the on-screen keyboard will be once the frame drawn now is shown, worked out at each screen refresh while it
-/// moves, and from the notification of a move with no duration.
+/// moves, before each frame drawn meanwhile, and from the notification of a move with no duration.
 ///
 /// One hidden view in the root view follows the keyboard's layout guide ([`KeyboardGuideView`]). Another animates to the
 /// end of each move UIKit announces, for the move after an interactive dismissal is let go, which the guide jumps over
@@ -208,19 +208,19 @@ impl KeyboardFollowing {
     }
 
     /// Follows the move `notification`, from `UIKeyboardWillChangeFrameNotification`, announces, animating the
-    /// announced move's view from where the keyboard is now to the move's end, with its duration and curve, in place
-    /// of any move it was animating: UIKit adds a view's animations together, so the one before would otherwise go on
+    /// announced move's view from where the keyboard is now to the move's end, with its duration and curve, in place of
+    /// any move it was animating: UIKit adds a view's animations together, so the one before would otherwise go on
     /// moving it. A notification with no duration, as when the emoji keyboard takes the letters' place, says where the
-    /// keyboard is in the very next frame. One with no end announces no move to follow, nor
-    /// does one with no duration while `finger_drags` the keyboard, which stays under it. Both end that view's animation.
-    /// Says which it did.
+    /// keyboard is in the very next frame. One with no end announces no move to follow, nor does one with no duration
+    /// while `finger_on_scroll_view`, since the finger may be dragging the keyboard. Each of these ends that view's
+    /// animation. Says which it did.
     pub fn follow_announced_move(
         &self,
         notification: &NSNotification,
-        finger_drags: bool,
+        finger_on_scroll_view: bool,
     ) -> AnnouncedMoveFollowing {
         match self.announced_move(notification) {
-            Ok(announced) if announced.seconds <= 0.0 && finger_drags => {
+            Ok(announced) if announced.seconds <= 0.0 && finger_on_scroll_view => {
                 self.end_announced_move();
                 AnnouncedMoveFollowing::NotAnnounced {
                     reason: "no duration under a finger",
@@ -262,8 +262,9 @@ impl KeyboardFollowing {
 
     /// The part of the app area the keyboard covers when a frame shown at `shown_at` is on screen, in seconds on Core
     /// Animation's clock, if it moved since the last call, and `None` inside when no keyboard covers any of it. At the
-    /// second refresh in a row with no move, the display link stops, unless `keep_reading` asks to read on, as while the
-    /// person drags the scroll view.
+    /// second refresh in a row with no move, the display link stops. With `keep_reading` a read with no move does not
+    /// count towards that, as while the person drags the scroll view, or before a frame is drawn, which may be a second
+    /// read in one refresh.
     pub fn moved(&self, shown_at: f64, keep_reading: bool) -> Option<KeyboardMove> {
         let top = self.top_by(|layer| top_worked_out_at(layer, shown_at));
         let moved = self.record_top(top);

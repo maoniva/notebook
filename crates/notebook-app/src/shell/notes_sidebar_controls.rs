@@ -56,8 +56,8 @@ impl NotebookShell {
         if state.preferences.reduce_motion {
             self.sidebars.search_button_growing.grown = None;
         }
-        let moving = &mut self.sidebars.search_button_growing;
-        let growing = towards(&mut moving.grown, grown, SEARCH_FIELD_GROWS, time);
+        let growth = &mut self.sidebars.search_button_growing;
+        let growing = towards(&mut growth.grown, grown, SEARCH_FIELD_GROWS, time);
         if !growing.is_still(time) {
             self.requests.push(HostRequest::Frame);
         }
