@@ -1,0 +1,82 @@
+# On the iPhone a note row and a note's header show beside and under the controls at their sidebar's foot. A tap on a
+# control does what the control does and nothing to what lies under it: none on search or the switcher opens the row's
+# note, none on Appearance switches how the dates of the header under it read, and one on New Note makes a note.
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+host ios
+app area 400 by 400
+launched at 2026-12-27 09:00:00
+
+refresh
+covered insets 0 0 34 0
+finger pans 300 pixels right at 50 200
+wait 1000 ms
+refresh
+move scroller "note list" to 22 settled
+refresh
+expect list row 5 at 12 312, 376 by 64
+expect button "Search" at 16 306, 46 by 46
+tap menu button "Notebook written in a script"
+wait 400 ms
+refresh
+expect menu "Notebook written in a script" holds menu item "Notebook written in a script" on, menu item "New Notebook…", menu item "Rename Notebook…"
+tap at 200 20
+wait 400 ms
+refresh
+expect strip offset 400
+tap button "Search"
+wait 250 ms
+refresh
+expect strip offset 400
+expect text field "Search" is focused
+tap button "Close Search"
+wait 400 ms
+refresh
+expect strip offset 400
+
+finger pans 300 pixels left at 350 200
+wait 1000 ms
+refresh
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
+expect strip offset -240
+move scroller notebook to 340 settled
+refresh
+expect group 2 "Note Dates" at 160 295, 240 by 44
+expect button "Created" in group 2 "Note Dates" reads "Jan 1, 1:00 AM"
+tap at 199 329
+wait 1000 ms
+refresh
+expect strip offset 0
+finger pans 200 pixels left at 300 100
+wait 1000 ms
+refresh
+expect button "Created" in group 2 "Note Dates" reads "Jan 1, 1:00 AM"
+
+finger pans 300 pixels right at 50 100
+wait 1000 ms
+refresh
+finger pans 300 pixels right at 50 100
+wait 1000 ms
+refresh
+expect strip offset 400
+move scroller "note list" to 22 settled
+refresh
+expect list row 5 at 12 312, 376 by 64
+expect note count 6
+tap button "New Note"
+wait 1000 ms
+refresh
+expect strip offset 0
+expect note count 7

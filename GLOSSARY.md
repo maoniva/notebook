@@ -294,8 +294,8 @@ _Avoid_: Guess
 
 **Notebook height**:
 The height of a whole notebook view: every note view and note separator, any blank paper kept above the first
-note, any room kept below the last note for an on-screen keyboard, a platform sheet or the new note control, and any
-room past the end.
+note, any room kept below the last note for an on-screen keyboard, a platform sheet, the last note info
+header or the new note control, and any room past the end.
 _Avoid_: Spine, height map
 _Not in code_: spine, height map
 

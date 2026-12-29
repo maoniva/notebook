@@ -1,0 +1,39 @@
+# On the iPhone in the dark appearance the note list and the info sidebar fade into the dark paper at the screen's
+# bottom, and the controls above it are filled in the dark, closer to opaque than a bar, over the row and the header
+# that show under them.
+test host only
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+host ios
+app area 400 by 400
+launched at 2026-12-27 09:00:00
+
+refresh
+covered insets 0 0 34 0
+appearance changes to dark
+refresh
+finger pans 300 pixels right at 50 200
+wait 1000 ms
+refresh
+move scroller "note list" to 40 settled
+refresh
+expect drawn in 0 356 400 by 44 fill #00000006 0 356 400 by 1, fill #0000007d 0 377 400 by 1, fill #000000f9 0 399 400 by 1
+expect drawn in 74 306 252 by 46 rounded rect #1c1b18fa 74 306 252 by 46 radius 23
+finger pans 300 pixels left at 350 200
+wait 1000 ms
+refresh
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
+expect drawn in 160 356 240 by 44 fill #00000006 160 356 240 by 1, fill #0000007d 160 377 240 by 1, fill #000000f9 160 399 240 by 1
+expect drawn in 176 306 46 by 46 rounded rect #1c1b18fa 176 306 46 by 46 radius 23

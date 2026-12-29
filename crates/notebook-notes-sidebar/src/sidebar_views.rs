@@ -4,7 +4,7 @@ use host_contract::HitKind;
 use interface_kit::{
     ControlId, ControlState, ControlStates, DrawContext, FieldEnd, FingerRestForMenu, GroupNumbers,
     HeaderButtonDrawing, HeaderButtonLook, Length, Placing, Role, ShownHeaderButton, Style, View,
-    column, draw_glass, opens_menu, shown_when,
+    column, draw_floating_glass, opens_menu, shown_when,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
@@ -199,7 +199,7 @@ fn draw_note_list_filter_button(
         button.place.size,
     );
     if look.note_list_filter_in_circle {
-        draw_glass(&button.theme, place, display_list);
+        draw_floating_glass(&button.theme, place, display_list);
     }
     let mut items = DisplayList::new();
     HeaderButtonDrawing {
