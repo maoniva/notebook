@@ -119,10 +119,7 @@ impl NotebookShell {
             .map(|note_block| note_block.note);
         let summary = note.and_then(|note| {
             self.library
-                .notebook()?
-                .notes
-                .iter()
-                .find(|summary| summary.id == note)
+                .note_summary(note)
                 .map(|summary| (summary.id, summary.block_count))
         });
         if let (Some(view), Some((note, block_count))) = (self.view.as_mut(), summary) {

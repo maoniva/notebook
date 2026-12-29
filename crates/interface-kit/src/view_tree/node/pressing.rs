@@ -23,7 +23,7 @@ impl<A: Clone + 'static> Node<A> {
     /// The press of the topmost view under `point` that takes one, or for a finger on a view that gives its presses to
     /// the nearest view inside, of that view.
     pub fn press_at(&self, point: Point, kind: PointerKind) -> Option<ViewPress<'_, A>> {
-        if self.is_hidden() || !self.rect.contains(point) {
+        if self.reach.is_out_of_reach() || !self.rect.contains(point) {
             return None;
         }
         if self.gives_a_finger_s_presses_to_the_nearest_view(kind)
@@ -46,7 +46,7 @@ impl<A: Clone + 'static> Node<A> {
         point: Point,
         kind: PointerKind,
     ) -> Option<bool> {
-        if self.is_hidden() {
+        if self.reach.is_out_of_reach() {
             return None;
         }
         if self.path == path {
@@ -107,7 +107,7 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn gather_views_taking_presses<'tree>(&'tree self, pressed: &mut Vec<&'tree Self>) {
-        if self.is_hidden() {
+        if self.reach.is_out_of_reach() {
             return;
         }
         if self.press.is_some() {

@@ -1,4 +1,4 @@
-# Undo after a note is deleted by the × of its row brings it back from Recently Deleted to its place, with its blocks
+# Undo after a note is deleted from its row's menu brings it back from Recently Deleted to its place, with its blocks
 # and the selection that was in it. Redo deletes it again, and Undo brings it back once more.
 
 note
@@ -19,9 +19,9 @@ press keys for move down
 press keys for extend selection to line end
 expect selection from note 2 block 2 offset 0 to note 2 block 2 offset 13
 refresh
-move pointer to list row "Plan the launch"
+right click list row "Plan the launch"
 refresh
-click button "Delete Note" in list row "Plan the launch"
+click menu item "Delete"
 refresh
 click button "Delete"
 refresh

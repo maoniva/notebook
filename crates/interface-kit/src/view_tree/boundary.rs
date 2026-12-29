@@ -306,7 +306,6 @@ impl<B: 'static> View<B> {
             list: self.list.map(|list| list_across(list, map)),
             rows: self.rows.map(|rows| rows_parts_across(rows, map)),
             keyed: self.keyed.map(|keyed| keyed_parts_across(keyed, map)),
-            shown_while_row_hovered: self.shown_while_row_hovered,
             focused_at_start: self.focused_at_start,
             described_focus: self.described_focus,
             clipping: self.clipping,

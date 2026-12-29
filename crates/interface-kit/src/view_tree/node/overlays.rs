@@ -422,7 +422,7 @@ impl<A: Clone + 'static> Node<A> {
     pub fn has_view_at(&self, point: Point) -> bool {
         self.children
             .iter()
-            .any(|child| !child.is_hidden() && child.rect.contains(point))
+            .any(|child| !child.reach.is_out_of_reach() && child.rect.contains(point))
     }
 
     /// Adds the descriptions of every open overlay, in tree order, each inside the control its opener is described

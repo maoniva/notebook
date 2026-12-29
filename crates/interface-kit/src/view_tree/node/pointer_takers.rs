@@ -34,7 +34,7 @@ impl<A: Clone + 'static> Node<A> {
 
     fn pointer_taken_at(&self, point: Point, takers: PointerTakers) -> Option<bool> {
         if !self.rect.contains(point)
-            || self.is_hidden()
+            || self.reach.is_out_of_reach()
             || takers == PointerTakers::PassingFollowers && self.on_pointer.is_some()
             || takers == PointerTakers::PassingSecondaryPresses
                 && self.press_taking.secondary_presses == SecondaryPresses::PassedOn

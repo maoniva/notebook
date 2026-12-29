@@ -20,6 +20,7 @@
 mod awaited_answers;
 mod blocks_not_stored;
 mod deleted_notes;
+mod finding_notes;
 mod first_notebook;
 mod ignoring_words;
 mod last_in_use;

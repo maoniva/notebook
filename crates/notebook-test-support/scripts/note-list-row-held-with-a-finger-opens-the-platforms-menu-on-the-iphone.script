@@ -1,8 +1,9 @@
 # On a host that shows menus, as the iPhone's does, a finger held still on a row of the note list for 500 ms opens the
 # platform's menu where it went down, with the items the kit's has: Move to Notebook and Copy to Notebook, each a
 # submenu, Duplicate and Delete, and in Recently Deleted Restore and Delete Permanently…. The app asks for no haptic as
-# it opens. A finger that swiped or scrolled first opens no menu. While the menu is open the platform takes the finger, so
-# that it then swipes no row is checked in the simulator (s51 in `tools/ios-scenarios/`) and not here.
+# it opens, and the row has no outline, which rows have on the desktop alone. A finger that swiped or
+# scrolled first opens no menu. While the menu is open the platform takes the finger, so that it then swipes no row is
+# checked in the simulator (s51 in `tools/ios-scenarios/`) and not here.
 notebook "Journal"
 note
   body "Monday"
@@ -31,6 +32,7 @@ expect no menu "Monday"
 wait 1 ms
 refresh
 expect menu "Monday" at 200 86, 0 by 0
+expect drawn in 12 80 4 by 4 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800 and no others
 expect menu "Monday" holds menu item "Move to Notebook", menu item "Copy to Notebook", menu item "Duplicate", menu item "Delete" destructive
 expect menu item "Move to Notebook" holds menu item "Work"
 expect menu item "Copy to Notebook" holds menu item "Work"

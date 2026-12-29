@@ -192,9 +192,4 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .into_iter()
                 .any(|overlay| overlay.holds_drag_of(value))
     }
-
-    pub(super) fn show_views_of_hovered_row(&self, point: Option<Point>) {
-        self.tree
-            .show_views_of_hovered_row(point.filter(|point| !self.overlay_of_views_holds(*point)));
-    }
 }

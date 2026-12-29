@@ -380,11 +380,7 @@ impl NotebookShell {
 
     fn row_of_note_being_read(&self) -> Option<usize> {
         let note = self.note_being_read()?;
-        self.library
-            .notebook()?
-            .notes
-            .iter()
-            .position(|summary| summary.id == note)
+        self.library.place_of_note(note)
     }
 }
 
