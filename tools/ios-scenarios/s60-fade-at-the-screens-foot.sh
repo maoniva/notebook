@@ -15,7 +15,7 @@ mkdir -p "$out"
 before="$(xcrun simctl ui "$SCENARIO_UDID" appearance)"
 trap 'xcrun simctl ui "$SCENARIO_UDID" appearance "$before"' EXIT
 up="drag:0.02,0.1,0,200,650,200,150 sleep:2"
-further="timeddrag:0.1,0.5,0.6,300,300,300,620 sleep:1.5"
+further="timeddrag:0.1,0.5,0.6,300,300,300,410 sleep:1.5"
 up_to_the_label="timeddrag:0.1,0.5,0.6,300,600,300,550 sleep:1.5"
 part_way="timeddrag:0.1,0.5,0.6,300,300,300,565 sleep:1.5"
 for appearance in light dark; do
@@ -24,7 +24,7 @@ for appearance in light dark; do
     drag:0.05,0.4,0.2,10,450,330,450 sleep:2.5 $up $up $up $up shot:end $part_way shot:list \
     tap:39,803 sleep:2 shot:search >/dev/null
   SCENARIO_KEYBOARD_DOWN=1 bash "$here/drive.sh" "$out/$appearance-info" app sleep:1 show:middle \
-    timeddrag:0.02,0.15,0,330,128,30,128 sleep:1.5 $part_way $further shot:headers \
+    timeddrag:0.02,0.15,0,330,128,30,128 sleep:1.5 $part_way $further $further $further shot:headers \
     $up_to_the_label tap:200,803 sleep:0.5 shot:label $up $up $up $up $up $up shot:last >/dev/null
 done
 echo "look at the pictures in $out"
