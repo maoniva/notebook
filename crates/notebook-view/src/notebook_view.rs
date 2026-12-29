@@ -304,7 +304,7 @@ impl NotebookView {
         let content = self.placed.note_content(note)?;
         let offset_with_a_line_above_note_start = content
             .note_date_top()
-            .saturating_sub(u64::from(covered.top) + self.margins.spacing.line());
+            .saturating_sub(u64::from(covered.top) + self.margins.spacing.line_height_in_pixels());
         let offset_with_note_end_clear = (content.bottom() + u64::from(covered.bottom))
             .saturating_sub(u64::from(self.viewport_height));
         let offset_with_top_margin = self

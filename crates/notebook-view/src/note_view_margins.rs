@@ -28,13 +28,14 @@ pub struct NoteSpacing {
 }
 
 impl NoteSpacing {
-    /// Every margin at its widest.
+    /// Every margin at its widest, for before the text settings are known. Its line has no height, so while it is in
+    /// use a long note is gone to with no line left above it.
     pub const WIDEST: Self = Self {
         line_height: 0,
         share: WHOLE_SHARE,
     };
 
-    pub(crate) fn line(self) -> u64 {
+    pub(crate) fn line_height_in_pixels(self) -> u64 {
         Self { share: 0, ..self }.margin(0)
     }
 

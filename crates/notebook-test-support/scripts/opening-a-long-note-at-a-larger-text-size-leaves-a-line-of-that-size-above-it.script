@@ -1,0 +1,67 @@
+# The line left above a long note as it opens is a line of the text size in effect. The note's first block lies at 1001.
+# At the text size of 17 a line is 26, so the viewport goes to 1001 - 26 = 975. At 18 a line is 28, so gone to again the
+# note opens at 1001 - 28 = 973.
+note
+  body "Milk"
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+  body "Line 31"
+  body "Line 32"
+  body "Line 33"
+  body "Line 34"
+  body "Line 35"
+  body "Line 36"
+  body "Line 37"
+  body "Line 38"
+  body "Line 39"
+  body "Line 40"
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-29 09:00:00
+sidebars at first launch of the app
+
+window gains focus
+refresh
+click list row "Line 1"
+refresh
+expect viewport offset 975
+click list row "Milk"
+refresh
+press keys for larger text size
+refresh
+click list row "Line 1"
+refresh
+expect viewport offset 973
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
