@@ -1,6 +1,6 @@
 # Scrolling behind a dialog on a host that owns its scrollers
 
-**Comes up again when:** the owner scrolls the notebook under a dialog on the Mac and minds it; or the host contract
+**Comes up again when:** the owner scrolls the notebook under the dialog with a calendar on the Mac and minds it; or the host contract
 gains a way to switch a scroller off for a while, for any other reason.
 
 **The question:** a dialog takes every key and every press while it shows (`docs/design/components.md`, "The
@@ -13,7 +13,7 @@ dialog"). Should a wheel or a trackpad over its scrim also scroll nothing?
 - On iOS the dialog answers `HitKind::Control` everywhere but over its field's text. A press the app takes there keeps
   the notebook's pan from beginning, but not a child scroller's, such as the note list's, which may scroll under the
   scrim. It was not tried.
-- On the Mac the platform's scroll views take a wheel's and a trackpad's events before the app sees them, so the
+- On the Mac, under a dialog the kit draws, the platform's scroll views take a wheel's and a trackpad's events before the app sees them, so the
   notebook and the note list still scroll under the scrim. Nothing can be pressed or typed there, and the dialog
   does not move.
 
@@ -24,8 +24,9 @@ dialog"). Should a wheel or a trackpad over its scrim also scroll nothing?
   A dialog's scrim could answer the same, for a finger alone.
 
 - On a host whose dialogs are the platform's own alerts (`docs/design/host-contract.md`, "Alerts the platform shows")
-  the platform says what scrolls behind one. The iPhone shows them, where nothing scrolls behind an alert, and the Mac does
-  not yet (#1108). Once both do, the question is left for the dialog with a calendar, which stays the kit's.
+  the platform says what scrolls behind one. Nothing does, on the iPhone (#1107) or on the Mac, where a window with a
+  sheet on it drops a wheel's scroll events (#1108, tried on macOS 26.6.2 over the notebook and the note list). So the
+  question is left for the dialog with a calendar, which stays the kit's.
 
 **Ways to stop it:**
 

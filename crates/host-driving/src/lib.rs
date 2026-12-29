@@ -25,8 +25,10 @@ pub mod scroll_trace;
 pub mod driven {
     #[cfg(target_os = "macos")]
     pub use crate::macos::{DrivenWindow, DrivenWindowError, DrivenWindowOptions};
-    /// What the macOS host does itself in a window a script drives: all but the menus, which the kit draws there, since
-    /// the loop of an open `NSMenu` would hold the driver.
+    /// What the macOS host does itself in a window a script drives: all but the menus, the alerts and Look Up's panel.
+    ///
+    /// The kit draws the menus and the alerts there, since the loop of an open `NSMenu` would hold the driver, which
+    /// answers no `NSAlert` either.
     #[cfg(target_os = "macos")]
     pub const HOST_ABILITIES: host_contract::HostAbilities = host_contract::HostAbilities {
         menus: host_contract::Menus::Drawn,

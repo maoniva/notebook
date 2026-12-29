@@ -50,7 +50,7 @@ use host_apple::{
 use host_shared::{FirstUse, FrameLog, WarmUp};
 use moving_refreshes::MovingRefreshes;
 pub use notebook_pan::{is_pan_of_the_window, pan_is_across};
-use platform_alerts::{AlertShowing, MenusAndAlertsToFollow};
+use platform_alerts::AlertShowing;
 use platform_following::SystemPreferences;
 pub use platform_following::{insets, moved_rect};
 use root_view::HostRootView;
@@ -333,9 +333,9 @@ impl HostScrollView {
             if host.wants_layout() {
                 self.need_layout();
             }
-            let to_follow = MenusAndAlertsToFollow::of(host);
+            let to_follow = host.take_menus_and_alerts_to_follow();
             drop(running);
-            self.follow_menus_and_alerts(&to_follow);
+            self.follow_menus_and_alerts(to_follow);
         }
     }
 
@@ -373,9 +373,9 @@ impl HostScrollView {
             if host.wants_layout() {
                 self.need_layout();
             }
-            let to_follow = MenusAndAlertsToFollow::of(host);
+            let to_follow = host.take_menus_and_alerts_to_follow();
             drop(running);
-            self.follow_menus_and_alerts(&to_follow);
+            self.follow_menus_and_alerts(to_follow);
         }
     }
 
@@ -406,10 +406,10 @@ impl HostScrollView {
             self.need_layout();
         }
         let wake_at = host.wake_at();
-        let to_follow = MenusAndAlertsToFollow::of(host);
+        let to_follow = host.take_menus_and_alerts_to_follow();
         drop(running);
         self.set_wake_timer(wake_at, now);
-        self.follow_menus_and_alerts(&to_follow);
+        self.follow_menus_and_alerts(to_follow);
         Some(answer)
     }
 

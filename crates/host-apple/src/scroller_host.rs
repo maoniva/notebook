@@ -19,7 +19,7 @@ mod shown_in_turn;
 mod slots;
 mod text_input;
 
-pub use platform_alerts::AlertsToFollow;
+pub use platform_alerts::{AlertsToFollow, MenusAndAlertsToFollow};
 pub use platform_menus::MenusToFollow;
 use platform_requests::PlatformRequests;
 pub use platform_requests::WindowChange;
