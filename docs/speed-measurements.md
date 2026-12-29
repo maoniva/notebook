@@ -2605,10 +2605,11 @@ The new view alone took no stall away, as the table shows. It stays because no o
 the notes sidebar's controls or a turned group. The build with all the changes was not measured without it. Its step
 took 9.7 to 12.4 ms on the main thread, of 95 to 109 ms for all 29 steps.
 
-Three runs of `s58-search-field-on-the-keyboard`, each after an install, with full speed first, were as expected. The
-longest frame drawn in any move at full speed took 5.1, 4.9 and 6.4 ms. The field was at most 21.3, 26.3 and 31.0 points
-off its place in the first Close Search, against 162.7 with the stall and 60 allowed, and at most 45.3 in any move. In
-the earlier runs that settled the script's own checks it was up to 49.3 off, and no frame of a move took over 8.6 ms.
+Three runs of `s58-search-field-on-the-keyboard` at `18dffbee8`, each after an install, with full speed first, were as
+expected; their recordings and logs were read once more after a last change to the script's checks. At full speed the
+longest frame from the first rise of the keyboard to the last took 36.4, 36.1 and 36.0 ms, and was drawn as a hit was
+opened, before the keyboard sank for it; every other took at most 7.8 ms. The field was at most 37.3, 25.0 and 36.4 points
+off its place in the first Close Search, against 162.7 with the stall and 60 allowed, and at most 54.0 in any move.
 
 ## Frame layers
 
