@@ -114,8 +114,8 @@ impl InterfaceModel {
         self.sidebar_arrangement
     }
 
-    /// The same model with the sidebars arranged as the host's pointer asks; on the strip both start closed, since
-    /// what a device keeps about open sidebars belongs beside the notebook view.
+    /// The same model with the sidebars arranged as the host's pointer asks; on the strip both start closed, until
+    /// [`Self::with_open_sidebars`] opens the one the app was closed from.
     #[must_use]
     pub const fn with_sidebar_arrangement(mut self, arrangement: SidebarArrangement) -> Self {
         self.sidebar_arrangement = arrangement;

@@ -2,10 +2,10 @@
 //! interface kit's views, whose presses send actions.
 //!
 //! `docs/design/sidebars.md` holds the design. The [`NotesSidebarHeader`] holds the note list filter button. The
-//! [`NoteList`] is the kit's list with a row for each note of the notebook, its note preview over a date; a press on
-//! a row names the action that goes to its note. The [`NotesSidebarControls`] lay out the search button, the
-//! [`NotebookSwitcher`] and the new note button over the sidebar's foot, under which the list fades. The switcher
-//! shows the current notebook's name over its note count and opens a menu of every notebook, with the items that make,
+//! [`NoteList`] is the kit's list with a row for each note of the notebook, its note preview over a date; a press on a
+//! row names the action that goes to its note. The [`NotesSidebarControls`] lay out the search button, the
+//! [`NotebookSwitcher`] and the new note button over the sidebar's foot, under which the list fades. The switcher shows
+//! the current notebook's name and opens a menu of every notebook over its count of notes, with the items that make,
 //! rename and delete one, each through a [`NotesSidebarDialog`]. The search button grows into the search field, which
 //! searches the note list, whose rows are then the notes found, each over a [`search_snippet`]. Where the sidebar lies
 //! and how it moves is the interface kit's panes on a phone's strip and its side panels beside the notebook view.
@@ -45,8 +45,7 @@ pub use notebook_dialogs::{
     NOTEBOOK_DIALOG, NotebookDialogAnswer, NotebookDialogKind, NotebookDialogScene,
 };
 pub use notebook_switcher::{
-    CountedNotes, LibraryNotebooks, NOTEBOOK_SWITCHER, NotebookSwitcher, SwitcherLook,
-    SwitcherPlace,
+    LibraryNotebooks, NOTEBOOK_SWITCHER, NotebookSwitcher, SwitcherLook, SwitcherPlace,
 };
 pub use row_date::row_date_in_order;
 pub use row_menu::{

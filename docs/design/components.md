@@ -1196,9 +1196,9 @@ by the ticket that builds it.
     a list whose rows in view break either panics naming the list and the key.
   - **The marked row** comes from the app, through `.marked_row(property)`: it is described as marked and is where
     the keys start. How it looks is the row's set-up, which reads the marked key through its props.
-  - **Revealing a row**, through `.revealed_row(property)` of a `RowReveal { key, asked }`: each change of the value
-    scrolls the row whole into view, as little as it must, over the theme's reveal ease, once the row is among the
-    rows and the list has been laid out; asking again for the same row counts up `asked`. A scroll by the person
+  - **Revealing a row**, through `.revealed_row(property)` of a `RowReveal { key, asked, pace }`: each change of
+    the value scrolls the row whole into view, as little as it must, over the theme's reveal ease, or in the next frame
+    when `pace` is `RevealPace::AtOnce`, once the row is among the rows and the list has been laid out; asking again for the same row counts up `asked`. A scroll by the person
     ends a reveal where it is. A list set up again, as under `shown_when`, takes the value it is given as newly asked
     for, so it opens eased to that row, unless it opens where it was left, below.
   - **A drag of its content**, through `.on_drag_begun(action)` (#957): the person beginning to drag the rows, with a
@@ -1406,7 +1406,7 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
 A floating control (#958) is a button over a sidebar's foot, such as one of the info sidebar controls or, since #956,
 the search and New Note buttons of the notes sidebar controls. It is round, or a capsule with its picture in the round
 part at its leading end where it is wider than tall, as the search button is while it shrinks back from the field. The
-notebook switcher beside them is none: it is a capsule of two lines that draws itself with the same `draw_glass`.
+notebook switcher beside them is none: it is a capsule with a name that draws itself with the same `draw_glass`.
 `FloatingControlDrawing` draws it from its view's corner: a bar's shadow, fill and hairline (`draw_glass`), the on
 fill while it is a switch that is on or the held fill while a press holds it, and its picture, turned by an angle
 where the control turns into another, as New Note's + does into an X. `FloatingControlSizes`, a part of the theme's

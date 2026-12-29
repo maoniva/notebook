@@ -13,6 +13,35 @@ impl InterfaceModel {
         note: NoteId,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> Result<bool, ReadFirst> {
+        if !self.put_caret_in_note(note, applying)? {
+            return Ok(false);
+        }
+        if self.sidebar_arrangement == SidebarArrangement::Strip {
+            self.open_sidebars.notes = false;
+            if is_blank(applying, note) {
+                applying.ask(Ask::RaiseKeyboard);
+            }
+        }
+        Ok(true)
+    }
+
+    pub(super) fn go_from_note_taken_out(
+        &mut self,
+        note: NoteId,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
+        if self.sidebar_arrangement == SidebarArrangement::Strip && self.open_sidebars.notes {
+            self.put_caret_in_note(note, applying)
+        } else {
+            self.go_to_note(note, applying)
+        }
+    }
+
+    fn put_caret_in_note(
+        &mut self,
+        note: NoteId,
+        applying: &mut Applying<'_, impl LoadedNotebook>,
+    ) -> Result<bool, ReadFirst> {
         if !applying.notes().iter().any(|held| held.note == note) {
             return Ok(false);
         }
@@ -26,12 +55,6 @@ impl InterfaceModel {
         self.toolbar = ToolbarShowing::Hidden;
         applying.ask(Ask::JumpToNoteView(note));
         applying.ask(Ask::TellTextInput(TextInputChange::Selection));
-        if self.sidebar_arrangement == SidebarArrangement::Strip {
-            self.open_sidebars.notes = false;
-            if is_blank(applying, note) {
-                applying.ask(Ask::RaiseKeyboard);
-            }
-        }
         Ok(true)
     }
 
