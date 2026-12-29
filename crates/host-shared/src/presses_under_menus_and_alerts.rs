@@ -2,17 +2,17 @@ use std::collections::HashSet;
 
 use host_contract::{PointerEvent, PointerId, PointerPhase};
 
-/// The presses that are down, which a menu of the platform's takes from the app as it opens, and those it took whose
-/// ends the app is not told of.
+/// The presses that are down, which a menu or an alert of the platform's takes from the app as it opens, and those one
+/// took whose ends the app is not told of.
 #[derive(Clone, Debug, Default)]
-pub struct PressesUnderMenus {
+pub struct PressesUnderMenusAndAlerts {
     down: Vec<PointerEvent>,
     taken: HashSet<PointerId>,
 }
 
-impl PressesUnderMenus {
+impl PressesUnderMenusAndAlerts {
     /// Follows a pointer's event on its way to the app, and says whether it goes no further, as the end of a press a
-    /// menu took.
+    /// menu or an alert took.
     pub fn follow_and_say_if_taken(&mut self, pointer: &PointerEvent) -> bool {
         let ends = matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel);
         if !ends && pointer.phase != PointerPhase::Down {
@@ -26,15 +26,15 @@ impl PressesUnderMenus {
         ends && was_taken
     }
 
-    /// Notes that an open menu took this press, which the app never hears of. The test host says so itself,
+    /// Notes that an open menu or alert took this press, which the app never hears of. The test host says so itself,
     /// where a real platform's menu keeps such a press in a loop of its own.
     pub fn take_press(&mut self, pointer: PointerId) {
         self.taken.insert(pointer);
     }
 
-    /// Gives the opening menu every press that is down, and answers with the end the app is told of for each.
+    /// Gives the menu or alert that opens every press that is down, and answers with the end the app is told of for each.
     #[must_use]
-    pub fn taken_by_opening_menu(&mut self) -> Vec<PointerEvent> {
+    pub fn taken_as_one_opens(&mut self) -> Vec<PointerEvent> {
         let presses = std::mem::take(&mut self.down);
         self.taken.extend(presses.iter().map(|press| press.pointer));
         presses

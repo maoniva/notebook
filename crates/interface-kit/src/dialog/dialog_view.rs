@@ -81,7 +81,8 @@ struct DialogLeaf<A> {
 /// `events.answered` when a button is pressed, and goes once its opener's value turns false.
 ///
 /// On a host whose alerts are the platform's ([`Alerts::Platform`]) it draws nothing: it hands the host what it shows, and
-/// sends the same answer when the host says how the alert closed. A dialog that holds a calendar is the kit's there too.
+/// sends the same answer when the host says how the alert closed. A dialog that holds a calendar, or that has no `Cancel`
+/// button, is the kit's there too.
 #[must_use]
 pub fn dialog<A: 'static>(
     content: impl Property<DialogContent>,
@@ -144,7 +145,7 @@ impl DialogContent {
 }
 
 impl<A> DialogLeaf<A> {
-    fn hand_over_and_say_if_the_platforms(&self, state: &HostState) -> bool {
+    fn is_shown_by_platform_on(&self, state: &HostState) -> bool {
         if state.abilities.alerts != Alerts::Platform || self.opened.borrow().is_some() {
             return false;
         }
@@ -159,7 +160,7 @@ impl<A> DialogLeaf<A> {
         self.check.as_ref().and_then(|check| check(text))
     }
 
-    fn platforms_is_open(&self) -> Option<bool> {
+    fn platform_alert_is_open(&self) -> Option<bool> {
         (self.by_platform.borrow().as_ref()).map(DialogShownByPlatform::is_open)
     }
 
@@ -190,7 +191,7 @@ impl<A> DialogLeaf<A> {
     }
 
     fn take(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
-        match self.platforms_is_open() {
+        match self.platform_alert_is_open() {
             Some(true) => return EventOutcome::Handled,
             Some(false) => return EventOutcome::Ignored,
             None => {}
@@ -335,7 +336,7 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
     }
 
     fn follow_host(&self, state: &HostState) {
-        if self.hand_over_and_say_if_the_platforms(state) {
+        if self.is_shown_by_platform_on(state) {
             return;
         }
         let theme = Theme::for_host(state);
@@ -350,7 +351,7 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
     }
 
     fn hit_kind(&self, point: Point) -> Option<HitKind> {
-        if let Some(is_open) = self.platforms_is_open() {
+        if let Some(is_open) = self.platform_alert_is_open() {
             return is_open.then_some(HitKind::Control);
         }
         let opened = self.opened.borrow();
@@ -370,6 +371,10 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
             .as_ref()
             .filter(|dialog| dialog.is_open())
             .and_then(super::Dialog::content_type)
+    }
+
+    fn stops_text_input_under_it(&self) -> bool {
+        self.platform_alert_is_open() == Some(true)
     }
 
     fn text_input(&self) -> Option<RefMut<'_, dyn TextInputDocument>> {

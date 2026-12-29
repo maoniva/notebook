@@ -69,7 +69,13 @@ impl<A> KitRequests<A> {
     }
 
     pub(crate) fn drain_host_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        self.put_closed_alerts_before_text_input_that_starts();
         requests.append(&mut self.host_requests);
+    }
+
+    fn put_closed_alerts_before_text_input_that_starts(&mut self) {
+        self.host_requests
+            .sort_by_key(|request| !matches!(request, HostRequest::CloseAlert(_)));
     }
 
     pub(crate) fn ask_for(

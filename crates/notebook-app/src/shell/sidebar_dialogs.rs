@@ -11,8 +11,11 @@ use super::following_focus::NOTEBOOK_VIEW;
 
 impl NotebookShell {
     pub(super) fn dialog_or_settings_pane_shows(&self) -> bool {
-        self.model.settings_pane_open()
-            || self.sidebars.notes_sidebar_dialog.is_some()
+        self.model.settings_pane_open() || self.sidebar_dialog_shows()
+    }
+
+    pub(super) fn sidebar_dialog_shows(&self) -> bool {
+        self.sidebars.notes_sidebar_dialog.is_some()
             || (self.sidebars.note_actions.as_ref()).is_some_and(|open| open.shows.is_dialog())
     }
 

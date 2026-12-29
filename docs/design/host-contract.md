@@ -1020,7 +1020,7 @@ instead of drawing it, as the menu view does:
 ServiceRequest::ShowAlert(PlatformAlert)
 PlatformAlert { title: String, message: Option<String>, field: Option<AlertField>, buttons: Vec<AlertButton> }
 AlertField { text: String, placeholder: String, label: String, check: AlertFieldCheck }
-AlertFieldCheck { accepted: bool, problem: Option<String> }
+AlertFieldCheck::Accepted | Refused { problem: Option<String> }
 AlertButton { label: String, kind: AlertButtonKind }
 AlertButtonKind::Cancel | Default | Destructive
 HostEventKind::AlertTextChanged { alert: RequestId, text: String }
@@ -1046,11 +1046,13 @@ HostRequest::CloseAlert(RequestId)
 - **The field** opens with the keyboard's focus and `text` selected. The host sends `AlertTextChanged` with all the text
   the field holds each time it changes, however it was changed: typed, composed, pasted or dictated. The app answers
   with `AlertFieldChecked` among the requests of that same call, so the host never shows a check of older text. While
-  `accepted` is `false` the `Default` button is disabled, and `problem`, when there is one, shows in the alert.
+  it is `Refused` the `Default` button is disabled (`PlatformAlert::disables`), and `problem`, when there is one, shows
+  in the alert.
   `AlertField::check` is the check of the text it opens with: a dialog may open refusing its text with no problem to
   show yet. The app checks what it is answered once more, and trusts no host to have disabled a button.
 - **`CloseAlert`** closes an alert whose opener is gone, as when a sync takes the note or the notebook away, or the app
-  comes back after long away. The request is still answered, with `button: None`. An alert that waits to open is then
+  comes back after long away. The request is still answered, with `button: None`. The app asks for it
+  before it starts text input again in the same call. An alert that waits to open is then
   never opened. One for an alert that closed already does nothing, since the two can cross.
 - **An answer the app refuses:** a dialog stays open until its opener closes it. When the opener keeps it open after an
   answer that was not `Cancel`, the kit asks for the alert again, with the text it was answered.
@@ -1059,7 +1061,8 @@ HostRequest::CloseAlert(RequestId)
 - **It follows the app's own appearance**, as asked with `SetAppearance`, and shows over a platform sheet, which stays
   open behind it.
 - **The warm-up waits** while an alert waits or is open, as for a menu (`AppActivity::platform_menu_or_alert_open`).
-- **A dialog that holds a calendar** is never asked for: the kit draws it on every host (`docs/not-yet.md`).
+- **A dialog that holds a calendar** is never asked for: the kit draws it on every host (`docs/not-yet.md`). So it does
+  one with no `Cancel` button, which an alert that closed with no button pressed would leave unanswered.
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
@@ -1766,6 +1769,7 @@ pub enum HostEventKind {
     SheetDismissed,
     ServiceReply { id: RequestId, result: ServiceResult },
     WindowPlaced(WindowPlace),
+    AlertTextChanged { alert: RequestId, text: String },
 }
 pub enum EventOutcome { Handled, Ignored }
 
@@ -1782,6 +1786,8 @@ pub struct HostAbilities {
     pub haptics: Haptics,                       // Played, NotPlayed
     pub covered_top: CoveredTop,                // Backed, TextOnly
     pub sheets: Sheets,                         // NotShown, Shown
+    pub menus: Menus,                           // Drawn, Platform
+    pub alerts: Alerts,                         // Drawn, Platform
     pub spell_checker: SpellChecker,            // None, FindsAndSuggests, FindsAndReplaces
 }
 pub struct Preferences {
@@ -1812,6 +1818,9 @@ pub enum HostRequest {
     Service { id: RequestId, service: ServiceRequest },
     ShowSheet { height: f32 },
     CloseSheet,
+    CloseMenu(RequestId),
+    CloseAlert(RequestId),
+    AlertFieldChecked(RequestId, AlertFieldCheck),
     Close,
 }
 ```
@@ -1867,8 +1876,9 @@ against the same promises a real host keeps:
 - **Alerts of the platform's:** on a state whose `alerts` is `Platform` it holds the alert a `ShowAlert` asked for as
   open until the test presses a button of it, or the app sends `CloseAlert`. No pointer or key reaches the app
   meanwhile: Escape and Return press what "Alerts the platform shows" says, and text, Backspace and select all go to its
-  field, whose caret stays at the end. A press of a disabled button panics, as does a `ShowAlert` on a state whose
-  `alerts` is `Drawn`, and a changed text the app does not check.
+  field, whose caret stays at the end. One asked for while a menu or another alert is open opens once that closed. A
+  press of a disabled button panics, as does a `ShowAlert` on a state whose `alerts` is `Drawn`, a changed text the app
+  does not check, and text input that is started as an alert opens or while it is open.
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a unit
   boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a service request
   id is never used twice, `Close` comes only after `CloseRequested`, a change made through the document is never

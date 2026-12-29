@@ -7,6 +7,7 @@ use interface_kit::{
 use crate::script::shown_by_platform_controls::control;
 
 const PLATFORM_ALERT: &str = "alert of the platform's";
+const ALERT: ControlId = ControlId::new(PLATFORM_ALERT, 0);
 const MESSAGE_PART: u64 = 1;
 const FIELD_PART: u64 = 2;
 const FIRST_BUTTON_PART: u64 = 16;
@@ -22,10 +23,9 @@ pub fn with_platform_alert(
     let Some(alert) = alert else {
         return described;
     };
-    let id = ControlId::new(PLATFORM_ALERT, 0);
     described.push(ControlDescription {
         states: ControlStates::NONE.with(ControlState::Modal),
-        ..control(id, None, Role::Dialog, &alert.title, NOWHERE)
+        ..control(ALERT, None, Role::Dialog, &alert.title, NOWHERE)
     });
     if let Some(message) = &alert.message {
         described.push(part(MESSAGE_PART, Role::Text, message));
@@ -55,18 +55,14 @@ fn field_described(field: &AlertField) -> ControlDescription {
     ControlDescription {
         value: Some(field.text.clone()),
         states: ControlStates::NONE.with(ControlState::Focused),
-        problem: field.check.problem.clone(),
+        problem: field.check.problem().map(str::to_owned),
         ..part(FIELD_PART, Role::TextField, &field.label)
     }
 }
 
 fn states_of_button(alert: &PlatformAlert, button: &AlertButton) -> ControlStates {
-    let refused = (alert.field.as_ref()).is_some_and(|field| !field.check.accepted);
     ControlStates::NONE
-        .with_if(
-            ControlState::Disabled,
-            button.kind == AlertButtonKind::Default && refused,
-        )
+        .with_if(ControlState::Disabled, alert.disables(button))
         .with_if(
             ControlState::Destructive,
             button.kind == AlertButtonKind::Destructive,
@@ -74,7 +70,6 @@ fn states_of_button(alert: &PlatformAlert, button: &AlertButton) -> ControlState
 }
 
 fn part(part: u64, role: Role, label: &str) -> ControlDescription {
-    let alert = ControlId::new(PLATFORM_ALERT, 0);
     let id = ControlId::new(PLATFORM_ALERT, part);
-    control(id, Some(alert), role, label, NOWHERE)
+    control(id, Some(ALERT), role, label, NOWHERE)
 }

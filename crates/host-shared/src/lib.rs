@@ -2,7 +2,8 @@
 //! and the platform's emoji font are, the files of the platform's own font, the preferences a host reports while it
 //! reads none from its platform, the offsets from UTC from 1970 to 2100 of a compiled zone file (`TZif`) and of a zone
 //! the platform answers one time at a time, the traits a host's clipboard, haptics, key store and spell checker stand
-//! behind, the input method's events and the wheel's deltas, the presses a menu of the platform's takes from the app,
+//! behind, the input method's events and the wheel's deltas, the presses a menu or an alert of the platform's takes from the
+//! app,
 //! the rules for wakes from another thread, what a host puts in place of text just typed, and the time a thread itself
 //! has worked, with the one offer of it to the time limit on a derived value that every host makes.
 //!
@@ -27,7 +28,7 @@ mod platform_clipboard;
 mod platform_input;
 mod platform_key_store;
 mod platform_spell_checker;
-mod presses_under_menus;
+mod presses_under_menus_and_alerts;
 /// The files of the platform's own font, on macOS and iOS.
 pub mod system_font;
 mod thread_wakes;
@@ -54,7 +55,7 @@ pub use platform_spell_checker::{
     MisspelledWordsFound, PlatformSpellChecker, PlatformSpellingSuggester, ReplacementsAskedFor,
     SpellingsSuggested, TypedTextReplaced,
 };
-pub use presses_under_menus::PressesUnderMenus;
+pub use presses_under_menus_and_alerts::PressesUnderMenusAndAlerts;
 pub use thread_wakes::ThreadWakes;
 pub use thread_working_time::{offer_thread_working_time_to_time_limit, thread_working_time};
 pub use typed_text_replacements::{

@@ -1634,8 +1634,9 @@ pub struct DialogEvents<A> { pub answered: fn(DialogAnswer) -> A }
 and holds no text input. It hands the host its title, message, field and buttons as an alert and sends `answered` with
 what the host answers, by the same `DialogAnswer` (`docs/design/host-contract.md`, "Alerts the platform shows"). It
 checks the field's text with the same `problem` function each time the host says it changed, and shows the problem from
-the first change on. While it is open it is still modal: it takes every event the host may send. A dialog that holds a
-calendar is the kit's on every host.
+the first change on. While it is open it is still modal: it takes every event the host may send. No view under it
+takes the host's text input then, and the one that had it, such as the search field, takes it again afterwards. A dialog
+that holds a calendar, or has no `Cancel` button, is the kit's on every host.
 
 A wheel or a trackpad over the scrim still scrolls the notebook on a host that owns its scrollers
 (`docs/open-questions/0004-scrolling-behind-a-dialog.md`).

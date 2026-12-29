@@ -1,4 +1,3 @@
-use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Size};
 use host_contract::{
     AlertAnswer, AlertButton, AlertButtonKind, AlertField, AlertFieldCheck, Alerts, App,
@@ -13,7 +12,7 @@ use interface_kit::{
 };
 use reactive_values::{Reactive, Readable, derived, set_time_limit_clock};
 
-use crate::support::mouse_at;
+use crate::support::{draws_nothing, mouse_at};
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 
 const CANCEL: u32 = 7;
@@ -29,6 +28,7 @@ enum Action {
 enum Asks {
     Name,
     Deletion,
+    NothingToCancel,
     Day,
 }
 
@@ -85,6 +85,12 @@ fn content(asks: Asks) -> DialogContent {
             DialogBody::Nothing,
             button(CONFIRM, "Throw Away", DialogButtonKind::Destructive),
         ),
+        Asks::NothingToCancel => (
+            "Out of Apples",
+            None,
+            DialogBody::Nothing,
+            button(CONFIRM, "OK", DialogButtonKind::Default),
+        ),
         Asks::Day => (
             "Picked On",
             None,
@@ -97,7 +103,10 @@ fn content(asks: Asks) -> DialogContent {
         title: title.to_owned(),
         message,
         body,
-        buttons: vec![cancel, confirm],
+        buttons: match asks {
+            Asks::NothingToCancel => vec![confirm],
+            _ => vec![cancel, confirm],
+        },
     }
 }
 
@@ -264,6 +273,12 @@ fn press_escape(app: &mut FruitApp, millis: u64) -> EventOutcome {
     app.handle_event(at(millis, HostEventKind::Key(escape)))
 }
 
+fn refused(problem: &str) -> AlertFieldCheck {
+    AlertFieldCheck::Refused {
+        problem: Some(problem.to_owned()),
+    }
+}
+
 fn alert_button(label: &str, kind: AlertButtonKind) -> AlertButton {
     AlertButton {
         label: label.to_owned(),
@@ -303,20 +318,10 @@ fn a_dialog_that_asks_for_a_name_is_handed_over_with_its_field_and_asks_for_no_t
             text: "Apples".to_owned(),
             placeholder: "Name".to_owned(),
             label: "Name of the Fruit".to_owned(),
-            check: AlertFieldCheck {
-                accepted: true,
-                problem: None,
-            },
+            check: AlertFieldCheck::Accepted,
         })
     );
     assert!(app.text_input().is_none());
-}
-
-fn draws_nothing(display_list: &DisplayList) -> bool {
-    display_list.items().iter().all(|item| match item {
-        DisplayItem::Group(group) => draws_nothing(&group.items),
-        _ => false,
-    })
 }
 
 #[test]
@@ -370,23 +375,20 @@ fn an_alert_closed_with_no_button_pressed_or_never_shown_answers_cancel() {
 fn each_text_typed_into_the_alert_is_checked_and_its_problem_shows_from_the_first_change_on() {
     let mut app = asking(Asks::Name);
     let (id, _) = alert_asked_for(&mut app);
-    let checked = |accepted: bool, problem: Option<&str>| {
-        let problem = problem.map(str::to_owned);
-        [HostRequest::AlertFieldChecked(
-            id,
-            AlertFieldCheck { accepted, problem },
-        )]
-    };
+    let checked = |check| [HostRequest::AlertFieldChecked(id, check)];
 
     assert_eq!(
         change_text(&mut app, id, ""),
-        checked(false, Some("A fruit needs a name."))
+        checked(refused("A fruit needs a name."))
     );
     assert_eq!(
         change_text(&mut app, id, "Pears"),
-        checked(false, Some("There is already a fruit named Pears."))
+        checked(refused("There is already a fruit named Pears."))
     );
-    assert_eq!(change_text(&mut app, id, "Pearson"), checked(true, None));
+    assert_eq!(
+        change_text(&mut app, id, "Pearson"),
+        checked(AlertFieldCheck::Accepted)
+    );
 }
 
 #[test]
@@ -403,10 +405,7 @@ fn a_refused_button_answers_nothing_and_the_alert_is_asked_for_again_with_its_te
     assert_eq!(field.text, "Pears");
     assert_eq!(
         field.check,
-        AlertFieldCheck {
-            accepted: false,
-            problem: Some("There is already a fruit named Pears.".to_owned()),
-        }
+        refused("There is already a fruit named Pears.")
     );
 }
 
@@ -440,6 +439,14 @@ fn an_alert_whose_opener_closes_it_is_closed_by_the_host_and_its_late_reply_answ
 #[test]
 fn a_dialog_that_holds_a_calendar_is_the_kits_on_a_host_that_shows_alerts_too() {
     let mut app = asking(Asks::Day);
+
+    assert_eq!(alert_requests(&mut app), []);
+    assert!(shows_a_dialog(&app));
+}
+
+#[test]
+fn a_dialog_with_no_cancel_button_is_the_kits_on_a_host_that_shows_alerts_too() {
+    let mut app = asking(Asks::NothingToCancel);
 
     assert_eq!(alert_requests(&mut app), []);
     assert!(shows_a_dialog(&app));

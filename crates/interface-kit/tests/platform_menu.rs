@@ -1,4 +1,3 @@
-use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{
     App, EventOutcome, HitKind, HostEventKind, HostRequest, HostState, MenuAnchor, Menus,
@@ -8,7 +7,7 @@ use host_contract::{
 use interface_kit::{MenuFrom, Role};
 
 use crate::menu::{MenuApp, chosen, closed_from_outside, described, open_on};
-use crate::support::mouse_at;
+use crate::support::{draws_nothing, mouse_at};
 use crate::view_tree::{at, frame_at, state};
 
 const BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::new(100.0, 26.0));
@@ -126,13 +125,6 @@ fn a_menu_from_text_is_the_kits_below_the_text_on_a_host_that_shows_menus_too() 
     assert_eq!(menu_requests(&mut app), []);
     assert_eq!(app.hit_kind(Point::new(60.0, 30.0)), HitKind::Background);
     assert_eq!(app.hit_kind(Point::new(60.0, 70.0)), HitKind::Control);
-}
-
-fn draws_nothing(display_list: &DisplayList) -> bool {
-    display_list.items().iter().all(|item| match item {
-        DisplayItem::Group(group) => draws_nothing(&group.items),
-        _ => false,
-    })
 }
 
 #[test]

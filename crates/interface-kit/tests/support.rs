@@ -215,3 +215,11 @@ pub fn text_input_requests(requests: &[HostRequest]) -> Vec<&'static str> {
         })
         .collect()
 }
+
+/// Whether a display list holds nothing but empty groups.
+pub fn draws_nothing(display_list: &DisplayList) -> bool {
+    display_list.items().iter().all(|item| match item {
+        DisplayItem::Group(group) => draws_nothing(&group.items),
+        _ => false,
+    })
+}

@@ -12,6 +12,16 @@ pub struct PlatformAlert {
     pub buttons: Vec<AlertButton>,
 }
 
+impl PlatformAlert {
+    /// Whether `button`, one of its own, cannot be pressed: a [`Default`](AlertButtonKind::Default) button while the app
+    /// refuses the text in the field.
+    #[must_use]
+    pub fn disables(&self, button: &AlertButton) -> bool {
+        button.kind == AlertButtonKind::Default
+            && (self.field.as_ref()).is_some_and(|field| field.check != AlertFieldCheck::Accepted)
+    }
+}
+
 /// The text field of an alert the platform shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AlertField {
@@ -27,11 +37,25 @@ pub struct AlertField {
 
 /// What the app says of the text in an alert's field.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AlertFieldCheck {
-    /// Whether the app would accept it. The [`Default`](AlertButtonKind::Default) button is disabled while it would not.
-    pub accepted: bool,
-    /// What is wrong with it, for the alert to show.
-    pub problem: Option<String>,
+pub enum AlertFieldCheck {
+    /// The app would accept it.
+    Accepted,
+    /// The app would not accept it, and the [`Default`](AlertButtonKind::Default) button is disabled.
+    Refused {
+        /// What is wrong with it, for the alert to show, or `None` as an alert opens with a text nobody typed yet.
+        problem: Option<String>,
+    },
+}
+
+impl AlertFieldCheck {
+    /// What the alert shows as wrong with the text, or `None`.
+    #[must_use]
+    pub fn problem(&self) -> Option<&str> {
+        match self {
+            Self::Accepted => None,
+            Self::Refused { problem } => problem.as_deref(),
+        }
+    }
 }
 
 /// One button of an alert the platform shows.

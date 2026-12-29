@@ -32,6 +32,7 @@ impl NotebookShell {
         if self.model.text_selection().is_some()
             && self.model.notebook_view_focused()
             && !self.text_input_started
+            && !self.sidebar_dialog_shows()
         {
             self.text_input_started = true;
             self.follow_selection_with_input_text();

@@ -18,16 +18,23 @@ enum AlertProgress {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DialogShownByPlatform {
     content: DialogContent,
+    cancel: u32,
     progress: AlertProgress,
 }
 
 impl DialogShownByPlatform {
-    /// The dialog of `content`, not yet asked for, or `None` for one that holds a calendar, which no alert does.
+    /// The dialog of `content`, not yet asked for, or `None` for one that is the kit's on every host: one that holds a
+    /// calendar, which no alert does, or one without a Cancel button, which an alert closed with no button pressed
+    /// would leave unanswered.
     pub fn of(content: DialogContent) -> Option<Self> {
+        let cancel =
+            (content.buttons.iter()).find(|button| button.kind == DialogButtonKind::Cancel)?;
         if matches!(content.body, DialogBody::Calendar(_)) {
             return None;
         }
+        let cancel = cancel.key;
         Some(Self {
+            cancel,
             content,
             progress: AlertProgress::ToAsk {
                 answered_with: None,
@@ -78,15 +85,15 @@ impl DialogShownByPlatform {
             return None;
         };
         let text = answered_with.unwrap_or(text);
-        let check = check_of(problem_with(text));
+        let mut check = check_of(problem_with(text));
+        if let (AlertFieldCheck::Refused { problem }, None) = (&mut check, answered_with) {
+            *problem = None;
+        }
         Some(AlertField {
             text: text.to_owned(),
             placeholder: placeholder.clone(),
             label: label.clone(),
-            check: AlertFieldCheck {
-                problem: check.problem.filter(|_| answered_with.is_some()),
-                ..check
-            },
+            check,
         })
     }
 
@@ -125,8 +132,7 @@ impl DialogShownByPlatform {
             .filter(|button| button.kind != DialogButtonKind::Cancel);
         let Some(pressed) = pressed else {
             self.progress = AlertProgress::Closed;
-            let cancel = (buttons.iter()).find(|button| button.kind == DialogButtonKind::Cancel)?;
-            return Some(answer_with(cancel.key, text));
+            return Some(answer_with(self.cancel, text));
         };
         self.progress = AlertProgress::ToAsk {
             answered_with: text.clone(),
@@ -145,11 +151,12 @@ const fn answer_with(button: u32, text: Option<String>) -> DialogAnswer {
     }
 }
 
-const fn check_of(problem: Option<String>) -> AlertFieldCheck {
-    AlertFieldCheck {
-        accepted: problem.is_none(),
-        problem,
-    }
+fn check_of(problem: Option<String>) -> AlertFieldCheck {
+    problem.map_or(AlertFieldCheck::Accepted, |problem| {
+        AlertFieldCheck::Refused {
+            problem: Some(problem),
+        }
+    })
 }
 
 const fn platform_kind(kind: DialogButtonKind) -> AlertButtonKind {

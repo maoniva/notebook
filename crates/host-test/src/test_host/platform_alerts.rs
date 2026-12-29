@@ -1,45 +1,23 @@
-use std::collections::VecDeque;
-
+use super::TestHost;
+use super::shown_in_turn::ShownInTurn;
 use host_contract::{
     AlertAnswer, AlertButton, AlertButtonKind, AlertFieldCheck, Alerts, App, EventOutcome,
-    HostEventKind, InputOffset, InputSelection, Key, KeyEvent, KeyState, ModifierKey, NamedKey,
-    PlatformAlert, PointerEvent, PointerPhase, RequestId, ServiceRequest, ServiceResult,
+    HostEventKind, InputContentType, InputOffset, InputSelection, Key, KeyEvent, KeyState,
+    ModifierKey, NamedKey, PlatformAlert, RequestId, ServiceRequest, ServiceResult,
 };
-use host_shared::PressesUnderMenus;
-
-use super::TestHost;
 
 #[derive(Debug, Default)]
 pub(super) struct PlatformAlerts {
-    asked_for: VecDeque<(RequestId, PlatformAlert)>,
-    opened: Option<RequestId>,
-    to_close: Vec<RequestId>,
-    presses: PressesUnderMenus,
+    pub(super) shown: ShownInTurn<PlatformAlert>,
     field_is_all_selected: bool,
     field_waits_for_its_check: bool,
 }
 
 impl PlatformAlerts {
-    pub(super) fn forget(&mut self, id: RequestId) {
-        self.asked_for.retain(|(asked, _)| *asked != id);
-    }
-
-    fn next_to_open(&self) -> Option<RequestId> {
-        self.asked_for
-            .front()
-            .map(|(id, _)| *id)
-            .filter(|id| self.opened != Some(*id))
-    }
-
     fn text(&self) -> Option<&str> {
-        let (_, alert) = self.asked_for.front()?;
+        let (_, alert) = self.shown.open()?;
         alert.field.as_ref().map(|field| field.text.as_str())
     }
-}
-
-fn can_be_pressed(alert: &PlatformAlert, button: &AlertButton) -> bool {
-    button.kind != AlertButtonKind::Default
-        || (alert.field.as_ref()).is_none_or(|field| field.check.accepted)
 }
 
 impl<A: App> TestHost<A> {
@@ -47,10 +25,7 @@ impl<A: App> TestHost<A> {
     /// it, or `None`.
     #[must_use]
     pub fn platform_alert(&self) -> Option<&PlatformAlert> {
-        self.platform_alerts
-            .asked_for
-            .front()
-            .map(|(_, alert)| alert)
+        self.platform_alerts.shown.open().map(|(_, alert)| alert)
     }
 
     /// The selection of the open alert's field, in UTF-8 bytes of its text: all of it as the alert opens and after
@@ -77,7 +52,7 @@ impl<A: App> TestHost<A> {
             .expect("an alert of the platform's is open");
         let button = alert.buttons.get(place);
         assert!(
-            button.is_some_and(|button| can_be_pressed(alert, button)),
+            button.is_some_and(|button| !alert.disables(button)),
             "button {place} of the alert \"{}\" can be pressed",
             alert.title
         );
@@ -88,11 +63,11 @@ impl<A: App> TestHost<A> {
         let text = self.platform_alerts.text().map(str::to_owned);
         let (id, _) = self
             .platform_alerts
-            .asked_for
-            .front()
+            .shown
+            .open()
             .expect("an alert of the platform's is open");
         self.answer_service(
-            *id,
+            id,
             ServiceResult::AlertAnswered(AlertAnswer { button, text }),
         )
     }
@@ -104,9 +79,7 @@ impl<A: App> TestHost<A> {
                 Alerts::Platform,
                 "the app asked a host that shows no alerts for one"
             );
-            self.platform_alerts
-                .asked_for
-                .push_back((id, alert.clone()));
+            self.platform_alerts.shown.keep(id, alert.clone());
         }
     }
 
@@ -115,13 +88,13 @@ impl<A: App> TestHost<A> {
             self.used_request_ids.contains(&id),
             "the app closed the alert of {id:?}, which it never asked for"
         );
-        self.platform_alerts.to_close.push(id);
+        self.platform_alerts.shown.keep_to_close(id);
     }
 
     pub(super) fn show_alert_field_check(&mut self, id: RequestId, check: &AlertFieldCheck) {
         let alerts = &mut self.platform_alerts;
-        if let Some((open, alert)) = alerts.asked_for.front_mut()
-            && *open == id
+        if let Some((open, alert)) = alerts.shown.open_mut()
+            && open == id
             && let Some(field) = alert.field.as_mut()
         {
             field.check = check.clone();
@@ -131,10 +104,10 @@ impl<A: App> TestHost<A> {
 
     pub(super) fn close_and_open_platform_alerts(&mut self) {
         loop {
-            if let Some(id) = self.platform_alerts.to_close.pop() {
+            if let Some(id) = self.platform_alerts.shown.next_to_close() {
                 self.close_alert_the_app_gave_up(id);
-            } else if let Some(id) = self.platform_alerts.next_to_open() {
-                self.open_platform_alert(id);
+            } else if self.platform_menu().is_none() && self.platform_alerts.shown.open_next() {
+                self.follow_opened_alert();
             } else {
                 return;
             }
@@ -142,35 +115,30 @@ impl<A: App> TestHost<A> {
     }
 
     fn close_alert_the_app_gave_up(&mut self, id: RequestId) {
-        if self.platform_alerts.opened == Some(id) && self.unanswered_request_ids.contains(&id) {
+        let is_open = (self.platform_alerts.shown.open()).is_some_and(|(open, _)| open == id);
+        if is_open {
             self.answer_open_alert(None);
         } else if self.unanswered_request_ids.contains(&id) {
             self.answer_service(id, ServiceResult::AlertAnswered(AlertAnswer::default()));
         }
     }
 
-    fn open_platform_alert(&mut self, id: RequestId) {
+    pub(super) fn start_text_input(&mut self, content_type: InputContentType) {
+        let alerts = &self.platform_alerts.shown;
+        assert!(
+            alerts.open().is_none_or(|(id, _)| alerts.is_to_close(id)),
+            "the app started text input under an open alert of the platform's"
+        );
+        self.text_input_content_type = Some(content_type);
+    }
+
+    fn follow_opened_alert(&mut self) {
         assert!(
             self.text_input_content_type.is_none(),
             "the app still takes text input as an alert of the platform's opens"
         );
-        self.platform_alerts.opened = Some(id);
         self.platform_alerts.field_is_all_selected = true;
-        for end in self.platform_alerts.presses.taken_by_opening_menu() {
-            self.deliver(HostEventKind::Pointer(end));
-        }
-    }
-
-    pub(super) fn platform_alert_takes_pointer(&mut self, pointer: &PointerEvent) -> bool {
-        let alerts = &mut self.platform_alerts;
-        let taken = alerts.presses.follow_and_say_if_taken(pointer);
-        if alerts.asked_for.is_empty() {
-            return taken;
-        }
-        if pointer.phase == PointerPhase::Down {
-            alerts.presses.take_press(pointer.pointer);
-        }
-        true
+        self.cancel_presses_the_opening_one_takes();
     }
 
     pub(super) fn platform_alert_takes_key(&mut self, key: &KeyEvent) -> bool {
@@ -186,7 +154,7 @@ impl<A: App> TestHost<A> {
             alert
                 .buttons
                 .iter()
-                .position(|button| is_pressed(button) && can_be_pressed(alert, button))
+                .position(|button| is_pressed(button) && !alert.disables(button))
         };
         match &key.key {
             Key::Named(NamedKey::Escape) => {
@@ -244,10 +212,9 @@ impl<A: App> TestHost<A> {
 
     fn change_alert_field(&mut self, text: &str) {
         self.platform_alerts.field_is_all_selected = false;
-        let Some((id, alert)) = self.platform_alerts.asked_for.front_mut() else {
+        let Some((alert_id, alert)) = self.platform_alerts.shown.open_mut() else {
             return;
         };
-        let alert_id = *id;
         let Some(field) = alert.field.as_mut().filter(|field| field.text != text) else {
             return;
         };

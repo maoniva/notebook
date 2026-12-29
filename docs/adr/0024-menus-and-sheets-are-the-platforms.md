@@ -19,8 +19,7 @@ prototypes the iOS half waited on are done: iOS opens its own menus from our dra
   platform's own alerts on both platforms, those that ask for a notebook's name among them. The app hands a dialog to a
   host that says it shows alerts, as it does a menu, and hears which button was pressed and the text typed
   (`docs/design/host-contract.md`, "Alerts the platform shows"). The dialog with a calendar in it stays the kit's,
-  since an alert holds none, and so do Linux's dialogs. The contract and the kit's side are built (#1096); no host
-  shows alerts yet.
+  since an alert holds none, and so do Linux's dialogs.
 - **A sheet** is a native container for our own drawing. The host contract gains a second area with its own drawing,
   scrollers and input. The controls inside stay the kit's, so that they are the same as on the Mac.
   A prototype held with the keyboard down, given one rule: the sheet's own pan is refused once a finger has gone across.

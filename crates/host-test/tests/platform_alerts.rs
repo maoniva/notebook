@@ -2,10 +2,11 @@ use std::time::Duration;
 
 use geometry::{Point, Size};
 use host_contract::{
-    AlertAnswer, AlertButton, AlertButtonKind, AlertField, AlertFieldCheck, Alerts, EventOutcome,
-    HostEventKind, HostRequest, HostState, Key, KeyEvent, KeyState, ModifierKey, Modifiers,
-    NamedKey, PlatformAlert, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
-    RequestId, ServiceRequest, ServiceResult,
+    AlertAnswer, AlertButton, AlertButtonKind, AlertField, AlertFieldCheck, Alerts, Capitalize,
+    EventOutcome, HostEventKind, HostRequest, HostState, HostTime, InputContentType, Key, KeyEvent,
+    KeyState, MenuAnchor, Menus, ModifierKey, Modifiers, NamedKey, PlatformAlert, PlatformMenu,
+    PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId, ReturnKey,
+    ServiceRequest, ServiceResult, TextInputRequest,
 };
 use host_test::{TestHost, macos_desktop_state};
 
@@ -19,16 +20,8 @@ fn showing_platform_alerts() -> HostState {
     state
 }
 
-const fn accepted() -> AlertFieldCheck {
-    AlertFieldCheck {
-        accepted: true,
-        problem: None,
-    }
-}
-
 fn refused() -> AlertFieldCheck {
-    AlertFieldCheck {
-        accepted: false,
+    AlertFieldCheck::Refused {
         problem: Some("A fruit needs a name.".to_owned()),
     }
 }
@@ -59,7 +52,7 @@ fn ask_for_a_name() -> HostRequest {
             text: "Apples".to_owned(),
             placeholder: "Name".to_owned(),
             label: "Name".to_owned(),
-            check: accepted(),
+            check: AlertFieldCheck::Accepted,
         }),
     )
 }
@@ -71,14 +64,14 @@ fn answers_to(kind: &HostEventKind, asked: HostRequest) -> Vec<HostRequest> {
             let check = if text.is_empty() {
                 refused()
             } else {
-                accepted()
+                AlertFieldCheck::Accepted
             };
             vec![HostRequest::AlertFieldChecked(*alert, check)]
         }
         HostEventKind::Wake => vec![HostRequest::CloseAlert(RequestId(1))],
-        HostEventKind::WindowFocus(true) => vec![HostRequest::WakeAt(host_contract::HostTime(
-            Duration::from_millis(50),
-        ))],
+        HostEventKind::WindowFocus(true) => {
+            vec![HostRequest::WakeAt(HostTime(Duration::from_millis(50)))]
+        }
         _ => Vec::new(),
     }
 }
@@ -102,7 +95,8 @@ fn opened_by_a_press(app: RecordingApp) -> Host {
     host
 }
 
-const EVENTS_UNTIL_OPEN: usize = 4;
+const EVENTS_UNTIL_ASKED: usize = 3;
+const EVENTS_UNTIL_OPEN: usize = EVENTS_UNTIL_ASKED + 1;
 
 const fn mouse(phase: PointerPhase) -> PointerEvent {
     PointerEvent {
@@ -161,7 +155,7 @@ fn a_press_that_opens_an_alert_is_cancelled_and_no_press_reaches_the_app_or_clos
     let mut host = asked_before_a_deletion();
 
     assert_eq!(
-        heard_since(&host, 3),
+        heard_since(&host, EVENTS_UNTIL_ASKED),
         [HostEventKind::Pointer(PointerEvent {
             button: None,
             ..mouse(PointerPhase::Cancel)
@@ -288,4 +282,146 @@ fn a_changed_text_the_app_does_not_check_is_a_broken_promise() {
     }));
 
     press_named(&mut host, NamedKey::Backspace);
+}
+
+const NAME_TEXT: InputContentType = InputContentType {
+    multiline: false,
+    autocorrect: false,
+    spellcheck: false,
+    capitalize: Capitalize::None,
+    return_key: ReturnKey::Done,
+};
+
+#[test]
+#[should_panic(expected = "started text input under an open alert")]
+fn text_input_started_under_an_open_alert_is_a_broken_promise() {
+    let mut host = opened_by_a_press(RecordingApp::responding(|kind| match kind {
+        HostEventKind::WindowFocus(false) => {
+            vec![HostRequest::TextInput(TextInputRequest::Start {
+                content_type: NAME_TEXT,
+                scroller: None,
+            })]
+        }
+        _ => answers_to(kind, ask_for_a_name()),
+    }));
+
+    host.set_window_focus(false);
+}
+
+fn with_id(id: u64, asked: HostRequest) -> HostRequest {
+    let HostRequest::Service { service, .. } = asked else {
+        return asked;
+    };
+    HostRequest::Service {
+        id: RequestId(id),
+        service,
+    }
+}
+
+const MENU: RequestId = RequestId(9);
+
+fn ask_for_a_menu() -> HostRequest {
+    HostRequest::Service {
+        id: MENU,
+        service: ServiceRequest::ShowMenu(PlatformMenu {
+            label: "Fruit".to_owned(),
+            anchor: MenuAnchor::Point(Point::new(30.0, 40.0)),
+            entries: Vec::new(),
+        }),
+    }
+}
+
+fn showing_platform_menus_and_alerts() -> HostState {
+    let mut state = showing_platform_alerts();
+    state.abilities.menus = Menus::Platform;
+    state
+}
+
+#[test]
+fn a_press_the_menu_took_is_not_cancelled_again_by_the_alert_its_item_opens() {
+    let app = RecordingApp::responding(|kind| match kind {
+        HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Down => {
+            vec![ask_for_a_menu()]
+        }
+        HostEventKind::ServiceReply { id: MENU, .. } => vec![ask_for_a_name()],
+        _ => Vec::new(),
+    });
+    let mut host = TestHost::new(app, showing_platform_menus_and_alerts());
+
+    host.send_pointer(mouse(PointerPhase::Down));
+    host.send_pointer(mouse(PointerPhase::Up));
+    host.close_platform_menu();
+
+    assert!(host.platform_alert().is_some());
+    let cancels = heard_since(&host, 0)
+        .iter()
+        .filter(|kind| {
+            matches!(kind, HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Cancel)
+        })
+        .count();
+    assert_eq!(cancels, 1);
+}
+
+#[test]
+fn an_alert_asked_for_while_a_menu_is_open_opens_once_the_menu_closed() {
+    let app = RecordingApp::responding(|kind| match kind {
+        HostEventKind::Started(_) => vec![ask_for_a_menu(), ask_for_a_name()],
+        _ => Vec::new(),
+    });
+    let mut host = TestHost::new(app, showing_platform_menus_and_alerts());
+    assert_eq!(host.platform_alert(), None);
+
+    host.close_platform_menu();
+
+    assert!(host.platform_alert().is_some());
+}
+
+fn asked_for_two_alerts() -> Host {
+    let app = RecordingApp::responding(|kind| match kind {
+        HostEventKind::Started(_) => vec![
+            with_id(1, show_alert(AlertButtonKind::Destructive, None)),
+            with_id(2, ask_for_a_name()),
+        ],
+        HostEventKind::Wake => vec![HostRequest::CloseAlert(RequestId(2))],
+        HostEventKind::WindowFocus(true) => {
+            vec![HostRequest::WakeAt(HostTime(Duration::from_millis(50)))]
+        }
+        _ => Vec::new(),
+    });
+    TestHost::new(app, showing_platform_alerts())
+}
+
+#[test]
+fn a_second_alert_opens_once_the_first_is_answered() {
+    let mut host = asked_for_two_alerts();
+    let has_a_field = |host: &Host| host.platform_alert().map(|alert| alert.field.is_some());
+    assert_eq!(has_a_field(&host), Some(false));
+
+    host.press_platform_alert_button(0);
+
+    assert_eq!(has_a_field(&host), Some(true));
+}
+
+#[test]
+fn an_alert_closed_while_it_waits_is_answered_with_no_button_and_never_opens() {
+    let mut host = asked_for_two_alerts();
+    host.set_window_focus(true);
+
+    host.advance_time(Duration::from_millis(60));
+
+    assert_eq!(
+        heard_since(&host, 2),
+        [
+            HostEventKind::Wake,
+            HostEventKind::ServiceReply {
+                id: RequestId(2),
+                result: ServiceResult::AlertAnswered(AlertAnswer {
+                    button: None,
+                    text: None,
+                }),
+            },
+        ]
+    );
+    host.press_platform_alert_button(0);
+    assert_eq!(host.platform_alert(), None);
 }

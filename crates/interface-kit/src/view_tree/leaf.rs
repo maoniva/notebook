@@ -230,6 +230,12 @@ pub trait Leaf<A>: 'static {
         None
     }
 
+    /// Whether no view takes the host's text input while this leaf is the topmost open overlay, as while the platform
+    /// shows it as an alert, whose field is the platform's. The view that had it takes it again once that is over.
+    fn stops_text_input_under_it(&self) -> bool {
+        false
+    }
+
     /// Whether it holds the host's text input without the keyboard's focus, starting and stopping the host's text
     /// input itself: the kit lends its text input document while no overlay's or focused leaf holds one. At most one
     /// leaf of a tree holds its own text input at a time; the kit lends the first in the tree's order.

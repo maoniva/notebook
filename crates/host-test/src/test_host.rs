@@ -6,12 +6,12 @@ use std::time::Duration;
 use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
-    RequestId, ScrollEvent, Scroller, Scrolling, ServiceRequest, ServiceResult, SheetArea,
-    TextCommand, TextInputRequest, ThreadWaker, WindowPlace, can_be_typed,
+    HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PlatformMenu,
+    PointerEvent, RequestId, ScrollEvent, Scroller, Scrolling, ServiceRequest, ServiceResult,
+    SheetArea, TextCommand, TextInputRequest, ThreadWaker, WindowPlace, can_be_typed,
 };
 
-use host_shared::offer_thread_working_time_to_time_limit;
+use host_shared::{PressesUnderMenusAndAlerts, offer_thread_working_time_to_time_limit};
 
 use crate::TestKeyStore;
 
@@ -22,19 +22,21 @@ mod menu_bar;
 mod platform_alerts;
 mod platform_editing;
 mod platform_menus;
+mod platform_presses;
 mod scrollers;
 mod selection_drags;
 mod sheet;
+mod shown_in_turn;
 mod slots_laid;
 mod warming_up;
 mod window_sizing;
 
 use platform_alerts::PlatformAlerts;
-use platform_menus::PlatformMenus;
 pub use scrollers::PLATFORM_WHEEL_LINE;
 use selection_drags::PlatformSelectionDrag;
 pub use sheet::KeyboardOverSheet;
 use sheet::{SheetHeightAndKeyboard, check_sheet_drawn};
+use shown_in_turn::ShownInTurn;
 use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
 use window_sizing::{WindowSizing, check_window_chrome_opacity};
@@ -81,8 +83,9 @@ pub struct TestHost<A: App> {
     sheet_height_and_keyboard: SheetHeightAndKeyboard,
     state_before_full_screen: Option<HostState>,
     menu_bar: host_contract::MenuBar,
-    platform_menus: PlatformMenus,
+    platform_menus: ShownInTurn<PlatformMenu>,
     platform_alerts: PlatformAlerts,
+    presses: PressesUnderMenusAndAlerts,
     fingers_passed_on: Option<bool>,
     selection_drag: PlatformSelectionDrag,
     fingers_at: Point,
@@ -131,8 +134,9 @@ impl<A: App> TestHost<A> {
             sheet_height_and_keyboard: SheetHeightAndKeyboard::default(),
             state_before_full_screen: None,
             menu_bar: host_contract::MenuBar::default(),
-            platform_menus: PlatformMenus::default(),
+            platform_menus: ShownInTurn::default(),
             platform_alerts: PlatformAlerts::default(),
+            presses: PressesUnderMenusAndAlerts::default(),
             fingers_passed_on: None,
             selection_drag: PlatformSelectionDrag::Ended,
             fingers_at: Point::new(0.0, 0.0),
@@ -218,8 +222,7 @@ impl<A: App> TestHost<A> {
 
     /// Sends a pointer event, unless a menu or an alert of the platform's takes it.
     pub fn send_pointer(&mut self, pointer: PointerEvent) -> EventOutcome {
-        if self.platform_menu_takes_pointer(&pointer) || self.platform_alert_takes_pointer(&pointer)
-        {
+        if self.open_menu_or_alert_takes_pointer(&pointer) {
             return EventOutcome::Handled;
         }
         self.deliver(HostEventKind::Pointer(pointer))
@@ -290,7 +293,7 @@ impl<A: App> TestHost<A> {
             .unwrap_or_else(|| panic!("the app has no unanswered service request {id:?}"));
         self.unanswered_request_ids.remove(place);
         self.platform_menus.forget(id);
-        self.platform_alerts.forget(id);
+        self.platform_alerts.shown.forget(id);
         self.deliver(HostEventKind::ServiceReply { id, result })
     }
 
@@ -427,7 +430,7 @@ impl<A: App> TestHost<A> {
             HostRequest::Frame => self.frame_wanted = true,
             HostRequest::WakeAt(time) => self.wake_at = Some(*time),
             HostRequest::TextInput(TextInputRequest::Start { content_type, .. }) => {
-                self.text_input_content_type = Some(*content_type);
+                self.start_text_input(*content_type);
             }
             HostRequest::TextInput(TextInputRequest::Stop) => self.text_input_content_type = None,
             HostRequest::TextInput(TextInputRequest::RaiseKeyboard) => assert!(
