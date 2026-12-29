@@ -1,9 +1,9 @@
-use geometry::whole_pixels_nearest;
+use geometry::{whole_pixels_covering, whole_pixels_nearest, whole_pixels_u16};
 use notebook_model::{Block, Formats, Kind, ListPlace};
 use text_layout::{Fonts, Paragraph, StyledRange, TextStyle};
 
 use super::{BlockLayout, KeptDrawing, Look, SpaceBelow};
-use crate::theme::{KindTypography, Typography};
+use crate::theme::{DEFAULT_SIDE_MARGIN, KindTypography, Typography};
 use crate::type_settings::TextLayoutEnvironment;
 
 const BULLET: &str = "•";
@@ -17,6 +17,9 @@ const DASH: &str = "–";
 /// heading and has another item of its list after it has the space between list items below it. A body block at indent
 /// 0 that is no section break starts its first line at the first line indent. Neither indent takes more than half the
 /// width given to text.
+///
+/// A number wider than its step reaches left of the text. Where the room beside the text is narrower than the default
+/// side margin, its item moves right by the part of the number that the default would have kept on the screen.
 pub fn lay_out_block(
     fonts: &mut Fonts,
     block: &Block,
@@ -26,7 +29,16 @@ pub fn lay_out_block(
     let typography = Typography::of(environment.type_settings);
     let kind_typography = kind_typography(&typography, block.kind());
     let steps = u16::from(block.indent().get()) + u16::from(block.kind().is_list_item());
-    let text_left = (typography.indent_step * steps).min(environment.text_width / 2);
+    let look = look_of(
+        fonts,
+        block,
+        list_place.number,
+        &typography,
+        environment.text_width,
+    );
+    let indent = typography.indent_step * steps;
+    let text_left = (indent + moved_right_for_number(&look, indent, &typography, environment))
+        .min(environment.text_width / 2);
     let styled_ranges = styled_ranges(block);
     let first_line_indent = first_line_indent(fonts, block, kind_typography, environment);
     let paragraph = fonts.lay_out_paragraph(
@@ -37,13 +49,6 @@ pub fn lay_out_block(
             first_line_indent,
         },
         environment.text_width - text_left,
-    );
-    let look = look_of(
-        fonts,
-        block,
-        list_place.number,
-        &typography,
-        environment.text_width,
     );
     BlockLayout {
         height_above_space_below: u32::from(kind_typography.space_above) + paragraph.height(),
@@ -66,9 +71,27 @@ pub fn lay_out_block(
         checkbox_size: typography.checkbox_size,
         checkbox_border: typography.checkbox_border(),
         caret_width: typography.caret_width,
+        narrow_room_beside_text: environment.narrow_room_beside_text,
         line_break_width: typography.line_break_width,
         kept_drawing: KeptDrawing::default(),
     }
+}
+
+fn moved_right_for_number(
+    look: &Look,
+    indent: u16,
+    typography: &Typography,
+    environment: TextLayoutEnvironment,
+) -> u16 {
+    let (Look::Numbered { marker, .. }, Some(room_beside_text)) =
+        (look, environment.narrow_room_beside_text)
+    else {
+        return 0;
+    };
+    let reach = whole_pixels_covering(marker.width()) + u32::from(typography.marker_gap);
+    whole_pixels_u16(reach.saturating_sub(u32::from(indent)))
+        .min(DEFAULT_SIDE_MARGIN)
+        .saturating_sub(room_beside_text)
 }
 
 fn look_of(

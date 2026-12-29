@@ -11,8 +11,8 @@ use crate::declared::{
     APPEARANCE_MODE, BLOCK_SPACING, CAPITALIZE_SENTENCES, CHECK_SPELLING, CORRECT_SPELLING,
     FIRST_LINE_INDENT, FONT, FONT_WEIGHT, LINE_HEIGHT, LIST_ITEM_SPACING, NOTE_DATE_FORMAT,
     NOTE_DATE_OPACITY, NOTE_DATE_SHOWN, NOTE_DATE_SIZE, NOTE_DATE_SPACE_BELOW,
-    NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Reach, Setting, TEXT_SIZE,
-    TEXT_WIDTH, appearance_setting_named,
+    NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Reach, SIDE_MARGIN, Setting,
+    TEXT_SIZE, TEXT_WIDTH, appearance_setting_named,
 };
 use crate::in_effect::{
     APPEARANCE_MODE_CHOICES, CapitalsInEffect, FONT_CHOICES, NOTE_DATE_SHOWN_CHOICES,
@@ -136,6 +136,7 @@ impl Settings {
             text_size: whole(number(&TEXT_SIZE)),
             line_height: whole(number(&LINE_HEIGHT)),
             text_width: whole(number(&TEXT_WIDTH)),
+            side_margin: whole(number(&SIDE_MARGIN)),
             block_spacing: whole(number(&BLOCK_SPACING)),
             first_line_indent: whole(number(&FIRST_LINE_INDENT)),
             list_item_spacing: whole(number(&LIST_ITEM_SPACING)),

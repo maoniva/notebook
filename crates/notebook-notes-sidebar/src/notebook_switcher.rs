@@ -8,7 +8,7 @@ use geometry::{Point, Rect, Size, whole_pixels_at_most};
 use host_contract::MenuPicture;
 use interface_kit::{
     ControlId, ControlState, ControlStates, MenuButton, MenuContent, MenuFrom, MenuItem,
-    MenuOpenedBy, MenuShown, Picture, PictureStep, Theme, draw_glass,
+    MenuOpenedBy, MenuShown, Picture, PictureStep, Theme, draw_floating_glass,
 };
 use notebook_editor::SearchMode;
 use notebook_model::{NotebookId, NotebookSummary};
@@ -225,7 +225,7 @@ impl SwitcherLook {
     fn draw_capsule(&self, shown: &Shown, items: &mut DisplayList) {
         let theme = &self.theme;
         let rect = shown.rect;
-        draw_glass(theme, rect, items);
+        draw_floating_glass(theme, rect, items);
         if self.menu_open {
             items.push(DisplayItem::FillRoundedRect {
                 rect,

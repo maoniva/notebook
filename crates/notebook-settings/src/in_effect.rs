@@ -3,8 +3,8 @@ use notebook_model::{DatePattern, SettingValue};
 use crate::declared::{
     APPEARANCE_MODE, BLOCK_SPACING, FIRST_LINE_INDENT, FONT, FONT_WEIGHT, LINE_HEIGHT,
     LIST_ITEM_SPACING, NOTE_DATE_FORMAT, NOTE_DATE_OPACITY, NOTE_DATE_SHOWN, NOTE_DATE_SIZE,
-    NOTE_DATE_SPACE_BELOW, NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Setting,
-    TEXT_SIZE, TEXT_WIDTH,
+    NOTE_DATE_SPACE_BELOW, NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH, NOTE_SPACING, SIDE_MARGIN,
+    Setting, TEXT_SIZE, TEXT_WIDTH,
 };
 
 /// Whether the app follows the system's look or is always light or dark.
@@ -67,6 +67,8 @@ pub struct SettingsInEffect {
     pub line_height: u32,
     /// `text_width`, in whole pixels.
     pub text_width: u32,
+    /// `side_margin`, in whole pixels.
+    pub side_margin: u16,
     /// `block_spacing`, in ten-thousandths of a line.
     pub block_spacing: u32,
     /// `first_line_indent`, in ten-thousandths of the width of the digit 0.
@@ -156,6 +158,7 @@ impl SettingsInEffect {
             (&TEXT_SIZE, number(self.text_size.into())),
             (&LINE_HEIGHT, number(self.line_height)),
             (&TEXT_WIDTH, number(self.text_width)),
+            (&SIDE_MARGIN, number(self.side_margin.into())),
             (&BLOCK_SPACING, number(self.block_spacing)),
             (&FIRST_LINE_INDENT, number(self.first_line_indent)),
             (&LIST_ITEM_SPACING, number(self.list_item_spacing)),

@@ -103,7 +103,7 @@ use notebook_view_scrolling::NotebookViewScrolling;
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
 pub use settings_in_effect::type_settings_in;
-pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
+pub use sidebar_strip::{STRIP_SHARES, strip_bottom_fade};
 use sidebars::ShownSidebars;
 pub use sidebars::{side_of, side_panels_sizes};
 use text_input::InputStretch;

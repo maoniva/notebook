@@ -30,7 +30,7 @@ const CLEAR_BUTTON_PART: u64 = 1;
 /// The shape of a text field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TextFieldShape {
-    /// Fully rounded ends and the toolbar's look, for a field that stands alone, such as search.
+    /// Fully rounded ends and a floating control's look, for a field that stands alone, such as search.
     Capsule,
     /// Rounded corners on a fill of its own, for a field in a dialog.
     Rounded,

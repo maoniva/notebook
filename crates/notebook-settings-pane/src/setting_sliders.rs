@@ -2,8 +2,8 @@ use interface_kit::{SliderAmounts, SliderChange, SliderEvents, View, slider};
 use notebook_model::SettingValue;
 use notebook_settings::{
     BLOCK_SPACING, FIRST_LINE_INDENT, LINE_HEIGHT, LIST_ITEM_SPACING, NOTE_DATE_OPACITY,
-    NOTE_DATE_SIZE, NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH, NOTE_SPACING, Setting,
-    SettingsInEffect, TEXT_SIZE, TEXT_WIDTH,
+    NOTE_DATE_SIZE, NOTE_SEPARATOR_OPACITY, NOTE_SEPARATOR_WIDTH, NOTE_SPACING, SIDE_MARGIN,
+    Setting, SettingsInEffect, TEXT_SIZE, TEXT_WIDTH,
 };
 use reactive_values::Readable;
 
@@ -85,6 +85,23 @@ pub fn text_width_slider<A: From<SettingsPaneAction> + 'static>(
             amount: |settings| i64::from(settings.text_width),
             words: whole,
             changed: |change| set_by_slider(&TEXT_WIDTH, change),
+        },
+    )
+}
+
+pub fn side_margin_slider<A: From<SettingsPaneAction> + 'static>(
+    props: SettingsPaneProps,
+) -> View<A> {
+    setting_slider(
+        props,
+        &SettingSlider {
+            setting: &SIDE_MARGIN,
+            name: "settings pane side margin",
+            label: "Margin",
+            step: 1,
+            amount: |settings| i64::from(settings.side_margin),
+            words: whole,
+            changed: |change| set_by_slider(&SIDE_MARGIN, change),
         },
     )
 }

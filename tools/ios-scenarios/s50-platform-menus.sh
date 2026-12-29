@@ -1,15 +1,18 @@
 #!/bin/bash
-# The note list filter button, the notebook switcher, Note Actions and the date format's row open iOS's own menus (#968).
-# Each menu keeps the app's order from top to bottom, lies whole on the screen and opens over its button, also the first
-# of a launch: downwards from the filter button and Note Actions at the screen's top, upwards from the switcher at its
-# foot. The switcher's menu has New, Rename and Delete side by side at its top, over the notebooks though it opens
-# upwards, each read in full (#1105). With one notebook a tap on Delete does nothing. A tap outside closes the filter's menu and does nothing else, though it falls on a row of the note list, which
-# would close the sidebar and go to its note. The search field keeps the keyboard, its text and its caret while the
-# filter's menu opens and closes. New opens the alert that asks for a name, "Set Written Date" its calendar,
-# over which nothing but the dialog lies under a finger, and a date format chosen in the settings pane's sheet is saved. Only the app runs it, on a
-# library made by `generate-library` with `--text note.txt` given 20 times, so that rows of the note list lie under the
-# taps, in the simulator of an iPhone 17 Pro, where the buttons lie under theirs. The last line says whether every check
-# is as expected; the pictures are for looking at, dark.png among them, a menu of the app in dark while iOS is in light.
+# The note list filter button, the notebook switcher, Note Actions and the date format's row open iOS's own menus
+# (#968). Each menu keeps the app's order from top to bottom, lies whole on the screen and opens over its button, also
+# the first of a launch: downwards from the filter button and Note Actions at the screen's top, upwards from the
+# switcher at its foot. The switcher's menu has New, Rename and Delete side by side at its top, over the notebooks
+# though it opens upwards, each read in full (#1105), and the notebook read with its count of notes (#1098), in words
+# UIKit puts together from the item's title and subtitle. With one notebook a tap on Delete does nothing. A tap
+# outside closes the filter's menu and does nothing else, though it falls on a row of the note list, which would close
+# the sidebar and go to its note. The search field keeps the keyboard, its text and its caret while the filter's menu
+# opens and closes. New opens the alert that asks for a name, "Set Written Date" its calendar, over which nothing but
+# the dialog lies under a finger, and a date format chosen in the settings pane's sheet is saved. Only the app runs
+# it, on a library made by `generate-library` with `--text note.txt` given 20 times, so that rows of the note list lie
+# under the taps, in the simulator of an iPhone 17 Pro, where the buttons lie under theirs. The last line says whether
+# every check is as expected; the pictures are for looking at, dark.png among them, a menu of the app in dark while
+# iOS is in light.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -57,6 +60,7 @@ ORDERS = ["Written", "Created", "Edited", "Recently Deleted"]
 EDITED_NOTE_ORDER = "2"
 NOTEBOOK_BUTTONS = ["New Notebook", "Rename Notebook", "Delete Notebook"]
 NOTEBOOK = "Notebook of a text file"
+NOTEBOOK_WITH_ITS_COUNT = f"{NOTEBOOK}, 20 notes"
 NOTE_ACTIONS = ["Set Written Date", "Delete Note"]
 FORMATS = [today_in_words, today, "Custom"]
 def state(name):
@@ -101,6 +105,7 @@ checks = [
     ("with the field's text and caret as they were", searching["text"] == "lorem" and searched == searching, searched),
     ("the switcher's menu holds New, Rename and Delete side by side", in_order(switcher_menu[:3], NOTEBOOK_BUTTONS) and side_by_side(switcher_menu[:3]), switcher_menu),
     ("over the notebook", any(item[4].startswith(NOTEBOOK) and item[0] >= switcher_menu[0][2] for item in switcher_menu[3:]), switcher_menu),
+    ("read with its count of notes", NOTEBOOK_WITH_ITS_COUNT in [label for *_, label in switcher_menu], switcher_menu),
     ("a tap on Delete with one notebook leaves it open", in_order(items("delete-tapped", NOTEBOOK_BUTTONS), NOTEBOOK_BUTTONS), items("delete-tapped", NOTEBOOK_BUTTONS)),
     ("it opens over its button, upwards", opens_over(switcher_menu, SWITCHER) and switcher_menu[-1][2] <= SWITCHER[3], switcher_menu),
     ("New opens an alert whose empty field has the focus", (field := json.load(open(os.path.join(out, "app-alert-new-notebook.json")))["field"])["text"] == "" and field["has_keyboard"], field),

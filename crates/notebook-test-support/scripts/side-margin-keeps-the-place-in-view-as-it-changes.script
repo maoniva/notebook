@@ -1,0 +1,34 @@
+# As the margin changes in the iPhone's sheet, the notebook behind it is laid out anew with each frame and the place the
+# person reads holds. The two sidebars and the sheet stay as they are.
+library small
+host ios
+app area 390 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+tap at 200 300
+refresh
+expect caret at note 4 block 12 offset 518
+press keys for appearance
+refresh
+finger pans 150 pixels up at 20 200 in sheet
+wait 1000 ms
+refresh
+expect sheet 390 by 300
+expect blocks drawn at -100 142 228
+expect viewport anchor at note 4 block 10, -100 pixels below the viewport top
+
+finger down at 195 210 in sheet
+finger moves to 100 210 in sheet
+refresh
+expect setting side_margin 12
+expect viewport anchor at note 4 block 10, -100 pixels below the viewport top
+finger moves to 385 210 in sheet
+refresh
+finger up at 385 210 in sheet
+refresh
+expect setting side_margin 48
+expect viewport anchor at note 4 block 10, -100 pixels below the viewport top
+expect strip offset 0
+expect notes sidebar shown 0 0 0 by 800 progress 0
+expect sheet 390 by 300

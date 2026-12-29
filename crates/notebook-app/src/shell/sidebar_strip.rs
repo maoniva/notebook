@@ -1,7 +1,8 @@
-use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Insets, Point, Rect, Size, pixels_from_whole_u32, whole_pixels_covering};
+use geometry::{Insets, Point, Rect, whole_pixels_covering};
 use host_contract::{HostRequest, HostState, HostTime};
-use interface_kit::{OpenSidebars, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces};
+use interface_kit::{
+    BottomFade, FootFade, OpenSidebars, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces,
+};
 use notebook_drawing::NOTES_SIDEBAR_WIDTHS;
 use notebook_editor::{Action, SidebarArrangement};
 
@@ -15,39 +16,11 @@ use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 /// notebook view the whole width, and the info sidebar 0.6 of it.
 pub const STRIP_SHARES: [f64; 3] = [1.0, 1.0, 0.6];
 
-/// The rows of paper over the bottom of the strip's notebook view, each more opaque than the one above it, so that
-/// the notes fade out above the part of the screen the host covers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StripBottomFade {
-    /// How many device-independent rows it fades over, up from the bottom.
-    pub depth: u32,
-    /// The paper it fades to.
-    pub paper: Colour,
-}
-
-impl StripBottomFade {
-    /// The fade over the bottom of the strip's notebook view in `state`, below the part the host covers.
-    pub fn over_notebook_view(state: &HostState) -> Self {
-        Self {
-            depth: whole_pixels_covering(state.area.covered.bottom + BOTTOM_FADE_BEYOND_COVERED),
-            paper: paper(state),
-        }
-    }
-
-    /// Draws it over the bottom of `size`.
-    pub fn draw(self, size: Size, display_list: &mut DisplayList) {
-        let Self { depth, paper } = self;
-        for row in 0..depth {
-            let share = f64::from(row + 1) / f64::from(depth + 1);
-            let alpha = geometry::opacity_nearest(f64::from(paper.alpha) * share);
-            display_list.push(DisplayItem::FillRect {
-                rect: Rect::new(
-                    Point::new(0.0, size.height - pixels_from_whole_u32(depth - row)),
-                    Size::new(size.width, 1.0),
-                ),
-                colour: Colour { alpha, ..paper },
-            });
-        }
+/// The fade over the bottom of each pane of the strip in `state`: over the part the host covers and a little above it.
+pub fn strip_bottom_fade(state: &HostState) -> BottomFade {
+    BottomFade {
+        depth: whole_pixels_covering(state.area.covered.bottom + BOTTOM_FADE_BEYOND_COVERED),
+        paper: paper(state),
     }
 }
 
@@ -87,6 +60,14 @@ impl NotebookShell {
     #[must_use]
     pub const fn sidebars_on_strip(&self) -> bool {
         self.sidebars.laid_out_strip().is_some()
+    }
+
+    pub(super) fn sidebar_foot_fade(&self, state: &HostState) -> FootFade {
+        if self.sidebars_on_strip() {
+            FootFade::ScreenBottom(strip_bottom_fade(state))
+        } else {
+            FootFade::UnderControls(paper(state))
+        }
     }
 
     pub(super) fn open_strip(&mut self, state: &HostState, time: HostTime) {

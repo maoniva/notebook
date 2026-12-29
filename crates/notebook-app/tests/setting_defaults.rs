@@ -1,4 +1,4 @@
-use notebook_drawing::{DEFAULT_TEXT_WIDTH, TypeSettings};
+use notebook_drawing::{DEFAULT_SIDE_MARGIN, DEFAULT_TEXT_WIDTH, TypeSettings};
 use notebook_model::StoredSettings;
 use notebook_settings::{Font, NoteDateShown, Settings, SettingsDeviceFacts, SettingsPlatform};
 use text_layout::FontFamily;
@@ -44,4 +44,6 @@ fn the_drawings_defaults_and_the_settings_defaults_are_the_same_literal_values()
     assert_eq!(settings.note_date_shown, NoteDateShown::None);
     assert_eq!(DEFAULT_TEXT_WIDTH, 544);
     assert_eq!(settings.text_width, 544);
+    assert_eq!(DEFAULT_SIDE_MARGIN, 24);
+    assert_eq!(settings.side_margin, 24);
 }
