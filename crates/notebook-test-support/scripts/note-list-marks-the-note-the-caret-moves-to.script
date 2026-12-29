@@ -1,0 +1,47 @@
+# The row of the note a press on the note list went to stays marked while that note is typed in, until the caret moves
+# to another note, which is then the marked one, though the notebook view did not scroll.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "Echo"
+host linux desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+refresh
+window gains focus
+refresh
+wait 400 ms
+refresh
+click list row "Echo"
+refresh
+wait 400 ms
+refresh
+expect viewport offset 1419
+expect list row "Echo" is marked
+click at 700 110
+refresh
+expect caret at note 4 block 1 offset 5
+expect viewport offset 1419
+expect list row "Delta" is marked
+type "s"
+refresh
+expect list row "Deltas" is marked
+press keys for select all
+refresh
+expect list row "Deltas" is marked
+wait 1000 ms
+click at 700 555
+refresh
+expect caret at note 5 block 1 offset 4
+expect list row "Echo" is marked
+wait 1000 ms
+refresh

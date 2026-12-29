@@ -1,0 +1,48 @@
+# A remote change before the word of an open spelling menu moves the selection with the word and goes to no note: the
+# note scrolled to stays marked.
+devices A B
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "My teh"
+note
+  body "Echo"
+host linux desktop with a spell checker
+app area 1200 by 800
+launched at 2026-12-25 09:00:00
+sidebars at first launch of the app
+on A: setting note_spacing 5000
+
+on A: window gains focus
+on A: refresh
+on A: wait 400 ms
+on A: refresh
+on A: click list row "Echo"
+on A: refresh
+on A: wait 1000 ms
+on A: refresh
+on A: expect list row "Echo" is marked
+on A: right click at 365 110
+on A: refresh
+on A: expect list row "My teh" is marked
+on A: scroll 9000 pixels down at 700 200
+on A: refresh
+on A: expect list row "Echo" is marked
+on B: refresh
+on B: click list row "My teh"
+on B: refresh
+on B: type "So "
+on B: wait 800 ms
+sync all
+on A: refresh
+on A: expect note 4 blocks body "So My teh"
+on A: expect selection from note 4 block 1 offset 6 to note 4 block 1 offset 9
+on A: expect list row "Echo" is marked
+on A: wait 1000 ms
+on A: refresh
+on B: wait 1000 ms
+on B: refresh

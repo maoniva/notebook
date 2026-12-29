@@ -1,0 +1,40 @@
+# A selection dragged past the bottom of the viewport scrolls the notebook view, and marks the note its head is in once
+# the button is let go.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "Echo"
+host linux desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+refresh
+window gains focus
+refresh
+wait 400 ms
+refresh
+click list row "Alpha"
+refresh
+wait 400 ms
+refresh
+expect list row "Alpha" is marked
+press at 700 280
+move pointer to 700 900
+repeat 200 times, wait 16 ms, refresh
+expect viewport offset 1419
+release at 700 900
+refresh
+expect list row "Echo" is marked
+scroll 1000 pixels up at 700 200
+refresh
+expect list row "Bravo" is marked
+wait 1000 ms
+refresh

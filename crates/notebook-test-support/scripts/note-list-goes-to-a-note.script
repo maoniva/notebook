@@ -1,7 +1,6 @@
 # A press on a note list row takes the notebook view to that note: the viewport anchor is its first block, with the
 # caret at the block's start and the toolbar hidden. Note 1 does not fit, so that block is one line, 26, below the
-# viewport top, and note 3 fits when its block is 34 below it. The notes sidebar stays open, and the row is marked once the note is
-# the one being read.
+# viewport top, and note 3 fits when its block is 34 below it. The notes sidebar stays open, and the press marks the row.
 library small
 host linux desktop
 app area 1200 by 800

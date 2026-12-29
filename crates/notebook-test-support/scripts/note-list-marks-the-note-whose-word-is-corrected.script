@@ -1,0 +1,44 @@
+# A word the platform's keyboard corrects marks the note it is in, as typing there does, once a scroll had marked
+# another.
+# An undo with nothing left to undo goes to no note.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "Echo"
+host linux desktop
+test host only
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+refresh
+window gains focus
+refresh
+wait 400 ms
+refresh
+click list row "Echo"
+refresh
+wait 400 ms
+refresh
+expect list row "Echo" is marked
+click at 700 110
+refresh
+expect caret at note 4 block 1 offset 5
+scroll 9000 pixels down at 700 200
+refresh
+expect list row "Echo" is marked
+press keys for undo
+force frame
+expect list row "Echo" is marked
+keyboard corrects 0 to 5 with "Deltoid"
+refresh
+expect list row "Deltoid" is marked
+wait 1000 ms
+refresh

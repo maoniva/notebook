@@ -319,8 +319,8 @@ notebook's own:
   for the keyboard.
 - **Why it moves the scroller.** Keeping the anchor, revealing the caret and jumping to a place stay the notebook's
   reasons, which `notebook-app` maps onto `KeepMotion`, `Animate` and `Jump` when it calls `move_to`.
-- **Reading ahead by scroll speed** (`scroll_speed.rs`) and **a far place** (`far_viewport.rs`, ADR 0013) read the
-  kit scroller's offset and motion.
+- **Reading ahead by scroll speed** (`notebook-view`'s `ScrollSpeed`) and **a far place** (`far_viewport.rs`, ADR 0013)
+  read the kit scroller's offset and motion.
 - **The pull past the end** that makes a new note reads the kit scroller's motion and how far it bounces.
 - **Hiding the toolbar on a scroll**, for a mouse, follows a move of the notebook's kit scroller only: scrolling the
   row does not hide the toolbar it is in.

@@ -1,15 +1,6 @@
 use notebook_view::{CoveredEnds, LaidOutRun, NoteSpacing, NotebookView, ViewportAnchor};
 
-use crate::block_tops::{NOTE_VIEW_MARGINS, block, entry, laid_out, note, tops};
-
-const LINE_OF_TWENTY_PIXELS: u32 = 200_000;
-
-const fn spaced(share: u32) -> NoteSpacing {
-    NoteSpacing {
-        line_height: LINE_OF_TWENTY_PIXELS,
-        share,
-    }
-}
+use crate::block_tops::{NOTE_VIEW_MARGINS, block, entry, laid_out, note, spaced, tops};
 
 const fn covered(top: u32, bottom: u32) -> CoveredEnds {
     CoveredEnds { top, bottom }
