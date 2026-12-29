@@ -66,7 +66,7 @@ pub fn watch_frames(watcher: Rc<dyn FrameWatcher>) {
     WATCHER.with_borrow_mut(|slot| *slot = Some(watcher));
 }
 
-/// Tells no watcher of the frames from now on.
+/// Removes the watcher, so that none is told of anything from now on.
 pub fn stop_watching_frames() {
     WATCHER.with_borrow_mut(|slot| *slot = None);
 }

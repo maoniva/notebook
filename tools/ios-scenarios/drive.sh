@@ -21,7 +21,7 @@
 # logged:<name> saves what the app has written to SCENARIO_STDERR since it was launched, so that a check can tell what a
 # later step brought.
 # touchtiming:start starts timing the fingers, when the app is told of them, its frames and the platform's menus, and
-# touchtiming:end writes them to <mode>-scrolled-fingers.txt and <mode>-scrolled-touch-timing.txt.
+# touchtiming:end writes them to <mode>-scrolled-touch-timing-fingers.txt and <mode>-scrolled-touch-timing.txt.
 # labelleft:<across>,<label> taps what has that accessibility label with its middle less than <across> points from the
 # window's left, and fails where nothing does.
 set -euo pipefail

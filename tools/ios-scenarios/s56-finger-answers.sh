@@ -1,15 +1,16 @@
 #!/bin/bash
 # How soon the app hears of a finger on the info sidebar's Spell Check, Auto-Caps and Note Actions, on a checkbox in a
 # note and on the toolbar, beside New Note, and how soon after that it draws, or opens iOS's menu for Note Actions
-# (#1089). Each finger is held for 0.3 s. The app has to be told of it, as the same finger going down or lifting and not
-# as cancelled, within 34 ms, two refreshes, of iOS's telling the window, and to present a frame, or turn to opening the
-# menu, within another 50 ms, but for a checkbox as a finger goes down on it, which looks no different held. The menu has
-# to show. New Note has no such limit: it is there to compare with. What the
-# frame shows is not looked at here: the script info-sidebar-buttons-on-the-iphone-answer-in-the-first-frame holds that
-# on the test host. The pictures show that each button did what it does. Only the app runs it, on a library of any size
-# whose first note begins with a line of body text, in the simulator of an iPhone 17 Pro, where the buttons lie under the
-# places pressed. The checkbox is made of that line in a copy of the library. The last line says whether every check is
-# as expected.
+# (#1089). Each finger is held for 0.3 s. The host, which tells the app of these presses in the same call, has to be
+# told of it within 34 ms, two refreshes, of iOS's telling the window, in the phase iOS gives it, going down or lifting
+# and not cancelled. It has to present a frame, or turn to opening the menu, within another 50 ms, but for a checkbox as
+# a finger goes down on it, which looks no different held. The menu has to show. New Note has no such limit: it is there
+# to compare with. What the frame shows is not looked at here: the script
+# info-sidebar-buttons-on-the-iphone-answer-in-the-first-frame holds that on the test host. The pictures show that each
+# button did what it does. Only the app runs it, on a library of any size whose first note begins with a line of body
+# text, in the simulator of an iPhone 17 Pro, where the buttons lie under the places pressed. The checkbox is made of
+# that line in a copy of the library, by the number crates/notebook-model/src/block.rs stores for its kind, 5, and the
+# checkbox's picture shows it ticked. The last line says whether every check is as expected.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -61,12 +62,12 @@ ok = True
 for moment in ("spell-check", "auto-caps", "note-actions", "checkbox", "toolbar", "new-note"):
     timing = lines(moment, "touch-timing")
     for phase in ("down", "up"):
-        fingers = [float(line[2]) for line in lines(moment, "fingers") if line[0] == phase]
+        fingers = [float(line[2]) for line in lines(moment, "touch-timing-fingers") if line[0] == phase]
         if len(fingers) != 1:
             sys.exit(f"{moment}: not one finger went {phase}: {fingers}")
         told = first(timing, f"told-{phase}", fingers[0])
         opens_menu = (moment, phase) == ("note-actions", "up")
-        what = "menu-asked" if opens_menu else "drawn"
+        what = "menu-turned-to" if opens_menu else "drawn"
         followed = None if told is None else first(timing, what, told)
         waited, took = milliseconds(fingers[0], told), milliseconds(told, followed)
         looks_no_different = (moment, phase) == ("checkbox", "down")

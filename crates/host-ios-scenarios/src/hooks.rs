@@ -248,7 +248,7 @@ fn act_on_app_scrolling(scene: &AppScene, scroll_view: &UIScrollView, verb: &str
         }
         "record" => record_app(scene, scroll_view, argument),
         "touchtiming" if argument == "start" => start_touch_timing(scroll_view),
-        "touchtiming" => end_touch_timing(&documents()),
+        "touchtiming" if argument == "end" => end_touch_timing(&documents()),
         _ => {}
     }
 }

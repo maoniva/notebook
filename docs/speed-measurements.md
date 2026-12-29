@@ -2533,7 +2533,7 @@ Where runs differ, the worst is given.
   again and opens #870 if it is missed there. Every budget had held in three runs at `39cd512e2` the day before.
 - `tools/compare-scrolling-mac.sh` held but in a drag of the scroll bar ("Scrolling on the Mac", below).
 
-### A finger on the info sidebar's buttons in the simulator
+### A finger on the info sidebar's buttons, a checkbox, the toolbar and New Note in the simulator
 
 On 29 December 2026 (#1089), on the M1 Mac in the iOS 26.5 simulator's iPhone 17 Pro, `s56-finger-answers` of
 `tools/ios-scenarios/` on the large generated library, one finger held 0.3 s on each, on the same build with and
@@ -2556,8 +2556,8 @@ open the menu.
   its frame came within 6.1 ms of the app hearing of the lift.
 - The app asks for Note Actions' menu as it is told of the lift. The host opens it from a later turn of the main loop,
   since iOS may call the app as it opens one, and the frame with the button let go is drawn first, 5.9 ms after the app
-  is told. An earlier run opened it 1.2 ms after, before a frame. iOS showed it 98 ms after the app was told, and 107 ms
-  before the change, by when `performPrimaryAction` had returned.
+  is told. In an earlier run of the build without the change it opened 1.2 ms after, before a frame. iOS showed it 98 ms
+  after the app was told, and 107 ms before the change, by when `performPrimaryAction` had returned.
 - A finger held 0.3 s on a checkbox did nothing before: with the wait it counted as held for more than the 400 ms that
   take hold of a list item.
 - A tap on a checkbox within 0.15 s of a tap on the text leaves the caret where it was, before the change and after it.

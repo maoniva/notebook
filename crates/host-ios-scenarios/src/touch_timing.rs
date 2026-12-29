@@ -34,16 +34,18 @@ pub fn start_touch_timing(view: &UIView) {
     watch_frames(Rc::new(TouchTimingWatch));
 }
 
-/// Ends the timing and writes it to `folder`: to `scrolled-fingers.txt` what [`FingerRecording::take_lines`] gives, and
-/// to `scrolled-touch-timing.txt` a line for each touch the app was told of, `told-` and its phase, one for each frame
-/// presented, `drawn`, one for each menu the host turned to open that then showed, `menu-asked`, and one for its
-/// showing, `menu-shown`, each with when it was, on the system's clock in seconds.
+/// Ends the timing and writes it to `folder`: to `scrolled-touch-timing-fingers.txt` what
+/// [`FingerRecording::take_lines`] gives, and to `scrolled-touch-timing.txt` a line for each touch event that reached
+/// the host, `told-` and the phase iOS gave it, one for each frame presented, `drawn`, one for each menu the host turned
+/// to open that then showed, `menu-turned-to`, and one for its showing, `menu-shown`, each with when it was, on the
+/// system's clock in seconds. Both lines of a menu are written as it shows, so `menu-turned-to` may come after lines of
+/// later moments. The names start with `scrolled-` for `drive.sh`, which copies such files out of the simulator.
 pub fn end_touch_timing(folder: &Path) {
     stop_watching_frames();
     if let Some(timing) = TOUCH_TIMING.take() {
         let _ = std::fs::write(folder.join("scrolled-touch-timing.txt"), timing.lines);
         let fingers = timing.fingers.take_lines();
-        let _ = std::fs::write(folder.join("scrolled-fingers.txt"), fingers);
+        let _ = std::fs::write(folder.join("scrolled-touch-timing-fingers.txt"), fingers);
     }
 }
 
@@ -55,7 +57,7 @@ fn note_moment(what: &str, at_s: f64) {
     });
 }
 
-const fn told_words(phase: PointerPhase) -> &'static str {
+const fn told_line_kind(phase: PointerPhase) -> &'static str {
     match phase {
         PointerPhase::Down => "told-down",
         PointerPhase::Up => "told-up",
@@ -70,7 +72,7 @@ impl FrameWatcher for TouchTimingWatch {
     fn events_passed(&self, _took: Duration) {}
 
     fn touch_arrived(&self, _timestamp: f64, phase: PointerPhase) {
-        note_moment(told_words(phase), CACurrentMediaTime());
+        note_moment(told_line_kind(phase), CACurrentMediaTime());
     }
 
     fn frame_wanted(&self) {}
@@ -85,7 +87,7 @@ impl FrameWatcher for TouchTimingWatch {
 
     fn platform_menu_shown(&self, took: Duration) {
         let shown_at_s = CACurrentMediaTime();
-        note_moment("menu-asked", shown_at_s - took.as_secs_f64());
+        note_moment("menu-turned-to", shown_at_s - took.as_secs_f64());
         note_moment("menu-shown", shown_at_s);
     }
 
