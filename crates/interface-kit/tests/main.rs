@@ -84,6 +84,7 @@ mod still_views;
 mod stores;
 mod styled_views;
 mod support;
+mod text_field_edges;
 mod text_field_views;
 mod view_tree;
 mod view_tree_keys;
