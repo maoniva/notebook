@@ -40,6 +40,8 @@ mod one_present_per_commit;
 #[cfg(target_os = "ios")]
 mod paste_control;
 #[cfg(target_os = "ios")]
+mod platform_alert;
+#[cfg(target_os = "ios")]
 mod platform_menu;
 #[cfg(target_os = "ios")]
 mod platform_services;
@@ -97,7 +99,7 @@ pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 #[cfg(target_os = "ios")]
 pub use scene_watcher::AppScene;
 pub use scene_watcher::SceneWatcher;
-pub use scroll_view_activity::{PlatformMenuPresence, ScrollViewActivity, ScrollViewMotion};
+pub use scroll_view_activity::{PlatformMenuOrAlertPresence, ScrollViewActivity, ScrollViewMotion};
 pub use sheet_fingers::SheetFingers;
 pub use sheet_presence::{SheetPresence, SheetStep};
 pub use spring_move::{Refresh, SpringMove};
@@ -123,7 +125,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     haptics: Haptics::Played,
     edit_menu: EditMenu::OnRequest("Open iOS Menu"),
     menus: host_contract::Menus::PlatformWithButtonRows,
-    alerts: host_contract::Alerts::Drawn,
+    alerts: host_contract::Alerts::Platform,
     paste_control: host_contract::PasteControl::Platform,
     covered_top: host_contract::CoveredTop::TextOnly,
     secrets: host_contract::Secrets::Shared,

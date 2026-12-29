@@ -1,0 +1,68 @@
+use std::collections::VecDeque;
+
+use host_contract::RequestId;
+
+/// What the platform shows one of at a time, each asked for by a request of the app's: those that wait, and the one
+/// that is open.
+#[derive(Debug)]
+pub(super) struct ShownInTurn<T> {
+    waiting: VecDeque<(RequestId, T)>,
+    open: Option<RequestId>,
+    close_open: bool,
+}
+
+impl<T> Default for ShownInTurn<T> {
+    fn default() -> Self {
+        Self {
+            waiting: VecDeque::new(),
+            open: None,
+            close_open: false,
+        }
+    }
+}
+
+impl<T> ShownInTurn<T> {
+    pub(super) fn wait_to_open(&mut self, id: RequestId, shown: T) {
+        self.waiting.push_back((id, shown));
+    }
+
+    pub(super) fn close_and_say_if_it_still_waited(&mut self, id: RequestId) -> bool {
+        self.close_open |= self.open == Some(id);
+        let waiting_before = self.waiting.len();
+        self.waiting.retain(|(waiting, _)| *waiting != id);
+        self.waiting.len() < waiting_before
+    }
+
+    /// The first that waits, or `None` when one is open or none waits.
+    pub(super) fn next(&self) -> Option<&(RequestId, T)> {
+        self.waiting.front().filter(|_| self.open.is_none())
+    }
+
+    pub(super) fn open_next(&mut self) -> Option<T> {
+        if self.open.is_some() {
+            return None;
+        }
+        let (id, shown) = self.waiting.pop_front()?;
+        self.open = Some(id);
+        self.close_open = false;
+        Some(shown)
+    }
+
+    pub(super) const fn open(&self) -> Option<RequestId> {
+        self.open
+    }
+
+    pub(super) const fn take_open_to_close(&mut self) -> bool {
+        std::mem::replace(&mut self.close_open, false)
+    }
+
+    /// The request of the one that was open and closed now.
+    pub(super) const fn take_closed(&mut self) -> Option<RequestId> {
+        self.close_open = false;
+        self.open.take()
+    }
+
+    pub(super) fn waits_or_is_open(&self) -> bool {
+        self.open.is_some() || !self.waiting.is_empty()
+    }
+}

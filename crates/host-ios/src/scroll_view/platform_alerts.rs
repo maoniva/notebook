@@ -1,0 +1,188 @@
+use std::cell::{OnceCell, RefCell};
+use std::rc::Rc;
+
+use block2::RcBlock;
+use host_apple::{AlertsToFollow, MainThreadWake, MenusToFollow, ScrollerHost};
+use host_contract::{AlertAnswer, App};
+use objc2::rc::{Retained, Weak};
+use objc2::{DefinedClass, MainThreadOnly};
+use objc2_quartz_core::CATransaction;
+use objc2_ui_kit::{UIViewController, UIViewControllerTransitionCoordinator as _};
+
+use super::HostScrollView;
+use crate::platform_alert::AlertOnScreen;
+
+/// The alert that is open, if any, and the wake that opens the next one from a turn of the main loop of its own.
+#[derive(Default)]
+pub struct AlertShowing {
+    open: RefCell<Option<Rc<AlertOnScreen>>>,
+    next_alert_wake: OnceCell<MainThreadWake>,
+}
+
+pub fn menus_and_alerts_to_follow(
+    host: &mut ScrollerHost<Box<dyn App>>,
+) -> (MenusToFollow, AlertsToFollow) {
+    (host.take_menus_to_follow(), host.take_alerts_to_follow())
+}
+
+impl HostScrollView {
+    pub(super) fn follow_menus_and_alerts(&self, (menus, alerts): (MenusToFollow, AlertsToFollow)) {
+        self.follow_menus(menus);
+        self.follow_alerts(alerts);
+    }
+
+    pub(super) fn install_next_alert_wake(&self) {
+        let scroll_view = Weak::new(self);
+        let next_alert_wake = MainThreadWake::new(self.mtm(), move || {
+            if let Some(scroll_view) = scroll_view.load() {
+                scroll_view.open_next_alert();
+            }
+        });
+        let _ = self.ivars().alert.next_alert_wake.set(next_alert_wake);
+    }
+
+    pub(super) fn follow_alerts(&self, alerts: AlertsToFollow) {
+        if alerts.closes_open
+            && let Some(alert) = self.open_alert()
+        {
+            self.close_alert(alert);
+        }
+        if alerts.opens_next {
+            self.wake_next_alert();
+        }
+    }
+
+    fn wake_next_alert(&self) {
+        if let Some(next_alert_wake) = self.ivars().alert.next_alert_wake.get() {
+            next_alert_wake.wake();
+        }
+    }
+
+    fn open_alert(&self) -> Option<Rc<AlertOnScreen>> {
+        self.ivars().alert.open.borrow().clone()
+    }
+
+    fn open_next_alert(&self) {
+        CATransaction::flush();
+        let top = self.topmost_controller();
+        if let Some(top) = &top
+            && is_moving(top)
+        {
+            let scroll_view = Weak::new(self);
+            self.once_settled(top, move || {
+                if let Some(scroll_view) = scroll_view.load() {
+                    scroll_view.wake_next_alert();
+                }
+            });
+            return;
+        }
+        if let Some(described) = self.with_host(ScrollerHost::take_alert_to_open).flatten() {
+            let title = described.title.clone();
+            let alert = Rc::new(AlertOnScreen::new(self, described));
+            *self.ivars().alert.open.borrow_mut() = Some(Rc::clone(&alert));
+            if !top.is_some_and(|top| alert.present(&top)) {
+                self.ivars().alert.open.take();
+                self.note_happening("alert not shown", &title);
+                self.with_host(ScrollerHost::alert_not_shown);
+            }
+        }
+        self.wake_warm_up_step();
+    }
+
+    fn topmost_controller(&self) -> Option<Retained<UIViewController>> {
+        let mut top = self.window()?.rootViewController()?;
+        while let Some(presented) = top.presentedViewController() {
+            top = presented;
+        }
+        Some(top)
+    }
+
+    fn once_settled(&self, moving: &UIViewController, settled: impl Fn() + 'static) {
+        let settled = Rc::new(settled);
+        let on_completion = Rc::clone(&settled);
+        let coordinator = moving.transitionCoordinator();
+        let follows = coordinator.is_some_and(|coordinator| {
+            coordinator.animateAlongsideTransition_completion(
+                None,
+                Some(&RcBlock::new(move |_| on_completion())),
+            )
+        });
+        if !follows {
+            settled();
+        }
+    }
+
+    fn close_alert(&self, alert: Rc<AlertOnScreen>) {
+        let controller = alert.controller();
+        if controller.isBeingDismissed() {
+            self.note_happening("alert closes by its button", "");
+            return;
+        }
+        let scroll_view = Weak::new(self);
+        let is_open = move |scroll_view: &Self, alert: &Rc<AlertOnScreen>| {
+            (scroll_view.open_alert()).is_some_and(|open| Rc::ptr_eq(&open, alert))
+        };
+        if controller.isBeingPresented()
+            && let Some(coordinator) = controller.transitionCoordinator()
+        {
+            let closed = Rc::clone(&alert);
+            coordinator.animateAlongsideTransition_completion(
+                None,
+                Some(&RcBlock::new(move |_| {
+                    if let Some(scroll_view) = scroll_view.load()
+                        && is_open(&scroll_view, &closed)
+                    {
+                        scroll_view.close_alert(Rc::clone(&closed));
+                    }
+                })),
+            );
+            return;
+        }
+        let gone = RcBlock::new({
+            let alert = Rc::clone(&alert);
+            move || {
+                if let Some(scroll_view) = scroll_view.load()
+                    && is_open(&scroll_view, &alert)
+                {
+                    scroll_view.platform_alert_closed(None);
+                }
+            }
+        });
+        controller.dismissViewControllerAnimated_completion(false, Some(&gone));
+    }
+
+    /// Tells the app the open alert closed, with the button at `place` among the app's pressed, or none.
+    pub fn platform_alert_closed(&self, place: Option<usize>) {
+        let Some(alert) = self.ivars().alert.open.take() else {
+            return;
+        };
+        let answer = AlertAnswer {
+            button: place,
+            text: alert.text(),
+        };
+        if self
+            .with_host(|host, now| host.alert_closed(answer, now))
+            .is_none()
+        {
+            eprintln!("notebook: the app was not told an alert closed: the host was busy");
+        }
+        self.wake_warm_up_step();
+    }
+
+    pub(super) fn tell_of_alert_text(&self) {
+        let Some(alert) = self.open_alert() else {
+            return;
+        };
+        let text = alert.text().unwrap_or_default();
+        let check = self
+            .with_host(|host, now| host.alert_text_changed(text, now))
+            .flatten();
+        if check.is_some() {
+            alert.show_check(check.as_ref());
+        }
+    }
+}
+
+fn is_moving(controller: &UIViewController) -> bool {
+    controller.isBeingPresented() || controller.isBeingDismissed()
+}

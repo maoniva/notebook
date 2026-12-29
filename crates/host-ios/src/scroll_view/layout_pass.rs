@@ -1,4 +1,6 @@
-use host_apple::{MenusToFollow, ScrollViewPlace, ScrollerHost, SheetChange, SlotArea};
+use host_apple::{
+    AlertsToFollow, MenusToFollow, ScrollViewPlace, ScrollerHost, SheetChange, SlotArea,
+};
 use host_contract::{App, AppearanceAsked, HostTime, TextInputRequest};
 use host_shared::FrameLog;
 use objc2::DefinedClass;
@@ -21,6 +23,7 @@ struct AfterLayout {
     sheet: Option<SheetChange>,
     content_moved: bool,
     menus: MenusToFollow,
+    alerts: AlertsToFollow,
     wake_at: Option<HostTime>,
     now: HostTime,
 }
@@ -41,6 +44,7 @@ impl AfterLayout {
     const fn waiting(
         content_moved: bool,
         menus: MenusToFollow,
+        alerts: AlertsToFollow,
         wake_at: Option<HostTime>,
         now: HostTime,
     ) -> Self {
@@ -53,6 +57,7 @@ impl AfterLayout {
             sheet: None,
             content_moved,
             menus,
+            alerts,
             wake_at,
             now,
         }
@@ -75,6 +80,7 @@ impl HostScrollView {
 
     fn do_what_the_app_asked(&self, after: AfterLayout) {
         self.set_wake_timer(after.wake_at, after.now);
+        self.follow_alerts(after.alerts);
         if after.content_moved
             && let Some(view) = self.answering_text_input_view()
         {
@@ -122,6 +128,7 @@ impl HostScrollView {
             return Some(AfterLayout::waiting(
                 notebook_moved_under_field,
                 host.take_menus_to_follow(),
+                host.take_alerts_to_follow(),
                 host.wake_at(),
                 now,
             ));
@@ -154,6 +161,7 @@ impl HostScrollView {
             sheet: host.take_sheet_change(),
             content_moved: notebook_moved_under_field || notebook_scroller_set,
             menus: host.take_menus_to_follow(),
+            alerts: host.take_alerts_to_follow(),
             wake_at: host.wake_at(),
             now,
         })

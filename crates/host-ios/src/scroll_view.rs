@@ -12,7 +12,7 @@ use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
     UIColor, UIGestureRecognizer, UIKeyboardWillChangeFrameNotification, UIResponder, UIScrollView,
     UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
-    UIScrollViewKeyboardDismissMode, UIView, UIViewAutoresizing,
+    UIScrollViewKeyboardDismissMode, UITextField, UIView, UIViewAutoresizing,
 };
 
 mod child_scroll_views;
@@ -21,6 +21,7 @@ mod layout_pass;
 mod moving_refreshes;
 mod notebook_pan;
 mod over_selection_view;
+mod platform_alerts;
 mod platform_following;
 mod platform_menus;
 mod root_view;
@@ -49,6 +50,7 @@ use host_apple::{
 use host_shared::{FirstUse, FrameLog, WarmUp};
 use moving_refreshes::MovingRefreshes;
 pub use notebook_pan::{is_pan_of_the_window, pan_is_across};
+use platform_alerts::{AlertShowing, menus_and_alerts_to_follow};
 use platform_following::SystemPreferences;
 pub use platform_following::{insets, moved_rect};
 use root_view::HostRootView;
@@ -83,6 +85,7 @@ pub struct ScrollViewIvars {
     paste_control: OnceCell<PasteControlView>,
     button_of_open_menu: RefCell<Option<Retained<MenuButton>>>,
     next_menu_wake: OnceCell<MainThreadWake>,
+    alert: AlertShowing,
     keyboard: KeyboardFollowing,
     wake_timer: RefCell<WakeTimer>,
     scroller: Cell<Option<ScrollerName>>,
@@ -126,6 +129,11 @@ define_class!(
         fn keyboard_will_change_frame(&self, notification: &NSNotification) {
             self.follow_announced_keyboard_move(notification);
             self.start_following_keyboard();
+        }
+
+        #[unsafe(method(alertFieldChanged:))]
+        fn alert_field_changed(&self, _field: &UITextField) {
+            self.tell_of_alert_text();
         }
 
         #[unsafe(method(wakeTimerFired:))]
@@ -213,6 +221,7 @@ impl HostScrollView {
             paste_control: OnceCell::new(),
             button_of_open_menu: RefCell::default(),
             next_menu_wake: OnceCell::new(),
+            alert: AlertShowing::default(),
             keyboard,
             wake_timer: RefCell::new(WakeTimer::default()),
             scroller: Cell::new(None),
@@ -243,6 +252,7 @@ impl HostScrollView {
         let ivars = scroll_view.ivars();
         let _ = (ivars.paste_control).set(PasteControlView::on(&root, &text_input_view, mtm));
         scroll_view.install_next_menu_wake();
+        scroll_view.install_next_alert_wake();
         let _ = ivars.text_input_view.set(text_input_view);
         scroll_view.install_warm_up_step_wake();
         scroll_view.present_frames_held_at_commit_ends(mtm);
@@ -323,6 +333,9 @@ impl HostScrollView {
             if host.wants_layout() {
                 self.need_layout();
             }
+            let to_follow = menus_and_alerts_to_follow(host);
+            drop(running);
+            self.follow_menus_and_alerts(to_follow);
         }
     }
 
@@ -360,6 +373,9 @@ impl HostScrollView {
             if host.wants_layout() {
                 self.need_layout();
             }
+            let to_follow = menus_and_alerts_to_follow(host);
+            drop(running);
+            self.follow_menus_and_alerts(to_follow);
         }
     }
 
@@ -390,10 +406,10 @@ impl HostScrollView {
             self.need_layout();
         }
         let wake_at = host.wake_at();
-        let menus = host.take_menus_to_follow();
+        let to_follow = menus_and_alerts_to_follow(host);
         drop(running);
         self.set_wake_timer(wake_at, now);
-        self.follow_menus(menus);
+        self.follow_menus_and_alerts(to_follow);
         Some(answer)
     }
 

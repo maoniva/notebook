@@ -71,6 +71,6 @@ fn activity_of(host: &ScrollerHost<Box<dyn App>>) -> AppActivity {
     AppActivity {
         frame_or_layout_wanted: host.wants_layout() || host.wants_frame(),
         wake_due: !RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN_BETWEEN_STEPS,
-        platform_menu_or_alert_open: host.has_platform_menu(),
+        platform_menu_or_alert_open: host.has_platform_menu_or_alert(),
     }
 }
