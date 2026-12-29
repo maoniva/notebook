@@ -1,5 +1,6 @@
-use notebook_model::{BlockId, Id, NoteId, NotebookId, Time};
+use crate::{BlockId, Id, NoteId, NotebookId, Time};
 
+/// Makes the ids of new blocks, notes and notebooks, each from the time it is made at and a random part.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NewIds {
     state: u64,
@@ -7,6 +8,8 @@ pub struct NewIds {
 }
 
 impl NewIds {
+    /// New ids whose random part follows from `random_seed`.
+    #[must_use]
     pub const fn new(random_seed: u64) -> Self {
         Self {
             state: random_seed,
@@ -15,6 +18,7 @@ impl NewIds {
     }
 
     /// New ids whose random part counts the ids made, so that ids made at one time sort in the order made.
+    #[must_use]
     pub const fn numbered_in_order() -> Self {
         Self {
             state: 0,
@@ -22,14 +26,17 @@ impl NewIds {
         }
     }
 
+    /// The id of a block made at `time`.
     pub fn block_id(&mut self, time: Time) -> BlockId {
         BlockId::new(self.id(time))
     }
 
+    /// The id of a note made at `time`.
     pub fn note_id(&mut self, time: Time) -> NoteId {
         NoteId::new(self.id(time))
     }
 
+    /// The id of a notebook made at `time`.
     pub fn notebook_id(&mut self, time: Time) -> NotebookId {
         NotebookId::new(self.id(time))
     }

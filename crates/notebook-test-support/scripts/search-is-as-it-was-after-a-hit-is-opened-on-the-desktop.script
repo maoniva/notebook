@@ -33,7 +33,7 @@ refresh
 expect text field "Search" reads "ferry"
 expect button "Close Search" is plain
 expect list "Note List" holds list row "Ferry on Monday" marked, list row "Book the ferry"
-expect text "2 results" is plain
+expect list "Note List" counts 2 rows
 
 click button "Clear" in text field "Search"
 refresh

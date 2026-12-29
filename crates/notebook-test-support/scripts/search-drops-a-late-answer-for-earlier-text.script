@@ -28,11 +28,10 @@ type "ch"
 storage lets replies through to the search for "apple"
 refresh
 expect list "Note List" holds list row "Apple pie", list row "Banana bread", list row "Cherries" marked
-expect no text "1 result"
 storage lets replies through
 refresh
 expect list "Note List" holds list row "Cherries" marked
-expect text "1 result" is plain
+expect list "Note List" counts 1 rows
 click button "Clear"
 refresh
 expect list "Note List" counts 3 rows
@@ -42,11 +41,10 @@ type "b"
 expect saves none
 refresh
 expect list "Note List" holds list row "Apple pie", list row "Banana bread", list row "Cherries" marked
-expect no text "1 result"
 storage answers at once
 refresh
 expect list "Note List" holds list row "Banana bread"
-expect text "1 result" is plain
+expect list "Note List" counts 1 rows
 # The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms
 refresh

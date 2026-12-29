@@ -539,10 +539,12 @@ of every pointer ends a selection still going, while when a leaf holds the point
 the shell does not remember the selection's note for a cancel with no hold on, which changes no selection. A press of
 another button than the primary and the secondary, and a release of any button with no hold on, as the secondary's after
 a press no view used or the primary's after a press the leaf did not use, reach nothing and answer the host `Ignored`
-(#582). The root's news of every pointer ends a selection still going for a mouse's primary release, which matters only
-for a hold the kit dropped with no cancel to the leaf, as when an open overlay takes an event of the held pointer. So a
-right click during the leaf's hold of the primary press reaches nothing, its release too, and leaves the drag to the
-primary button. A finger's drag over the toolbar's row, where the app scrolls its own views, goes to the toolbar's bar,
+(#582). While the spelling bar is open the app gives the kit each button of a mouse as the primary one
+(`docs/design/spelling.md`). The root's news of every pointer ends a selection still going for a mouse's primary
+release, which matters only for a hold the kit dropped with no cancel to the leaf, as when an open overlay takes an
+event of the held pointer. So a right click during the leaf's hold of the primary press reaches nothing, its release
+too, and leaves the drag to the primary button. A finger's drag over the toolbar's row, where the app scrolls its own
+views, goes to the toolbar's bar,
 whose scroll view hears only the presses on it, so a second finger's press over the notebook view leaves a first
 finger's drag on the row going. A host scroller's moves, with the new note pull that follows the notebook view's
 scroller, go to the app's other events, which offer them to the notebook view's scroller (#583); a script sees one
@@ -1414,13 +1416,11 @@ notebook switcher beside them is none: it is a capsule with a name that draws it
 `FloatingControlDrawing` draws it from its view's corner: a bar's shadow, fill and hairline (`draw_glass`), the on
 fill while it is a switch that is on or the held fill while a press holds it, and its picture, turned by an angle
 where the control turns into another, as New Note's + does into an X. `FloatingControlSizes`, a part of the theme's
-sizes, holds its size, picture, gap and rooms for a finger and for a mouse. How far above it the fade begins and the
-padding of a label are the same for both, so they are its constants, which a comparison of two themes does not read.
-Where the controls lie is the sidebar's (`docs/design/sidebars.md`, "The notes sidebar controls" and "The info sidebar
-controls").
+sizes, holds its size, picture, gap and rooms for a finger and for a mouse. How far above it the fade begins is
+the same for both, so it is its constant, which a comparison of two themes does not read. Where the controls lie is the
+sidebar's (`docs/design/sidebars.md`, "The notes sidebar controls" and "The info sidebar controls").
 
-`ControlsFade` is the paper what lies under the controls fades into, from clear above them to whole at their foot, and
-`draw_floating_label` a capsule of words over them, such as the count of the search hits.
+`ControlsFade` is the paper what lies under the controls fades into, from clear above them to whole at their foot.
 
 ## A header button
 
@@ -1438,9 +1438,9 @@ On a host whose `menus` is `Platform`, the Mac's and the iPhone's, the view draw
 what lies under it: it hands its content to the host with `ShowMenu` as it is mounted, and sends `chosen` and `closed`
 when the host answers
 (`docs/design/host-contract.md`, "Menus the platform shows"). It sends `CloseMenu` when it goes before the answer. So
-whoever shows a menu says the same on every host, and what follows is of the menu the kit draws. A menu from text, such as
-the iPhone's on a misspelled word, is the kit's on every host: iOS opens its own over what it opens from, which would hide
-the word the menu is about.
+whoever shows a menu says the same on every host, and what follows is of the menu the kit draws. A menu from text is
+the kit's on every host: iOS opens its own over what it opens from, which would hide the word the menu is about. The
+iPhone's choices for a misspelled word are no menu of the kit's but a bar (`docs/design/spelling.md`, "The iPhone").
 
 ```rust
 pub enum MenuItem<K> {

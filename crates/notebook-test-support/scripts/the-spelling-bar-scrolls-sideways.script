@@ -1,0 +1,39 @@
+# Suggestions wider than the screen scroll sideways in the spelling bar, as the toolbar's row does, in a scroller of
+# their own inside the bar, which is then as wide as the toolbar, 16 in from the screen's sides. A finger's drag along
+# it chooses nothing. Ignore is the last of them, and every bar starts at its first suggestion.
+
+note
+  body "Try another somethign now"
+host ios that finds misspelled words showing the platform's menus
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+window gains focus
+keyboard shows 336 pixels tall
+refresh
+refresh
+expect no scroller "spelling bar"
+tap at 180 376
+refresh
+wait 300 ms
+refresh
+expect menu "somethign" at 16 299, 358 by 50
+expect menu "somethign" holds menu item "something", menu item "some thing", menu item "somethings", menu item "seething", menu item "soothing", menu item "Ignore"
+expect scroller region "spelling bar" 16 299 358 50
+expect scroller "spelling bar" at 0 of 598
+finger pans 60 pixels left at 200 324
+expect handled
+refresh
+expect menu "somethign" holds menu item "something", menu item "some thing", menu item "somethings", menu item "seething", menu item "soothing", menu item "Ignore"
+expect scroller "spelling bar" at 60 of 598
+expect strip offset 0
+expect note 1 blocks body "Try another somethign now"
+move scroller "spelling bar" to 240 settled
+refresh
+tap menu item "Ignore"
+refresh
+expect no menu "somethign"
+expect misspelled words underlined none
+wait 300 ms
+refresh
+expect no scroller "spelling bar"
