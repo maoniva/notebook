@@ -1446,8 +1446,8 @@ while what it stands for is on (`HeaderButtonLook`), as that button's is while R
 radius 6, the same as the buttons that open the sidebars, which draw through the same code (`HeaderButtonDrawing`). The
 sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the app area that shows, and take its presses.
 
-Beside the notebook view the buttons at the top of a sidebar lie over a `header_band` (#1093), 42 tall. It draws opaque
-paper behind each, so that they read over the rows and headers that scroll under them, and takes every press beside them
+Beside the notebook view the buttons at the top of a sidebar lie over a `header_band` (#1093), 42 tall. It draws
+nothing (#1154), so the rows and headers that scroll under the buttons are seen whole, and takes every press beside them
 (`docs/design/sidebars.md`, "The desktop: three parts side by side").
 
 ## The menu

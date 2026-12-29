@@ -175,14 +175,6 @@ impl SidePanelsPlace {
         self.state.with(|state| state.button_place(side))
     }
 
-    /// Where paper lies behind the button of `side` once its sidebar is open in full, in the sidebar's coordinates:
-    /// where the button does, and behind the window's own buttons beside it where the platform draws them over the
-    /// area.
-    #[must_use]
-    pub fn paper_behind_button(self, side: SidebarSide) -> Rect {
-        self.state.with(|state| state.paper_behind_button(side))
-    }
-
     /// The button of `side` as its view draws it: where it lies, its picture and the theme.
     #[must_use]
     pub fn button_drawing(self, side: SidebarSide) -> SidebarButtonDrawing {

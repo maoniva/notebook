@@ -64,30 +64,6 @@ impl PanelsState {
         sidebar_button_place(side, self.area(), self.window_buttons, &self.theme.sizes)
     }
 
-    pub(super) fn paper_behind_button(&self, side: SidebarSide) -> Rect {
-        let button = self.button_place(side);
-        match side {
-            SidebarSide::Left => self.window_buttons.map_or(button, |window_buttons| {
-                let left = window_buttons.origin.x
-                    - f32::from(self.theme.sizes.paper_before_window_buttons);
-                Rect::new(
-                    Point::new(left, button.origin.y),
-                    Size::new(
-                        button.origin.x + button.size.width - left,
-                        button.size.height,
-                    ),
-                )
-            }),
-            SidebarSide::Right => {
-                let sidebar_left = self.area().width - self.widths.right;
-                Rect::new(
-                    Point::new(button.origin.x - sidebar_left, button.origin.y),
-                    button.size,
-                )
-            }
-        }
-    }
-
     pub(super) fn button_drawing(&self, side: SidebarSide) -> SidebarButtonDrawing {
         let place = self.button_place(side);
         let picture = match side {

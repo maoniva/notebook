@@ -474,20 +474,3 @@ fn the_other_edge_s_events_leave_a_drag_alone() {
         (vec![false], vec![false], 250.0)
     );
 }
-
-#[test]
-fn the_paper_behind_a_sidebar_s_button_lies_in_the_sidebar_open_in_full_however_far_it_is_open() {
-    let paper = |x: f32, width: f32| Rect::new(Point::new(x, 12.0), Size::new(width, 26.0));
-    let shut = closed_in(1200.0, WindowGrowth::EitherSide);
-    let open = panels_in(BOTH_OPEN, room(1200.0, WindowGrowth::EitherSide));
-    for sidebars in [shut, open] {
-        assert_eq!(
-            sidebars.place.paper_behind_button(SidebarSide::Left),
-            paper(12.0, 28.0)
-        );
-        assert_eq!(
-            sidebars.place.paper_behind_button(SidebarSide::Right),
-            paper(190.0, 28.0)
-        );
-    }
-}
