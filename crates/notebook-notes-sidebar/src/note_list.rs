@@ -22,6 +22,7 @@ use rows_given::RowsGiven;
 
 pub use views::{NoteListLook, NoteListProps, note_list};
 
+use crate::header::strip_room_above_rows;
 use crate::note_list_rows::NoteListRows;
 use crate::sidebar_words::SidebarWords;
 
@@ -67,6 +68,18 @@ pub enum NoteListBands {
         /// The room below the last row, from the sidebar's foot.
         below: f32,
     },
+}
+
+impl NoteListBands {
+    /// On a phone's strip, below the `strip_covered_top` the platform covers there, or beside the notebook view with
+    /// none, with the room `below` clear under the last row.
+    #[must_use]
+    pub fn on_strip_or_beside(strip_covered_top: Option<f32>, below: f32) -> Self {
+        strip_covered_top.map_or(Self::Beside { below }, |covered_top| Self::Strip {
+            above: strip_room_above_rows(covered_top),
+            below,
+        })
+    }
 }
 
 /// A press the note list's views sent: on a row, by its key, on one of its actions, a finger's swipe of it, or a

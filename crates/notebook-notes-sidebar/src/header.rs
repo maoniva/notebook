@@ -63,7 +63,6 @@ pub struct NoteListFilterMenuOffers {
 
 /// The room on a phone's strip from the sidebar's top to the first row, which clears the header's button below the
 /// `covered_top` the platform covers.
-#[must_use]
 pub fn strip_room_above_rows(covered_top: f32) -> f32 {
     covered_top
         + STRIP_HEADER_BUTTON_BELOW_COVERED_TOP

@@ -7,7 +7,7 @@ use notebook_model::NoteId;
 use notebook_notes_sidebar::{
     FoundNote, NoteList, NoteListBands, NoteListLook, NoteListPlace, NoteListRows, NoteRow,
     NoteRowMenu, NoteRowPress, NotesSidebarButton, NotesSidebarDialog, NotesSidebarHeader,
-    NotesSidebarHeaderPlace, NotesSidebarMenu, strip_room_above_rows,
+    NotesSidebarHeaderPlace, NotesSidebarMenu,
 };
 use notebook_store::NoteSummary;
 use reactive_values::{Reactive, Readable};
@@ -347,13 +347,7 @@ impl NotebookShell {
             .sidebars
             .controls
             .map_or(0.0, |controls| controls.room_below_rows());
-        let covered_top = self.covered_top_on_strip();
-        covered_top.map_or(NoteListBands::Beside { below }, |covered_top| {
-            NoteListBands::Strip {
-                above: strip_room_above_rows(covered_top),
-                below,
-            }
-        })
+        NoteListBands::on_strip_or_beside(self.covered_top_on_strip(), below)
     }
 
     fn place_notes_header(&mut self, place: interface_kit::SidebarPlace, shows: bool) {
