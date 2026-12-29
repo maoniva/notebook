@@ -1,0 +1,45 @@
+# Letting go of a click that dragged nothing goes to no note: a scroll with the button held marks the note scrolled to,
+# and it stays marked.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "Echo"
+host linux desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+refresh
+window gains focus
+refresh
+wait 400 ms
+refresh
+click list row "Delta"
+refresh
+wait 400 ms
+refresh
+scroll 9000 pixels up at 700 200
+refresh
+scroll 240 pixels down at 700 200
+refresh
+expect viewport offset 240
+expect list row "Bravo" is marked
+press at 700 90
+refresh
+expect list row "Alpha" is marked
+scroll 10 pixels down at 700 90
+refresh
+expect list row "Bravo" is marked
+release at 700 90
+refresh
+expect caret at note 1 block 1 offset 5
+expect list row "Bravo" is marked
+wait 1000 ms
+refresh

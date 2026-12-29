@@ -31,7 +31,6 @@ mod new_ids;
 mod notebook_app;
 mod program;
 mod program_words;
-mod scroll_speed;
 mod service_ids;
 mod settings;
 mod shell;
