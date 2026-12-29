@@ -1,4 +1,4 @@
-# A click on a note date does nothing, with either button. The pointer is an arrow over it, as over paper, but it is no
+# A click on a note date does nothing. The pointer is an arrow over it, as over paper, but it is no
 # bare paper. A click beside it on its line, or on the space below it, goes to the start of the note's first line.
 note written 2026-12-01
   body "Milk"
@@ -18,9 +18,6 @@ expect pointer shape arrow
 expect no bare paper at 300 244
 click at 300 244
 expect caret at note 1 block 2 offset 5
-right click at 300 244
-refresh
-expect caret at note 1 block 2 offset 5
 wait 1000 ms
 
 click at 500 244
@@ -38,4 +35,16 @@ move pointer to 300 244
 release at 300 244
 expect selection from note 1 block 2 offset 5 to note 1 block 1 offset 0
 wait 1000 ms
+refresh
+
+# A right-click selects the date and opens the context menu, where it can be copied.
+click at 400 330
+right click at 300 244
+refresh
+expect selection drawn 228 232 146.79102 by 26
+expect menu "Edit" holds menu item "Cut" disabled, menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
+click menu item "Copy"
+clipboard answers
+expect clipboard plain text "December 1, 2026"
+wait 400 ms
 refresh

@@ -1,0 +1,59 @@
+# On a host that looks text up, as the Mac's does, the context menu of a word or a selection holds Look Up, after the
+# spellings of a misspelled word and before the clipboard items. It asks for the platform's panel at the text's first
+# line, with the text as the notebook view draws it. White space around the selection is left out, a caret has none, and a
+# long text is shortened in the item.
+
+note
+  large heading "Reading list"
+  body "Lunch with Sam at noon, and recieve the post before."
+# `drive` skips it, since the script driver's window shows no panel of the platform's and draws the kit's menus.
+host macos desktop with a spell checker showing the platform's menus looking text up
+app area 800 by 600
+launched at 2026-12-29 09:00:00
+
+window gains focus
+refresh
+refresh
+
+# A word of the heading, drawn at the heading's size.
+right click at 160 285
+clipboard answers
+refresh
+expect menu "Edit" holds menu item "Look Up “Reading”", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
+expect nothing looked up
+click menu item "Look Up “Reading”"
+expect looked up "Reading" at 128 287 size 26
+refresh
+expect no menu "Edit"
+expect no toolbar
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 7
+
+expect drawn in 128 270 90 by 20 text ink 130.29 267.46 143.38 by 25.15 "Inter Regular" opsz 14 wght 650 size 26 baseline 287
+
+# A misspelled word, whose spellings lead the menu.
+right click at 385 322
+clipboard answers
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Look Up “recieve”", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
+click menu item "Look Up “recieve”"
+expect looked up "recieve" at 366 320 size 17
+refresh
+
+# A caret has nothing to look up.
+right click at 600 322
+clipboard answers
+refresh
+expect menu "Edit" holds menu item "Cut" disabled, menu item "Copy" disabled, menu item "Copy as Markdown" disabled, menu item "Paste" disabled, menu item "Paste and Match Style" disabled
+press key escape
+refresh
+
+# A selection across two blocks, looked up from where it starts and shortened in the item.
+press keys for select all
+right click at 160 322
+clipboard answers
+refresh
+click menu item "Look Up “Reading list Lunch with…”"
+expect looked up "Reading list\nLunch with Sam at noon, and recieve the post before." at 128 287 size 26
+refresh
+wait 400 ms
+refresh

@@ -1,5 +1,5 @@
 # A right-click on an underlined word selects it and asks the platform for suggestions. The menu opens under the word
-# once they come: the suggestions, best first, then Learn Spelling and Ignore Spelling. A word with none says so. A
+# once they come: the suggestions, best first, then Learn Spelling, Ignore Spelling and the clipboard items. A word with none says so. A
 # suggestion takes the place of the word with the word's formats, as one undo step, and leaves the caret after it.
 
 note
@@ -18,12 +18,13 @@ right press at 160 276
 expect handled
 expect selection from note 1 block 1 offset 2 to note 1 block 1 offset 9
 right release at 160 276
+clipboard answers
 refresh
 expect no menu "recieve"
 spell checker answers
 refresh
-expect menu "recieve" at 137.34668 296, 180 by 125
-expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+expect menu "recieve" at 137.34668 296, 180 by 266
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 click menu item "receive"
 refresh
 expect no menu "recieve"
@@ -43,13 +44,14 @@ refresh
 spell checker answers
 refresh
 right click at 245 276
+clipboard answers
 spell checker answers
 refresh
-expect menu "xqzvk" holds menu item "No Suggestions" disabled, menu item "Learn Spelling", menu item "Ignore Spelling"
+expect menu "xqzvk" holds menu item "No Suggestions" disabled, menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 expect selection from note 1 block 1 offset 14 to note 1 block 1 offset 19
 click menu item "No Suggestions"
 refresh
-expect menu "xqzvk" holds menu item "No Suggestions" disabled, menu item "Learn Spelling", menu item "Ignore Spelling"
+expect menu "xqzvk" holds menu item "No Suggestions" disabled, menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 press key escape
 refresh
 expect no menu "xqzvk"

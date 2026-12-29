@@ -3,7 +3,9 @@ use std::time::Duration;
 
 use geometry::Point;
 use host_contract::{HostTime, ModifierKey, Modifiers, PointerButton};
-use notebook_editor::{Action, PointerSelecting, SelectingBy, SelectingPress, TextUnitsAt};
+use notebook_editor::{
+    Action, PointerSelecting, RightClicked, SelectingBy, SelectingPress, TextUnitsAt,
+};
 use notebook_model::{
     BlockId, Id, Selection, SelectionEnd, TextOffset, TextPosition, TextSelection, Time,
 };
@@ -56,6 +58,23 @@ impl TextUnitsAt for LineOfTenPixelCharacters {
             }
             SelectingBy::Block => Some(end_at(0)..end_at(TEXT.len())),
         }
+    }
+
+    fn word_drawn_at(&self, point: Point) -> Option<Range<SelectionEnd>> {
+        let pressed = (0..TEXT.len())
+            .find(|byte| self.text_is_drawn_at(point, &(end_at(*byte)..end_at(*byte + 1))))?;
+        if TEXT[pressed..].starts_with(' ') {
+            return None;
+        }
+        self.text_unit_at(point, SelectingBy::Word)
+    }
+
+    fn text_is_drawn_at(&self, point: Point, text: &Range<SelectionEnd>) -> bool {
+        let left_edge = |end: SelectionEnd| {
+            let byte = end.text_position().text_offset.get();
+            f32::from(u8::try_from(byte).unwrap_or(u8::MAX)) * 10.0
+        };
+        (left_edge(text.start)..left_edge(text.end)).contains(&point.x)
     }
 
     fn comes_before(&self, one: SelectionEnd, other: SelectionEnd) -> bool {
@@ -243,53 +262,79 @@ fn a_move_after_the_release_gives_nothing() {
     );
 }
 
-#[test]
-fn a_right_click_outside_the_selection_presses_a_caret_there_with_the_secondary_button() {
-    let mut selecting = PointerSelecting::default();
-
-    let action = selecting.press_secondary(
-        Point::new(92.0, 10.0),
-        Some(from_to(4, 7)),
+fn right_click_at(x: f32, selection: Selection) -> Option<RightClicked> {
+    PointerSelecting::default().press_secondary(
+        Point::new(x, 10.0),
+        Some(selection),
         &LineOfTenPixelCharacters,
-    );
+    )
+}
 
+#[test]
+fn a_right_click_on_a_word_outside_the_selection_selects_the_word() {
     assert_eq!(
-        action,
-        Some(Action::Press {
-            selection: from_to(9, 9),
-            button: PointerButton::Secondary,
-        })
+        right_click_at(92.0, from_to(4, 7)),
+        Some(RightClicked::Elsewhere(from_to(8, 13)))
+    );
+    assert_eq!(
+        right_click_at(52.0, from_to(5, 5)),
+        Some(RightClicked::Elsewhere(from_to(4, 7)))
     );
 }
 
 #[test]
-fn a_right_click_inside_a_selection_of_characters_only_shows_the_toolbar() {
-    let mut selecting = PointerSelecting::default();
-
-    let inside = selecting.press_secondary(
-        Point::new(52.0, 10.0),
-        Some(from_to(7, 4)),
-        &LineOfTenPixelCharacters,
-    );
-    let at_its_end = selecting.press_secondary(
-        Point::new(70.0, 10.0),
-        Some(from_to(4, 7)),
-        &LineOfTenPixelCharacters,
-    );
-    let at_a_caret = selecting.press_secondary(
-        Point::new(52.0, 10.0),
-        Some(from_to(5, 5)),
-        &LineOfTenPixelCharacters,
-    );
-
-    assert_eq!(inside, Some(Action::ShowToolbar));
-    assert_eq!(at_its_end, Some(Action::ShowToolbar));
+fn a_right_click_hides_the_toolbar_alone_on_the_selection_and_presses_elsewhere() {
+    assert_eq!(RightClicked::OnSelection.action(), Action::HideToolbar);
     assert_eq!(
-        at_a_caret,
-        Some(Action::Press {
-            selection: from_to(5, 5),
+        RightClicked::Elsewhere(from_to(8, 13)).action(),
+        Action::Press {
+            selection: from_to(8, 13),
             button: PointerButton::Secondary,
-        })
+        }
+    );
+}
+
+#[test]
+fn a_right_click_beside_the_words_puts_a_caret_there() {
+    assert_eq!(
+        right_click_at(72.0, from_to(0, 3)),
+        Some(RightClicked::Elsewhere(from_to(7, 7)))
+    );
+    assert_eq!(
+        right_click_at(300.0, from_to(0, 3)),
+        Some(RightClicked::Elsewhere(from_to(13, 13)))
+    );
+}
+
+#[test]
+fn a_right_click_on_a_selection_of_characters_keeps_it() {
+    assert_eq!(
+        right_click_at(52.0, from_to(7, 4)),
+        Some(RightClicked::OnSelection)
+    );
+    assert_eq!(
+        right_click_at(41.0, from_to(4, 7)),
+        Some(RightClicked::OnSelection)
+    );
+    assert_eq!(
+        right_click_at(69.0, from_to(4, 7)),
+        Some(RightClicked::OnSelection)
+    );
+}
+
+#[test]
+fn a_right_click_right_beside_a_selection_does_not_count_as_on_it() {
+    assert_eq!(
+        right_click_at(38.0, from_to(4, 7)),
+        Some(RightClicked::Elsewhere(from_to(4, 4)))
+    );
+    assert_eq!(
+        right_click_at(71.0, from_to(4, 7)),
+        Some(RightClicked::Elsewhere(from_to(7, 7)))
+    );
+    assert_eq!(
+        right_click_at(300.0, from_to(8, 13)),
+        Some(RightClicked::Elsewhere(from_to(13, 13)))
     );
 }
 

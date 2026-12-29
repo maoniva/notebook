@@ -1,5 +1,7 @@
 use geometry::{Rect, Size};
-use host_contract::{MenuAnchor, PlatformMenu, PlatformMenuEntry, PlatformMenuItem};
+use host_contract::{
+    MenuAnchor, MenuPicture, PlatformMenu, PlatformMenuButton, PlatformMenuEntry, PlatformMenuItem,
+};
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Role,
 };
@@ -10,6 +12,8 @@ use crate::script::run::described_checks::one_control;
 
 const PLATFORM_MENU: &str = "menu of the platform's";
 const FIRST_SUBMENU_LINE: u64 = 1 << 32;
+const FIRST_BUTTON_ROW: u64 = 1 << 33;
+const BUTTON_ROW: &str = "Button Row";
 
 /// What a step does on an open menu of the platform's, which the platform takes in place of the app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,7 +27,8 @@ pub enum StepOnPlatformMenu {
 
 /// The controls the app describes, with the open menu of the platform's described after them as the kit describes a menu
 /// of its own, so that a script reads and names either in the same words. A submenu's items lie in the line that
-/// opens it, open or not, and none has a place on the screen, since only the platform knows it.
+/// opens it, open or not, a row of buttons is a group of items, each reading the picture and the word it shows, and none
+/// has a place on the screen, since only the platform knows it.
 pub fn with_platform_menu(
     mut described: ControlDescriptions,
     menu: Option<&PlatformMenu>,
@@ -32,13 +37,14 @@ pub fn with_platform_menu(
         let id = ControlId::new(PLATFORM_MENU, 0);
         let corner = match menu.anchor {
             MenuAnchor::Control { rect, .. } => rect.origin,
-            MenuAnchor::Point(point) => point,
+            MenuAnchor::Point(point) | MenuAnchor::PointOverText(point) => point,
         };
         let nowhere = Rect::new(corner, Size::new(0.0, 0.0));
         described.push(control(id, None, Role::Menu, &menu.label, nowhere));
         let mut next = NextParts {
             item: 1,
             submenu_line: FIRST_SUBMENU_LINE,
+            button_row: FIRST_BUTTON_ROW,
         };
         describe_entries(&menu.entries, id, nowhere, &mut next, &mut described);
     }
@@ -74,6 +80,35 @@ pub fn step_on_platform_menu(
 struct NextParts {
     item: u64,
     submenu_line: u64,
+    button_row: u64,
+}
+
+impl NextParts {
+    fn describe_item(
+        &mut self,
+        item: &PlatformMenuItem,
+        value: Option<String>,
+        parent: ControlId,
+        nowhere: Rect,
+    ) -> ControlDescription {
+        let id = ControlId::new(PLATFORM_MENU, self.item);
+        self.item += 1;
+        ControlDescription {
+            value,
+            states: states_of_item(item),
+            ..control(id, Some(parent), Role::MenuItem, &item.label, nowhere)
+        }
+    }
+}
+
+fn button_words(button: &PlatformMenuButton) -> String {
+    let picture = match button.item.picture {
+        Some(MenuPicture::Plus) => "plus",
+        Some(MenuPicture::Pencil) => "pencil",
+        Some(MenuPicture::TrashCan) => "trash can",
+        None => return button.short_label.clone(),
+    };
+    format!("{picture} over {}", button.short_label)
 }
 
 fn describe_entries(
@@ -86,19 +121,23 @@ fn describe_entries(
     for entry in entries {
         match entry {
             PlatformMenuEntry::Item(item) => {
-                let id = ControlId::new(PLATFORM_MENU, next.item);
-                next.item += 1;
-                described.push(ControlDescription {
-                    value: item.second_line.clone(),
-                    states: states_of_item(item),
-                    ..control(id, Some(parent), Role::MenuItem, &item.label, nowhere)
-                });
+                let value = item.second_line.clone();
+                described.push(next.describe_item(item, value, parent, nowhere));
             }
             PlatformMenuEntry::Submenu { label, entries } => {
                 let id = ControlId::new(PLATFORM_MENU, next.submenu_line);
                 next.submenu_line += 1;
                 described.push(control(id, Some(parent), Role::MenuItem, label, nowhere));
                 describe_entries(entries, id, nowhere, next, described);
+            }
+            PlatformMenuEntry::ButtonRow(buttons) => {
+                let id = ControlId::new(PLATFORM_MENU, next.button_row);
+                next.button_row += 1;
+                described.push(control(id, Some(parent), Role::Group, BUTTON_ROW, nowhere));
+                for button in buttons {
+                    let value = Some(button_words(button));
+                    described.push(next.describe_item(&button.item, value, id, nowhere));
+                }
             }
             PlatformMenuEntry::Separator => {}
         }

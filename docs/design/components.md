@@ -491,11 +491,11 @@ It takes a mouse's primary press through `pointer` (#576), with the list drag's,
 it says it takes the pointer (`Leaf::takes_pointer`): the kit offers it a primary press on its rectangle that no view
 over it takes, and once it uses the press every pointer event of the primary button up to and including the release or a
 cancel, so a selection drag that leaves the notebook view, or scrolls it past the viewport, stays with it. It takes the
-secondary press the same way, which shows the toolbar and gives it the focus over note text (#577), but only the press:
+secondary press the same way, which opens the context menu and gives it the focus over note text (#577), but only the press:
 once it used one, the views hold the pointer, so the moves with the secondary button held and its release reach nothing,
 and show no pointer shape. The kit offers a secondary press only to a leaf that takes the pointer, never to one that
 only takes the focus, such as a text field's, and none while a press of a view, a row or a leaf, or a drag, is held: a
-right click then shows no toolbar and moves no focus, though its release ends a row's hold and a view's held press, and
+right click then opens no menu and moves no focus, though its release ends a row's hold and a view's held press, and
 during a view's drag the drag keeps it. Only a primary or a secondary press on note text gives the notebook view the
 focus; another button's press, such as the middle one, moves none. A leaf that takes the pointer says itself whether it
 used a press, so a press it does not use, as where the platform runs the selection gestures, is ignored. A finger's or a
@@ -1319,7 +1319,7 @@ by the ticket that builds it.
     "Toolbar")` describes it as a group that holds its buttons and segments, which Tab stops at once and whose
     buttons the left and right arrows move among.
   - **A secondary press passed on** (#603): `passes_secondary_presses()`, on a bar or any view, has a secondary press on
-    it go to what lies under it, so a right click on the new note control shows the toolbar as one on the notebook view
+    it go to what lies under it, so a right click on the new note control opens the context menu as one on the notebook view
     does. The toolbar's bar keeps its own.
   - **Hidden while mounted** (#653): `out_of_reach_while(property)`, on a bar or any view, puts it and the views inside
     it out of the person's reach while the property is true. They take no press, scroll or key and show no view for the
@@ -1439,7 +1439,7 @@ sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the ap
 
 The `menu` view shows a column of items in a panel that floats over everything but a dialog.
 
-On a host whose `menus` is `Platform`, the Mac's and the iPhone's, the view draws and describes nothing, and keeps the pointer from
+On a host whose menus are the platform's, the Mac's and the iPhone's, the view draws and describes nothing, and keeps the pointer from
 what lies under it: it hands its content to the host with `ShowMenu` as it is mounted, and sends `chosen` and `closed`
 when the host answers
 (`docs/design/host-contract.md`, "Menus the platform shows"). It sends `CloseMenu` when it goes before the answer. So
@@ -1449,22 +1449,31 @@ iPhone's choices for a misspelled word are no menu of the kit's but a bar (`docs
 
 ```rust
 pub enum MenuItem<K> {
-    Item { key: K, label: String, second_line: Option<String>, checked: bool, enabled: bool, destructive: bool },
+    Item { key: K, label: String, second_line: Option<String>, picture: Option<MenuPicture>, button: Option<MenuButton>,
+           checked: bool, enabled: bool, destructive: bool },
     Submenu { label: String, items: Vec<MenuItem<K>> },    // one level: a submenu's items hold no submenu
     Section,                                            // a line between two sections
 }
+
+MenuButton::new(short_label)                            // .destructive_in_a_row(), .left_out_of_a_list()
 
 pub struct MenuContent<K> { pub id: ControlId, pub label: String, pub items: Vec<MenuItem<K>> }
 pub struct MenuShown<K> { pub content: MenuContent<K>, pub from: MenuFrom, pub opened_by: MenuOpenedBy }
 pub struct MenuEvents<K, A> { pub chosen: fn(K) -> A, pub closed: fn() -> A }
 
-pub enum MenuFrom { Control(Rect), Text(Rect), Point(Point) }
+pub enum MenuFrom { Control(Rect), Text(Rect), Point(Point), PointOverText(Point) }
 pub enum MenuOpenedBy { Key, Press, Release }    // only a press still down may be let go on an item to choose it
 ```
 
 Items are made with `MenuItem::item(key, label)` and `checked`, `enabled`, `destructive` and `with_second_line`. A
 menu's user tells its items apart by a key of its own type, any `Copy + Eq + Debug` type (`MenuItemKey`), such as an
 enum of its choices, so that no two items can share a key by arithmetic.
+
+An item may also have a picture (`with_picture`) and say how it shows as a button (`as_button`), with a short word to go
+under the picture (#1105). Buttons next to each other are one row on a host whose `menus` is `PlatformWithButtonRows`.
+Everywhere else, in the menu the kit draws too, each is an item of the list where it stands, by its whole label. A button
+`left_out_of_a_list` is not there, for one that is greyed only so that its row keeps its shape. The lines beside it stay, so
+a section, or a submenu, needs an item that a list keeps. `destructive_in_a_row` of a button is its look in a row alone. The kit draws no picture (`docs/not-yet.md`).
 
 - **Items.** An item is 26 / 44 tall, and 40 / 58 with a second line. Its label is at 13 on 18 / 17 on 22, its
   second line at 11 on 14 / 13 on 16 in the secondary ink. From its leading side: 8 / 12, a column 16 / 20 wide for

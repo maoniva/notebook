@@ -1,7 +1,8 @@
 # Menus and sheets are the platform's on iOS and macOS
 
 Where a platform has menus and sheets of its own, the app uses them: on iOS and macOS for the notebook switcher, the note
-list filter menu, note rows, Note Actions, the date format and the Mac's spelling menu, and on the iPhone for a sheet that
+list filter menu, note rows, Note Actions, the date format and the Mac's context menu, which the spelling menu became
+part of (#1094), and on the iPhone for a sheet that
 holds the app's own views. The owner decided this on 26 December 2026, because menus that open, look and feel like the
 platform's matter more to them than menus that are the same everywhere. It narrows ADR 0009 and ADR 0021: the kit stays
 our own and goes on drawing every other control, the toolbar and its more menu among them, and Linux's menus.
@@ -14,7 +15,10 @@ prototypes the iOS half waited on are done: iOS opens its own menus from our dra
 (`docs/research/ios-native-menus.md`), and the sheet's findings are in `docs/research/ios-native-sheet.md`.
 
 - **A menu** is already described as data. The app hands that to a host that says it shows menus (ADR 0006), and hears
-  what was chosen.
+  what was chosen. Items can be a row of buttons, each a picture over a short word, as New, Rename and Delete in the
+  notebook switcher's menu are on the iPhone (#1105, the owner's wish of 29 December 2026). The host's ability says
+  whether its menus have such rows. Every other host, the Mac's and the kit's menus among them, lists the same
+  items, without one that is greyed only to keep the row's shape.
 - **A sheet** is a native container for our own drawing. The host contract gains a second area with its own drawing,
   scrollers and input. The controls inside stay the kit's, so that they are the same as on the Mac.
   A prototype held with the keyboard down, given one rule: the sheet's own pan is refused once a finger has gone across.

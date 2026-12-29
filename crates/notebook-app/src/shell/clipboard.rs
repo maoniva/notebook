@@ -64,7 +64,10 @@ impl NotebookShell {
         {
             return EventOutcome::Handled;
         }
-        if self.take_clipboard_check(id, &result) || self.finish_cut(id, &result, time) {
+        if self.take_clipboard_check(id, &result)
+            || self.take_clipboard_check_for_context_menu(id, &result)
+            || self.finish_cut(id, &result, time)
+        {
             return EventOutcome::Handled;
         }
         let Some((_, style)) = self.clipboard.paste.take_if(|(paste, _)| *paste == id) else {

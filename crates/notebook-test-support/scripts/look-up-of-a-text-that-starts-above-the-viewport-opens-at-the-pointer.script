@@ -1,0 +1,52 @@
+# Look Up over a selection that starts above the viewport asks for the platform's panel where the pointer was pressed,
+# since the text's first line is nowhere on the screen.
+
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+# `drive` skips it, since the script driver's window shows no panel of the platform's and draws the kit's menus.
+host macos desktop showing the platform's menus looking text up
+app area 800 by 600
+launched at 2026-12-29 09:00:00
+
+window gains focus
+refresh
+press keys for select all
+refresh
+refresh
+right click at 140 300
+clipboard answers
+refresh
+click menu item "Look Up “Line 1 Line 2 Line 3 Lin…”"
+expect looked up "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10\nLine 11\nLine 12\nLine 13\nLine 14\nLine 15\nLine 16\nLine 17\nLine 18\nLine 19\nLine 20\nLine 21\nLine 22\nLine 23\nLine 24\nLine 25\nLine 26\nLine 27\nLine 28\nLine 29\nLine 30" at 140 300 size 17
+refresh
+wait 400 ms
+refresh

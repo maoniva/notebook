@@ -21,9 +21,9 @@ expect chosen heading at 279 220 26 by 20
 refresh
 expect no frame
 
-press keys for cancel
+scroll 1 lines down at 160 500
 press keys for large heading
-right click at 60 268
+move pointer to 60 300
 refresh
 expect control for bold at 93 222, 26 by 26
 expect chosen heading at 219 225 26 by 20

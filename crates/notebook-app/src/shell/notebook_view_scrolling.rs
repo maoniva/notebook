@@ -359,7 +359,7 @@ impl NotebookShell {
     ) -> ViewportMove {
         let scroller_offset = self.notebook_view_scrolling.kit_scroller.offset();
         if scroller_offset.total_cmp(&offset_before).is_ne() {
-            self.drop_spelling_menu_awaited_at_a_scroll();
+            self.drop_menu_awaited_at_a_scroll();
         }
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);
         let scale = self

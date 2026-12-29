@@ -36,14 +36,20 @@ unsafe fn new_menu(
     let made = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(label));
     made.setAutoenablesItems(false);
     made.setDelegate(Some(ProtocolObject::from_ref(target)));
+    let add_item = |item: &PlatformMenuItem, next_place: &mut isize| {
+        // SAFETY: the target outlives the menu, as the caller promises.
+        let line = unsafe { new_item(mtm, item, target) };
+        line.setTag(*next_place);
+        *next_place += 1;
+        made.addItem(&line);
+    };
     for entry in entries {
-        let line = match entry {
-            PlatformMenuEntry::Item(item) => {
-                // SAFETY: the target outlives the menu, as the caller promises.
-                let line = unsafe { new_item(mtm, item, target) };
-                line.setTag(*next_place);
-                *next_place += 1;
-                line
+        match entry {
+            PlatformMenuEntry::Item(item) => add_item(item, next_place),
+            PlatformMenuEntry::ButtonRow(buttons) => {
+                for button in buttons {
+                    add_item(&button.item, next_place);
+                }
             }
             PlatformMenuEntry::Submenu { label, entries } => {
                 // SAFETY: the target outlives the menu, as the caller promises.
@@ -51,11 +57,10 @@ unsafe fn new_menu(
                 let line = NSMenuItem::new(mtm);
                 line.setTitle(&NSString::from_str(label));
                 line.setSubmenu(Some(&submenu));
-                line
+                made.addItem(&line);
             }
-            PlatformMenuEntry::Separator => NSMenuItem::separatorItem(mtm),
-        };
-        made.addItem(&line);
+            PlatformMenuEntry::Separator => made.addItem(&NSMenuItem::separatorItem(mtm)),
+        }
     }
     made
 }

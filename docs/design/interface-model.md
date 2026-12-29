@@ -374,9 +374,9 @@ note's first text position.
 | Action | Sent by | What applying it does |
 |---|---|---|
 | `PlaceCaretAtLaunch(TextPosition)` | The shell, once the notebook view opens with no selection | A caret there, or at the start of its note when the note is blank, with `Reveal` asked when the caret moved to that start. At a blank note that no sidebar covers on the strip it asks `FocusNotebookView`, when the notebook view lacks the keyboard's focus, and `RaiseKeyboard`. |
-| `Press { selection, button }` | A press, by the pointer selecting gesture, with the selection it makes: a caret, a word or a block, or extended from the anchor with Shift | Sets the selection, `EndUndoStep`, lets go of the typing format; asks `TellTextInput`. A primary press that leaves a caret or a note date alone hides the toolbar and one that selects characters leaves it as it was; a secondary press shows it (#99). Where the host's spell checker also replaces, one on an underlined misspelled word is `SelectMisspelledWord` instead. |
-| `SelectMisspelledWord(selection)` | A right-click on an underlined misspelled word, or a finger's tap on a misspelled one, with the word (`docs/design/spelling.md`, "The menu on the Mac" and "The iPhone") | Sets the selection to the word, `EndUndoStep`, lets go of the typing format and hides the toolbar; asks `TellTextInput` |
-| `MakeReplacements { replacements, caret, known_to_text_input }` | A suggestion chosen in the spelling menu or the spelling bar, with `caret: AfterNewText`; what the platform puts in place of text just typed, with `caret: KeptInText`; and `replace_range_as_own_step`, with `caret: AfterNewText` and `known_to_text_input` true, as it is for no other | Puts each text over its range with the formats of the first character it replaces, all as one undo step of its own; asks `TellTextInput` unless `known_to_text_input`. `AfterNewText` puts the caret after the new text, hides the toolbar and asks `Reveal`, and keeps the typing format when the caret was at the end of the text replaced; `KeptInText` leaves the caret where it was in the text around the replacements, or at the end of the new text when it lay in what was replaced (`docs/design/spelling.md`, "Platform replacements") |
+| `Press { selection, button }` | A press, by the pointer selecting gesture, with the selection it makes: a caret, a word or a block, or extended from the anchor with Shift | Sets the selection, `EndUndoStep`, lets go of the typing format; asks `TellTextInput`. A primary press that leaves a caret or a note date alone hides the toolbar and one that selects characters leaves it as it was; a secondary press selects the word or note date under it, or puts a caret there, and hides it (#1094). Where the host's spell checker also replaces, one on an underlined misspelled word is `SelectMisspelledWord` instead. |
+| `SelectMisspelledWord(selection)` | A right-click on an underlined misspelled word, or a finger's tap on a misspelled one, with the word (`docs/design/spelling.md`, "The menu on the Mac" and "The iPhone"); also a remote change that carries the word along under its menu or bar, with the selection in the direction it had | Sets the selection to the word, `EndUndoStep`, lets go of the typing format and hides the toolbar; asks `TellTextInput` |
+| `MakeReplacements { replacements, caret, known_to_text_input }` | A suggestion chosen in the context menu or the spelling bar, with `caret: AfterNewText`; what the platform puts in place of text just typed, with `caret: KeptInText`; and `replace_range_as_own_step`, with `caret: AfterNewText` and `known_to_text_input` true, as it is for no other | Puts each text over its range with the formats of the first character it replaces, all as one undo step of its own; asks `TellTextInput` unless `known_to_text_input`. `AfterNewText` puts the caret after the new text, hides the toolbar and asks `Reveal`, and keeps the typing format when the caret was at the end of the text replaced; `KeptInText` leaves the caret where it was in the text around the replacements, or at the end of the new text when it lay in what was replaced (`docs/design/spelling.md`, "Platform replacements") |
 | `DragSelection(Selection)` | The pointer selecting gesture, as the pointer moves, and as the step before drawing scrolls at an edge | Sets the selection; asks `TellTextInput` when it changed. Hides the toolbar when a note date alone is selected. |
 | `MoveNoteDateEnds(Selection)` | The shell, after a remote change put another block first in the note of a selection end at a note date | Sets the selection, whose ends at note dates are named by their notes' new first blocks, and lets go of the typing format; asks `TellTextInput`. The toolbar stays as it was. |
 | `SelectFromPlatform(TextSelection)` | The text input document's `set_selection`, and the platform's own selection gestures | Sets the selection, keeping the typing format only at the caret it was set at. An end at the start of a note date stays there when the platform sets it at that note's first text position, but for a caret set over a selection, which is a caret in the text. Hides the toolbar when the selection changed (#98), unless the keyboard floats the caret. |
@@ -452,7 +452,8 @@ view and the layouts, and changes nothing but its own gestures' state. It hands 
 | A press with Shift | `Press` with the selection extended from its anchor |
 | A drag after a press | `DragSelection` at each move that changes it; at an edge, the step before drawing scrolls and sends the same |
 | A release, a cancelled press | Nothing to the model: the gesture ends |
-| A secondary press (#99) | `Press` with `button` secondary |
+| A secondary press (#1094) | `HideToolbar` on the selection, and otherwise `Press` with `button` secondary, or `SelectMisspelledWord`; then the shell opens the context menu |
+| An item of the context menu | The named action the menu bar's item of the same words sends, `MakeReplacements` for a suggestion, or for Look Up `HostRequest::LookUp` and no action |
 | A tap or press on a toolbar control | The control's named action, on release; the press is the control's own |
 | The toolbar's more menu item | `ShowEditMenu` |
 | A press on the new note control, a pull past the end let go of while armed | `NewNote` |
@@ -543,7 +544,8 @@ Every call of `library.end_undo_step()`, with the `ContentChange` that replaces 
 | When the caret was last shown from | `CaretBlink` | Its phase is worked out when drawing from the time; the shell restarts it as the model's selection or focus changes |
 | Layouts, the kept frame, what the last frame drew, the far read, the frame's layout amount | The shell | Caches |
 | The input stretch, where the viewport was when the platform last heard, whether text input started | The shell's text input document | What the platform has been told, which the document keeps in step with the model |
-| The misspelled words of the blocks near the viewport, with the text each was found in, the requests about them, when each text last changed, the menu or the spelling bar open on one of them or the suggestions it waits for, and the text just typed with the requests to replace in it | The shell's `Spelling` | Derived from the text by the platform's checker, as a layout is, and set by no action (`docs/design/spelling.md`) |
+| The misspelled words of the blocks near the viewport, with the text each was found in, the requests about them, when each text last changed, the choices for one of them, in the open context menu or spelling bar, or the suggestions it waits for, and the text just typed with the requests to replace in it | The shell's `Spelling` | Derived from the text by the platform's checker, as a layout is, and set by no action (`docs/design/spelling.md`) |
+| The context menu open or awaited: where it was right-clicked, what the clipboard check it waits for said, and whether the toolbar comes back when it closes | The shell's `ContextMenu` | It lasts from a right-click until its menu closes, and no rule of the model reads it (`docs/design/toolbar.md`, "The context menu") |
 | The note the selection head was in | The shell | A cache, for reading the selection back after its blocks are let go of |
 | Wakes, a paste or cut waiting on the clipboard, service ids, requests for the host | The shell | Pending work |
 | The host state, fonts, the launch time, the ids' seed, the platform's body text size a script chose | The shell | What the app is given |
@@ -660,15 +662,17 @@ what it depends on:
 - **The text size.** `ChangeTextSize` asks nothing; the shell follows a new size, laying out anew and telling text
   input then. Since Phase 4.1 (#783) the size is a setting, not a field of the model ("Settings" below).
 - **The toolbar with a mouse (#99).** `Press` holds the rules for a press: a primary press that leaves a caret hides
-  the toolbar and one that selects characters leaves it as it was, and a secondary press puts a caret there and
-  shows it. `PointerSelecting` gives `ShowToolbar` for a secondary press inside a selection that holds characters,
-  which keeps the selection. `ReleasePress`, which `PointerSelecting` gives when a press is released, shows the
-  toolbar when the selection holds characters, and says whether the press dragged the selection (#1083). A mouse move
-  with no button held is not an action yet, so the shell applies `ShowToolbar` for it while a selection holds characters
-  and is not the one Escape last hid the toolbar over, which the shell keeps, but for a move after a remote change ended
-  a drag (`docs/design/toolbar.md`, "When it shows with a mouse"); a toolbar hidden any other way shows again on the
-  next mouse move. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`, which hides
-  the toolbar.
+  the toolbar and one that selects characters leaves it as it was, and a secondary press selects the word under it or
+  puts a caret there and hides it. `PointerSelecting` says whether a secondary press lay on the selection, which then
+  stays, with `HideToolbar` alone applied. The context menu it opens is the shell's (`docs/design/toolbar.md`, "The
+  context menu"). `ReleasePress`, which `PointerSelecting` gives when a press is released, shows the toolbar when the
+  selection holds characters, and says whether the press dragged the selection (#1083). A mouse move with no button
+  held is not an action yet, so the shell applies `ShowToolbar` for it while a selection holds characters and is not
+  one the toolbar is held back over, but for a move after a remote change ended a drag (`docs/design/toolbar.md`,
+  "When it shows with a mouse"). The shell keeps the selection it is held back over, the one Escape last hid the
+  toolbar over or a right-click selected, until the selection changes; a toolbar hidden any other way shows again on
+  the next mouse move. Escape puts a dragged list item back when there is one, and otherwise applies `Cancel`, which
+  hides the toolbar.
 - **The shell's follow-ups.** The caret's blink restarts and a frame is asked for whenever an action asks
   `TellTextInput`, and only then, so that a move that leaves the caret where it was restarts the blink as before. The
   shell waits for storage before a named action that reads beside the selection, as `load_blocks_beside` did. Since
@@ -727,8 +731,8 @@ moves it into `SelectFromPlatform`.
   none. Lifting taps because iOS lifts a long-pressed row or icon with a tap, which Apple does not document and the
   owner can reverse by dropping the request; dropping does not, as no system list taps when a row lands. Only a host
   whose `haptics` is `Played` gets any of them.
-- **`Press`** has a `button` and no `pointer`, which no rule reads; `by` went too, in the review of spec #87, for the same reason. The shell follows a shown toolbar after a
-  secondary press and after `ReleasePress` as after `ShowToolbar`, which `Action::shows_toolbar` says, and a cancelled press gives no action.
+- **`Press`** has a `button` and no `pointer`, which no rule reads; `by` went too, in the review of spec #87, for the same reason. The shell follows a shown toolbar after
+  `ReleasePress` as after `ShowToolbar`, which `Action::shows_toolbar` says, and a cancelled press gives no action.
 - **`DragSelection` asks nothing.** A drag tells text input of the change and asks for a frame from the shell, and
   the edge scroll's `DragSelection` while drawing tells it nothing, as before, so that the caret's blink does not
   restart as the selection is dragged.
