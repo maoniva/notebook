@@ -59,8 +59,8 @@ type "Note"
 refresh
 wait 1000 ms
 refresh
-expect scroller "note list" at 833 of 1897
-move scroller "note list" to 1097 settled
+expect scroller "note list" at 813 of 1877
+move scroller "note list" to 1077 settled
 refresh
 
 move scroller "note list" to 1090 dragging
@@ -70,21 +70,21 @@ refresh
 move scroller "note list" to 1080 dragging
 wait 125 ms
 refresh
-expect scroller "note list" at 1080 of 1897
+expect scroller "note list" at 1080 of 1877
 move scroller "note list" to 1060 dragging
 wait 500 ms
 refresh
-expect scroller "note list" at 1060 of 1897
+expect scroller "note list" at 1060 of 1877
 expect text field "Search" reads "Note"
 move scroller "note list" to 1060 settled
 refresh
 expect scroller "note list" at 1060 of 1860
 wait 125 ms
 refresh
-expect scroller "note list" at 861.375 of 1661.375
+expect scroller "note list" at 843.875 of 1643.875
 wait 125 ms
 refresh
-expect scroller "note list" at 833 of 1633
+expect scroller "note list" at 813 of 1613
 refresh
 expect no frame
 
@@ -99,7 +99,7 @@ keyboard hides
 refresh
 wait 500 ms
 refresh
-expect scroller "note list" at 400 of 1633
+expect scroller "note list" at 400 of 1613
 move scroller "note list" to 400 settled
 
 tap text field "Search"
@@ -113,21 +113,21 @@ keyboard hides
 refresh
 wait 125 ms
 refresh
-expect scroller "note list" at 1120 of 1897
+expect scroller "note list" at 1120 of 1877
 move scroller "note list" to 1140 dragging
 wait 500 ms
 refresh
-expect scroller "note list" at 1140 of 1897
-move scroller "note list" to 1097 settled
+expect scroller "note list" at 1140 of 1877
+move scroller "note list" to 1077 settled
 refresh
 wait 125 ms
 refresh
-expect scroller "note list" at 866 of 1666
+expect scroller "note list" at 846 of 1646
 move scroller "note list" to 860 dragging
 wait 500 ms
 refresh
-expect scroller "note list" at 860 of 1666
+expect scroller "note list" at 860 of 1646
 move scroller "note list" to 700 dragging
 move scroller "note list" to 700 settled
 refresh
-expect scroller "note list" at 700 of 1633
+expect scroller "note list" at 700 of 1613

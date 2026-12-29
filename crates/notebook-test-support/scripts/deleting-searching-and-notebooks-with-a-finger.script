@@ -65,7 +65,7 @@ keyboard shows 300 pixels tall
 type "print"
 refresh
 expect list "Note List" holds list row "Call the printer"
-expect text "1 result" is plain
+expect list "Note List" counts 1 rows
 tap list row "Call the printer"
 keyboard hides
 wait 1000 ms

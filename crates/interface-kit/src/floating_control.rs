@@ -1,9 +1,8 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
-use text_layout::{Paragraph, ParagraphLayout, TextColours};
 
 use crate::bar_drawing::draw_glass;
-use crate::{Picture, Theme, with_kit_fonts};
+use crate::{Picture, Theme};
 
 /// The sizes of the round controls that float over a sidebar's foot, in pixels, for one kind of pointer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -115,43 +114,4 @@ impl ControlsFade {
             colour: self.paper,
         });
     }
-}
-
-/// How much room a label of `words` that floats over a sidebar's foot takes in `theme`.
-#[must_use]
-pub fn floating_label_size(words: &str, theme: &Theme) -> Size {
-    let padding = FloatingControlSizes::LABEL_PADDING;
-    Size::new(
-        padding
-            .width
-            .mul_add(2.0, label_layout(words, theme).width().ceil()),
-        padding
-            .height
-            .mul_add(2.0, f32::from(theme.sizes.words.line_height)),
-    )
-}
-
-/// Adds a label of `words` that floats over a sidebar's foot to a display list, from its own top left corner: the
-/// controls' shadow, fill and hairline, and the words in the theme's ink.
-pub fn draw_floating_label(words: &str, theme: &Theme, display_list: &mut DisplayList) {
-    draw_glass(
-        theme,
-        Rect::new(Point::new(0.0, 0.0), floating_label_size(words, theme)),
-        display_list,
-    );
-    let padding = FloatingControlSizes::LABEL_PADDING;
-    label_layout(words, theme).draw(
-        Point::new(padding.width, padding.height),
-        TextColours {
-            ink: theme.ink,
-            highlight: theme.label_highlight,
-        },
-        display_list,
-    );
-}
-
-fn label_layout(words: &str, theme: &Theme) -> ParagraphLayout {
-    with_kit_fonts(|fonts| {
-        fonts.lay_out_paragraph(Paragraph::plain(words, theme.sizes.words), u16::MAX)
-    })
 }

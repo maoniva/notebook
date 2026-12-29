@@ -49,7 +49,8 @@ expect frame like search-field-on-the-phone
 type "Mon"
 refresh
 expect list "Note List" holds list row "Monday"
-expect text "1 result" at 16 662, 75 by 32
+expect list "Note List" counts 1 rows
+expect no text "1 result"
 
 # The X empties the field and shrinks it back into the button at the same pace.
 tap button "Close Search"

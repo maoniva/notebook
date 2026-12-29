@@ -13,6 +13,7 @@ mod headers;
 mod info_sidebar;
 mod note_actions;
 mod note_actions_views;
+mod pressed_switch_label;
 mod theme;
 mod views;
 

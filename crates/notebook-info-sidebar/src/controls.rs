@@ -1,6 +1,8 @@
 use drawing::Colour;
 use geometry::{Point, Rect, Size};
-use interface_kit::{ControlsFade, Picture, PictureStep, Theme, floating_label_size};
+use interface_kit::{ControlsFade, Picture, PictureStep, Theme};
+
+use crate::pressed_switch_label::pressed_switch_label_size;
 
 const LETTER_WITH_A_CHECK_MARK: Picture = Picture {
     steps: &[
@@ -127,7 +129,7 @@ pub struct InfoSidebarSwitches {
 pub struct InfoSidebarControls {
     /// How far up the platform covers the app area at the bottom, as the home indicator does.
     pub covered_bottom: f32,
-    /// The paper the note info headers fade into under them.
+    /// The paper the note info headers fade into under them, and that the label's capsule is filled with.
     pub paper: Colour,
     /// The switches, or `None` on a host with no checker of spelling, where none shows.
     pub switches: Option<InfoSidebarSwitches>,
@@ -171,7 +173,7 @@ impl InfoSidebarControls {
 
     pub(crate) fn label_place(&self, content: Rect, theme: &Theme) -> Rect {
         let sizes = theme.sizes.floating_control;
-        let size = floating_label_size(self.label.map_or("", |label| label.words), theme);
+        let size = pressed_switch_label_size(self.label.map_or("", |label| label.words), theme);
         Rect::new(
             Point::new(
                 content.origin.x + f32::from(sizes.side_room),
