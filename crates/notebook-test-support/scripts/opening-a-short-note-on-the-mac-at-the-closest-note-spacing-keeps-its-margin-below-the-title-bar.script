@@ -1,0 +1,63 @@
+# On the Mac, at a note spacing of 0%, a note that fits opens with its top margin, one line of 26, between the title bar,
+# 66 tall, and its first line, as a note that does not fit does. Its note view starts at 87 and its block lies at 113, so
+# the viewport goes to 113 - 66 - 26 = 21, where 21 + 66 = 87.
+note
+  body "Milk"
+note
+  body "Eggs"
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+  body "Line 31"
+  body "Line 32"
+  body "Line 33"
+  body "Line 34"
+  body "Line 35"
+  body "Line 36"
+  body "Line 37"
+  body "Line 38"
+  body "Line 39"
+  body "Line 40"
+host macos desktop
+app area 1200 by 800
+launched at 2026-12-29 09:00:00
+sidebars at first launch of the app
+setting note_spacing 0
+
+refresh
+click list row "Eggs"
+refresh
+expect caret at note 2 block 1 offset 0
+expect viewport offset 21
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh
