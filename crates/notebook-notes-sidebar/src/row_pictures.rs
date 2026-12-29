@@ -1,14 +1,5 @@
 use interface_kit::{Picture, PictureStep};
 
-pub const CROSS: Picture = Picture {
-    steps: &[
-        PictureStep::MoveTo(6.0, 6.0),
-        PictureStep::LineTo(18.0, 18.0),
-        PictureStep::MoveTo(18.0, 6.0),
-        PictureStep::LineTo(6.0, 18.0),
-    ],
-};
-
 pub const ARROW_TURNING_BACK: Picture = Picture {
     steps: &[
         PictureStep::MoveTo(8.0, 4.0),

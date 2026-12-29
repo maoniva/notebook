@@ -1,0 +1,20 @@
+# The mouse over a row of the note list changes nothing in it: it has no button to delete its note, which its menu does,
+# and no fill. Its lines have the row's whole width between the room at its two ends, under the mouse and away from it,
+# so a line too long for the row is cut only where that room begins, 10 in from the row's trailing end.
+note
+  body "Remember to order the flowers for Monday's party"
+note
+  body "Tuesday"
+host linux desktop
+app area 1200 by 800
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+expect list row 1 at 8 46, 234 by 52
+expect drawn in 199 46 43 by 26 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, text ink 19.14 59.1 207.58 by 10.05 "Inter Regular" size 13 baseline 69 and no others
+move pointer to 60 72
+refresh
+expect no frame
+expect no button "Delete Note"
+expect list row 1 is plain

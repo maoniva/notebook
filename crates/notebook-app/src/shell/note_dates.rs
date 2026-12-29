@@ -25,7 +25,7 @@ impl NotebookShell {
             .note_dates_in_viewport()
             .into_iter()
             .filter_map(|(note, _)| {
-                let summary = self.notes().iter().find(|summary| summary.id == note)?;
+                let summary = self.library.note_summary(note)?;
                 Some((note, self.words_of_note_date(summary)?))
             })
             .collect();

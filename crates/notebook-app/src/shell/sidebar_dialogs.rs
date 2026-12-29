@@ -40,7 +40,7 @@ impl NotebookShell {
         self.show_notes_sidebar_dialog(NotesSidebarDialog::note(asks));
     }
 
-    fn show_notes_sidebar_dialog(&mut self, dialog: NotesSidebarDialog) {
+    pub(super) fn show_notes_sidebar_dialog(&mut self, dialog: NotesSidebarDialog) {
         if matches!(dialog.content.body, DialogBody::TextField { .. }) {
             self.end_composition_and_hand_text_input_to_a_kit_field();
         } else {

@@ -9,9 +9,9 @@ sidebars at first launch of the app
 
 refresh
 expect caret at note 1 block 1 offset 9
-move pointer to list row "Only note"
+right click list row "Only note"
 refresh
-click button "Delete Note" in list row "Only note"
+click menu item "Delete"
 refresh
 click button "Delete"
 refresh

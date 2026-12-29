@@ -1,6 +1,6 @@
 # Each button inside an overlay of several views takes the mouse as the views of the page do: the mouse over it is
 # followed, a press on it sends its action, and it shows the held fill while the press holds it. The list under the
-# overlay's panel takes none of it: no row under the mouse shows its Remove action, and no row is held or marked.
+# overlay's panel takes none of it: no row is held or marked.
 controls overlay
 host linux desktop
 app area 400 by 300
@@ -15,7 +15,6 @@ expect text "Over Nothing" is plain
 move pointer to button "First"
 refresh
 expect text "Over First" is plain
-expect no button "Remove"
 move pointer to button "Second"
 refresh
 expect text "Over Second" is plain

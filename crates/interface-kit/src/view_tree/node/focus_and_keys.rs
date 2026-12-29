@@ -338,7 +338,7 @@ impl<A: Clone + 'static> Node<A> {
         focused: KeyboardAndWindowFocus,
         descriptions: &mut ControlDescriptions,
     ) {
-        if self.is_hidden() {
+        if self.reach.is_out_of_reach() {
             return;
         }
         let place = self.drawn_place;
