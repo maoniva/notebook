@@ -425,7 +425,7 @@ impl NotebookShell {
                 {
                     view.scroll_to(offset);
                     self.scroller_move = Some(ScrollerMove::Jump);
-                    self.note_gone_to = Some(note);
+                    self.notebook_view_scrolling.note_gone_to = Some(note);
                 }
             }
             Ask::WriteClipboard { content, cut } => self.write_clipboard(content, cut),

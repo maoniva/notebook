@@ -6,6 +6,7 @@ use host_contract::{
 };
 use interface_kit::{KitScroller, KitScrollerPlace};
 use notebook_drawing::ViewportPicture;
+use notebook_model::NoteId;
 use notebook_view::NotebookView;
 
 use super::NotebookShell;
@@ -19,6 +20,7 @@ pub(super) struct NotebookViewScrolling {
     kit_scroller: KitScroller,
     place: Option<KitScrollerPlace>,
     followed_viewport_offset: Option<u64>,
+    pub(super) note_gone_to: Option<NoteId>,
 }
 
 impl Default for NotebookViewScrolling {
@@ -31,6 +33,7 @@ impl Default for NotebookViewScrolling {
             ),
             place: None,
             followed_viewport_offset: None,
+            note_gone_to: None,
         }
     }
 }
@@ -267,7 +270,7 @@ impl NotebookShell {
             self.follow_notebook_view_scrolling(offset_before, ScrolledBy::Person);
         } else if response.taken
             && self.is_pushed_past_end(&scroll)
-            && self.note_gone_to.take().is_some()
+            && self.notebook_view_scrolling.note_gone_to.take().is_some()
         {
             self.requests.push(HostRequest::Frame);
         }
@@ -366,7 +369,7 @@ impl NotebookShell {
             Some(view.viewport_offset() + paper_put_right);
         let bounce = self.notebook_view_scrolling.bounce(view);
         if scrolled_by == ScrolledBy::Person && (scrolled || bounce > 0) {
-            self.note_gone_to = None;
+            self.notebook_view_scrolling.note_gone_to = None;
         }
         let fraction_moved = fraction_before
             .total_cmp(&self.notebook_view_scrolling.scroller_fraction(scale))

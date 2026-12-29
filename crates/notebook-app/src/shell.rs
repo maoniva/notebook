@@ -11,7 +11,7 @@ use interface_kit::FocusRequestWithRaise;
 use notebook_drawing::{BlockLayout, TextLayoutEnvironment};
 use notebook_editor::{CaretBlink, EasingText, InterfaceModel, NoteDateHold, PointerSelecting};
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, NoteId, Time};
+use notebook_model::{BlockId, Time};
 use notebook_store::{LaunchRequest, Storage};
 use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
 use text_layout::Fonts;
@@ -128,7 +128,6 @@ pub struct NotebookShell {
     settings: settings_in_effect::ShellSettings,
     launch_environment: Option<TextLayoutEnvironment>,
     view: Option<NotebookView>,
-    note_gone_to: Option<NoteId>,
     layouts: HashMap<BlockId, BlockLayout>,
     loaded_blocks_revision_of_laid_out_run: Option<u64>,
     notebook_view_scrolling: NotebookViewScrolling,
@@ -202,7 +201,6 @@ impl NotebookShell {
             settings: settings_in_effect::ShellSettings::default(),
             launch_environment: None,
             view: None,
-            note_gone_to: None,
             layouts: HashMap::new(),
             loaded_blocks_revision_of_laid_out_run: None,
             notebook_view_scrolling: NotebookViewScrolling::default(),

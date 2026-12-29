@@ -143,7 +143,7 @@ impl NotebookShell {
         let frame = self.list_drag.dragging.frame(view, time);
         if view.viewport_offset() != viewport_offset {
             self.scroller_move = Some(ScrollerMove::Animate);
-            self.note_gone_to = None;
+            self.notebook_view_scrolling.note_gone_to = None;
         }
         self.play_list_drag_place_changes();
         self.put_back_list_item_the_drag_let_go_of(time);
