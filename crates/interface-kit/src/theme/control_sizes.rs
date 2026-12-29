@@ -1,4 +1,3 @@
-use geometry::Size;
 use host_contract::PointerKind;
 use text_layout::{FontFamily, ParagraphStyle};
 
@@ -8,10 +7,6 @@ use crate::FloatingControlSizes;
 impl FloatingControlSizes {
     /// How far above the controls what scrolls under them begins to fade out into the paper, for every pointer.
     pub const FADE_ABOVE: f32 = 24.0;
-
-    /// The room at each side of the words of a label that floats above the controls, and above and below them, for
-    /// every pointer.
-    pub const LABEL_PADDING: Size = Size::new(12.0, 6.0);
 }
 
 impl ControlSizes {

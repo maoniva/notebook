@@ -29,7 +29,9 @@ fn stamp_shell_values(shell: &NotebookShell, values: &RootValues) {
         |held| held.as_slice() == shell.info_sidebar_notes(),
         || shell.info_sidebar_notes().to_vec(),
     );
-    values.spelling_menu.stamp(shell);
+    values
+        .spelling_choices
+        .stamp(shell.opened_spelling_menu(), shell.placed_spelling_bar());
     values.warm_up_dialog.stamp(shell);
     values.host.stamp(shell);
     values.strip.stamp(shell);

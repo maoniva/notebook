@@ -48,6 +48,7 @@ mod floating_control;
 mod form;
 mod header_button;
 mod keyboard_focus;
+mod keys_among_choices;
 mod kit_scroller;
 mod menu;
 mod menu_row;
@@ -95,15 +96,13 @@ pub use dialog::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
-pub use floating_control::{
-    ControlsFade, FloatingControlDrawing, FloatingControlSizes, draw_floating_label,
-    floating_label_size,
-};
+pub use floating_control::{ControlsFade, FloatingControlDrawing, FloatingControlSizes};
 pub use form::{
     FormWordsKind, form, form_button, form_group, form_lines, form_row, form_row_across, form_words,
 };
 pub use header_button::{HeaderButtonDrawing, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, opens_menu, presses_button};
+pub use keys_among_choices::{KeyAmongChoices, MoveAmongChoices};
 pub use kit_scroller::{
     FINGER_DRAG_DISTANCE, KitScroller, KitScrollerPlace, KitScrollerResponse, is_host_scroller_move,
 };

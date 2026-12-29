@@ -1,5 +1,5 @@
 # On the iPhone a note list at rest at its end keeps its last row 24 above the search field in every frame as the
-# on-screen keyboard rises and sinks, and the count of the search hits stays over the field (#1090). A list scrolled away
+# on-screen keyboard rises and sinks, also over the hits of a search (#1090). A list scrolled away
 # from its end stays where it is.
 note
   body "Note 1"
@@ -71,13 +71,10 @@ type "Note"
 refresh
 wait 1000 ms
 refresh
-expect text "20 results" at 16 398, 96 by 32
 keyboard shows 200 pixels tall
 refresh
 expect text field "Search" at 16 542, 310 by 46
-expect text "20 results" at 16 498, 96 by 32
-expect list row 20 at 12 434, 376 by 64
+expect list row 20 at 12 454, 376 by 64
 keyboard hides
 refresh
-expect text "20 results" at 16 662, 96 by 32
-expect list row 20 at 12 598, 376 by 64
+expect list row 20 at 12 618, 376 by 64
