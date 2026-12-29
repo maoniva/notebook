@@ -1,7 +1,7 @@
 use interface_kit::{MenuEvents, MenuItem, MenuShown, View, menu};
 use reactive_values::Reactive;
 
-use crate::spelling_bar::{SpellingBar, SpellingBarEvents, SpellingBarValues};
+use crate::spelling_bar::{SpellingBar, SpellingBarValues};
 
 /// A choice for a misspelled word: an item of the menu a right-click on it opens, or of the bar a tap on it opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,7 +48,7 @@ pub fn spelling_menu_items(
 #[derive(Clone, Copy, Debug)]
 pub struct SpellingChoicesValues {
     menu: Reactive<Option<MenuShown<SpellingMenuItem>>>,
-    bar: SpellingBarValues<SpellingMenuItem>,
+    bar: SpellingBarValues,
 }
 
 struct SpellingMenuProps<A> {
@@ -75,11 +75,7 @@ impl SpellingChoicesValues {
     }
 
     /// Shows `menu` and `bar`, each where there is one.
-    pub fn stamp(
-        self,
-        menu: Option<&MenuShown<SpellingMenuItem>>,
-        bar: Option<&SpellingBar<SpellingMenuItem>>,
-    ) {
+    pub fn stamp(self, menu: Option<&MenuShown<SpellingMenuItem>>, bar: Option<&SpellingBar>) {
         self.menu
             .set_when_changed(|held| held.as_ref() == menu, || menu.cloned());
         self.bar.stamp(bar);
@@ -101,13 +97,7 @@ impl SpellingChoicesValues {
             },
             spelling_menu,
         );
-        self.bar.bar_over(
-            root,
-            SpellingBarEvents {
-                chosen: events.chosen,
-                closed: (events.closed)(),
-            },
-        )
+        self.bar.bar_over(root, events)
     }
 }
 

@@ -14,6 +14,7 @@
 
 mod bar_controls;
 mod controls;
+mod mouse_buttons;
 mod new_note_bar;
 mod pictures;
 mod placement;
@@ -29,6 +30,7 @@ pub use controls::{
     ControlFace, ControlGroup, FINGER_CONTROLS, MORE_MENU, MOUSE_CONTROLS, OPEN_EDIT_MENU,
     OWN_CONTROL_NAMES, ToolbarControl,
 };
+pub use mouse_buttons::ButtonsTakenAsPrimary;
 pub use new_note_bar::{NEW_NOTE_BAR_BUTTON, NewNoteBar, NewNoteBarValues, new_note_bar_size};
 pub use placement::{
     BarToPlace, PlacedBar, PlacementInput, SelectionOnScreen, ToolbarPlacement, ToolbarRoom,

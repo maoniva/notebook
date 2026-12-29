@@ -1,17 +1,15 @@
-use host_contract::{
-    EventOutcome, HostEvent, HostEventKind, HostRequest, HostState, KeyEvent, PointerButton,
-};
+use host_contract::{EventOutcome, HostEvent, HostRequest, HostState, KeyEvent};
 use interface_kit::Theme;
 use notebook_drawing::NotesShift;
 use notebook_model::Selection;
-use notebook_toolbar::{BarToPlace, SpellingBar, SpellingBarKey, SpellingMenuItem};
+use notebook_toolbar::{BarToPlace, SpellingBar, SpellingBarKey};
 
 use super::{OpenSpellingMenu, SpellingMenu, SpellingMenuStage, selection_of};
 use crate::shell::NotebookShell;
 use crate::shell::toolbar::toolbar_width;
 
 impl NotebookShell {
-    fn open_spelling_bar(&mut self) -> Option<&mut SpellingBar<SpellingMenuItem>> {
+    fn open_spelling_bar(&mut self) -> Option<&mut SpellingBar> {
         match &mut self.spelling.menu.as_mut()?.stage {
             SpellingMenuStage::Open {
                 shown: OpenSpellingMenu::Bar(bar),
@@ -23,23 +21,21 @@ impl NotebookShell {
 
     /// Whether the spelling bar is open, so that a hardware keyboard's keys go to it and not to the text.
     #[must_use]
-    pub fn spelling_bar_takes_keys(&self) -> bool {
+    pub fn spelling_bar_is_open(&self) -> bool {
         matches!(
             self.spelling.menu.as_ref().and_then(SpellingMenu::open),
             Some(OpenSpellingMenu::Bar(_))
         )
     }
 
-    /// `event` with the primary button in place of any other, while the spelling bar is open, since each button of a
-    /// mouse does the same to it.
-    #[must_use]
-    pub fn with_one_button_over_spelling_bar(&self, mut event: HostEvent) -> HostEvent {
-        if let HostEventKind::Pointer(pointer) = &mut event.kind
-            && self.spelling_bar_takes_keys()
-        {
-            pointer.button = pointer.button.map(|_| PointerButton::Primary);
-        }
-        event
+    /// `event` with the primary button in place of any other of a mouse's that goes down while the spelling bar is open,
+    /// over it or beside it, and in place of the same button as it is let go.
+    pub fn with_primary_button_while_spelling_bar_is_open(
+        &mut self,
+        event: HostEvent,
+    ) -> HostEvent {
+        let is_open = self.spelling_bar_is_open();
+        self.spelling.buttons_taken_as_primary.take(event, is_open)
     }
 
     pub(in crate::shell) fn offer_key_to_spelling_bar(&mut self, key: &KeyEvent) -> EventOutcome {
@@ -56,7 +52,7 @@ impl NotebookShell {
 
     /// The bar a finger's tap opened on a misspelled word, if one is open and has a place beside the word.
     #[must_use]
-    pub fn placed_spelling_bar(&self) -> Option<&SpellingBar<SpellingMenuItem>> {
+    pub fn placed_spelling_bar(&self) -> Option<&SpellingBar> {
         match self.spelling.menu.as_ref()?.open()? {
             OpenSpellingMenu::Bar(bar) => bar.is_placed().then_some(bar),
             OpenSpellingMenu::Menu(_) => None,
@@ -85,7 +81,7 @@ impl NotebookShell {
             });
         }
         self.spelling.menu = Some(menu);
-        if self.spelling_bar_takes_keys() && self.placed_spelling_bar().is_none() {
+        if self.spelling_bar_is_open() && self.placed_spelling_bar().is_none() {
             self.forget_spelling_menu();
         }
     }

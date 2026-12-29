@@ -1131,8 +1131,8 @@ The app answers `Toolbar` over the toolbar and its menu, and over the spelling b
 of the platform begin there, and a finger's pan that starts there scrolls the notebook nothing, whatever its direction
 (the owner's rule, 21 November 2026). Over the toolbar's row or the spelling bar's, a scroller of its own, the row takes
 a pan along its axis and none goes on to its parent; over the parts of the toolbar no scroller covers, such as its menu,
-the scroller under it lets no pan begin. On iOS the notebook's scroll view refuses its own pan wherever one starts over `Toolbar`. A wheel's or a
-trackpad's scroll over the toolbar keeps the nesting rule under "Scrolling".
+the scroller under it lets no pan begin. On iOS the notebook's scroll view refuses its own pan wherever one starts over
+`Toolbar`. A wheel's or a trackpad's scroll over the toolbar keeps the nesting rule under "Scrolling".
 
 The app answers `KeepsPans` over a surface of its own that lies over scrollers and scrolls none of them, as the header
 of the kit's sheet does, and the view behind the sheet, which shows above it and where a drag has moved it

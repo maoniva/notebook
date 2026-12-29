@@ -517,7 +517,8 @@ whatever the platform says. No notebook holds a value of it.
     Letters and digits do nothing. A key it has no use for, such as Backspace, goes on to the text. On the iPhone itself
     UIKit gives letters, Return and Space to the text (`docs/not-yet.md`).
   - **Every button of a mouse** does what its primary one does: beside the bar its press closes it, and on a choice it
-    chooses when it is let go on the choice it was pressed on.
+    chooses when it is let go on the choice it was pressed on. A button pressed while the bar is open is let go as the
+    primary one too, also where the bar has closed meanwhile.
   - **For VoiceOver** it is described as a menu labelled with the word, each choice an item of it, "No Suggestions" as
     one that is disabled. No host gives the platform's screen reader the kit's descriptions yet (`docs/not-yet.md`).
   - **To the host** all of the bar is `HitKind::Toolbar`.
@@ -663,7 +664,7 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
   (`the-spelling-bar-looks-and-moves-as-the-toolbar`), scroll a row wider than the screen
   (`the-spelling-bar-scrolls-sideways`), and tap words at the top of the screen and just above the keyboard
   (`the-spelling-bar-keeps-clear-of-its-word`). They press the keys of a hardware keyboard
-  (`the-spelling-bar-takes-the-keys-of-a-hardware-keyboard`) and a mouse's secondary button
+  (`the-spelling-bar-takes-the-keys-of-a-hardware-keyboard`) and a mouse's secondary and middle buttons
   (`the-spelling-bar-takes-any-button-of-a-mouse-as-the-primary-one`), slide a finger off a choice
   (`a-finger-that-leaves-a-choice-of-the-spelling-bar-chooses-nothing`), scroll the word away
   (`the-spelling-bar-closes-when-its-word-leaves-the-screen`) and turn the platform dark

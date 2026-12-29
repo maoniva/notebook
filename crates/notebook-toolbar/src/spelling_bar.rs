@@ -2,14 +2,15 @@ use geometry::{Point, Rect, Size};
 use host_contract::{HitKind, HostEventKind, Key, KeyEvent, KeyState, NamedKey, ScrollerName};
 use interface_kit::{
     BarButtonContent, BarComing, BarItemSized, BarMotion, BarScroll, ControlState, ControlStates,
-    KeyAmongChoices, Length, ListRows, MenuContent, MenuItem, OverlayOfViews, Placing, Role, Style,
-    Theme, View, animation_with, bar_button, bar_coming, bar_divider, bar_group_numbers,
-    bar_items_by_key, bar_size, column, scrolled_bar,
+    KeyAmongChoices, Length, ListRows, MenuContent, MenuEvents, MenuItem, OverlayOfViews, Placing,
+    Role, Style, Theme, View, animation_with, bar_button, bar_coming, bar_divider,
+    bar_group_numbers, bar_items_by_key, bar_size, column, scrolled_bar,
 };
 use reactive_values::{Reactive, Readable, derived};
 use text_layout::Fonts;
 
 use crate::placement::{PlacedBar, ToolbarPlacement};
+use crate::spelling_choices::SpellingMenuItem;
 
 /// The name of the scroller of the spelling bar's row.
 pub const SPELLING_BAR_SCROLLER: ScrollerName = ScrollerName("spelling bar");
@@ -21,10 +22,10 @@ const DIVIDER_KEYS_START_AT: u64 = 1000;
 /// It holds the items of the menu a right-click opens on such a word, each answering its key, with a divider between
 /// each two in place of the menu's sections.
 #[derive(Clone, Debug, PartialEq)]
-pub struct SpellingBar<K> {
+pub struct SpellingBar {
     theme: Theme,
     label: String,
-    items: Vec<SpellingBarItem<K>>,
+    items: Vec<SpellingBarItem>,
     keys_are_on: Option<u64>,
     room_width: f32,
     placement: ToolbarPlacement,
@@ -32,25 +33,25 @@ pub struct SpellingBar<K> {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-struct SpellingBarItem<K> {
+struct SpellingBarItem {
     key: u64,
-    shown: ItemShown<K>,
+    shown: ItemShown,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-enum ItemShown<K> {
+enum ItemShown {
     Divider,
     Choice {
-        choice: K,
+        choice: SpellingMenuItem,
         content: BarButtonContent,
         enabled: bool,
     },
 }
 
-impl<K: Copy> SpellingBar<K> {
+impl SpellingBar {
     /// The bar of the items of `menu`, whose words are laid out with `fonts`, not placed yet.
     #[must_use]
-    pub fn new(fonts: &mut Fonts, theme: Theme, menu: &MenuContent<K>) -> Self {
+    pub fn new(fonts: &mut Fonts, theme: Theme, menu: &MenuContent<SpellingMenuItem>) -> Self {
         let mut items = Vec::new();
         for (key, item) in (1..).zip(&menu.items) {
             let MenuItem::Item {
@@ -87,7 +88,7 @@ impl<K: Copy> SpellingBar<K> {
 
     /// Takes a hardware keyboard's `key` as a menu does: the arrows, Home and End move among the choices, Return and
     /// Space choose the one the keys are on, and letters and digits do nothing.
-    pub fn take_key(&mut self, key: &KeyEvent) -> SpellingBarKey<K> {
+    pub fn take_key(&mut self, key: &KeyEvent) -> SpellingBarKey {
         let Some(asked) = KeyAmongChoices::of_a_row(key) else {
             return SpellingBarKey::NotTaken;
         };
@@ -114,7 +115,7 @@ impl<K: Copy> SpellingBar<K> {
             .collect()
     }
 
-    fn enabled_choice_the_keys_are_on(&self) -> Option<K> {
+    fn enabled_choice_the_keys_are_on(&self) -> Option<SpellingMenuItem> {
         (self.items.iter())
             .filter(|item| self.keys_are_on == Some(item.key))
             .find_map(|item| match item.shown {
@@ -130,13 +131,13 @@ impl<K: Copy> SpellingBar<K> {
 
 /// What a key did to the spelling bar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SpellingBarKey<K> {
+pub enum SpellingBarKey {
     /// The bar has no use for it.
     NotTaken,
     /// The bar took it, and nothing was chosen.
     Taken,
     /// It chose this.
-    Chose(K),
+    Chose(SpellingMenuItem),
 }
 
 /// Whether an event of this kind closes the spelling bar and then goes on to what else takes it, as a press of Tab
@@ -147,7 +148,7 @@ pub fn closes_spelling_bar(kind: &HostEventKind) -> bool {
         if key.state == KeyState::Pressed && key.key == Key::Named(NamedKey::Tab))
 }
 
-impl<K> SpellingBar<K> {
+impl SpellingBar {
     fn empty() -> Self {
         Self {
             theme: Theme::LIGHT,
@@ -226,22 +227,14 @@ struct BarGrowth {
 
 /// What the spelling bar's views read: whether it is shown, the bar as it was last shown, which it goes on showing while
 /// it goes, and how far it has come.
-#[derive(Debug)]
-pub struct SpellingBarValues<K: 'static> {
+#[derive(Clone, Copy, Debug)]
+pub struct SpellingBarValues {
     shown: Reactive<bool>,
-    bar: Reactive<SpellingBar<K>>,
+    bar: Reactive<SpellingBar>,
     coming: BarComing,
 }
 
-impl<K> Clone for SpellingBarValues<K> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<K> Copy for SpellingBarValues<K> {}
-
-impl<K: Copy + PartialEq + Send + 'static> SpellingBarValues<K> {
+impl SpellingBarValues {
     /// The values of a bar not shown, made in the current scope.
     #[must_use]
     pub fn not_shown() -> Self {
@@ -253,7 +246,7 @@ impl<K: Copy + PartialEq + Send + 'static> SpellingBarValues<K> {
     }
 
     /// Shows `bar`, or has the bar shown before go when it is `None`.
-    pub fn stamp(self, bar: Option<&SpellingBar<K>>) {
+    pub fn stamp(self, bar: Option<&SpellingBar>) {
         if let Some(bar) = bar {
             self.bar
                 .set_when_changed(|held| held == bar, || bar.clone());
@@ -272,48 +265,37 @@ impl<K: Copy + PartialEq + Send + 'static> SpellingBarValues<K> {
     pub fn bar_over<A: Clone + 'static>(
         self,
         root: View<A>,
-        events: SpellingBarEvents<K, A>,
+        events: MenuEvents<SpellingMenuItem, A>,
     ) -> View<A> {
         root.overlay_of_views(
             self.shown,
             "spelling bar overlay",
             SpellingBarProps {
                 values: self,
-                chosen: events.chosen,
+                events,
             },
             OverlayOfViews {
                 set_up: spelling_bar,
-                close: events.closed,
+                close: (events.closed)(),
             },
         )
     }
 }
 
-/// What the spelling bar sends.
-#[derive(Debug)]
-pub struct SpellingBarEvents<K, A> {
-    /// What a press of a choice sends, given its key.
-    pub chosen: fn(K) -> A,
-    /// What a press beside the bar and Escape send.
-    pub closed: A,
+struct SpellingBarProps<A> {
+    values: SpellingBarValues,
+    events: MenuEvents<SpellingMenuItem, A>,
 }
 
-struct SpellingBarProps<K: 'static, A> {
-    values: SpellingBarValues<K>,
-    chosen: fn(K) -> A,
-}
-
-impl<K, A> Clone for SpellingBarProps<K, A> {
+impl<A> Clone for SpellingBarProps<A> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<K, A> Copy for SpellingBarProps<K, A> {}
+impl<A> Copy for SpellingBarProps<A> {}
 
-fn spelling_bar<K: Copy + PartialEq + Send + 'static, A: Clone + 'static>(
-    props: SpellingBarProps<K, A>,
-) -> View<A> {
+fn spelling_bar<A: Clone + 'static>(props: SpellingBarProps<A>) -> View<A> {
     let SpellingBarValues { shown, bar, coming } = props.values;
     let rect = derived("spelling bar rect", move || bar.with(SpellingBar::rect));
     let growth = derived("spelling bar growth", move || bar.with(SpellingBar::growth));
@@ -332,9 +314,7 @@ fn spelling_bar<K: Copy + PartialEq + Send + 'static, A: Clone + 'static>(
     }),))
 }
 
-fn bar_of_choices<K: Copy + PartialEq + Send + 'static, A: Clone + 'static>(
-    props: SpellingBarProps<K, A>,
-) -> View<A> {
+fn bar_of_choices<A: Clone + 'static>(props: SpellingBarProps<A>) -> View<A> {
     let bar = props.values.bar;
     let theme = derived("spelling bar theme", move || bar.with(|bar| bar.theme));
     let width = derived("spelling bar width", move || {
@@ -346,7 +326,7 @@ fn bar_of_choices<K: Copy + PartialEq + Send + 'static, A: Clone + 'static>(
             bar.with(|bar| bar.items.clone())
         }),
         ListRows {
-            key_of: |item: &SpellingBarItem<K>| item.key,
+            key_of: |item: &SpellingBarItem| item.key,
             props,
             set_up: |_, item, props| item_view(item, props),
             on_press: None,
@@ -377,9 +357,9 @@ fn bar_of_choices<K: Copy + PartialEq + Send + 'static, A: Clone + 'static>(
     .hit_kind_throughout(HitKind::Toolbar)
 }
 
-fn item_view<K: Copy + PartialEq + Send + 'static, A: Clone + 'static>(
-    item: Reactive<SpellingBarItem<K>>,
-    props: SpellingBarProps<K, A>,
+fn item_view<A: Clone + 'static>(
+    item: Reactive<SpellingBarItem>,
+    props: SpellingBarProps<A>,
 ) -> View<A> {
     let bar = props.values.bar;
     let theme = derived("spelling bar theme", move || bar.with(|bar| bar.theme));
@@ -398,7 +378,7 @@ fn item_view<K: Copy + PartialEq + Send + 'static, A: Clone + 'static>(
                 .describe_states_from(keys_are_on_it, |keys_are_on_it| {
                     ControlStates::NONE.with_if(ControlState::Focused, *keys_are_on_it)
                 })
-                .on_release((props.chosen)(choice))
+                .on_release((props.events.chosen)(choice))
         }
     }
 }

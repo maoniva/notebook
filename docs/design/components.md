@@ -539,7 +539,8 @@ of every pointer ends a selection still going, while when a leaf holds the point
 the shell does not remember the selection's note for a cancel with no hold on, which changes no selection. A press of
 another button than the primary and the secondary, and a release of any button with no hold on, as the secondary's after
 a press no view used or the primary's after a press the leaf did not use, reach nothing and answer the host `Ignored`
-(#582). The root's news of every pointer ends a selection still going for a mouse's primary release, which matters only
+(#582). While the spelling bar is open the app gives the kit each button of a mouse as the primary one
+(`docs/design/spelling.md`). The root's news of every pointer ends a selection still going for a mouse's primary release, which matters only
 for a hold the kit dropped with no cancel to the leaf, as when an open overlay takes an event of the held pointer. So a
 right click during the leaf's hold of the primary press reaches nothing, its release too, and leaves the drag to the
 primary button. A finger's drag over the toolbar's row, where the app scrolls its own views, goes to the toolbar's bar,

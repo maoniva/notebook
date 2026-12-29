@@ -398,7 +398,7 @@ impl App for NotebookApp {
                     .choice_in_place_of_key_over_settings_pane(&event)
             })
             .unwrap_or(event);
-        let event = self.shell().with_one_button_over_spelling_bar(event);
+        let event = (self.shell.borrow_mut()).with_primary_button_while_spelling_bar_is_open(event);
         self.shell.borrow_mut().leave_spelling_choices_at(&event);
         self.shell
             .borrow_mut()
@@ -439,7 +439,7 @@ impl App for NotebookApp {
     }
 
     fn takes_keys_before_text_input(&self) -> bool {
-        self.kit.takes_keys_before_text_input() || self.shell().spelling_bar_takes_keys()
+        self.kit.takes_keys_before_text_input() || self.shell().spelling_bar_is_open()
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {

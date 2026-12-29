@@ -47,7 +47,7 @@ enum SpellingMenuStage {
 #[derive(Clone, Debug)]
 enum OpenSpellingMenu {
     Menu(MenuShown<SpellingMenuItem>),
-    Bar(Box<SpellingBar<SpellingMenuItem>>),
+    Bar(Box<SpellingBar>),
 }
 
 impl PressedWord {
@@ -151,7 +151,7 @@ impl NotebookShell {
         if goes_on_to_something_else(&event.kind) {
             self.drop_spelling_menu_awaited();
         }
-        if self.spelling_bar_takes_keys() && closes_spelling_bar(&event.kind) {
+        if self.spelling_bar_is_open() && closes_spelling_bar(&event.kind) {
             self.forget_spelling_menu();
         }
     }

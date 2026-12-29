@@ -47,15 +47,12 @@ impl KeyAmongChoices {
     /// What `key` asks of choices side by side, among which Left and Right move too.
     #[must_use]
     pub fn of_a_row(key: &KeyEvent) -> Option<Self> {
-        match &key.key {
-            Key::Named(NamedKey::ArrowLeft) if !is_of_a_shortcut(key) => {
-                Some(Self::Moves(MoveAmongChoices::Previous))
-            }
-            Key::Named(NamedKey::ArrowRight) if !is_of_a_shortcut(key) => {
-                Some(Self::Moves(MoveAmongChoices::Next))
-            }
-            _ => Self::of(key),
-        }
+        let sideways = match &key.key {
+            Key::Named(NamedKey::ArrowLeft) => MoveAmongChoices::Previous,
+            Key::Named(NamedKey::ArrowRight) => MoveAmongChoices::Next,
+            _ => return Self::of(key),
+        };
+        (!is_of_a_shortcut(key)).then_some(Self::Moves(sideways))
     }
 }
 
