@@ -2,6 +2,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use drawing::DisplayList;
 use geometry::Point;
 use host_contract::{HostTime, ScrollAxis, ScrollBar, ScrollerName};
 use reactive_values::{Derived, GatheredReads, Reactive, Readable, ValueData, derived_for_kit};
@@ -10,6 +11,7 @@ use crate::eased::{Ease, Eased};
 use crate::easing::Easing;
 use crate::theme::{ControlSizes, Theme};
 use crate::view_tree::keyed_rows::KeyedRows;
+use crate::view_tree::leaf::DrawContext;
 use crate::view_tree::property::Property;
 use crate::view_tree::row_swipe::{RowSwipe, RowSwiping, draw_swipe_picture};
 use crate::view_tree::scrolled::{ScrollViewOptions, scroll_view};
@@ -216,6 +218,7 @@ pub struct RowsParts<A> {
     pub source: Rc<dyn RowSource<A>>,
     pub sizes: Rc<ListSizing>,
     pub swiping: Rc<RowSwiping>,
+    pub lifted: Reactive<Option<u64>>,
 }
 
 /// A list's swipe of a row, and whether its rows can be swiped now.
@@ -231,6 +234,7 @@ pub struct ListParts<A> {
     pub marked: Option<Box<dyn Fn() -> Option<u64>>>,
     pub revealed: Option<Box<dyn Fn() -> Option<RowReveal>>>,
     pub swiping: Rc<RowSwiping>,
+    pub lifted: Reactive<Option<u64>>,
     pub swipe: Option<RowSwipeParts<A>>,
     pub drag_begun: Option<Box<dyn Fn() -> Sent<A>>>,
 }
@@ -267,12 +271,15 @@ where
         glided: Cell::new(None),
     });
     let swiping = Rc::new(RowSwiping::new());
+    let lifted = Reactive::new_for_kit("lifted row", None);
     let mut content = View::new("placed rows", Style::COLUMN, Vec::new())
-        .draw_from(swiping.shown(), draw_swipe_picture);
+        .draw_from(swiping.shown(), draw_swipe_picture)
+        .draw_from(lifted, draw_nothing_more_when_a_row_is_lifted);
     content.rows = Some(RowsParts {
         source: Rc::clone(&source),
         sizes: Rc::clone(&sizing),
         swiping: Rc::clone(&swiping),
+        lifted,
     });
     let options = ScrollViewOptions {
         scroller: look.scroller,
@@ -287,6 +294,7 @@ where
         marked: None,
         revealed: None,
         swiping,
+        lifted,
         swipe: None,
         drag_begun: None,
     });
@@ -436,4 +444,11 @@ impl<A: 'static> View<A> {
         });
         self
     }
+}
+
+const fn draw_nothing_more_when_a_row_is_lifted<Lifted>(
+    _: &Lifted,
+    _: &DrawContext,
+    _: &mut DisplayList,
+) {
 }

@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use geometry::Point;
 use host_contract::{
-    HostEvent, HostEventKind, HostTime, PointerEvent, PointerId, PointerKind, PointerPhase,
+    HeldRowId, HostEvent, HostEventKind, HostTime, PointerEvent, PointerId, PointerKind,
+    PointerPhase,
 };
 use reactive_values::Reactive;
 
@@ -188,16 +189,40 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn finger_on_held_row(&self) -> Option<FingerHeldStill> {
-        self.row_hold?.finger_still
+    pub(super) fn finger_waiting_for_a_row_s_menu(&self) -> Option<FingerHeldStill> {
+        self.row_hold?
+            .finger_still
+            .filter(|_| !self.platform_lifts_held_rows())
+    }
+
+    pub(super) fn row_under_a_still_finger(&self) -> Option<HeldRowId> {
+        let hold = self.row_hold?;
+        let finger = hold.finger_still?;
+        let list = self.tree.list_of_path(hold.list)?;
+        list.menu(hold.key, finger.went_down_at)?;
+        Some(HeldRowId {
+            list: hold.list,
+            row: hold.key,
+        })
+    }
+
+    pub(super) fn let_go_of_row_hold(&mut self) {
+        let Some(hold) = self.row_hold else {
+            return;
+        };
+        self.take_row_hold();
+        if let Some(list) = self.tree.list_of_path(hold.list) {
+            list.swiping().forget_unstarted();
+        }
+        self.let_panes_go_of_unpanned_touch(hold.pointer);
     }
 
     pub(super) fn take_finger_held(&mut self, time: HostTime) {
         let Some(hold) = self.row_hold else {
             return;
         };
-        let Some(finger) = hold
-            .finger_still
+        let Some(finger) = self
+            .finger_waiting_for_a_row_s_menu()
             .filter(|finger| finger.opens_menu_at <= time)
         else {
             return;

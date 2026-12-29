@@ -42,6 +42,7 @@ fn state(scrolling: Scrolling) -> HostState {
             window_growth: host_contract::WindowGrowth::EitherSide,
             spell_checker: SpellChecker::None,
             sheets: Sheets::NotShown,
+            held_rows: host_contract::HeldRows::TimedByApp,
             text_look_up: host_contract::TextLookUp::None,
             settings_platform: "linux",
         },

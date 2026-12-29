@@ -60,6 +60,8 @@ pub struct HostAbilities {
     pub haptics: Haptics,
     /// Who shows the app's menus.
     pub menus: Menus,
+    /// Who opens the menu of a list's row a finger is held on.
+    pub held_rows: HeldRows,
     /// Who shows the app's dialogs.
     pub alerts: Alerts,
     /// Whether the host shows the platform's edit menu when the app asks, and under what name the app offers it.
@@ -179,6 +181,17 @@ impl Menus {
             Self::PlatformWithButtonRows => true,
         }
     }
+}
+
+/// Who tells that a finger was held on a list's row long enough to open the row's menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum HeldRows {
+    /// The app does, and opens the menu as any other context menu.
+    TimedByApp,
+    /// The platform does, by a gesture of its own, and lifts the row from its list beside the menu: a host asks for the
+    /// row with [`App::held_row`](crate::App::held_row) and sends
+    /// [`HostEventKind::HeldRowLifted`](crate::HostEventKind::HeldRowLifted). Only a host that shows the menus does.
+    LiftedByPlatform,
 }
 
 /// Who shows the app's dialogs, which ask one thing and wait for the answer.

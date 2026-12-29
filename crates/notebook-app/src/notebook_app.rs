@@ -2,10 +2,10 @@ use std::cell::{Ref, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use geometry::Point;
+use geometry::{Point, Rect};
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostTime, TextInputDocument, ThreadWaker, WindowPlace,
+    App, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind, HostEvent, HostEventKind,
+    HostRequest, HostTime, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use interface_kit::{
     ControlDescriptions, DescribesControls, KitApp, KitParts, Length, MenuEvents, Placing,
@@ -454,6 +454,14 @@ impl App for NotebookApp {
 
     fn is_bare_paper(&self, point: Point) -> bool {
         self.kit.is_bare_paper(point)
+    }
+
+    fn held_row(&self) -> Option<HeldRow> {
+        self.kit.held_row()
+    }
+
+    fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
+        self.kit.place_of_row(row)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

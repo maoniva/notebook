@@ -39,6 +39,7 @@ pub fn ios_state(size: Size) -> HostState {
             window_growth: host_contract::WindowGrowth::Never,
             spell_checker: SpellChecker::None,
             sheets: Sheets::Shown,
+            held_rows: host_contract::HeldRows::TimedByApp,
             text_look_up: host_contract::TextLookUp::None,
             settings_platform: "ios",
         },

@@ -1,9 +1,9 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostTime, Lifecycle, RequestId, ScrollerName, SheetArea, TextInputDocument, TextInputRequest,
-    ThreadWaker, WindowPlace,
+    App, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind, HostEvent, HostEventKind,
+    HostRequest, HostTime, Lifecycle, RequestId, ScrollerName, SheetArea, TextInputDocument,
+    TextInputRequest, ThreadWaker, WindowPlace,
 };
 use host_test_apps::{ControlsApp, ControlsPage, OPEN_SHEET_BUTTON, finger_tap};
 
@@ -251,6 +251,14 @@ impl<A: App> App for AppBehindSheet<A> {
 
     fn is_bare_paper(&self, point: Point) -> bool {
         self.behind.is_bare_paper(point)
+    }
+
+    fn held_row(&self) -> Option<HeldRow> {
+        self.behind.held_row()
+    }
+
+    fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
+        self.behind.place_of_row(row)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

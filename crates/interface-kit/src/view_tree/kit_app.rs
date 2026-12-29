@@ -1,15 +1,13 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use geometry::{Point, Size};
+use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, AppArea, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostTime, PointerEvent, PointerId, TextInputDocument, ThreadWaker,
+    App, AppArea, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind, HostEvent,
+    HostEventKind, HostRequest, HostTime, PointerEvent, PointerId, TextInputDocument, ThreadWaker,
 };
 use part_timing::{time_part, time_part_and_its_steps, time_step};
-use reactive_values::{
-    Reactive, ScopeOwner, revision, scope, set_interface_thread_wake, take_in_answers,
-};
+use reactive_values::{ScopeOwner, revision, scope, set_interface_thread_wake, take_in_answers};
 use taffy::TaffyTree;
 
 use crate::animation::set_current_frame_time;
@@ -42,6 +40,7 @@ mod key_routing;
 mod laying_out;
 mod leaf_events;
 mod leaf_hover;
+mod lifted_rows;
 mod overlay_closing;
 mod overlay_events;
 mod overlay_views;
@@ -164,6 +163,7 @@ pub struct KitApp<M, V, A> {
     drawn_again: Vec<String>,
     dragging: Option<BegunDrag<A>>,
     row_hold: Option<row_holds::RowHold>,
+    lifted_row: Option<HeldRowId>,
     pointer_with_taken_press: Option<PointerId>,
     touched_panes: Option<PanesParts<A>>,
     focus_requests: views_followers::FocusRequestsHeld,
@@ -202,10 +202,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             keeps_last_frame,
         } = parts;
         let ((values, frame, (tree, every_pointer)), root_scope) = scope("root", || {
-            let frame = FrameValues {
-                time: Reactive::new_for_kit("frame time", HostTime::default()),
-                device_scale: Reactive::new_for_kit("device pixel scale", 1.0_f32),
-            };
+            let frame = FrameValues::before_the_first_frame();
             set_current_frame_time(frame.time, HostTime::default());
             let values = make_values(&model);
             let mut root_view = root(&values);
@@ -243,6 +240,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             drawn_again: Vec::new(),
             dragging: None,
             row_hold: None,
+            lifted_row: None,
             pointer_with_taken_press: None,
             touched_panes: None,
             focus_requests: views_followers::FocusRequestsHeld::default(),
@@ -270,6 +268,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 views.scroll_at(scroll, &mut self.requests)
             }
             HostEventKind::SheetDismissed => self.close_dismissed_sheet(),
+            HostEventKind::HeldRowLifted { id, at } => self.lift_held_row(*id, *at),
+            HostEventKind::LiftedRowBack => self.put_lifted_row_back(),
             _ if is_platform_editing_or_menu_bar_choice(event) => self.route_platform_event(event),
             _ => false,
         }
@@ -390,6 +390,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
 
     fn is_bare_paper(&self, point: Point) -> bool {
         self.topmost_bare_paper(point)
+    }
+
+    fn held_row(&self) -> Option<HeldRow> {
+        self.row_under_a_finger()
+    }
+
+    fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
+        self.tree.place_of_row(row)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

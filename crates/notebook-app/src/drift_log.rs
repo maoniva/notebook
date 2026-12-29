@@ -1,10 +1,10 @@
 use std::fmt::{self, Write as _};
 use std::io::Write;
 
-use geometry::Point;
+use geometry::{Point, Rect};
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
-    TextInputDocument, ThreadWaker, WindowPlace,
+    App, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind, HostEvent, HostRequest,
+    HostTime, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use interface_kit::DescribesControls;
 use notebook_sync_contract::SyncStatus;
@@ -194,6 +194,14 @@ impl App for DriftLog {
 
     fn is_bare_paper(&self, point: Point) -> bool {
         self.app.is_bare_paper(point)
+    }
+
+    fn held_row(&self) -> Option<HeldRow> {
+        self.app.held_row()
+    }
+
+    fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
+        self.app.place_of_row(row)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

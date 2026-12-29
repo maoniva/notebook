@@ -103,6 +103,14 @@ impl HostScrollView {
         }
     }
 
+    /// Runs the host's layout pass in this call when it is needed, so that what the app draws reaches the screen with
+    /// the caller's own changes.
+    pub fn lay_out_now(&self) {
+        if let Some(root) = self.root() {
+            root.layoutIfNeeded();
+        }
+    }
+
     /// The scroll view as its own children's delegate, which asks for a layout pass as they move.
     pub fn as_delegate(&self) -> &ProtocolObject<dyn UIScrollViewDelegate> {
         ProtocolObject::from_ref(self)
