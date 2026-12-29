@@ -1,14 +1,12 @@
 use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, OnceLock};
 
-use interface_kit::{
-    ListRow, ListRowLines, Picture, RowAction, RowActionShows, Theme, with_kit_fonts,
-};
+use interface_kit::{ListRow, ListRowLines, RowAction, Theme, with_kit_fonts};
 use notebook_model::NoteId;
 
-use super::{DELETE_NOTE, DELETE_PERMANENTLY, RESTORE};
+use super::{DELETE_PERMANENTLY, NoteRowAction, RESTORE};
 use crate::note_list_rows::FoundNote;
-use crate::row_pictures::{ARROW_TURNING_BACK, CROSS, TRASH};
+use crate::row_pictures::{ARROW_TURNING_BACK, TRASH};
 
 const BLANK_NOTE_ROW: &str = "New Note";
 
@@ -65,24 +63,33 @@ impl PartialEq for NoteRow {
 
 pub(super) fn row_actions(deleted: bool) -> Vec<RowAction> {
     if deleted {
-        vec![
-            row_action(RESTORE, ARROW_TURNING_BACK, RowActionShows::Always),
-            RowAction {
-                destructive: true,
-                ..row_action(DELETE_PERMANENTLY, TRASH, RowActionShows::Always)
-            },
-        ]
+        NoteRowAction::OF_A_DELETED_ROW
+            .map(NoteRowAction::shown)
+            .to_vec()
     } else {
-        vec![row_action(DELETE_NOTE, CROSS, RowActionShows::OnHover)]
+        Vec::new()
     }
 }
 
-fn row_action(label: &str, picture: Picture, shows: RowActionShows) -> RowAction {
-    RowAction {
-        label: label.to_owned(),
-        picture,
-        shows,
-        destructive: false,
+impl NoteRowAction {
+    const OF_A_DELETED_ROW: [Self; 2] = [Self::Restore, Self::DeletePermanently];
+
+    pub(super) fn place_in_row(self) -> usize {
+        (Self::OF_A_DELETED_ROW.into_iter())
+            .take_while(|&action| action != self)
+            .count()
+    }
+
+    fn shown(self) -> RowAction {
+        let (label, picture) = match self {
+            Self::Restore => (RESTORE, ARROW_TURNING_BACK),
+            Self::DeletePermanently => (DELETE_PERMANENTLY, TRASH),
+        };
+        RowAction {
+            label: label.to_owned(),
+            picture,
+            destructive: self == Self::DeletePermanently,
+        }
     }
 }
 

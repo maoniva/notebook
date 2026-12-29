@@ -109,7 +109,7 @@ impl NotebookShell {
             }
             UndoOrRedo::Redo => {
                 let candidates = self.caret_candidates(after, Some(note), selection_before);
-                let neighbour = self.neighbour_of(note);
+                let neighbour = self.library.neighbour_of_note(note);
                 if self.library.redo_note_deletion(wall_time) {
                     self.follow_note_taken_out(note, neighbour, time);
                 }

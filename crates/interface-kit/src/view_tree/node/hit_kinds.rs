@@ -22,7 +22,7 @@ impl<A: Clone + 'static> Node<A> {
         own_answer: fn(&Self, Point) -> Option<T>,
         answer_of_kind: fn(HitKind) -> T,
     ) -> Option<T> {
-        if self.is_hidden() || !self.rect.contains(point) {
+        if self.reach.is_out_of_reach() || !self.rect.contains(point) {
             return None;
         }
         self.children

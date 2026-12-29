@@ -89,7 +89,7 @@ impl<A: Clone + 'static> Node<A> {
     /// The list under `point`, by its path, and its row there: the topmost list's, the innermost first, unless a view
     /// over the list takes the pointer there.
     pub fn list_row_at(&self, point: Point) -> Option<(u64, u64)> {
-        if self.is_hidden() || !self.rect.contains(point) {
+        if self.reach.is_out_of_reach() || !self.rect.contains(point) {
             return None;
         }
         for child in self.children.iter().rev() {
@@ -117,7 +117,7 @@ impl<A: Clone + 'static> Node<A> {
     /// The topmost view under `point` that takes a press: its path, its action, the haptic it plays with it,
     /// whether it is a list's row itself, and its held value.
     pub fn press_target_at(&self, point: Point) -> Option<PressTarget<'_, A>> {
-        if self.is_hidden() || !self.rect.contains(point) {
+        if self.reach.is_out_of_reach() || !self.rect.contains(point) {
             return None;
         }
         self.children

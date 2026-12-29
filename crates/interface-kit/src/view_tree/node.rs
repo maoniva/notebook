@@ -29,7 +29,6 @@ mod focus_and_keys;
 mod following;
 mod hit_kinds;
 mod host_state_seen;
-mod hovering;
 mod kept_branches;
 mod keyed_views;
 mod layering;
@@ -120,7 +119,6 @@ pub struct Node<A> {
     keyed: Option<KeyedParts<A>>,
     row_key: Option<u64>,
     part: u64,
-    hover_shown: Option<Reactive<bool>>,
     root_size: Option<Size>,
     focused_at_start: bool,
     described_focus: DescribedFocus,
@@ -140,14 +138,12 @@ pub struct Node<A> {
 #[derive(Default)]
 struct LastWalk {
     focus: Cell<ShownFocus>,
-    left_by_pointer: Cell<bool>,
     drawing_runs: u64,
     measured_size: Option<Size>,
     shown_area: Rect,
 }
 
 struct NodeValues {
-    hover_shown: Option<Reactive<bool>>,
     size: Reactive<Size>,
     held: Option<Reactive<bool>>,
     focused: Reactive<bool>,
@@ -165,7 +161,6 @@ struct ValuesOf<'view, A> {
     leaf: Option<&'view Rc<dyn Leaf<A>>>,
     rows: Option<&'view NodeRows<A>>,
     drawn_looks: Rc<Vec<Look>>,
-    shown_while_row_hovered: bool,
     takes_press: bool,
     style_from: Option<Box<dyn Fn() -> Style>>,
     group_numbers: Option<Box<dyn Fn() -> MovingGroupNumbers>>,
@@ -183,7 +178,6 @@ impl<'view, A> ValuesOf<'view, A> {
             frame,
             name: view.name,
             drawn_looks: Rc::clone(looks),
-            shown_while_row_hovered: view.shown_while_row_hovered,
             takes_press: view.press.is_some(),
             style_from: view.style_from.take(),
             group_numbers: with_glide(view.group_numbers.take(), view.motion.glide),
@@ -205,14 +199,11 @@ impl NodeValues {
             leaf,
             rows,
             drawn_looks,
-            shown_while_row_hovered,
             takes_press,
             style_from,
             group_numbers,
             ..
         } = view;
-        let hover_shown = shown_while_row_hovered
-            .then(|| Reactive::new_for_kit("view shown on its row's hover", false));
         let size = Reactive::new_for_kit("view size", Size::new(0.0, 0.0));
         let held = takes_press.then(|| Reactive::new_for_kit("view held", false));
         let focused = Reactive::new_for_kit("view focused", false);
@@ -226,9 +217,6 @@ impl NodeValues {
             });
         let drawn_leaf = leaf.cloned();
         let drawing = derived_for_kit(name, move || {
-            if hover_shown.is_some_and(|shown| !shown.get()) {
-                return DisplayList::new();
-            }
             let context = DrawContext {
                 size: size.get(),
                 held,
@@ -243,7 +231,6 @@ impl NodeValues {
             )
         });
         Self {
-            hover_shown,
             size,
             held,
             focused,
@@ -310,7 +297,6 @@ impl<A: Clone + 'static> Node<A> {
             keyed: view.keyed,
             row_key: None,
             part: 0,
-            hover_shown: values.hover_shown,
             root_size: None,
             focused_at_start: view.focused_at_start,
             described_focus: view.described_focus,
@@ -376,15 +362,6 @@ impl<A: Clone + 'static> Node<A> {
             Clipping::ToOwnCapsule => self.rect.size.height / 2.0,
             Clipping::ToOwnRect | Clipping::Free => 0.0,
         }
-    }
-
-    fn is_hidden(&self) -> bool {
-        self.is_hidden_until_its_row_is_hovered() || self.reach.is_out_of_reach()
-    }
-
-    fn is_hidden_until_its_row_is_hovered(&self) -> bool {
-        self.hover_shown
-            .is_some_and(|shown| !shown.get_untracked_for_kit())
     }
 
     const fn in_own_coordinates(&self, point: Point) -> Point {

@@ -39,7 +39,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 Some(pointer.position)
             }
         };
-        self.show_views_of_hovered_row_unless_a_release_press_is_held(pointer, point);
         let down = pointer.phase == PointerPhase::Down;
         if !down && self.follow_release_press(pointer) {
             return true;
@@ -89,18 +88,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.press_view_at(pointer, point, time)
             || self.mouse_press_taken_at(pointer)
             || drag.is_some()
-    }
-
-    fn show_views_of_hovered_row_unless_a_release_press_is_held(
-        &self,
-        pointer: &PointerEvent,
-        point: Option<Point>,
-    ) {
-        let pressing =
-            self.release_press_held_by(pointer.pointer) && pointer.phase != PointerPhase::Up;
-        self.show_views_of_hovered_row(
-            point.filter(|_| pointer.kind != PointerKind::Finger && !pressing),
-        );
     }
 
     fn press_leaf_at(&mut self, pointer: &PointerEvent, point: Point, time: HostTime) -> bool {
