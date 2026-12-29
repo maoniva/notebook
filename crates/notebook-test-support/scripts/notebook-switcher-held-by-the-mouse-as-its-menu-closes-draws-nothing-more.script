@@ -19,3 +19,5 @@ expect drawn in 60 754 130 by 36 fill paper 0 0 1200 by 800, fill paper 0 0 250 
 release at 125 772
 refresh
 expect no menu "Journal"
+wait 400 ms
+refresh
