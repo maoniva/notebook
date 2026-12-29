@@ -15,6 +15,7 @@ impl ScriptRun {
             }
         }
         self.haptics.take_requests(&requests);
+        self.looked_up.take_requests(&requests);
         self.clipboard.take_requests(&requests);
         self.spell_checker.take_requests(&requests);
         self.text_input_requests.take_requests(&requests);

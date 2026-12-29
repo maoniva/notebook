@@ -154,6 +154,7 @@ impl NotebookShell {
     }
 
     pub(super) fn forget_spelling(&mut self) {
+        self.forget_menus_over_text();
         self.spelling = Spelling::default();
         self.wakes.spelling_pause = None;
     }
@@ -163,7 +164,9 @@ impl NotebookShell {
         self.spelling.unanswered.clear();
         self.spelling.text_changed_at.clear();
         self.wakes.spelling_pause = None;
-        self.forget_spelling_menu();
+        if self.spelling.menu.is_some() {
+            self.forget_menus_over_text();
+        }
     }
 
     pub(super) fn ask_about_spelling_near_viewport(&mut self) {

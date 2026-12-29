@@ -2,7 +2,7 @@
 # mouse the app ignores it if it does: a shown toolbar stays where it is
 # (`toolbar-hides-while-the-platform-drags-the-selection` is a finger's).
 #
-# The toolbar floats 8 above the line, centred on the selection, as `toolbar-on-a-right-click` works out.
+# The toolbar floats 8 above the line, centred on the selection, as `toolbar-bold` works out.
 
 note
   body "Lunch with Sam on March 14 at noon."

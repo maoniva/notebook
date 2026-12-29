@@ -68,17 +68,16 @@ expect chosen heading at 534 230 26 by 20
 refresh
 expect no frame
 
-# Hidden, the toolbar follows no choice; shown again, by a right-click that puts the caret in the large heading's
-# taller line, it starts at the chosen segment and slides nothing.
-press keys for cancel
+# Hidden, the toolbar follows no choice; shown again, by a move of the mouse, it starts at the chosen segment and slides nothing.
+scroll 1 lines down at 398 500
 refresh
 wait 240 ms
 refresh
 press keys for large heading
-right click at 398 279
+move pointer to 398 400
 refresh
-expect toolbar at 234 230 326 by 36
+expect toolbar at 394 230 326 by 36
 expect toolbar opacity 255
-expect chosen heading at 467 238 26 by 20
+expect chosen heading at 627 238 26 by 20
 refresh
 expect no frame

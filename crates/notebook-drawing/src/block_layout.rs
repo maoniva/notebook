@@ -77,6 +77,7 @@ pub struct BlockLayout {
     height_above_space_below: u32,
     space_below: SpaceBelow,
     line_height: u16,
+    text_size: u16,
     marker_gap: u16,
     checkbox_size: u16,
     checkbox_border: f32,
@@ -138,6 +139,29 @@ impl BlockLayout {
     #[must_use]
     pub const fn paragraph(&self) -> &ParagraphLayout {
         &self.paragraph
+    }
+
+    /// The size the block's text is drawn at, in pixels.
+    #[must_use]
+    pub const fn text_size(&self) -> u16 {
+        self.text_size
+    }
+
+    /// Where the character after `position`, a text position in the block, starts on its line's baseline, from the
+    /// block's top left corner.
+    #[must_use]
+    pub fn baseline_start(&self, position: TextPosition) -> Option<Point> {
+        let offset = position.text_offset.get();
+        let lines = self.paragraph.lines();
+        let line = lines
+            .iter()
+            .find(|line| line.text_range.contains(&offset))?;
+        let left = self
+            .text_rects(&(offset..line.text_range.end))
+            .first()?
+            .origin
+            .x;
+        Some(Point::new(left, f32::from(self.text_top) + line.baseline))
     }
 
     /// How far the block's text sits right of the text's left edge, for its indent and its list marker.

@@ -4,17 +4,14 @@ use notebook_drawing::NotesShift;
 use notebook_model::Selection;
 use notebook_toolbar::{BarToPlace, SpellingBar, SpellingBarKey};
 
-use super::{OpenSpellingMenu, SpellingMenu, SpellingMenuStage, selection_of};
+use super::{SpellingMenuStage, selection_of};
 use crate::shell::NotebookShell;
 use crate::shell::toolbar::toolbar_width;
 
 impl NotebookShell {
     fn open_spelling_bar(&mut self) -> Option<&mut SpellingBar> {
         match &mut self.spelling.menu.as_mut()?.stage {
-            SpellingMenuStage::Open {
-                shown: OpenSpellingMenu::Bar(bar),
-                ..
-            } => Some(bar),
+            SpellingMenuStage::Open { bar, .. } => Some(bar),
             _ => None,
         }
     }
@@ -22,10 +19,8 @@ impl NotebookShell {
     /// Whether the spelling bar is open, so that a hardware keyboard's keys go to it and not to the text.
     #[must_use]
     pub fn spelling_bar_is_open(&self) -> bool {
-        matches!(
-            self.spelling.menu.as_ref().and_then(SpellingMenu::open),
-            Some(OpenSpellingMenu::Bar(_))
-        )
+        (self.spelling.menu.as_ref())
+            .is_some_and(|menu| matches!(menu.stage, SpellingMenuStage::Open { .. }))
     }
 
     /// `event` with the primary button in place of any other of a mouse's that goes down while the spelling bar is open,
@@ -55,9 +50,9 @@ impl NotebookShell {
     /// The bar a finger's tap opened on a misspelled word, if one is open and has a place beside the word.
     #[must_use]
     pub fn placed_spelling_bar(&self) -> Option<&SpellingBar> {
-        match self.spelling.menu.as_ref()?.open()? {
-            OpenSpellingMenu::Bar(bar) => bar.is_placed().then_some(bar),
-            OpenSpellingMenu::Menu(_) => None,
+        match &self.spelling.menu.as_ref()?.stage {
+            SpellingMenuStage::Open { bar, .. } => bar.is_placed().then_some(&**bar),
+            _ => None,
         }
     }
 
@@ -70,11 +65,7 @@ impl NotebookShell {
             return;
         };
         let word = selection_of(menu.pressed.block, &menu.block_text, &menu.pressed.word);
-        if let SpellingMenuStage::Open {
-            shown: OpenSpellingMenu::Bar(bar),
-            ..
-        } = &mut menu.stage
-        {
+        if let SpellingMenuStage::Open { bar, .. } = &mut menu.stage {
             bar.set_theme(Theme::for_host(state));
             bar.arrange_within(toolbar_width(state));
             bar.place_by(|placement, size| {

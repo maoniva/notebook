@@ -11,9 +11,10 @@ window gains focus
 refresh
 refresh
 right click at 160 276
+clipboard answers
 refresh
 refresh
-expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 press key down
 press key "r"
 refresh

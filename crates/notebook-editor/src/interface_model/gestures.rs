@@ -28,9 +28,7 @@ impl InterfaceModel {
         button: PointerButton,
         applying: &mut Applying<'_, impl LoadedNotebook>,
     ) -> bool {
-        if button == PointerButton::Secondary {
-            self.toolbar = ToolbarShowing::Shown;
-        } else if selection.text().is_caret() {
+        if button == PointerButton::Secondary || selection.text().is_caret() {
             self.toolbar = ToolbarShowing::Hidden;
         }
         self.select_by_press(selection, applying);

@@ -1,9 +1,12 @@
+use geometry::Point;
 use host_apple::{MainThreadWake, MenusToFollow, ScrollerHost};
 use host_contract::MenuAnchor;
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly};
-use objc2_app_kit::{NSAppearanceCustomization, NSMenu, NSMenuItem};
-use objc2_foundation::{NSPoint, NSRect, NSSize};
+use objc2_app_kit::{
+    NSAppearanceCustomization, NSEvent, NSEventModifierFlags, NSEventType, NSMenu, NSMenuItem,
+};
+use objc2_foundation::{NSPoint, NSProcessInfo, NSRect, NSSize};
 
 use super::HostContentView;
 use crate::MenuByControl;
@@ -62,18 +65,18 @@ impl HostContentView {
         let menu = unsafe { new_platform_menu(self.mtm(), &described, self) };
         menu.setAppearance(Some(&self.effectiveAppearance()));
         self.ivars().following.borrow_mut().open_menu.menu = Some(menu.clone());
-        let top_left = self.menu_top_left(&menu, described.anchor);
-        if let Some(top_left) = top_left {
-            menu.popUpMenuPositioningItem_atLocation_inView(None, top_left, None);
-        }
+        let opened = self.pop_up(&menu, described.anchor);
         let chosen = {
             let mut following = self.ivars().following.borrow_mut();
             following.open_menu.menu = None;
             following.open_menu.chosen.take()
         };
-        let told = self.with_host(|host, now| match top_left {
-            Some(_) => host.menu_closed(chosen, now),
-            None => host.menu_not_shown(now),
+        let told = self.with_host(|host, now| {
+            if opened {
+                host.menu_closed(chosen, now);
+            } else {
+                host.menu_not_shown(now);
+            }
         });
         if told.is_none() {
             eprintln!("notebook: the app was not told a menu closed: the window was busy");
@@ -82,6 +85,36 @@ impl HostContentView {
         if self.has_ended() {
             stop_application(self.mtm());
         }
+    }
+
+    fn pop_up(&self, menu: &NSMenu, anchor: MenuAnchor) -> bool {
+        if let MenuAnchor::PointOverText(point) = anchor {
+            let Some(right_click) = self.right_click_at(point) else {
+                return false;
+            };
+            NSMenu::popUpContextMenu_withEvent_forView(menu, &right_click, self);
+            return true;
+        }
+        let Some(top_left) = self.menu_top_left(menu, anchor) else {
+            return false;
+        };
+        menu.popUpMenuPositioningItem_atLocation_inView(None, top_left, None);
+        true
+    }
+
+    fn right_click_at(&self, point: Point) -> Option<Retained<NSEvent>> {
+        let in_view = NSPoint::new(f64::from(point.x), f64::from(point.y));
+        NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+            NSEventType::RightMouseDown,
+            self.convertPoint_toView(in_view, None),
+            NSEventModifierFlags::empty(),
+            NSProcessInfo::processInfo().systemUptime(),
+            self.window()?.windowNumber(),
+            None,
+            0,
+            1,
+            1.0,
+        )
     }
 
     fn go_on_warming_up(&self) {
@@ -96,7 +129,7 @@ impl HostContentView {
         let on_the_screen =
             |area: NSRect| window.convertRectToScreen(self.convertRect_toView(area, None));
         match anchor {
-            MenuAnchor::Point(point) => {
+            MenuAnchor::Point(point) | MenuAnchor::PointOverText(point) => {
                 let point = NSPoint::new(f64::from(point.x), f64::from(point.y));
                 Some(on_the_screen(NSRect::new(point, NSSize::ZERO)).origin)
             }

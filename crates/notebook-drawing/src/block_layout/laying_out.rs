@@ -66,6 +66,7 @@ pub fn lay_out_block(
         text_top: kind_typography.space_above,
         text_width: environment.text_width - text_left,
         line_height: kind_typography.paragraph.line_height,
+        text_size: kind_typography.paragraph.font_size,
         marker_gap: typography.marker_gap,
         checkbox_size: typography.checkbox_size,
         checkbox_border: typography.checkbox_border(),

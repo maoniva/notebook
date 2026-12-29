@@ -489,6 +489,7 @@ impl<A: App> TestHost<A> {
             HostRequest::SetMenuBar(menu_bar) => self.menu_bar.clone_from(menu_bar),
             HostRequest::CloseMenu(id) => self.keep_platform_menu_to_close(*id),
             HostRequest::ShowEditMenu => self.show_edit_menu(),
+            HostRequest::LookUp(_) => self.check_text_can_be_looked_up(),
             HostRequest::ShowSheet { height } => self.show_sheet(*height),
             HostRequest::CloseSheet => self.take_sheet_away(),
         }

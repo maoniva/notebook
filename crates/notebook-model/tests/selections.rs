@@ -102,3 +102,22 @@ fn a_selection_backwards_from_one_note_into_the_one_before_holds_the_note_date_b
     assert!(selection.holds_note_date_above(block(2), place_in_two_notes));
     assert!(!selection.holds_note_date_above(block(1), place_in_two_notes));
 }
+
+#[test]
+fn a_reversed_selection_has_its_anchor_and_head_the_other_way_round() {
+    let start = position(block(1), "Eggs", 1);
+    let end = position(block(1), "Eggs", 3);
+    let forward = TextSelection {
+        anchor: start,
+        head: end,
+    };
+    let backward = TextSelection {
+        anchor: end,
+        head: start,
+    };
+    assert_eq!(forward.reversed(), backward);
+    assert_eq!(
+        Selection::of_text(forward).reversed(),
+        Selection::of_text(backward)
+    );
+}
