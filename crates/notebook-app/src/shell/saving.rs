@@ -40,7 +40,7 @@ impl NotebookShell {
     /// made, so that notes edited at the one time keep the order they were made in under the edited order.
     pub const fn with_clock_standing_still(&mut self) {
         self.wall_clock.stands_still = true;
-        self.new_ids = crate::new_ids::NewIds::numbered_in_order();
+        self.new_ids = notebook_model::NewIds::numbered_in_order();
     }
 
     /// Whether the clock stands still ([`Self::with_clock_standing_still`]).

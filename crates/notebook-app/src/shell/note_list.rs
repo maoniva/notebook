@@ -7,7 +7,7 @@ use notebook_model::NoteId;
 use notebook_notes_sidebar::{
     FoundNote, NoteList, NoteListBands, NoteListLook, NoteListPlace, NoteListRows, NoteRow,
     NoteRowMenu, NoteRowPress, NotesSidebarButton, NotesSidebarDialog, NotesSidebarHeader,
-    NotesSidebarHeaderPlace, NotesSidebarMenu, strip_room_above_rows,
+    NotesSidebarHeaderPlace, NotesSidebarMenu,
 };
 use notebook_store::NoteSummary;
 use reactive_values::{Reactive, Readable};
@@ -92,10 +92,21 @@ impl NotebookShell {
 
     fn place_note_list(&mut self, time: HostTime, sample_notes: Option<&[NoteSummary]>) -> bool {
         let marked_row_moved = self.place_note_list_and_its_rows(time, sample_notes);
+        self.head_note_list();
         self.give_a_search_its_own_offset();
         self.write_note_list_revisions();
         self.write_placed_notes_sidebar();
         marked_row_moved
+    }
+
+    fn head_note_list(&mut self) {
+        let notebook = self.library.notebook();
+        if let Some(note_list) = self.sidebars.note_list.as_mut() {
+            note_list.head_with(
+                notebook.map(|notebook| notebook.name.as_str()),
+                &mut self.fonts,
+            );
+        }
     }
 
     fn give_a_search_its_own_offset(&mut self) {
@@ -136,7 +147,7 @@ impl NotebookShell {
         self.place_notes_header(place, shows);
         let bands = self.note_list_bands();
         let now = self.wall_time(self.last_event_time);
-        let note_read = self.note_read();
+        let row_read = self.row_of_note_being_read();
         let search_found = self.search_found();
         let rows = sample_notes.map_or_else(
             || {
@@ -173,7 +184,7 @@ impl NotebookShell {
             &self.sidebars.time_zone,
             &mut self.fonts,
         );
-        note_list.follow_note_read(note_read, rows)
+        note_list.follow_note_read(row_read, rows)
     }
 
     pub(super) fn keep_marked_row_clear_of_the_first_covered_parts(
@@ -336,13 +347,7 @@ impl NotebookShell {
             .sidebars
             .controls
             .map_or(0.0, |controls| controls.room_below_rows());
-        let covered_top = self.covered_top_on_strip();
-        covered_top.map_or(NoteListBands::Beside { below }, |covered_top| {
-            NoteListBands::Strip {
-                above: strip_room_above_rows(covered_top),
-                below,
-            }
-        })
+        NoteListBands::on_strip_or_beside(self.covered_top_on_strip(), below)
     }
 
     fn place_notes_header(&mut self, place: interface_kit::SidebarPlace, shows: bool) {
@@ -373,9 +378,8 @@ impl NotebookShell {
             .is_some_and(|place| place.shows())
     }
 
-    fn note_read(&self) -> Option<usize> {
-        let anchor = self.view.as_ref()?.viewport_anchor()?;
-        let note = self.library.loaded_note_block(anchor.block)?.note;
+    fn row_of_note_being_read(&self) -> Option<usize> {
+        let note = self.note_being_read()?;
         self.library
             .notebook()?
             .notes

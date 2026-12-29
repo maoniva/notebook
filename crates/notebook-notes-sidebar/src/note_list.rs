@@ -9,6 +9,7 @@ use std::sync::atomic::Ordering;
 use text_layout::Fonts;
 
 mod empty_words;
+mod heading;
 mod note_row;
 mod row_lists;
 mod rows_given;
@@ -21,6 +22,7 @@ use rows_given::RowsGiven;
 
 pub use views::{NoteListLook, NoteListProps, note_list};
 
+use crate::header::strip_room_above_rows;
 use crate::note_list_rows::NoteListRows;
 use crate::sidebar_words::SidebarWords;
 
@@ -28,6 +30,8 @@ const NO_NOTES: &str = "No Notes";
 const NO_DELETED_NOTES: &str = "No Recently Deleted Notes";
 const NO_MATCHES: &str = "No Matches";
 
+/// What the note list filter menu calls the deleted notes, and the note list's heading while it shows them.
+pub const RECENTLY_DELETED: &str = "Recently Deleted";
 const DELETE_NOTE: &str = "Delete Note";
 const RESTORE: &str = "Restore";
 const DELETE_PERMANENTLY: &str = "Delete Permanently";
@@ -64,6 +68,18 @@ pub enum NoteListBands {
         /// The room below the last row, from the sidebar's foot.
         below: f32,
     },
+}
+
+impl NoteListBands {
+    /// On a phone's strip, below the `strip_covered_top` the platform covers there, or beside the notebook view with
+    /// none, with the room `below` clear under the last row.
+    #[must_use]
+    pub fn on_strip_or_beside(strip_covered_top: Option<f32>, below: f32) -> Self {
+        strip_covered_top.map_or(Self::Beside { below }, |covered_top| Self::Strip {
+            above: strip_room_above_rows(covered_top),
+            below,
+        })
+    }
 }
 
 /// A press the note list's views sent: on a row, by its key, on one of its actions, a finger's swipe of it, or a
@@ -146,6 +162,7 @@ pub struct NoteList {
     theme: Theme,
     hint: &'static str,
     place: Option<NoteListPlace>,
+    heading: Option<heading::NoteListHeading>,
     count: usize,
     shows_deleted: bool,
     searched: bool,
@@ -178,6 +195,7 @@ impl NoteList {
                 (_, KeyConventions::ControlKey) => "Press Ctrl+N to create one",
             },
             place: None,
+            heading: None,
             count: 0,
             shows_deleted: false,
             searched: false,
@@ -432,6 +450,7 @@ impl NoteList {
             rooms,
             theme: self.theme,
             swipes,
+            heading: self.heading_and_place(),
             empty_words: self
                 .words_and_places()
                 .into_iter()

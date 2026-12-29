@@ -38,7 +38,10 @@ pub use placement::{
     width_for_toolbar,
 };
 pub use spelling_bar::{SPELLING_BAR_SCROLLER, SpellingBar, SpellingBarKey, closes_spelling_bar};
-pub use spelling_choices::{SpellingChoicesValues, SpellingMenuItem, spelling_menu_items};
+pub use spelling_choices::{
+    SpellingChoicesValues, SpellingMenuItem, leaves_spelling_choices_waited_for,
+    spelling_menu_items,
+};
 pub use toolbar::{MoreMenu, SelectionHolds, Toolbar, ToolbarState};
 pub use toolbar_bar::{
     PasteControlComing, TOOLBAR_ROW_SCROLLER, ToolbarBarValues, still_toolbar_bar,

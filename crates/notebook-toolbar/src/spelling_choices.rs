@@ -1,3 +1,5 @@
+use geometry::Vector;
+use host_contract::{HostEventKind, KeyState, PointerPhase, ScrollDelta};
 use interface_kit::{MenuEvents, MenuItem, MenuShown, View, menu};
 use reactive_values::Reactive;
 
@@ -106,4 +108,22 @@ fn spelling_menu<A: 'static>(props: SpellingMenuProps<A>) -> View<A> {
         (props.menu).map(|shown| shown.clone().unwrap_or_else(MenuShown::empty)),
         props.events,
     )
+}
+
+/// Whether an event of this kind goes on to something else, so that the choices waited for are not to open after it.
+///
+/// Such an event is a key or a button pressed, a scroll, a command, or the window losing the keyboard's focus.
+#[must_use]
+pub fn leaves_spelling_choices_waited_for(kind: &HostEventKind) -> bool {
+    match kind {
+        HostEventKind::Key(key) => key.state == KeyState::Pressed,
+        HostEventKind::Pointer(pointer) => pointer.phase == PointerPhase::Down,
+        HostEventKind::Scroll(scroll) => {
+            let (ScrollDelta::Lines(by) | ScrollDelta::Pixels(by)) = scroll.delta;
+            by != Vector::new(0.0, 0.0)
+        }
+        HostEventKind::WindowFocus(focused) => !focused,
+        HostEventKind::TextCommand(_) | HostEventKind::MenuBarItemChosen { .. } => true,
+        _ => false,
+    }
 }

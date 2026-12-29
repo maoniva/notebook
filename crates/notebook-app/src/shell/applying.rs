@@ -16,7 +16,7 @@ use notebook_view::ViewportAnchor;
 
 use super::NotebookShell;
 use super::note_dates::NoteDateWording;
-use crate::new_ids::NewIds;
+use notebook_model::NewIds;
 
 struct AppNotebook<'a> {
     library: &'a OpenLibrary,
@@ -299,6 +299,7 @@ impl NotebookShell {
             .flatten()
             .collect();
         self.let_go_of_found_word_edited(&put);
+        let did_something = applied.did_something(&before.model, &self.model);
         let asked_anything = !applied.changes.is_empty() || !applied.asks.is_empty();
         let reveals = applied.asks.iter().any(|ask| matches!(ask, Ask::Reveal(_)));
         for change in applied.changes {
@@ -320,6 +321,7 @@ impl NotebookShell {
         for ask in applied.asks {
             self.carry_out_ask(ask, time);
         }
+        self.mark_note_acted_in(&before.action, did_something);
         if applied.taken {
             EventOutcome::Handled
         } else {

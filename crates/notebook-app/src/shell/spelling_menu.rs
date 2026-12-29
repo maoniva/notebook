@@ -1,14 +1,16 @@
 use std::ops::Range;
 
-use geometry::{Point, Vector};
+use geometry::Point;
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, KeyState, Menus, PointerPhase, RequestId,
-    ScrollDelta, ServiceRequest, ServiceResult,
+    HostEvent, HostRequest, HostTime, Menus, RequestId, ServiceRequest, ServiceResult,
 };
 use interface_kit::{ControlId, MenuContent, MenuFrom, MenuOpenedBy, MenuShown, Theme};
 use notebook_editor::{Action, CaretAfterReplacements, Replacement, TextRange, carried_over};
 use notebook_model::{BlockId, TextOffset, TextPosition, TextSelection};
-use notebook_toolbar::{SpellingBar, SpellingMenuItem, closes_spelling_bar, spelling_menu_items};
+use notebook_toolbar::{
+    SpellingBar, SpellingMenuItem, closes_spelling_bar, leaves_spelling_choices_waited_for,
+    spelling_menu_items,
+};
 
 use super::NotebookShell;
 use crate::settings::{MOST_SPELLINGS_SUGGESTED, WAIT_FOR_THE_KEYBOARD_TO_STAND_STILL};
@@ -148,7 +150,7 @@ impl NotebookShell {
     /// command or takes the keyboard's focus from the window, so that it does not open over what the person has gone on
     /// to.
     pub fn leave_spelling_choices_at(&mut self, event: &HostEvent) {
-        if goes_on_to_something_else(&event.kind) {
+        if leaves_spelling_choices_waited_for(&event.kind) {
             self.drop_spelling_menu_awaited();
         }
         if self.spelling_bar_is_open() && closes_spelling_bar(&event.kind) {
@@ -324,14 +326,10 @@ impl NotebookShell {
         if let Some(carried) = carried
             && self.model.text_selection() != Some(carried)
         {
-            self.select_with_spelling_menu_kept(carried, time);
+            let menu = self.spelling.menu.take();
+            self.apply_action_keeping_note_gone_to(Action::SelectMisspelledWord(carried), time);
+            self.spelling.menu = menu;
         }
-    }
-
-    fn select_with_spelling_menu_kept(&mut self, word: TextSelection, time: HostTime) {
-        let menu = self.spelling.menu.take();
-        self.apply_action(Action::SelectMisspelledWord(word), time);
-        self.spelling.menu = menu;
     }
 
     /// Carries out the item chosen in the menu or the bar on a misspelled word, which closes it.
@@ -390,18 +388,4 @@ fn selection_of(block: BlockId, text: &str, word: &Range<usize>) -> Option<TextS
         anchor: position(word.start)?,
         head: position(word.end)?,
     })
-}
-
-fn goes_on_to_something_else(kind: &HostEventKind) -> bool {
-    match kind {
-        HostEventKind::Key(key) => key.state == KeyState::Pressed,
-        HostEventKind::Pointer(pointer) => pointer.phase == PointerPhase::Down,
-        HostEventKind::Scroll(scroll) => {
-            let (ScrollDelta::Lines(by) | ScrollDelta::Pixels(by)) = scroll.delta;
-            by != Vector::new(0.0, 0.0)
-        }
-        HostEventKind::WindowFocus(focused) => !focused,
-        HostEventKind::TextCommand(_) | HostEventKind::MenuBarItemChosen { .. } => true,
-        _ => false,
-    }
 }
