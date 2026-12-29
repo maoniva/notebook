@@ -14,7 +14,10 @@ prototypes the iOS half waited on are done: iOS opens its own menus from our dra
 (`docs/research/ios-native-menus.md`), and the sheet's findings are in `docs/research/ios-native-sheet.md`.
 
 - **A menu** is already described as data. The app hands that to a host that says it shows menus (ADR 0006), and hears
-  what was chosen.
+  what was chosen. Items can be a row of buttons, each a picture over a short word, as New, Rename and Delete in the
+  notebook switcher's menu are on the iPhone (#1105, the owner's wish of 29 December 2026). The host's ability says
+  whether its menus have such rows. Every other host, the Mac's and the kit's menus among them, lists the same
+  items, without one that is greyed only to keep the row's shape.
 - **A dialog** is already described as data too. On 28 December 2026 the owner asked for the app's dialogs to be the
   platform's own alerts on both platforms, those that ask for a notebook's name among them. The app hands a dialog to a
   host that says it shows alerts, as it does a menu, and hears which button was pressed and the text typed

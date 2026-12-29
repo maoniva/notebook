@@ -28,6 +28,15 @@ impl HostPlatform {
         }
     }
 
+    const fn menus_of_its_own(self) -> Menus {
+        match self {
+            Self::LinuxDesktop | Self::MacosDesktop | Self::MacosDesktopSigned => Menus::Platform,
+            Self::Ios | Self::IosWithoutHaptics | Self::IosLeavingScrollingToTheApp => {
+                Menus::PlatformWithButtonRows
+            }
+        }
+    }
+
     fn words(self) -> &'static str {
         HOSTS
             .iter()
@@ -60,10 +69,11 @@ impl HostKind {
     pub fn state(self, size: Size) -> HostState {
         let mut state = self.platform.state(size);
         state.abilities.spell_checker = self.spell_checker;
+        let menus_of_its_own = self.platform.menus_of_its_own();
         let (menus, alerts) = match self.shown_by_platform {
             ShownByPlatform::Nothing => (Menus::Drawn, Alerts::Drawn),
-            ShownByPlatform::Menus => (Menus::Platform, Alerts::Drawn),
-            ShownByPlatform::MenusAndAlerts => (Menus::Platform, Alerts::Platform),
+            ShownByPlatform::Menus => (menus_of_its_own, Alerts::Drawn),
+            ShownByPlatform::MenusAndAlerts => (menus_of_its_own, Alerts::Platform),
         };
         state.abilities.menus = menus;
         state.abilities.alerts = alerts;

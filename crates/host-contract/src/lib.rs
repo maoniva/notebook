@@ -35,7 +35,9 @@ pub use menu_bar::{
 pub use platform_alert::{
     AlertAnswer, AlertButton, AlertButtonKind, AlertField, AlertFieldCheck, PlatformAlert,
 };
-pub use platform_menu::{MenuAnchor, PlatformMenu, PlatformMenuEntry, PlatformMenuItem};
+pub use platform_menu::{
+    MenuAnchor, MenuPicture, PlatformMenu, PlatformMenuButton, PlatformMenuEntry, PlatformMenuItem,
+};
 pub use request::{
     AppearanceAsked, Capitalize, ClipboardContent, ClipboardRepresentation, CorrectedWords, Haptic,
     HostRequest, InputChanges, InputContentType, PLAIN_TEXT_FORMAT, PlatformReplacement,

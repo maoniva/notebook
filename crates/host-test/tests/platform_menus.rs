@@ -3,8 +3,9 @@ use std::time::Duration;
 use geometry::{Point, Size};
 use host_contract::{
     EventOutcome, HostEventKind, HostRequest, HostState, Key, KeyEvent, KeyState, MenuAnchor,
-    Menus, Modifiers, NamedKey, PlatformMenu, PlatformMenuEntry, PlatformMenuItem, PointerButton,
-    PointerEvent, PointerId, PointerKind, PointerPhase, RequestId, ServiceRequest, ServiceResult,
+    Menus, Modifiers, NamedKey, PlatformMenu, PlatformMenuButton, PlatformMenuEntry,
+    PlatformMenuItem, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase, RequestId,
+    ServiceRequest, ServiceResult,
 };
 use host_test::{TestHost, macos_desktop_state};
 
@@ -20,6 +21,7 @@ fn item(label: &str, enabled: bool) -> PlatformMenuEntry {
     PlatformMenuEntry::Item(PlatformMenuItem {
         label: label.to_owned(),
         second_line: None,
+        picture: None,
         checked: false,
         enabled,
         destructive: false,
@@ -150,4 +152,31 @@ fn a_menu_asked_of_a_host_that_shows_none_is_a_broken_promise() {
     let app = RecordingApp::responding(|_| vec![show_menu(1)]);
 
     TestHost::new(app, macos_desktop_state(Size::new(400.0, 300.0)));
+}
+
+#[test]
+#[should_panic(expected = "asked a host that shows no rows of buttons for one")]
+fn a_row_of_buttons_asked_of_a_host_that_shows_none_is_a_broken_promise() {
+    let app = RecordingApp::responding(|_| {
+        vec![HostRequest::Service {
+            id: RequestId(1),
+            service: ServiceRequest::ShowMenu(PlatformMenu {
+                label: "Fruit".to_owned(),
+                entries: vec![PlatformMenuEntry::ButtonRow(vec![PlatformMenuButton {
+                    item: PlatformMenuItem {
+                        label: "Pick Fruit…".to_owned(),
+                        second_line: None,
+                        picture: None,
+                        checked: false,
+                        enabled: true,
+                        destructive: false,
+                    },
+                    short_label: "Pick".to_owned(),
+                }])],
+                anchor: MenuAnchor::Point(Point::new(10.0, 10.0)),
+            }),
+        }]
+    });
+
+    TestHost::new(app, showing_platform_menus());
 }
