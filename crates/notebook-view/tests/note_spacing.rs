@@ -1,4 +1,4 @@
-use notebook_view::{LaidOutRun, NoteSpacing, NotebookView, ViewportAnchor};
+use notebook_view::{CoveredEnds, LaidOutRun, NoteSpacing, NotebookView, ViewportAnchor};
 
 use crate::block_tops::{NOTE_VIEW_MARGINS, block, entry, laid_out, note, tops};
 
@@ -11,16 +11,24 @@ const fn spaced(share: u32) -> NoteSpacing {
     }
 }
 
+const fn covered(top: u32, bottom: u32) -> CoveredEnds {
+    CoveredEnds { top, bottom }
+}
+
 fn a_short_note_then_a_tall_one() -> NotebookView {
+    a_short_note_then_one_of_height(500)
+}
+
+fn a_short_note_then_one_of_height(height: u32) -> NotebookView {
     let mut view = NotebookView::new(
-        vec![entry(note(1), 1, 78), entry(note(2), 1, 500)],
+        vec![entry(note(1), 1, 78), entry(note(2), 1, height)],
         NOTE_VIEW_MARGINS,
         300,
     );
     view.set_laid_out_run(LaidOutRun {
         blocks: vec![
             laid_out(note(1), block(1), 78),
-            laid_out(note(2), block(2), 500),
+            laid_out(note(2), block(2), height),
         ],
         reaches_start: true,
         reaches_end: true,
@@ -124,22 +132,91 @@ fn a_place_below_the_last_note_ends_its_note_view_or_lies_right_below_its_blocks
 }
 
 #[test]
-fn going_to_a_note_clears_the_covered_top_where_its_top_margin_is_shorter() {
+fn going_to_a_note_that_fits_with_its_margins_goes_to_its_note_views_top() {
+    let view = a_short_note_then_one_of_height(100);
+
+    assert_eq!(
+        view.viewport_offset_at_note(note(2), covered(0, 0)),
+        Some(301)
+    );
+    assert_eq!(
+        view.viewport_offset_at_note(note(2), covered(30, 34)),
+        Some(301)
+    );
+}
+
+#[test]
+fn going_to_a_note_taller_than_the_room_puts_its_first_line_just_below_the_covered_top() {
     let mut view = a_short_note_then_a_tall_one();
-    assert_eq!(view.viewport_offset_at_note(note(2), 30), Some(301));
+    assert_eq!(tops(view.laid_out_blocks()), [96, 341]);
 
+    assert_eq!(
+        view.viewport_offset_at_note(note(2), covered(0, 0)),
+        Some(341)
+    );
+    assert_eq!(
+        view.viewport_offset_at_note(note(2), covered(30, 34)),
+        Some(311)
+    );
+
+    view.set_note_date_height(52);
+    assert_eq!(
+        view.viewport_offset_at_note(note(2), covered(30, 34)),
+        Some(311)
+    );
+}
+
+#[test]
+fn going_to_a_note_whose_end_is_off_the_screen_goes_just_far_enough_to_show_it() {
+    let view = a_short_note_then_one_of_height(230);
+    assert_eq!(tops(view.laid_out_blocks()), [96, 341]);
+
+    assert_eq!(
+        view.viewport_offset_at_note(note(2), covered(30, 30)),
+        Some(301)
+    );
+    assert_eq!(
+        view.viewport_offset_at_note(note(2), covered(30, 34)),
+        Some(305)
+    );
+    assert_eq!(
+        view.viewport_offset_at_note(note(2), covered(30, 40)),
+        Some(311)
+    );
+    assert_eq!(
+        view.viewport_offset_at_note(note(2), covered(30, 41)),
+        Some(311)
+    );
+}
+
+#[test]
+fn going_to_a_note_clears_the_covered_top_where_its_top_margin_is_shorter() {
+    let mut view = a_short_note_then_one_of_height(100);
     view.set_note_spacing(spaced(0));
+    assert_eq!(tops(view.laid_out_blocks()), [20, 139]);
 
-    assert_eq!(view.viewport_offset_at_note(note(1), 30), Some(0));
-    assert_eq!(view.viewport_offset_at_note(note(2), 30), Some(109));
-    assert_eq!(view.viewport_offset_at_note(note(2), 0), Some(119));
+    assert_eq!(
+        view.viewport_offset_at_note(note(1), covered(30, 0)),
+        Some(0)
+    );
+    assert_eq!(
+        view.viewport_offset_at_note(note(2), covered(30, 0)),
+        Some(109)
+    );
+    assert_eq!(
+        view.viewport_offset_at_note(note(2), covered(0, 0)),
+        Some(119)
+    );
 }
 
 #[test]
 fn going_to_a_note_clears_the_covered_top_for_its_note_date() {
-    let mut view = a_short_note_then_a_tall_one();
+    let mut view = a_short_note_then_one_of_height(100);
     view.set_note_date_height(52);
     view.set_note_spacing(spaced(0));
 
-    assert_eq!(view.viewport_offset_at_note(note(2), 30), Some(161));
+    assert_eq!(
+        view.viewport_offset_at_note(note(2), covered(30, 0)),
+        Some(161)
+    );
 }

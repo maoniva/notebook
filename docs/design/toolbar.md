@@ -467,13 +467,15 @@ bar and pressable.
   the paper's fade under the covered top, which is drawn after it. What the list draws before the slot lies beneath the
   host's selection views (`selection-beneath-the-toolbar-with-a-finger`, `platform-view-slots-on-the-iphone`). The fade
   goes over the selection too, so the highlight fades out under the status bar as the notes do.
-- On iOS UIKit's `UITextInteraction` draws the highlight, the handles and the caret in views it adds to the text
-  input view, inside the scroll view, which lies over the drawing view and its Metal layer. The host draws
-  the stretches after the selection views' slot onto a second Metal layer, see-through, in a view laid over the scroll view and under the
-  platform's paste control, which takes no touch (`LayerDrawing::add_layer_over_selection`). Both layers are drawn by
-  the one renderer and presented with the same commit, so the toolbar and the notes under it never show from
-  different frames. While a frame draws nothing after that slot, the second layer is hidden and nothing is drawn onto
-  it; otherwise a frame is two renders, the second of what lies over the selection alone.
+- On iOS UIKit's `UITextInteraction` draws the highlight, the handles and the caret in views it adds to the text input
+  view, inside the scroll view, which lies over the drawing view and its Metal layer. The host draws the stretches
+  after the selection views' slot onto a second Metal layer, see-through, in a view that takes no touch
+  (`LayerDrawing::add_layer_over_selection`). It lies in the scroll view's content, over the text input view and the
+  child scroll views and under the notebook's scroll bar (`docs/design/scroll-view.md`, "iOS"), and the platform's
+  paste control lies over the whole scroll view. Both layers are drawn by the one renderer and presented with the same
+  commit, so the toolbar and the notes under it never show from different frames. While a frame draws nothing after
+  that slot, the second layer is hidden and nothing is drawn onto it; otherwise a frame is two renders, the second of
+  what lies over the selection alone.
 
 ## What a host does about the platform's edit menu
 

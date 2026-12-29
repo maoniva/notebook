@@ -18,30 +18,6 @@ note
   body "Old 14"
   body "Old 15"
   body "Old 16"
-  body "Old 17"
-  body "Old 18"
-  body "Old 19"
-  body "Old 20"
-  body "Old 21"
-  body "Old 22"
-  body "Old 23"
-  body "Old 24"
-  body "Old 25"
-  body "Old 26"
-  body "Old 27"
-  body "Old 28"
-  body "Old 29"
-  body "Old 30"
-  body "Old 31"
-  body "Old 32"
-  body "Old 33"
-  body "Old 34"
-  body "Old 35"
-  body "Old 36"
-  body "Old 37"
-  body "Old 38"
-  body "Old 39"
-  body "Old 40"
 note
   body "Middle"
 note
@@ -75,7 +51,7 @@ wait 800 ms
 refresh
 expect saves saved
 expect list "Note List" holds list row "Middle", list row "Newest", list row "Old 1" marked
-expect note 3 holds 40 blocks
+expect note 3 holds 16 blocks
 expect caret at note 3 block 3 offset 6
 # The caret blinks back on, 500 ms after it went off.
 wait 200 ms

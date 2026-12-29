@@ -321,6 +321,9 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
   opens, reveals it at once.
 - **A press on a row** sends `GoToNote` for its note. The note list takes the wheel and its scroller's moves over
   it, and a press on a row, before the sidebars and the notebook view.
+- **Going to a note shows as much of it as fits** between what the platform covers at the top and at the foot (#1084;
+  `docs/design/settings.md`, "Note spacing", has the rule), in every way of going to one. When the loaded blocks end inside the note's first screen, the app reads on and waits for the
+  blocks, since it cannot tell from an estimated note height whether the note fits.
 - **A new note's row glides into its place** (#135): a note a patch puts in the notebook, as New Note and an undo
   that brings a note back do, has its row start one row's pitch below its place and rise into it over 180 ms,
   easing out as a cubic (`View::glided_row`; its fade in is in `docs/not-yet.md`).
@@ -1015,7 +1018,7 @@ button, where Return, Space or Down opens the menu with its first item highlight
 
 | Scroll view | Name | Region | Its bar |
 |---|---|---|---|
-| The notebook's | `notebook` | The whole app area under `Beside`, as today. Under `Strip`, the part of the screen the notebook view and the info sidebar cover. | Shown |
+| The notebook's | `notebook` | The whole app area under `Beside`, as today. Under `Strip`, a screen's width and height from the notebook view's left edge, or from the screen's once the info sidebar pushes the notebook view past it. | Shown |
 | The note list's | `note list` | The list's rectangle inside the notes sidebar, while the sidebar shows at all | Shown |
 | The toolbar's row | `toolbar row` | As today | Hidden |
 
@@ -1028,8 +1031,12 @@ button, where Return, Space or Down opens the menu with its first item highlight
 - **The platform's scroll bar** for the notebook is therefore at the app area's right edge, which is the far edge
   of the info sidebar when it is open and not the edge of the text
   (`docs/open-questions/0005-notebook-scroll-bar-beside-the-info-sidebar.md`).
+- **Under `Strip` the bar moves with the notebook view towards the note list** (#1088): the region keeps its width and
+  reaches past the screen's right edge by as much as the strip has moved, and the bar with it, so none of it shows over
+  the note list. With the info sidebar open the region is the screen, and the bar is at the screen's right edge while
+  the notebook or the info sidebar is scrolled, as the owner chose on 28 December 2026.
 - Under `Strip` the notebook's region must leave out the notes sidebar, where an up-and-down pan belongs to the
-  note list or to nothing. With the notes sidebar filling the screen the region is empty, and the scroller is kept
+  note list or to nothing. With the notes sidebar filling the screen the region lies beside it, and the scroller is kept
   with nothing to take (#140), so that its offset survives and nothing is set again when the strip comes back. The
   iOS host refuses the notebook's pan where it starts outside that region.
 
