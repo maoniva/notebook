@@ -62,6 +62,8 @@ pub struct NotesSidebarDialog {
     pub content: DialogContent,
     /// What it asks.
     pub asks: NotesSidebarDialogAsks,
+    /// Whether a row's menu opened it, so that the row keeps the outline it had under the menu.
+    pub opened_by_row_menu: bool,
 }
 
 impl NotesSidebarDialog {
@@ -79,6 +81,7 @@ impl NotesSidebarDialog {
             opener: NotesSidebarDialogOpener::NotebookSwitcher,
             content: notebook_dialog_content(scene),
             asks: NotesSidebarDialogAsks::Notebook { kind, other_names },
+            opened_by_row_menu: false,
         }
     }
 
@@ -97,6 +100,23 @@ impl NotesSidebarDialog {
             opener,
             content: note_dialog_content(&asks),
             asks: NotesSidebarDialogAsks::Note(asks),
+            opened_by_row_menu: false,
+        }
+    }
+
+    /// This dialog, opened by an item of its row's menu.
+    #[must_use]
+    pub fn opened_by_row_menu(self) -> Self {
+        Self {
+            opened_by_row_menu: true,
+            ..self
+        }
+    }
+
+    pub(crate) fn row_of_menu_that_opened_it(&self) -> Option<u64> {
+        match self.opener {
+            NotesSidebarDialogOpener::Row(row) if self.opened_by_row_menu => Some(row),
+            _ => None,
         }
     }
 

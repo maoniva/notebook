@@ -92,12 +92,16 @@ pub struct ListRowLook<'a> {
     pub lines: &'a ListRowLines,
     /// Whether it is the marked row, which lies on a fill with continuous corners and has its first line in bold.
     pub marked: bool,
+    /// Whether it has an outline, as the row a menu was opened on has: the marked row's rounded rectangle, inside the
+    /// row, with no fill.
+    pub outlined: bool,
     /// The theme.
     pub theme: &'a Theme,
 }
 
 impl ListRowLook<'_> {
-    /// Adds the row, of `size`, to a display list at its own origin: the marked row's fill, then its lines. The
+    /// Adds the row, of `size`, to a display list at its own origin: the marked row's fill, its outline,
+    /// then its lines. The
     /// actions are left to views of their own, at [`list_row_action_places`].
     pub fn draw(&self, size: Size, display_list: &mut DisplayList) {
         let theme = self.theme;
@@ -109,6 +113,9 @@ impl ListRowLook<'_> {
                 path: continuous_corner_path(rect, radius),
                 colour: theme.marked_row_fill,
             });
+        }
+        if self.outlined {
+            display_list.push(outline_inside(rect, theme));
         }
         let colours = |ink| TextColours {
             ink,
@@ -136,6 +143,20 @@ impl ListRowLook<'_> {
                 display_list,
             );
         }
+    }
+}
+
+fn outline_inside(row: Rect, theme: &Theme) -> DisplayItem {
+    let width = f32::from(theme.sizes.list_row_outline_width);
+    let middle_of_the_line = Rect::new(
+        Point::new(row.origin.x + width / 2.0, row.origin.y + width / 2.0),
+        Size::new(row.size.width - width, row.size.height - width),
+    );
+    let corner_radius = f32::from(theme.sizes.list_marked_corner_radius) - width / 2.0;
+    DisplayItem::StrokePath {
+        path: continuous_corner_path(middle_of_the_line, corner_radius),
+        width,
+        colour: theme.list_row_outline,
     }
 }
 

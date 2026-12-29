@@ -5,6 +5,7 @@ use notebook_editor::{Action, NamedAction, NoteListShows};
 use notebook_model::{NoteId, Time};
 use notebook_notes_sidebar::{
     NoteDialogAsks, NoteListAsk, NoteRowMenu, NoteRowMenuItem, NoteRowMenuOffers,
+    NotesSidebarDialog,
 };
 use notebook_store::NoteSummary;
 
@@ -256,6 +257,8 @@ impl NotebookShell {
             .and_then(|menu| menu.ask_of(item));
         if let Some(ask) = ask {
             self.take_note_list_ask(ask, self.last_event_time);
+            self.sidebars.notes_sidebar_dialog = (self.sidebars.notes_sidebar_dialog.take())
+                .map(NotesSidebarDialog::opened_by_row_menu);
         }
         self.requests.push(HostRequest::Frame);
     }

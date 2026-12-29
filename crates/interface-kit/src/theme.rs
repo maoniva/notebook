@@ -63,6 +63,9 @@ pub struct Theme {
     pub coast: CoastTimes,
     /// The fill of a list's marked row: about halfway between the paper and the menu highlight fill, opaque.
     pub marked_row_fill: Colour,
+    /// The outline of the list row a menu was opened on, while the menu shows: opaque, as clear on the marked row's fill
+    /// as on the paper.
+    pub list_row_outline: Colour,
     /// Words a person reads beside the main ones: a list row's second line.
     pub secondary_ink: Colour,
     /// How long a list takes to scroll a row into view, in milliseconds, easing out as a cubic.
@@ -177,6 +180,8 @@ pub struct ControlSizes {
     pub list_line_gap: u16,
     /// The radius of the continuous corners of a list's marked row.
     pub list_marked_corner_radius: u16,
+    /// How thick the outline of the list row a menu was opened on is, inside the row.
+    pub list_row_outline_width: u16,
     /// The width and height of a list row's action that always shows.
     pub list_action_size: u16,
     /// The width and height of the picture on a list row's action that always shows.
@@ -389,6 +394,7 @@ impl Theme {
             time_constant_millis: 325,
         },
         marked_row_fill: Colour::opaque(248, 247, 245),
+        list_row_outline: LIGHT_INK,
         secondary_ink: with_alpha(LIGHT_INK, 128),
         list_reveal_millis: 180,
         row_return_spring: SpringTimes {
@@ -443,6 +449,7 @@ impl Theme {
         disabled_ink: Colour::opaque(101, 99, 94),
         label_highlight: Colour::opaque(94, 80, 24),
         marked_row_fill: Colour::opaque(22, 21, 19),
+        list_row_outline: Colour::opaque(240, 239, 236),
         secondary_ink: with_alpha(DARK_INK, 128),
         panel_fill: Colour::opaque(28, 27, 24),
         destructive: Colour::opaque(255, 105, 97),

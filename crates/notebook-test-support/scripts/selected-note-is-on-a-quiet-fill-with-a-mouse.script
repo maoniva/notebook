@@ -20,6 +20,8 @@ expect drawn in 0 98 250 by 64 fill paper 0 0 1200 by 800, fill paper 0 0 250 by
 expect device pixels at 7 130 255 254 252, 248 247 245, 248 247 245
 expect device pixels at 241 130 248 247 245, 255 254 252
 expect device pixels at 8 104 255 254 252
+expect device pixels at 10 106 255 254 252
+expect device pixels at 13 109 248 247 245
 
 move pointer to list row 2
 refresh

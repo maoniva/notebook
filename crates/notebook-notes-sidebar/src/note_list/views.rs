@@ -83,6 +83,14 @@ impl NoteListLook {
         Self::hidden(&Theme::LIGHT)
     }
 
+    fn outlined_row(&self) -> Option<u64> {
+        if self.is_finger_sized() {
+            return None;
+        }
+        let row_of_menu = self.row_menu.as_ref().map(|menu| menu.row);
+        row_of_menu.or_else(|| self.dialog.as_ref()?.row_of_menu_that_opened_it())
+    }
+
     pub(super) fn is_finger_sized(&self) -> bool {
         self.theme.sizes == interface_kit::ControlSizes::FINGER
     }
@@ -164,6 +172,7 @@ pub fn note_list<A: Clone + 'static>(props: NoteListProps<A>) -> View<A> {
 struct RowShown {
     row: NoteRow,
     marked: bool,
+    outlined: bool,
     theme: Theme,
 }
 
@@ -177,6 +186,7 @@ pub(super) fn note_row<A: Clone + 'static>(
     let shown = derived("note row shown", move || RowShown {
         row: data.get(),
         marked: marked.get() == Some(key),
+        outlined: look.with(NoteListLook::outlined_row) == Some(key),
         theme: look.with(|look| look.theme),
     });
     column((
@@ -222,6 +232,7 @@ fn draw_note_row(shown: &RowShown, context: &DrawContext, display_list: &mut Dis
     ListRowLook {
         lines: shown.row.lines(),
         marked: shown.marked,
+        outlined: shown.outlined,
         theme: &shown.theme,
     }
     .draw(context.size(), display_list);
