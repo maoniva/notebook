@@ -1,9 +1,8 @@
 use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
-use text_layout::{Paragraph, ParagraphLayout, TextColours};
 
 use crate::bar_drawing::draw_glass;
-use crate::{Picture, Theme, with_kit_fonts};
+use crate::{Picture, Theme};
 
 /// The sizes of the round controls that float over a sidebar's foot, in pixels, for one kind of pointer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -115,57 +114,4 @@ impl ControlsFade {
             colour: self.paper,
         });
     }
-}
-
-/// How much room a label of `words` that floats over a sidebar's foot takes in `theme`.
-#[must_use]
-pub fn floating_label_size(words: &str, theme: &Theme) -> Size {
-    let padding = FloatingControlSizes::LABEL_PADDING;
-    Size::new(
-        padding
-            .width
-            .mul_add(2.0, label_layout(words, theme).width().ceil()),
-        padding
-            .height
-            .mul_add(2.0, f32::from(theme.sizes.words.line_height)),
-    )
-}
-
-/// A label of words that floats over a sidebar's foot, as its view draws it from its top left corner: a capsule of its
-/// fill, with no edge or shadow of its own, and the words in their ink.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FloatingLabelDrawing<'words> {
-    /// Its words.
-    pub words: &'words str,
-    /// What fills its capsule.
-    pub fill: Colour,
-    /// The colour of its words.
-    pub ink: Colour,
-}
-
-impl FloatingLabelDrawing<'_> {
-    /// Adds it to a display list, as large as [`floating_label_size`] says of its words.
-    pub fn draw(&self, theme: &Theme, display_list: &mut DisplayList) {
-        let size = floating_label_size(self.words, theme);
-        display_list.push(DisplayItem::FillRoundedRect {
-            rect: Rect::new(Point::new(0.0, 0.0), size),
-            corner_radius: size.height / 2.0,
-            colour: self.fill,
-        });
-        let padding = FloatingControlSizes::LABEL_PADDING;
-        label_layout(self.words, theme).draw(
-            Point::new(padding.width, padding.height),
-            TextColours {
-                ink: self.ink,
-                highlight: theme.label_highlight,
-            },
-            display_list,
-        );
-    }
-}
-
-fn label_layout(words: &str, theme: &Theme) -> ParagraphLayout {
-    with_kit_fonts(|fonts| {
-        fonts.lay_out_paragraph(Paragraph::plain(words, theme.sizes.words), u16::MAX)
-    })
 }

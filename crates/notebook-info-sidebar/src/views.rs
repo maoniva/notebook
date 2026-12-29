@@ -87,6 +87,21 @@ pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
     let headers = derived("info sidebar headers", move || {
         look.with(|look| notes.with(|notes| headers_in_clip(notes, look)))
     });
+    let header_places = derived("info sidebar header places", move || {
+        let clip = look.with(InfoSidebarLook::clip).origin;
+        headers.with(|headers| {
+            headers
+                .iter()
+                .map(|header| {
+                    let place = header.place;
+                    Rect::new(
+                        Point::new(place.origin.x + clip.x, place.origin.y + clip.y),
+                        place.size,
+                    )
+                })
+                .collect::<Vec<Rect>>()
+        })
+    });
     let strip_paper = derived("info sidebar strip paper", move || {
         look.with(|look| look.strip_paper)
     });
@@ -110,7 +125,7 @@ pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
         .named("info sidebar shown part")
         .style_from(look, |look| placed_at(look.clip()))
         .clips(),
-        info_sidebar_controls(look, props.control_pressed),
+        info_sidebar_controls(look, header_places, props.control_pressed),
     ))
     .named("info sidebar views")
     .style(WHOLE_AREA)
@@ -278,7 +293,7 @@ fn draw_note_actions(shown: &ButtonShown, context: &DrawContext, display_list: &
     .draw(&shown.theme, display_list);
 }
 
-fn lay_out(text: &str, style: ParagraphStyle) -> text_layout::ParagraphLayout {
+pub fn lay_out(text: &str, style: ParagraphStyle) -> text_layout::ParagraphLayout {
     with_kit_fonts(|fonts| fonts.lay_out_paragraph(Paragraph::plain(text, style), u16::MAX))
 }
 

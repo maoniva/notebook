@@ -1409,14 +1409,12 @@ notebook switcher beside them is none: it is a capsule of two lines that draws i
 `FloatingControlDrawing` draws it from its view's corner: a bar's shadow, fill and hairline (`draw_glass`), the on
 fill while it is a switch that is on or the held fill while a press holds it, and its picture, turned by an angle
 where the control turns into another, as New Note's + does into an X. `FloatingControlSizes`, a part of the theme's
-sizes, holds its size, picture, gap and rooms for a finger and for a mouse. How far above it the fade begins and the
-padding of a label are the same for both, so they are its constants, which a comparison of two themes does not read.
+sizes, holds its size, picture, gap and rooms for a finger and for a mouse. How far above it the fade begins is the same for
+both, so it is its constant, which a comparison of two themes does not read.
 Where the controls lie is the sidebar's (`docs/design/sidebars.md`, "The notes sidebar controls" and "The info sidebar
 controls").
 
-`ControlsFade` is the paper what lies under the controls fades into, from clear above them to whole at their foot, and
-`FloatingLabelDrawing` a capsule of words over them, in the fill and ink its user gives and with no edge or shadow: the
-label of a pressed switch of the info sidebar.
+`ControlsFade` is the paper what lies under the controls fades into, from clear above them to whole at their foot.
 
 ## A header button
 
