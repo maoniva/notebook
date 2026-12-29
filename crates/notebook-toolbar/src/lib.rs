@@ -11,6 +11,7 @@
 //! [`NewNoteBar`] is the bar of one button that makes a new note, and [`NewNoteBarValues`] the values its views read.
 //! [`spelling_menu_items`] are the choices for a misspelled word, [`SpellingBar`] the bar of them where a finger tapped
 //! the word, and [`SpellingChoicesValues`] the values that the views of the bar and of the menu read.
+//! [`ButtonsTakenAsPrimary`] gives that bar each button of a mouse as the primary one.
 
 mod bar_controls;
 mod controls;
