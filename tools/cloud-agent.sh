@@ -7,7 +7,9 @@
 #
 # `pull` fetches the image, for the cloud environment's setup script, and needs no checkout. `run` starts the container
 # the first time and keeps it, so later commands build on earlier ones. CLOUD_AGENT_IMAGE names another image; when the
-# image differs from the container's, `run` makes the container and its target anew.
+# image differs from the container's, `run` makes the container and its target anew. Where the machine's connections go
+# through a proxy with certificates of its own, SSL_CERT_FILE and GIT_SSL_CAINFO name the file that holds them, and the
+# container trusts it too.
 set -eu
 
 image=${CLOUD_AGENT_IMAGE:-ghcr.io/maoniva/notebook/checks:cloud-agent}
@@ -46,9 +48,11 @@ start_container() {
     docker volume rm --force "$container-target" >/dev/null
     checkout=$(cd "$(dirname "$0")/.." && pwd)
     mkdir -p "$scratch_folder"
+    set --
+    [ -z "${SSL_CERT_FILE:-}" ] || set -- --volume "$SSL_CERT_FILE:$SSL_CERT_FILE:ro"
     docker run --detach --init --name "$container" --label "made-from=$wanted_image" --network host \
         --volume "$checkout:/notebook" --volume "$container-target:/notebook/target" \
-        --volume "$scratch_folder:$scratch_folder" \
+        --volume "$scratch_folder:$scratch_folder" "$@" \
         "$image" sleep infinity >/dev/null
 }
 
@@ -71,6 +75,7 @@ run)
     exec 9>&-
     exec docker exec --interactive \
         --env HTTP_PROXY --env HTTPS_PROXY --env NO_PROXY --env http_proxy --env https_proxy --env no_proxy \
+        --env SSL_CERT_FILE --env GIT_SSL_CAINFO \
         "$container" "$@"
     ;;
 *) usage ;;
