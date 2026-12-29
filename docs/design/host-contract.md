@@ -1030,7 +1030,7 @@ HostRequest::CloseMenu(RequestId)
 | `Close` | Close the window, after `CloseRequested` |
 | `ShowSheet { height }`, `CloseSheet` | Show a platform sheet for views of the app, and close it (`docs/design/platform-sheet.md`). Sent only to a host whose `sheets` is `Shown`. |
 | `ShowEditMenu` | Show the platform's edit menu at the selection, without cut, copy, paste and select all. Sent only to a host whose `edit_menu` is `OnRequest` (below, and `docs/design/toolbar.md`). |
-| `LookUp(TextToLookUp)` | Show the platform's panel of what it knows of a text, such as its definition: `text`, where it starts on its first line's baseline (`baseline_start`), or where the pointer was pressed when that lies outside the app area, and `text_size`, since the Mac draws the text again, lit, over the app's. Sent only to a host whose `text_look_up` is `Panel`. |
+| `LookUp(TextToLookUp)` | Show the platform's panel of what it knows of a text, such as its definition: `text`, where it starts on its first line's baseline (`baseline_start`), or where the pointer was pressed when that lies outside the app area or is not laid out, and `text_size`, since the Mac draws the text again, lit, over the app's. Sent only to a host whose `text_look_up` is `Panel`. |
 | `SetMenuBar(MenuBar)` | As under "The menu bar" |
 | `CloseMenu(RequestId)` | Close the menu this `ShowMenu` asked for (under "Menus the platform shows"). Its reply still comes. |
 | `SetAppearance(AppearanceAsked)` | As under "The appearance the platform draws in" |

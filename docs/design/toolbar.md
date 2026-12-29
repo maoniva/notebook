@@ -196,9 +196,9 @@ The owner's rule (spec #87, ticket #99):
   change changes the selection. The last covers a release an open menu or dialog took, which the shell
   never hears.
 - It hides on typing, on keys that move the caret, on scrolling and on Escape, which keeps the selection. Once Escape
-  hid it over a selection, moving the mouse does not show it again until the selection changes; hidden any other
-  way, it shows again on the next move of the mouse while the selection holds characters. Escape puts a lifted list
-  item back first, and hides the toolbar only when no list item is lifted.
+  hid it over a selection, or a right-click selected a word, moving the mouse does not show it again until the
+  selection changes; hidden any other way, it shows again on the next move of the mouse while the selection holds
+  characters. Escape puts a lifted list item back first, and hides the toolbar only when no list item is lifted.
 
 ## The context menu
 

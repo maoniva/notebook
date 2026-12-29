@@ -44,6 +44,18 @@ pub(super) struct SpellingMenu {
     stage: SpellingMenuStage,
 }
 
+impl SpellingMenu {
+    fn selection_of_word(&self) -> Option<TextSelection> {
+        let PressedWord { block, word, .. } = &self.pressed;
+        let forward = selection_of(*block, &self.block_text, word)?;
+        Some(if self.selected_backward {
+            forward.reversed()
+        } else {
+            forward
+        })
+    }
+}
+
 #[derive(Clone, Debug)]
 enum SpellingMenuStage {
     AwaitsSuggestions(RequestId),
@@ -125,8 +137,8 @@ impl NotebookShell {
             text: block_text.clone(),
             word: word.clone(),
         });
-        let backward = selection_of(*block, &block_text, word).map(turned_round);
-        let selected_backward = backward.is_some() && self.model.text_selection() == backward;
+        let selected_backward = selection_of(*block, &block_text, word)
+            .is_some_and(|word| self.model.text_selection() == Some(word.reversed()));
         self.spelling.menu = Some(SpellingMenu {
             pressed,
             block_text,
@@ -142,7 +154,7 @@ impl NotebookShell {
         word.is_some_and(|word| {
             self.model
                 .text_selection()
-                .is_some_and(|selection| selection == word || selection == turned_round(word))
+                .is_some_and(|selection| [word, word.reversed()].contains(&selection))
         })
     }
 
@@ -332,15 +344,7 @@ impl NotebookShell {
         let Some(menu) = self.spelling.menu.as_ref() else {
             return;
         };
-        let PressedWord { block, word, .. } = &menu.pressed;
-        let carried = selection_of(*block, &menu.block_text, word).map(|word| {
-            if menu.selected_backward {
-                turned_round(word)
-            } else {
-                word
-            }
-        });
-        if let Some(carried) = carried
+        if let Some(carried) = menu.selection_of_word()
             && self.model.text_selection() != Some(carried)
         {
             self.select_with_spelling_menu_kept(carried, time);
@@ -437,13 +441,6 @@ fn selection_of(block: BlockId, text: &str, word: &Range<usize>) -> Option<TextS
         anchor: position(word.start)?,
         head: position(word.end)?,
     })
-}
-
-const fn turned_round(selection: TextSelection) -> TextSelection {
-    TextSelection {
-        anchor: selection.head,
-        head: selection.anchor,
-    }
 }
 
 fn goes_on_to_something_else(kind: &HostEventKind) -> bool {

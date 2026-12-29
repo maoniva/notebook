@@ -47,6 +47,20 @@ pub enum RightClicked {
     Elsewhere(Selection),
 }
 
+impl RightClicked {
+    /// What it does: [`Action::HideToolbar`] alone on the selection, and elsewhere a secondary [`Action::Press`].
+    #[must_use]
+    pub const fn action(self) -> Action {
+        match self {
+            Self::OnSelection => Action::HideToolbar,
+            Self::Elsewhere(selection) => Action::Press {
+                selection,
+                button: PointerButton::Secondary,
+            },
+        }
+    }
+}
+
 /// Selecting with the pointer, from a press and the drag after it.
 ///
 /// It counts presses into single, double and triple clicks, and drags by characters, words or blocks from the unit

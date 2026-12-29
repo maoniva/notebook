@@ -1,7 +1,6 @@
 use geometry::{Point, Rect};
 use host_contract::{
-    EventOutcome, HostRequest, HostTime, Menus, PointerButton, RequestId, ServiceRequest,
-    ServiceResult,
+    EventOutcome, HostRequest, HostTime, Menus, RequestId, ServiceRequest, ServiceResult,
 };
 use interface_kit::{ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown};
 use notebook_editor::{Action, NamedAction, PasteStyle, RightClicked, ToolbarShowing};
@@ -86,18 +85,14 @@ impl NotebookShell {
     ) {
         match right_clicked {
             RightClicked::OnSelection => {
-                self.apply_action(Action::HideToolbar, time);
+                self.apply_action(right_clicked.action(), time);
                 if let Some(word) = misspelled.filter(|word| self.is_selected(word)) {
                     self.ask_for_spellings_of(word);
                 }
             }
-            RightClicked::Elsewhere(selection) => {
+            RightClicked::Elsewhere(_) => {
                 if !misspelled.is_some_and(|word| self.select_misspelled_word(word, time)) {
-                    let press = Action::Press {
-                        selection,
-                        button: PointerButton::Secondary,
-                    };
-                    self.apply_action(press, time);
+                    self.apply_action(right_clicked.action(), time);
                 }
             }
         }

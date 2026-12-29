@@ -283,6 +283,18 @@ fn a_right_click_on_a_word_outside_the_selection_selects_the_word() {
 }
 
 #[test]
+fn a_right_click_hides_the_toolbar_alone_on_the_selection_and_presses_elsewhere() {
+    assert_eq!(RightClicked::OnSelection.action(), Action::HideToolbar);
+    assert_eq!(
+        RightClicked::Elsewhere(from_to(8, 13)).action(),
+        Action::Press {
+            selection: from_to(8, 13),
+            button: PointerButton::Secondary,
+        }
+    );
+}
+
+#[test]
 fn a_right_click_beside_the_words_puts_a_caret_there() {
     assert_eq!(
         right_click_at(72.0, from_to(0, 3)),

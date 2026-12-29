@@ -166,7 +166,7 @@ impl NotebookShell {
         self.toolbar.hidden_over = self.selection();
     }
 
-    pub(super) const fn stop_holding_toolbar_back(&mut self) {
+    pub(super) const fn let_toolbar_show_over_changed_selection(&mut self) {
         self.toolbar.hidden_over = None;
     }
 
