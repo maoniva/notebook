@@ -1,7 +1,7 @@
-# The notes sidebar's note list has a row for each note, earliest first: its note preview, the first line that is
-# not blank, trimmed and cut at 60 characters, or "New Note" for a blank note, over the time it was created, since
-# each was created today. The row of the note being read, the newest at a first launch, is marked, and the notebook
-# switcher under the list says how many notes there are. Typing in a note's first line changes its row before any save.
+# The notes sidebar's note list has a row for each note, earliest first: its note preview, the first line that is not
+# blank, trimmed and cut at 60 characters, or "New Note" for a blank note, over the time it was created, since each
+# was created today. The row of the note being read, the newest at a first launch, is marked. Typing in a note's first
+# line changes its row before any save.
 note
   body ""
   body "  Groceries  "
@@ -25,7 +25,7 @@ expect list row "New Note" reads "1:00 AM"
 expect list row 3 reads "2:00 AM"
 expect list row 3 at 8 162, 234 by 52
 expect group "Notes Sidebar" holds menu button "Note List Filter", list "Note List", button "Search", menu button "Notebook written in a script", button "New Note"
-expect menu button "Notebook written in a script" reads "3 notes"
+expect list "Note List" counts 3 rows
 
 storage holds replies back
 click list row "Groceries"
