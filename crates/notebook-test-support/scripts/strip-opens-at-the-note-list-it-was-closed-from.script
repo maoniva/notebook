@@ -80,6 +80,9 @@ covered insets 62 0 34 0
 refresh
 expect strip offset 400
 expect list row "Note 20" at 12 618, 376 by 64
+wait 1000 ms
+refresh
+expect list row "Note 20" at 12 618, 376 by 64
 
 # Covered parts that come later leave the list where the person scrolled it.
 move scroller "note list" to 0 settled
@@ -92,6 +95,22 @@ refresh
 wait 1000 ms
 refresh
 expect list row "Note 1" at 12 116, 376 by 64
+covered insets 0 0 0 0
+refresh
+
+# So do the first ones, when the person dragged the list before they came.
+app goes to background
+launch again
+refresh
+move scroller "note list" to 100 dragging
+move scroller "note list" to 0 settled
+refresh
+expect list row "Note 1" at 12 54, 376 by 64
+covered insets 20 0 0 0
+refresh
+wait 1000 ms
+refresh
+expect list row "Note 1" at 12 74, 376 by 64
 covered insets 0 0 0 0
 refresh
 

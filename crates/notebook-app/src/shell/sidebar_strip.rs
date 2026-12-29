@@ -6,7 +6,7 @@ use notebook_drawing::NOTES_SIDEBAR_WIDTHS;
 use notebook_editor::{Action, SidebarArrangement};
 
 use super::NotebookShell;
-use super::note_list::OpenedNoteList;
+use super::note_list::NoteListAwaits;
 use super::sidebars::sides_of;
 use crate::environment::paper;
 use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
@@ -110,7 +110,7 @@ impl NotebookShell {
         place.rest_in(strip_room(state), pane_of(sides_of(open)));
         self.sidebars.strip_laid_out = true;
         if open.notes && state.area.covered == Insets::ZERO {
-            self.sidebars.opened_note_list = OpenedNoteList::AwaitsCoveredParts;
+            self.sidebars.note_list_awaits = NoteListAwaits::FirstCoveredParts;
         }
         self.note_text_column_laid_out(state);
         self.make_notebook_switcher();

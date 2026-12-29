@@ -18,6 +18,7 @@ use notebook_view::ViewportAnchor;
 mod warm_up;
 
 use super::NotebookShell;
+use super::note_list::NoteListAwaits;
 use super::toolbar::theme_for;
 use crate::environment::TextColumn;
 use crate::time_zone::time_zone_from_offsets;
@@ -31,7 +32,7 @@ pub struct ShownSidebars {
     pub(super) side_panels_started: bool,
     pub(super) strip_place: Option<interface_kit::PanesPlace>,
     pub(super) strip_laid_out: bool,
-    pub(super) opened_note_list: super::note_list::OpenedNoteList,
+    pub(super) note_list_awaits: NoteListAwaits,
     pub(super) note_list: Option<notebook_notes_sidebar::NoteList>,
     pub(super) notes_sidebar_put_away: bool,
     pub(super) notebook_switcher: Option<notebook_notes_sidebar::NotebookSwitcher>,

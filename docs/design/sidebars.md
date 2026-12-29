@@ -624,7 +624,7 @@ moved sideways, and so are the rectangles the text input document gives the plat
   slide and the keyboard down. The device keeps this as it keeps an open notes sidebar beside the notebook view, in
   `saved_sidebars`. Closed from the info sidebar it starts at 0. A search and Recently Deleted are not kept.
   iOS tells what it covers only after the first layout, so a list opened there brings the marked row back into view,
-  at once, when the first covered parts come, and never for later ones.
+  at once, when the first covered parts come, unless the person dragged it before then, and never for later ones.
 - **The spring** is not the desktop's, because it must carry on from the finger's speed and never pass its goal. It is
   the kit's `Motion::Settle(SettleSpring::new(16, 88))`, which the panes' animated value moves on: a spring with a
   frequency of 16 a second, damped 0.88 of critically, that stops as it first reaches the goal, and that starts from

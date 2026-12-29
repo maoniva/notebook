@@ -17,10 +17,10 @@ use super::NotebookShell;
 use super::toolbar::theme_for;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum OpenedNoteList {
+pub(super) enum NoteListAwaits {
     #[default]
-    InPlace,
-    AwaitsCoveredParts,
+    Nothing,
+    FirstCoveredParts,
 }
 
 impl NotebookShell {
@@ -176,15 +176,16 @@ impl NotebookShell {
         note_list.follow_note_read(note_read, rows)
     }
 
-    pub(super) fn keep_opened_note_list_clear_of_the_first_covered_parts(
+    pub(super) fn keep_marked_row_clear_of_the_first_covered_parts(
         &mut self,
         state: &HostState,
         time: HostTime,
     ) {
-        if state.area.covered == Insets::ZERO
-            || std::mem::take(&mut self.sidebars.opened_note_list)
-                != OpenedNoteList::AwaitsCoveredParts
-        {
+        if state.area.covered == Insets::ZERO {
+            return;
+        }
+        let awaited = std::mem::take(&mut self.sidebars.note_list_awaits);
+        if awaited != NoteListAwaits::FirstCoveredParts {
             return;
         }
         self.keep_note_list_in_place(time);
