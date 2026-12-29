@@ -1,8 +1,8 @@
-use drawing::{Colour, DisplayItem, DisplayList, Path, PathStep, RoundedRectShadow};
+use drawing::{Colour, DisplayItem, DisplayList, RoundedRectShadow};
 use geometry::{Point, Rect, Size};
 
 use crate::bar_button_content::{ButtonShape, Face};
-use crate::outline::{QUARTER_CIRCLE_CONTROL, inset};
+use crate::outline::{inset, rounded_path};
 use crate::plus::{ControlPlace, draw_plus};
 use crate::{BarButtonContent, Theme};
 
@@ -68,16 +68,47 @@ pub fn draw_raised_fill(theme: &Theme, rect: Rect, display_list: &mut DisplayLis
 
 /// Adds to a display list the glass behind a bar: its shadow, see-through fill and hairline edge, rounded to a capsule.
 pub fn draw_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
-    draw_filled_glass(theme, rect, theme.row_fill, display_list);
+    draw_shadow_and_fill(theme, rect, theme.row_fill, display_list);
+    draw_edge(
+        theme,
+        rect,
+        rect.size.height / 2.0,
+        theme.row_edge,
+        display_list,
+    );
 }
 
-/// Adds to a display list the glass behind a floating control, such as those over a sidebar's foot: a bar's, in the
-/// theme's fill for such a control.
+/// Adds to a display list the glass behind a floating control, such as those over a sidebar's foot.
+///
+/// It is a bar's shadow, the theme's fill for such a control, and a bar's hairline edge where the theme gives such a
+/// control one.
 pub fn draw_floating_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
-    draw_filled_glass(theme, rect, theme.floating_control_fill, display_list);
+    if theme.floating_control_has_hairline {
+        draw_floating_glass_with_edge(theme, rect, theme.row_edge, display_list);
+    } else {
+        draw_shadow_and_fill(theme, rect, theme.floating_control_fill, display_list);
+    }
 }
 
-fn draw_filled_glass(theme: &Theme, rect: Rect, fill: Colour, display_list: &mut DisplayList) {
+/// Adds to a display list the glass behind a floating control with an edge in `edge_colour`, whatever the theme gives
+/// such a control.
+pub fn draw_floating_glass_with_edge(
+    theme: &Theme,
+    rect: Rect,
+    edge_colour: Colour,
+    display_list: &mut DisplayList,
+) {
+    draw_shadow_and_fill(theme, rect, theme.floating_control_fill, display_list);
+    draw_edge(
+        theme,
+        rect,
+        rect.size.height / 2.0,
+        edge_colour,
+        display_list,
+    );
+}
+
+fn draw_shadow_and_fill(theme: &Theme, rect: Rect, fill: Colour, display_list: &mut DisplayList) {
     let radius = rect.size.height / 2.0;
     display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
         rect,
@@ -87,11 +118,22 @@ fn draw_filled_glass(theme: &Theme, rect: Rect, fill: Colour, display_list: &mut
         colour: theme.row_shadow,
     }));
     rounded(display_list, rect, radius, fill);
-    let edge_width = f32::from(theme.sizes.row_edge_width);
+}
+
+/// Adds to a display list the edge of what is drawn at `rect` with corners of `corner_radius`: a line in `colour`, as
+/// wide as a bar's hairline, just inside it.
+pub fn draw_edge(
+    theme: &Theme,
+    rect: Rect,
+    corner_radius: f32,
+    colour: Colour,
+    display_list: &mut DisplayList,
+) {
+    let width = f32::from(theme.sizes.row_edge_width);
     display_list.push(DisplayItem::StrokePath {
-        path: capsule_path(inset(rect, edge_width / 2.0)),
-        width: edge_width,
-        colour: theme.row_edge,
+        path: rounded_path(inset(rect, width / 2.0), corner_radius - width / 2.0),
+        width,
+        colour,
     });
 }
 
@@ -187,39 +229,4 @@ fn rounded(display_list: &mut DisplayList, rect: Rect, corner_radius: f32, colou
         corner_radius,
         colour,
     });
-}
-
-fn capsule_path(rect: Rect) -> Path {
-    let radius = rect.size.width.min(rect.size.height) / 2.0;
-    let pull = radius * QUARTER_CIRCLE_CONTROL;
-    let (left, top) = (rect.origin.x, rect.origin.y);
-    let (right, bottom) = (left + rect.size.width, top + rect.size.height);
-    let point = Point::new;
-    Path::new(vec![
-        PathStep::MoveTo(point(left + radius, top)),
-        PathStep::LineTo(point(right - radius, top)),
-        PathStep::CubicTo(
-            point(right - radius + pull, top),
-            point(right, top + radius - pull),
-            point(right, top + radius),
-        ),
-        PathStep::LineTo(point(right, bottom - radius)),
-        PathStep::CubicTo(
-            point(right, bottom - radius + pull),
-            point(right - radius + pull, bottom),
-            point(right - radius, bottom),
-        ),
-        PathStep::LineTo(point(left + radius, bottom)),
-        PathStep::CubicTo(
-            point(left + radius - pull, bottom),
-            point(left, bottom - radius + pull),
-            point(left, bottom - radius),
-        ),
-        PathStep::LineTo(point(left, top + radius)),
-        PathStep::CubicTo(
-            point(left, top + radius - pull),
-            point(left + radius - pull, top),
-            point(left + radius, top),
-        ),
-    ])
 }

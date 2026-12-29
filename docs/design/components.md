@@ -1416,14 +1416,21 @@ A floating control (#958) is a button over a sidebar's foot, such as one of the 
 the search and New Note buttons of the notes sidebar controls. It is round, or a capsule with its picture in the round
 part at its leading end where it is wider than tall, as the search button is while it shrinks back from the field. The
 notebook switcher beside them is none: it is a capsule with a name that draws itself with the same
-`draw_floating_glass`. `FloatingControlDrawing` draws it from its view's corner: a bar's shadow and hairline round the
-theme's `floating_control_fill` (`draw_floating_glass`), the on fill while it is a switch that is on or the held fill
-while a press holds it, and its picture, turned by an angle where the control turns into another, as New Note's + does
-into an X. `FloatingControlSizes`, a part of the theme's sizes, holds its size, picture, gap and rooms for a finger and
-for a mouse. Where the controls lie, and the room kept for what is scrolled clear above them, are the sidebar's: the
-note list keeps 24 below its last row, and the info sidebar a note info header's height
-(`docs/design/sidebars.md`, "The notes sidebar controls" and "The info sidebar controls"). What lies under the controls
-does not fade there, but over the screen's bottom on a phone's strip, by the `BottomFade` the notebook view has too.
+`draw_floating_glass`. `FloatingControlDrawing` draws it from its view's corner: a bar's shadow round the
+theme's `floating_control_fill` (`draw_floating_glass`), with no hairline, the on fill while it is a switch that is on or
+the held fill while a press holds it, and its picture, turned by an angle where the control turns into another, as New
+Note's + does into an X. `FloatingControlSizes`, a part of the theme's sizes, holds its size, picture, gap and rooms for
+a finger and for a mouse.
+
+It has no hairline as a trial the owner asked for (#1102): its fill and its shadow alone set it off from what scrolls
+under it. The theme's `floating_control_has_hairline` says so for all of them, the switcher and the search field too;
+`true` puts the hairline back. The settings pane's tick is no control of a sidebar and keeps its hairline,
+by `draw_with_hairline` (`docs/design/settings.md`), as a bar, a menu, a dialog and a panel do.
+
+Where the controls lie, and the room kept for what is scrolled clear above them, are the sidebar's: the note list keeps
+24 below its last row, and the info sidebar a note info header's height (`docs/design/sidebars.md`, "The notes
+sidebar controls" and "The info sidebar controls"). What lies under the controls does not fade there, but over the
+screen's bottom on a phone's strip, by the `BottomFade` the notebook view has too.
 
 ## A header button
 
@@ -1558,10 +1565,10 @@ pub enum TextFieldShape { Capsule, Rounded }
   the leading picture if it has one, 11 / 15 across, then 5, the text, and at the trailing side the clear button
   and 6, or 10 when no clear button shows. `Capsule` has fully rounded ends, for a field that stands alone, such as
   search; `Rounded` has corners of radius 6, for a field in a dialog.
-- **Its look.** `Capsule` takes a floating control's look: `floating_control_fill`, with the toolbar's hairline and its
-  shadow.
+- **Its look.** `Capsule` takes a floating control's look: `floating_control_fill` and the toolbar's shadow, with a
+  hairline only where the theme's `floating_control_has_hairline` gives floating controls one.
   `Rounded` is `field_fill` with the hairline and no shadow. A field with a problem (below, in a dialog, and a marked
-  text field in a form) draws its hairline in the destructive colour.
+  text field in a form) draws its hairline in the destructive colour, whatever its shape.
 - **The text** is one line and holds no line break: a line break in typed, composed or pasted text becomes a space.
   Text wider than its room scrolls sideways inside the field, by as little as keeps the selection head in view with
   the caret's width beside it, and is clipped to the room. The field has no scroller: no gesture scrolls it.
