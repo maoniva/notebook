@@ -31,7 +31,9 @@ pub use input::{
 pub use menu_bar::{
     MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarKey, MenuBarMenu,
 };
-pub use platform_menu::{MenuAnchor, PlatformMenu, PlatformMenuEntry, PlatformMenuItem};
+pub use platform_menu::{
+    MenuAnchor, MenuPicture, PlatformMenu, PlatformMenuButton, PlatformMenuEntry, PlatformMenuItem,
+};
 pub use request::{
     AppearanceAsked, Capitalize, ClipboardContent, ClipboardRepresentation, CorrectedWords, Haptic,
     HostRequest, InputChanges, InputContentType, PLAIN_TEXT_FORMAT, PlatformReplacement,

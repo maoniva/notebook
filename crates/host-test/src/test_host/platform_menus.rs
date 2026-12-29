@@ -2,7 +2,8 @@ use std::collections::VecDeque;
 
 use host_contract::{
     App, EventOutcome, HostEventKind, Key, KeyEvent, KeyState, Menus, NamedKey, PlatformMenu,
-    PlatformMenuItem, PointerEvent, PointerPhase, RequestId, ServiceRequest, ServiceResult,
+    PlatformMenuEntry, PlatformMenuItem, PointerEvent, PointerPhase, RequestId, ServiceRequest,
+    ServiceResult,
 };
 use host_shared::PressesUnderMenus;
 
@@ -27,6 +28,14 @@ impl PlatformMenus {
             .map(|(id, _)| *id)
             .filter(|id| self.opened != Some(*id))
     }
+}
+
+fn holds_button_row(entries: &[PlatformMenuEntry]) -> bool {
+    entries.iter().any(|entry| match entry {
+        PlatformMenuEntry::ButtonRow(_) => true,
+        PlatformMenuEntry::Submenu { entries, .. } => holds_button_row(entries),
+        PlatformMenuEntry::Item(_) | PlatformMenuEntry::Separator => false,
+    })
 }
 
 impl<A: App> TestHost<A> {
@@ -79,10 +88,14 @@ impl<A: App> TestHost<A> {
 
     pub(super) fn keep_platform_menu(&mut self, id: RequestId, service: &ServiceRequest) {
         if let ServiceRequest::ShowMenu(menu) = service {
-            assert_eq!(
-                self.state.abilities.menus,
-                Menus::Platform,
+            let menus = self.state.abilities.menus;
+            assert!(
+                menus.are_the_platforms(),
                 "the app asked a host that shows no menus for one"
+            );
+            assert!(
+                menus == Menus::PlatformWithButtonRows || !holds_button_row(&menu.entries),
+                "the app asked a host that shows no rows of buttons for one"
             );
             self.platform_menus.asked_for.push_back((id, menu.clone()));
         }

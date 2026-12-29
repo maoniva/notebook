@@ -1,5 +1,5 @@
 use geometry::{Point, Rect};
-use host_contract::{HostEvent, HostEventKind, HostTime};
+use host_contract::{HostEvent, HostEventKind, HostTime, MenuPicture};
 use text_layout::{Fonts, ParagraphLayout};
 
 use crate::{BarAppearance, ControlId, Theme};
@@ -20,6 +20,40 @@ pub trait MenuItemKey: Copy + Eq + std::fmt::Debug {}
 
 impl<K: Copy + Eq + std::fmt::Debug> MenuItemKey for K {}
 
+/// How an item of a menu shows as a button in a row, on a host whose menus have such rows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MenuButton {
+    short_label: String,
+    destructive: bool,
+    in_a_list: bool,
+}
+
+impl MenuButton {
+    /// A button that shows `short_label` under its item's picture.
+    #[must_use]
+    pub fn new(short_label: &str) -> Self {
+        Self {
+            short_label: short_label.to_owned(),
+            destructive: false,
+            in_a_list: true,
+        }
+    }
+
+    /// The same button, with the platform's look for what deletes. Its item in a list keeps the look it has.
+    #[must_use]
+    pub const fn destructive(mut self) -> Self {
+        self.destructive = true;
+        self
+    }
+
+    /// The same button, whose item is left out where the host shows a list in place of the row, unless `in_a_list`.
+    #[must_use]
+    pub const fn in_a_list(mut self, in_a_list: bool) -> Self {
+        self.in_a_list = in_a_list;
+        self
+    }
+}
+
 /// One entry of a menu.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MenuItem<K> {
@@ -31,6 +65,11 @@ pub enum MenuItem<K> {
         label: String,
         /// A line under the label, in the secondary ink.
         second_line: Option<String>,
+        /// A picture beside the label, which only a platform's menu shows.
+        picture: Option<MenuPicture>,
+        /// How it shows as a button, or `None` for an item that is only ever one of a list. Buttons next to each other
+        /// make one row on a host whose menus have such rows; every other host lists them where they stand.
+        button: Option<MenuButton>,
         /// Whether it shows a check mark.
         checked: bool,
         /// Whether it can be chosen. A disabled item is never highlighted by the mouse, and the keys still stop on
@@ -58,6 +97,8 @@ impl<K: MenuItemKey> MenuItem<K> {
             key,
             label: label.to_owned(),
             second_line: None,
+            picture: None,
+            button: None,
             checked: false,
             enabled: true,
             destructive: false,
@@ -91,6 +132,24 @@ impl<K: MenuItemKey> MenuItem<K> {
         self
     }
 
+    /// The same item, with `picture` beside its label.
+    #[must_use]
+    pub const fn with_picture(mut self, picture: MenuPicture) -> Self {
+        if let Self::Item { picture: held, .. } = &mut self {
+            *held = Some(picture);
+        }
+        self
+    }
+
+    /// The same item, shown as `button` where the host's menus have rows of buttons.
+    #[must_use]
+    pub fn as_button(mut self, button: MenuButton) -> Self {
+        if let Self::Item { button: held, .. } = &mut self {
+            *held = Some(button);
+        }
+        self
+    }
+
     /// The same item, with `second_line` under its label.
     #[must_use]
     pub fn with_second_line(mut self, second_line: &str) -> Self {
@@ -107,6 +166,16 @@ impl<K: MenuItemKey> MenuItem<K> {
         match self {
             Self::Item { label, .. } | Self::Submenu { label, .. } => Some(label),
             Self::Section => None,
+        }
+    }
+
+    const fn is_in_a_list(&self) -> bool {
+        match self {
+            Self::Item {
+                button: Some(button),
+                ..
+            } => button.in_a_list,
+            _ => true,
         }
     }
 

@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use geometry::{Point, Vector};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, KeyState, Menus, PointerPhase, RequestId,
+    HostEvent, HostEventKind, HostRequest, HostTime, KeyState, PointerPhase, RequestId,
     ScrollDelta, ServiceRequest, ServiceResult,
 };
 use interface_kit::{ControlId, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown};
@@ -82,7 +82,7 @@ impl NotebookShell {
     }
 
     fn platform_shows_menus(&self) -> bool {
-        self.host_state_is(|host| host.abilities.menus == Menus::Platform)
+        self.host_state_is(|host| host.abilities.menus.are_the_platforms())
     }
 
     pub(super) fn misspelled_word_at(
