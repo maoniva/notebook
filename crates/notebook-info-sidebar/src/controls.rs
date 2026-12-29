@@ -1,6 +1,6 @@
 use drawing::Colour;
 use geometry::{Point, Rect, Size};
-use interface_kit::{ControlsFade, FootFade, Picture, PictureStep, Theme};
+use interface_kit::{BottomFade, Picture, PictureStep, Theme};
 
 use crate::pressed_switch_label::pressed_switch_label_size;
 use crate::theme::HEADER_HEIGHT;
@@ -132,8 +132,9 @@ pub struct InfoSidebarControls {
     pub covered_bottom: f32,
     /// The paper the label's capsule is filled with.
     pub paper: Colour,
-    /// How the note info headers fade into the paper at the sidebar's foot.
-    pub foot_fade: FootFade,
+    /// How the note info headers fade into the paper at the foot of a phone's strip, and nothing beside the notebook
+    /// view, where they do not fade.
+    pub bottom_fade: Option<BottomFade>,
     /// The switches, or `None` on a host with no checker of spelling, where none shows.
     pub switches: Option<InfoSidebarSwitches>,
     /// The label of the switch pressed last.
@@ -193,16 +194,6 @@ impl InfoSidebarControls {
             ),
             size,
         )
-    }
-
-    pub(crate) fn fade(&self, content: Rect, theme: &Theme) -> ControlsFade {
-        let sizes = theme.sizes.floating_control;
-        ControlsFade {
-            content,
-            controls_top: self.top(content, theme),
-            controls_height: f32::from(sizes.control_size),
-            foot_fade: self.foot_fade,
-        }
     }
 
     fn top(&self, content: Rect, theme: &Theme) -> f32 {

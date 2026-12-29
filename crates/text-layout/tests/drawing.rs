@@ -30,7 +30,6 @@ fn glyph_runs_of(text: &str, origin: Point) -> Vec<drawing::GlyphRun> {
             | DisplayItem::FillPath { .. }
             | DisplayItem::Clip { .. }
             | DisplayItem::FillRectFadingDown { .. }
-            | DisplayItem::FillRectFadingUp { .. }
             | DisplayItem::Group(_)
             | DisplayItem::PlatformViewSlot(_) => {
                 panic!("a paragraph draws only glyphs")

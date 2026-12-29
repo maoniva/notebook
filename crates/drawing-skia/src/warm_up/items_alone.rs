@@ -126,7 +126,6 @@ fn rough_bounds(drawn: &DisplayItem) -> Option<Rect> {
     let points: Vec<Point> = match drawn {
         DisplayItem::FillRect { rect, .. }
         | DisplayItem::FillRectFadingDown { rect, .. }
-        | DisplayItem::FillRectFadingUp { rect, .. }
         | DisplayItem::FillRoundedRect { rect, .. }
         | DisplayItem::StrokeRoundedRect { rect, .. } => corners(*rect),
         DisplayItem::RoundedRectShadow(shadow) => corners(shadow.rect),

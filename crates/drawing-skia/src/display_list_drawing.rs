@@ -46,10 +46,7 @@ fn draw_items(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, display_li
                 canvas.draw_rect(skia_rect(*rect), &fill_paint(*colour));
             }
             DisplayItem::FillRectFadingDown { rect, colour } => {
-                fill_rect_fading(canvas, *rect, [*colour, clear(*colour)]);
-            }
-            DisplayItem::FillRectFadingUp { rect, colour } => {
-                fill_rect_fading(canvas, *rect, [clear(*colour), *colour]);
+                fill_rect_fading_down(canvas, *rect, *colour);
             }
             DisplayItem::FillRoundedRect {
                 rect,
@@ -174,8 +171,8 @@ pub fn enter_coordinates_of(canvas: &Canvas, group: &Group) {
     }
 }
 
-fn fill_rect_fading(canvas: &Canvas, rect: Rect, [top, bottom]: [Colour; 2]) {
-    let colours = [colour4f(top), colour4f(bottom)];
+fn fill_rect_fading_down(canvas: &Canvas, rect: Rect, colour: Colour) {
+    let colours = [colour4f(colour), colour4f(clear(colour))];
     let gradient = Gradient::new(
         Colors::new_evenly_spaced(&colours, TileMode::Clamp, None),
         Interpolation::default(),

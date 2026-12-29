@@ -1,8 +1,6 @@
 use geometry::{Insets, Point, Rect, whole_pixels_covering};
 use host_contract::{HostRequest, HostState, HostTime};
-use interface_kit::{
-    BottomFade, FootFade, OpenSidebars, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces,
-};
+use interface_kit::{BottomFade, OpenSidebars, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces};
 use notebook_drawing::NOTES_SIDEBAR_WIDTHS;
 use notebook_editor::{Action, SidebarArrangement};
 
@@ -62,12 +60,8 @@ impl NotebookShell {
         self.sidebars.laid_out_strip().is_some()
     }
 
-    pub(super) fn sidebar_foot_fade(&self, state: &HostState) -> FootFade {
-        if self.sidebars_on_strip() {
-            FootFade::ScreenBottom(strip_bottom_fade(state))
-        } else {
-            FootFade::UnderControls(paper(state))
-        }
+    pub(super) fn sidebar_bottom_fade(&self, state: &HostState) -> Option<BottomFade> {
+        self.sidebars_on_strip().then(|| strip_bottom_fade(state))
     }
 
     pub(super) fn open_strip(&mut self, state: &HostState, time: HostTime) {

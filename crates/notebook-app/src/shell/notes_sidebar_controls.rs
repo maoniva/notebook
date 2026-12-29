@@ -39,7 +39,7 @@ impl NotebookShell {
     ) -> Option<NotesSidebarControls> {
         let state = self.host_state.as_ref()?;
         let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
-        let foot_fade = self.sidebar_foot_fade(state);
+        let bottom_fade = self.sidebar_bottom_fade(state);
         let area = &state.area;
         let on_strip = self.sidebars_on_strip();
         let covered_bottom = if on_strip { area.covered.bottom } else { 0.0 };
@@ -66,7 +66,7 @@ impl NotebookShell {
             keyboard,
             search_mode,
             search_grown: geometry::pixels_from_f64(growing.value(time)),
-            foot_fade,
+            bottom_fade,
             theme,
         })
     }

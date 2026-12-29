@@ -125,14 +125,6 @@ pub enum DisplayItem {
         /// The colour at its top edge.
         colour: Colour,
     },
-    /// A rectangle clear at its top edge that fades evenly to one colour at its bottom edge, as the paper fades a
-    /// phone's note list out over its home indicator.
-    FillRectFadingUp {
-        /// Where the rectangle is.
-        rect: Rect,
-        /// The colour at its bottom edge.
-        colour: Colour,
-    },
     /// A rectangle with its corners rounded to quarter circles, filled with one colour.
     FillRoundedRect {
         /// Where the rectangle is, corners and all.
@@ -201,7 +193,6 @@ impl DisplayItem {
         match &mut self {
             Self::FillRect { rect, .. }
             | Self::FillRectFadingDown { rect, .. }
-            | Self::FillRectFadingUp { rect, .. }
             | Self::FillRoundedRect { rect, .. }
             | Self::StrokeRoundedRect { rect, .. } => rect.origin = rect.origin.moved_by(by),
             Self::RoundedRectShadow(shadow) => {

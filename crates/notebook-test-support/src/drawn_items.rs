@@ -32,8 +32,6 @@ pub enum DrawnShape {
     Fill,
     /// A rectangle filled with one colour at its top that fades to clear at its bottom.
     FillFadingDown,
-    /// A rectangle clear at its top that fades to one colour at its bottom.
-    FillFadingUp,
     /// A rectangle with rounded corners, filled with one colour.
     RoundedRect {
         /// The radius of its corners.
@@ -283,9 +281,6 @@ fn read_item(item: &DisplayItem, placing: &Placing) -> Option<DrawnItem> {
         DisplayItem::FillRect { rect, colour } => (DrawnShape::Fill, *colour, placing.rect(*rect)),
         DisplayItem::FillRectFadingDown { rect, colour } => {
             (DrawnShape::FillFadingDown, *colour, placing.rect(*rect))
-        }
-        DisplayItem::FillRectFadingUp { rect, colour } => {
-            (DrawnShape::FillFadingUp, *colour, placing.rect(*rect))
         }
         DisplayItem::FillRoundedRect {
             rect,

@@ -65,8 +65,11 @@ expect group 2 "Note Dates" at 670 54, 230 by 44
 scroll 130 pixels down at 400 300
 refresh
 expect group 3 "Note Dates" at 670 470, 230 by 44
-expect group 2 "Note Dates" at 670 54, 230 by 15
-scroll 16 pixels down at 400 300
+expect group 2 "Note Dates" at 670 25, 230 by 44
+scroll 68 pixels down at 400 300
+refresh
+expect group 2 "Note Dates" at 670 0, 230 by 1
+scroll 1 pixels down at 400 300
 refresh
 expect no group 2 "Note Dates"
 wait 1000 ms

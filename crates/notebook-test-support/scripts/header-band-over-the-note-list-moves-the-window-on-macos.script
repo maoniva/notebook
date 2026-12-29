@@ -1,0 +1,64 @@
+# On the Mac the note list's rows scroll up behind the window's own buttons too, which lie on one stretch of paper
+# with the sidebar's button beside them. The window is still moved by a drag from the header band, rows under it or
+# not, and not from its buttons; below the band a row is no paper to drag by.
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+note
+  body "Note 14"
+note
+  body "Note 15"
+note
+  body "Note 16"
+note
+  body "Note 17"
+note
+  body "Note 18"
+note
+  body "Note 19"
+note
+  body "Note 20"
+host macos desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+wait 400 ms
+refresh
+expect scroller region "note list" 0 0 250 800
+expect list row 8 at 8 0, 234 by 34
+expect hit kind at 150 20 control
+expect bare paper at 150 20
+expect bare paper at 150 41
+expect no bare paper at 150 43
+expect no bare paper at 101 26
+expect no bare paper at 228 26
+expect drawn in 13 0 102 by 42 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, text ink 19.14 0 39.08 by 5.15 "Inter Regular" size 13 baseline 5, text secondary ink 18.53 13.89 42.03 by 8.22 "Inter Regular" size 11 baseline 22, rounded rect paper 13 13 102 by 26 radius 6, stroke #37342c4d 93.59 20.09 14.81 by 11.81 width 1.31 and no others
+
+scroll 58 pixels up at 150 20
+refresh
+expect list row 8 at 8 40, 234 by 52

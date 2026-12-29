@@ -1,0 +1,93 @@
+# On the desktop the note list runs from the window's top to its bottom, so its rows scroll up behind the note list
+# filter button and the sidebar's own button, each on paper of its own, with no fade and no strip. A press in the
+# header band, 42 tall, reaches no row under it, a wheel there scrolls the list, and at its start the first row lies
+# 46 down. As the chrome fades while the person types, the rows in the band go with the rest.
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+note
+  body "Note 14"
+note
+  body "Note 15"
+note
+  body "Note 16"
+note
+  body "Note 17"
+note
+  body "Note 18"
+note
+  body "Note 19"
+note
+  body "Note 20"
+host linux desktop
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+wait 400 ms
+refresh
+expect list "Note List" in group "Notes Sidebar" at 0 0, 250 by 800
+expect list row 8 at 8 0, 234 by 34
+expect list row 20 at 8 678, 234 by 52
+expect drawn in 12 0 28 by 42 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, text ink 19.14 0 39.08 by 5.15 "Inter Regular" size 13 baseline 5, text secondary ink 18.53 13.89 42.03 by 8.22 "Inter Regular" size 11 baseline 22, rounded rect paper 12 12 28 by 26 radius 6, stroke #37342c4d 18.59 19.09 14.81 by 11.81 width 1.31 and no others
+expect drawn in 214 0 28 by 42 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, rounded rect paper 214 12 28 by 26 radius 6, stroke ink 221.34 20.59 13.31 by 8.81 width 1.31 and no others
+
+click at 100 20
+refresh
+expect list row 20 is marked
+right click at 100 20
+refresh
+expect no menu "Note 8"
+click menu button "Note List Filter"
+refresh
+expect menu "Note List Filter" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+press key escape
+wait 400 ms
+refresh
+
+scroll 58 pixels up at 100 20
+refresh
+expect list row 8 at 8 40, 234 by 52
+right click at 100 60
+refresh
+expect menu "Note 8" holds menu item "Duplicate", menu item "Delete" destructive
+press key escape
+wait 400 ms
+refresh
+
+scroll 412 pixels up at 100 20
+refresh
+expect list row 1 at 8 46, 234 by 52
+expect drawn in 0 754 250 by 46 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, text ink 19.14 755.42 44.35 by 9.74 "Inter Regular" size 13 baseline 765, text secondary ink 18.52 773.89 46.8 by 8.22 "Inter Regular" size 11 baseline 782, shadow row shadow 16 754 36 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 16 754 36 by 36 radius 18, stroke row edge 16 754 36 by 36 width 1, stroke ink 28.08 766.08 11.83 by 11.83 width 1.17, shadow row shadow 60 754 130 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 60 754 130 by 36 radius 18, stroke row edge 60 754 130 by 36 width 1, text ink 75.14 767.54 70.36 by 9.61 "Inter Regular" opsz 14 wght 600 size 13 baseline 777, stroke secondary ink 167.06 767.81 5.88 by 8.38 width 0.88, shadow row shadow 198 754 36 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 198 754 36 by 36 radius 18, stroke row edge 198 754 36 by 36 width 1, stroke ink 210.08 766.08 11.83 by 11.83 width 1.17 and no others
+
+scroll 470 pixels down at 100 20
+refresh
+type "a"
+wait 400 ms
+refresh
+expect opacity of notes sidebar 0, notes sidebar button 0
+expect drawn in 0 0 250 by 800 fill paper 0 0 1200 by 800 and no others

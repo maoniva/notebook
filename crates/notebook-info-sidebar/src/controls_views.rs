@@ -2,9 +2,10 @@ use geometry::{Point, Rect, Size, Vector};
 use host_contract::HitKind;
 use interface_kit::{
     Animated, ControlState, ControlStates, Ease, Easing, FloatingControlDrawing, Goal,
-    GroupNumbers, Motion, Role, Theme, View, animated, animation, column, presses_button,
-    shown_when,
+    GroupNumbers, HeaderBand, Motion, Role, Theme, View, animated, animation, bottom_fade, column,
+    header_band, presses_button, shown_when,
 };
+use notebook_editor::SidebarArrangement;
 use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::controls::{InfoSidebarControl, InfoSidebarControls};
@@ -24,6 +25,8 @@ struct ControlsLook {
 
 struct ControlsProps<A> {
     look: Derived<Option<ControlsLook>>,
+    header_band: Derived<Option<HeaderBand>>,
+    arrangement: SidebarArrangement,
     header_rects: Derived<Vec<Rect>>,
     pressed: fn(InfoSidebarControl) -> A,
 }
@@ -50,14 +53,21 @@ impl<A> Clone for ControlProps<A> {
 
 impl<A> Copy for ControlProps<A> {}
 
-/// The info sidebar controls over the sidebar's foot, with the paper the headers fade into under them and, above them,
-/// the label of the switch pressed last, which their shadows fall over. `header_rects` is where the headers show, in the
-/// sidebar's coordinates.
+/// The info sidebar controls over the sidebar's foot, with, above them, the label of the switch pressed last, which their shadows fall over. `header_rects` is where the
+/// headers show, in the sidebar's coordinates.
+///
+/// Under them lies what is over the headers in `arrangement`: the header band beside the notebook view, or on a phone's
+/// strip the paper the headers fade into. It is mounted with them, only while the sidebar shows, so that a closed one adds
+/// no view for it.
 pub fn info_sidebar_controls<A: Clone + 'static>(
     look: Reactive<InfoSidebarLook>,
+    arrangement: SidebarArrangement,
     header_rects: Derived<Vec<Rect>>,
     pressed: fn(InfoSidebarControl) -> A,
 ) -> View<A> {
+    let band = derived("info sidebar header band", move || {
+        look.with(|look| look.header_band)
+    });
     let look = derived("info sidebar controls look", move || {
         look.with(|look| {
             Some(ControlsLook {
@@ -74,6 +84,8 @@ pub fn info_sidebar_controls<A: Clone + 'static>(
         "info sidebar controls",
         ControlsProps {
             look,
+            header_band: band,
+            arrangement,
             header_rects,
             pressed,
         },
@@ -85,14 +97,22 @@ pub fn info_sidebar_controls<A: Clone + 'static>(
 fn controls_over_the_foot<A: Clone + 'static>(props: ControlsProps<A>) -> View<A> {
     let ControlsProps {
         look,
+        header_band: band,
+        arrangement,
         header_rects,
         pressed,
     } = props;
     let switches_show = derived("info sidebar switches show", move || {
         look.with(|look| look.is_some_and(|look| look.controls.switches.is_some()))
     });
+    let over_the_headers = match arrangement {
+        SidebarArrangement::Beside => header_band(band),
+        SidebarArrangement::Strip => bottom_fade(derived("info sidebar bottom fade", move || {
+            look.with(|look| look.as_ref()?.controls.bottom_fade)
+        })),
+    };
     column((
-        controls_fade(look),
+        over_the_headers,
         pressed_switch_label(look, header_rects),
         shown_when(switches_show, "info sidebar switches", props, switches).style(WHOLE_AREA),
         control_button(ControlProps {
@@ -114,22 +134,6 @@ fn switches<A: Clone + 'static>(props: ControlsProps<A>) -> View<A> {
         })
     };
     column(Vec::from(InfoSidebarControl::SWITCHES.map(switch))).style(WHOLE_AREA)
-}
-
-fn controls_fade<A: 'static>(look: Derived<Option<ControlsLook>>) -> View<A> {
-    let fade = derived("info sidebar controls fade", move || {
-        look.with(|look| look.map(|look| look.controls.fade(look.content, &look.theme)))
-    });
-    column(())
-        .named("info sidebar controls fade")
-        .style_from(fade, |fade| {
-            placed_at(fade.map_or(NOWHERE, |fade| fade.place()))
-        })
-        .draw_from(fade, |fade, _, display_list| {
-            if let Some(fade) = fade {
-                fade.draw(display_list);
-            }
-        })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

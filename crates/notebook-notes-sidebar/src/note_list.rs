@@ -1,5 +1,5 @@
-use crate::theme::{NOTE_LIST_HEADER_BAND, NOTE_LIST_ROOM_ABOVE_ROWS};
-use geometry::{Point, Rect, Size};
+use crate::theme::NOTE_LIST_ROOM_BELOW_HEADER_BAND;
+use geometry::{Point, Rect};
 use host_contract::{HostTime, KeyConventions, PointerKind, ScrollerName};
 use interface_kit::{ListRooms, RevealPace, RowGlide, RowReveal, Theme};
 use notebook_editor::Action;
@@ -54,8 +54,9 @@ pub struct NoteListPlace {
 /// What lies above and below the note list in the notes sidebar.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum NoteListBands {
-    /// Beside the notebook view: the list starts under the header and runs to the sidebar's foot, where its rows
-    /// scroll under the controls, which keep the room given clear below its last row.
+    /// Beside the notebook view: the list fills the sidebar, and its rows scroll under the header band at the top,
+    /// which it keeps clear above its first row, and under the controls at the foot, which keep the room given clear
+    /// below its last.
     Beside {
         /// The room below the last row, from the sidebar's foot.
         below: f32,
@@ -252,23 +253,15 @@ impl NoteList {
 
     fn region_and_rooms(&self) -> Option<(Rect, ListRooms)> {
         let place = self.place?;
-        let content = place.content;
-        Some(match place.bands {
-            NoteListBands::Beside { below } => (
-                Rect::new(
-                    Point::new(content.origin.x, content.origin.y + NOTE_LIST_HEADER_BAND),
-                    Size::new(
-                        content.size.width,
-                        (content.size.height - NOTE_LIST_HEADER_BAND).max(0.0),
-                    ),
-                ),
-                ListRooms {
-                    above: NOTE_LIST_ROOM_ABOVE_ROWS,
-                    below,
-                },
-            ),
-            NoteListBands::Strip { above, below } => (content, ListRooms { above, below }),
-        })
+        let rooms = match place.bands {
+            NoteListBands::Beside { below } => ListRooms {
+                above: f32::from(self.theme.sizes.header_band_height)
+                    + NOTE_LIST_ROOM_BELOW_HEADER_BAND,
+                below,
+            },
+            NoteListBands::Strip { above, below } => ListRooms { above, below },
+        };
+        Some((place.content, rooms))
     }
 
     /// Gives the list its rows, one for each of `rows`, with the dates of `note_order` as they read at `now` in

@@ -405,7 +405,7 @@ these, written in `expect drawn in` as shown:
 | Item | Written | Its rectangle |
 |---|---|---|
 | A fill | `fill <colour> <x> <y> <w> by <h>` | The rectangle filled |
-| A fill fading to clear downwards or upwards | `fill fading down <colour> ...`, `fill fading up <colour> ...` | The rectangle filled |
+| A fill fading to clear downwards | `fill fading down <colour> ...` | The rectangle filled |
 | A rounded rectangle | `rounded rect <colour> <x> <y> <w> by <h> radius <r>` | The rectangle, corners and all |
 | A rounded rectangle's shadow | `shadow <colour> <x> <y> <w> by <h> radius <r> drop <d> blur <b>` | The rectangle that casts it |
 | A stroke | `stroke <colour> <x> <y> <w> by <h> width <w>` | The box of its path's points, control points included, widened by half the pen |
@@ -498,16 +498,15 @@ alert as they do a dialog the kit draws. The test host holds the alert the app a
 | `expect appearance asked light`, `expect appearance asked dark`, `expect appearance asked platform's` | What the app last asked the host to draw in (`SetAppearance`): always light, always dark, or the platform's own, as the mode in effect says |
 | `expect menu bar menu "<title>" holds "<label>" key <k> for "<action>", ...` | The menu of that title in the menu bar the app last asked for (`SetMenuBar`), with every item in order: what it reads, its key with the command modifier, or `none`, and the name of the action it sends. `alt`, `shift` or both stand before a key held with them. After the action, `disabled` is an item that cannot be chosen, and `while clipboard holds "<format>" or "<format>"` one that can while the clipboard holds one of those formats. `checked` after that is an item with a check mark. `separator` in place of an item is a separator, and `submenu "<title>" holds <items> end` a submenu |
 
-The notes sidebar is described as `group "Notes Sidebar"` while any of it shows, and its button as
-`button "Show Notes Sidebar"`, shown `on` while the sidebar is open. Inside the group, the note list is
-`list "Note List"`, a row for each note whose label is its note preview, or "New Note" for a blank note, and whose
-value is its date, `marked` for the note being read; under it, `text "<n> notes"`, or `text "No Notes"` and the hint
-for an empty notebook. The info sidebar is described likewise as `group "Info Sidebar"` and
-`button "Show Info Sidebar"`. Inside it, each header that shows is `group <n> "Note Dates"`, numbered by its note's
-place in the notebook from 1, at the part of it in view, below the pin top on the desktop, and holds `button "Created"` and
-`button "Edited"`, each reading its date in words, as in
-`expect button "Edited" in group 2 "Note Dates" reads "5m ago"`. A press on either switches every date between how
-long ago and in full.
+The notes sidebar is described as `group "Notes Sidebar"` while any of it shows, and its button as `button "Show Notes
+Sidebar"`, shown `on` while the sidebar is open. Inside the group, the note list is `list "Note List"`, a row for each
+note whose label is its note preview, or "New Note" for a blank note, and whose value is its date, `marked` for the
+note being read; under it, `text "<n> notes"`, or `text "No Notes"` and the hint for an empty notebook. The info
+sidebar is described likewise as `group "Info Sidebar"` and `button "Show Info Sidebar"`. Inside it, each header that
+shows is `group <n> "Note Dates"`, numbered by its note's place in the notebook from 1, at the part of it in view, up
+to the window's top on the desktop, and holds `button "Created"` and `button "Edited"`, each reading its date in words,
+as in `expect button "Edited" in group 2 "Note Dates" reads "5m ago"`. A press on either switches every date between
+how long ago and in full.
 
 ### The platform sheet
 

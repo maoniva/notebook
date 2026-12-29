@@ -1,7 +1,5 @@
-# A header the next one pushes up under the pin top is described only by what still shows of it: with 7 of its 44
-# showing, only its second date line is, and its Note Actions button, wholly above the pin top, is not described. A
-# focused Note Actions button scrolled under the pin top, which leaves it undescribed, gives the focus back to the
-# notebook view on the next key that may move it.
+# On the desktop a note info header rests pinned at 54, and as its note leaves it goes on up behind the info sidebar's
+# button to the window's top, with no cut. A press in the header band, 42 tall, reaches no part of a header under it.
 note
   body "Monday line 1"
   body "Monday line 2"
@@ -45,33 +43,22 @@ host linux desktop
 app area 900 by 600
 launched at 2026-11-22 09:00:00
 
-window gains focus
-
 press keys for show or hide info sidebar
 wait 600 ms
 refresh
 scroll 600 pixels up at 400 300
 refresh
+expect group 2 "Note Dates" at 670 54, 230 by 44
 scroll 130 pixels down at 400 300
 refresh
-expect group 2 "Note Dates" at 670 54, 230 by 7
-expect group 2 "Note Dates" holds button "Edited"
-
-scroll 130 pixels up at 400 300
+expect group 2 "Note Dates" at 670 17, 230 by 44
+expect drawn in 860 0 28 by 42 fill paper 0 0 900 by 600, fill paper 670 0 230 by 600, rounded rect ink 871.92 37.8 2.4 by 2.4 radius 1.2, rounded rect ink 876.8 37.8 2.4 by 2.4 radius 1.2, rounded rect ink 881.67 37.8 2.4 by 2.4 radius 1.2, rounded rect paper 860 12 28 by 26 radius 6, stroke #37342c4d 866.59 19.09 14.81 by 11.81 width 1.31 and no others
+click at 800 32
 refresh
-press key control tab
-press key control tab
-press key control tab
-expect focus on group 2 "Note Dates"
-press key right
-press key right
-press key right
-expect focus on menu button 1 "Note Actions"
-scroll 130 pixels down at 400 300
+expect button "Edited" in group 2 "Note Dates" reads "Jan 1, 1:00 AM"
+click at 890 30
 refresh
-press key right
-expect focus on text area "Notebook"
-
-# The chrome finishes fading, so that the script ends with the app at rest.
-wait 400 ms
+expect no menu "Note Actions"
+scroll 10 pixels down at 800 20
 refresh
+expect group 2 "Note Dates" at 670 7, 230 by 44
