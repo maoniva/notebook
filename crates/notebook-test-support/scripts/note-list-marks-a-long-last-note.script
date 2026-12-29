@@ -1,0 +1,59 @@
+# A last note taller than the viewport is marked while it is read, at half the note spacing, and the notes before it are
+# marked as they reach the top of the viewport.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "The last and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on and still it goes on"
+host linux desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+refresh
+window gains focus
+refresh
+wait 400 ms
+refresh
+expect list row "The last and still it goes on and still it goes on and still" is marked
+click list row "Delta"
+refresh
+wait 400 ms
+refresh
+expect list row "Delta" is marked
+click list row "The last and still it goes on and still it goes on and still"
+refresh
+wait 400 ms
+refresh
+expect list row "The last and still it goes on and still it goes on and still" is marked
+click list row "Charlie"
+refresh
+wait 400 ms
+refresh
+expect list row "Charlie" is marked
+scroll 9000 pixels down at 700 200
+refresh
+expect list row "The last and still it goes on and still it goes on and still" is marked
+scroll 200 pixels up at 700 200
+refresh
+expect list row "The last and still it goes on and still it goes on and still" is marked
+scroll 500 pixels up at 700 200
+refresh
+expect list row "Delta" is marked
+scroll 600 pixels up at 700 200
+refresh
+expect list row "Charlie" is marked
+scroll 400 pixels up at 700 200
+refresh
+expect list row "Bravo" is marked
+scroll 400 pixels up at 700 200
+refresh
+expect list row "Alpha" is marked
+wait 1000 ms
+refresh

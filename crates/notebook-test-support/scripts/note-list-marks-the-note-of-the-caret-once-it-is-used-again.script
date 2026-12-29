@@ -1,0 +1,70 @@
+# A click, a format set for what is typed next, or typing in the note that already holds the caret marks its row again,
+# once a scroll had marked another. A change of the window's height after a press on a row scrolls nothing, so the row
+# stays marked.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "Echo"
+host linux desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+refresh
+window gains focus
+refresh
+wait 400 ms
+refresh
+click list row "Delta"
+refresh
+wait 400 ms
+refresh
+expect list row "Delta" is marked
+scroll 9000 pixels down at 700 200
+refresh
+expect viewport offset 1419
+expect list row "Echo" is marked
+click at 700 110
+refresh
+expect caret at note 4 block 1 offset 5
+expect list row "Delta" is marked
+scroll 9000 pixels down at 700 200
+refresh
+expect list row "Echo" is marked
+wait 1000 ms
+click at 700 110
+refresh
+expect list row "Delta" is marked
+scroll 9000 pixels down at 700 200
+refresh
+expect list row "Echo" is marked
+press keys for bold
+refresh
+expect list row "Delta" is marked
+scroll 9000 pixels down at 700 200
+refresh
+expect list row "Echo" is marked
+press keys for bold
+refresh
+expect list row "Delta" is marked
+scroll 9000 pixels down at 700 200
+refresh
+expect list row "Echo" is marked
+type "s"
+refresh
+expect list row "Deltas" is marked
+app area 1200 by 700
+refresh
+expect list row "Deltas" is marked
+app area 1200 by 900
+refresh
+expect list row "Deltas" is marked
+wait 1000 ms
+refresh

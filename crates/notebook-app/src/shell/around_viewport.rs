@@ -2,11 +2,11 @@ use host_contract::{HostRequest, HostTime};
 use notebook_drawing::lay_out_block;
 use notebook_model::BlockId;
 use notebook_store::Direction;
-use notebook_view::NotebookView;
+use notebook_view::{MOST_SCREENS_READ_AHEAD, NotebookView};
 
 use super::NotebookShell;
 use crate::block_layouts::LayingOut;
-use crate::settings::{MOST_SCREENS_READ_AHEAD, SCREENS_KEPT_AROUND_VIEWPORT};
+use crate::settings::SCREENS_KEPT_AROUND_VIEWPORT;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct LaidOutStretch {
@@ -38,7 +38,7 @@ impl NotebookShell {
 
     pub(super) fn load_around_viewport(&mut self, time: HostTime) {
         if let Some(view) = self.view.as_ref() {
-            self.scroll_speed.follow(time, view.scrolled_distance());
+            self.scroll_speed.follow(time.0, view.scrolled_distance());
         }
         self.layout_amount_left_in_frame = Some(self.blocks_laid_out_in_a_frame);
         self.follow_storage(LayingOut::OnlyBlocksLaidOut);

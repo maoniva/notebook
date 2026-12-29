@@ -11,6 +11,15 @@ pub const NOTE_VIEW_MARGINS: NoteViewMargins = NoteViewMargins {
     spacing: NoteSpacing::WIDEST,
 };
 
+const LINE_OF_TWENTY_PIXELS: u32 = 200_000;
+
+pub const fn spaced(share: u32) -> NoteSpacing {
+    NoteSpacing {
+        line_height: LINE_OF_TWENTY_PIXELS,
+        share,
+    }
+}
+
 pub fn note(number: u8) -> NoteId {
     NoteId::new(Id::new(Time::from_unix_millis(0), [number; 10]))
 }
