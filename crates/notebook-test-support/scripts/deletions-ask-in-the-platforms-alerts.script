@@ -1,0 +1,76 @@
+# On a host that shows alerts of the platform's own, each deletion of a note asks in one, with the words of the kit's
+# dialog: from the Note Actions menu, from a row of the note list, for good from Recently Deleted, and of all it holds.
+# Return deletes nothing, Cancel and Escape leave the note, and the destructive button deletes it.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+# `drive` skips it, since the script driver's window draws the kit's dialogs.
+host macos desktop showing the platform's menus and alerts
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+click list row "Bravo"
+refresh
+expect caret at note 2 block 1 offset 0
+move pointer to menu button "Note Actions" in group 2 "Note Dates"
+click menu button "Note Actions" in group 2 "Note Dates"
+click menu item "Delete Note"
+refresh
+expect dialog "Delete “Bravo”?" holds text "You can restore it from Recently Deleted.", button "Cancel", button "Delete" destructive
+press key return
+expect dialog "Delete “Bravo”?" is modal
+click button "Cancel"
+refresh
+expect no dialog "Delete “Bravo”?"
+expect note count 3
+type "Go, "
+expect note 2 blocks body "Go, Bravo"
+move pointer to menu button "Note Actions" in group 2 "Note Dates"
+click menu button "Note Actions" in group 2 "Note Dates"
+click menu item "Delete Note"
+refresh
+click button "Delete"
+refresh
+expect list "Note List" holds list row "Alpha", list row "Charlie" marked
+
+right click list row "Alpha"
+click menu item "Delete"
+refresh
+expect dialog "Delete “Alpha”?" is modal
+click button "Delete"
+refresh
+expect list "Note List" holds list row "Charlie" marked
+
+click menu button "Note List Filter"
+click menu item "Recently Deleted"
+refresh
+right click list row "Alpha"
+click menu item "Delete Permanently…"
+refresh
+expect dialog "Permanently Delete “Alpha”?" holds text "This cannot be undone.", button "Cancel", button "Delete Permanently" destructive
+press key escape
+refresh
+expect list "Note List" counts 2 rows
+right click list row "Alpha"
+click menu item "Delete Permanently…"
+refresh
+click button "Delete Permanently"
+refresh
+expect list "Note List" holds list row "Go, Bravo"
+
+click menu button "Note List Filter"
+click menu item "Delete All…"
+refresh
+expect dialog "Permanently Delete All?" holds text "This cannot be undone.", button "Cancel", button "Delete All" destructive
+click button "Delete All"
+refresh
+expect list "Note List" counts 0 rows
+wait 400 ms
+refresh

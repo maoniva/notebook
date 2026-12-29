@@ -38,7 +38,7 @@ mod theme;
 mod time_zone;
 mod wakes;
 
-pub use drift_log::{DriftLog, sync_status_name};
+pub use drift_log::DriftLog;
 pub use key_store_services::{KeyStoreServices, key_store_answer};
 pub use notebook_app::{KeptValuesChangedAt, NotebookApp};
 pub use notebook_library::{

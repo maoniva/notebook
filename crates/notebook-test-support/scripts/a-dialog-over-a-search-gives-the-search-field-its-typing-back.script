@@ -1,0 +1,32 @@
+# A dialog that asks whether to delete a note found by a search opens over the search field while it takes typing. What is
+# typed while it asks goes nowhere, and once it is answered with Cancel typing goes on in the search field, whether the
+# kit draws the dialog or it is an alert of the platform's.
+note
+  body "Recipe for bread"
+note
+  body "Dentist"
+host macos desktop showing the platform's menus, macos desktop showing the platform's menus and alerts
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+click button "Search"
+wait 250 ms
+refresh
+type "recip"
+refresh
+right click list row "Recipe for bread"
+click menu item "Delete"
+wait 400 ms
+refresh
+expect dialog "Delete “Recipe for bread”?" is modal
+click button "Cancel"
+wait 400 ms
+refresh
+expect no dialog "Delete “Recipe for bread”?"
+type "e"
+expect text field "Search" reads "recipe"
+wait 400 ms
+refresh

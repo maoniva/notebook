@@ -1,4 +1,4 @@
-use host_contract::{HostRequest, HostTime};
+use host_contract::{Alerts, HostRequest, HostTime};
 use interface_kit::{DialogAnswer, DialogBody, FocusCause};
 use notebook_editor::Action;
 use notebook_notes_sidebar::{
@@ -11,8 +11,11 @@ use super::following_focus::NOTEBOOK_VIEW;
 
 impl NotebookShell {
     pub(super) fn dialog_or_settings_pane_shows(&self) -> bool {
-        self.model.settings_pane_open()
-            || self.sidebars.notes_sidebar_dialog.is_some()
+        self.model.settings_pane_open() || self.sidebar_dialog_shows()
+    }
+
+    pub(super) fn sidebar_dialog_shows(&self) -> bool {
+        self.sidebars.notes_sidebar_dialog.is_some()
             || (self.sidebars.note_actions.as_ref()).is_some_and(|open| open.shows.is_dialog())
     }
 
@@ -41,7 +44,8 @@ impl NotebookShell {
     }
 
     pub(super) fn show_notes_sidebar_dialog(&mut self, dialog: NotesSidebarDialog) {
-        if matches!(dialog.content.body, DialogBody::TextField { .. }) {
+        let kit_draws_it = self.host_state_is(|host| host.abilities.alerts == Alerts::Drawn);
+        if kit_draws_it && matches!(dialog.content.body, DialogBody::TextField { .. }) {
             self.end_composition_and_hand_text_input_to_a_kit_field();
         } else {
             self.end_composition_and_stop_text_input();

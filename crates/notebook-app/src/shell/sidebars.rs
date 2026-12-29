@@ -9,7 +9,7 @@ use interface_kit::{
 };
 use notebook_drawing::{
     DEFAULT_TEXT_WIDTH, INFO_SIDEBAR_WIDTHS, LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT,
-    NOTES_SIDEBAR_WIDTHS, SIDE_MARGIN, TextLayoutEnvironment,
+    NOTES_SIDEBAR_WIDTHS, SIDE_MARGIN, TextColumn, TextLayoutEnvironment,
 };
 use notebook_editor::{Action, NamedAction, OpenSidebars, Sidebar};
 use notebook_store::{SavedSidebar, SavedSidebars};
@@ -20,7 +20,7 @@ mod warm_up;
 use super::NotebookShell;
 use super::note_list::NoteListAwaits;
 use super::toolbar::theme_for;
-use crate::environment::TextColumn;
+use crate::environment::area_width;
 use crate::time_zone::time_zone_from_offsets;
 
 /// The sidebars beside the notebook view on a desktop or on a strip with it on a phone, and the text column they
@@ -120,7 +120,7 @@ impl NotebookShell {
     pub(super) fn text_column(&self, state: &HostState) -> TextColumn {
         let widest_text = self.widest_text(state);
         self.sidebar_places().map_or_else(
-            || TextColumn::whole_area(state, widest_text),
+            || TextColumn::whole_area(area_width(state), widest_text),
             |places| {
                 let middle = places.middle;
                 TextColumn {

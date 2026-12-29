@@ -1,0 +1,44 @@
+# An alert of the platform's asks about the note of the row it opened from, so it goes when its row does. Here B is asked
+# whether to delete "Plan the launch", and A moves that note to "Work"; once B syncs, the row leaves B's note list and the
+# alert is closed with nothing deleted, and the next deletion asks as before.
+devices A B
+notebook "Journal"
+note
+  body "Plan the launch"
+note
+  body "Order paper"
+notebook "Work"
+note
+  body "Monday"
+host macos desktop signed for the keychain showing the platform's menus and alerts
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on B: right click list row "Plan the launch"
+on B: click menu item "Delete"
+on B: refresh
+on B: expect dialog "Delete “Plan the launch”?" is modal
+
+on A: right click list row "Plan the launch"
+on A: click menu item "Work" in menu item "Move to Notebook"
+on A: refresh
+on A: wait 800 ms
+on A: expect library notebooks "Journal" with 1 note, "Work" with 2 notes
+
+sync A
+sync B
+on B: refresh
+on B: expect no dialog "Delete “Plan the launch”?"
+on B: expect library notebooks "Journal" with 1 note, "Work" with 2 notes
+on B: expect list "Note List" holds list row "Order paper" marked
+on B: right click list row "Order paper"
+on B: click menu item "Delete"
+on B: refresh
+on B: expect dialog "Delete “Order paper”?" is modal
+on B: press key escape
+on B: wait 400 ms
+on B: refresh
+on B: expect no dialog "Delete “Order paper”?"

@@ -1,0 +1,34 @@
+# On the iPhone a note found by a search is deleted by a swipe on its row while the search field takes typing. Where the
+# dialog that asks is an alert of the platform's, the field hands the keyboard back first and gets it again once the
+# alert is answered with Cancel.
+note
+  body "Recipe for bread"
+note
+  body "Dentist"
+host ios, ios showing the platform's menus and alerts
+app area 400 by 800
+launched at 2026-01-01 12:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap button "Search"
+wait 400 ms
+refresh
+type "recip"
+refresh
+finger down at 200 86
+finger moves to 212 86
+finger moves to 320 86
+finger up at 320 86
+wait 400 ms
+refresh
+expect dialog "Delete “Recipe for bread”?" is modal
+tap button "Cancel"
+wait 400 ms
+refresh
+type "e"
+expect text field "Search" reads "recipe"
+wait 1000 ms
+refresh

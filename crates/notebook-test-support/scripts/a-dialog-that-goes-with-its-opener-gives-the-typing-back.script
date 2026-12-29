@@ -1,0 +1,103 @@
+# A dialog that asks about a note goes when another device takes that note away, and typing goes on in the notebook view as
+# it does once a dialog is answered, whether the window lost the focus and got it back meanwhile or not. So it is with
+# the dialog of a row of the note list and with the one of a note's header, drawn by the kit or shown by the platform.
+devices A B
+notebook "Journal"
+note
+  body "Plan the launch"
+note
+  body "Call the printer"
+note
+  body "Book the hall"
+note
+  body "Order paper"
+notebook "Work"
+note
+  body "Monday"
+host macos desktop signed for the keychain showing the platform's menus, macos desktop signed for the keychain showing the platform's menus and alerts
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on B: window gains focus
+on B: press keys for "move to notebook end"
+on B: refresh
+
+on B: right click list row "Plan the launch"
+on B: click menu item "Delete"
+on B: refresh
+on B: expect dialog "Delete “Plan the launch”?" is modal
+on A: right click list row "Plan the launch"
+on A: click menu item "Work" in menu item "Move to Notebook"
+on A: refresh
+on A: wait 800 ms
+sync A
+sync B
+on B: refresh
+on B: wait 400 ms
+on B: refresh
+on B: expect no dialog "Delete “Plan the launch”?"
+on B: type "!"
+on B: refresh
+on B: expect note 3 blocks body "Order paper!"
+
+on B: right click list row "Call the printer"
+on B: click menu item "Delete"
+on B: refresh
+on B: expect dialog "Delete “Call the printer”?" is modal
+on A: right click list row "Call the printer"
+on A: click menu item "Work" in menu item "Move to Notebook"
+on A: refresh
+on A: wait 800 ms
+on B: window loses focus
+on B: refresh
+on B: window gains focus
+on B: refresh
+sync A
+sync B
+on B: refresh
+on B: wait 400 ms
+on B: refresh
+on B: expect no dialog "Delete “Call the printer”?"
+on B: type "?"
+on B: refresh
+on B: expect note 2 blocks body "Order paper!?"
+on B: wait 800 ms
+on B: refresh
+
+sync B
+sync A
+on A: refresh
+on B: press keys for "move to notebook start"
+on B: press keys for show or hide info sidebar
+on B: wait 600 ms
+on B: refresh
+on B: scroll 9000 pixels down
+on B: refresh
+on B: move pointer to menu button "Note Actions" in group 2 "Note Dates"
+on B: refresh
+on B: click menu button "Note Actions" in group 2 "Note Dates"
+on B: click menu item "Delete Note"
+on B: refresh
+on B: expect dialog "Delete “Order paper!?”?" is modal
+on A: right click list row "Order paper!?"
+on A: click menu item "Work" in menu item "Move to Notebook"
+on A: refresh
+on A: wait 800 ms
+on B: window loses focus
+on B: refresh
+on B: window gains focus
+on B: refresh
+sync A
+sync B
+on B: refresh
+on B: wait 400 ms
+on B: refresh
+on B: expect no dialog "Delete “Order paper!?”?"
+on B: type "."
+on B: refresh
+on B: expect note 1 blocks body ".Book the hall"
+on B: wait 800 ms
+on B: refresh

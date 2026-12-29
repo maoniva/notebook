@@ -23,6 +23,10 @@ dialog"). Should a wheel or a trackpad over its scrim also scroll nothing?
   since #203: the app answers `HitKind::KeepsPans` over it (`docs/design/host-contract.md`, "What lies under a point").
   A dialog's scrim could answer the same, for a finger alone.
 
+- On a host whose dialogs are the platform's own alerts (`docs/design/host-contract.md`, "Alerts the platform shows")
+  the platform says what scrolls behind one. No host shows them yet. Once both do, the question is left for the dialog
+  with a calendar, which stays the kit's.
+
 **Ways to stop it:**
 
 - **A scroller with nothing to scroll over the whole app area**, set while a dialog shows. It needs no new call, but

@@ -1,0 +1,35 @@
+# While an alert of the platform's asks for a name, the notebook view starts no text input again, whatever goes on
+# meanwhile, such as the window losing the focus and getting it back, so the alert's field keeps the keyboard. Once the
+# alert is answered, typing goes on in the notebook view.
+notebook "Journal"
+note
+  body "Monday"
+# `drive` skips it, since the script driver's window draws the kit's dialogs.
+host macos desktop showing the platform's menus and alerts
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+press keys for "move to notebook end"
+refresh
+click menu button "Journal"
+click menu item "New Notebook…"
+refresh
+expect text input requests start, changed geometry, changed selection, stop
+window loses focus
+refresh
+window gains focus
+refresh
+expect text input requests none
+expect dialog "New Notebook" is modal
+type "Travel"
+expect text field "Name" reads "Travel"
+click button "Cancel"
+refresh
+type "!"
+expect note 1 blocks body "Monday!"
+wait 400 ms
+refresh

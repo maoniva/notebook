@@ -38,6 +38,7 @@ pub fn state(size: Size, scale: f32) -> HostState {
             haptics: Haptics::NotPlayed,
             edit_menu: EditMenu::None,
             menus: host_contract::Menus::Drawn,
+            alerts: host_contract::Alerts::Drawn,
             paste_control: PasteControl::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,
