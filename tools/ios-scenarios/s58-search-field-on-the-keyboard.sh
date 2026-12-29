@@ -45,12 +45,28 @@ put_back() {
 }
 trap put_back EXIT
 search="39,803" close_search="363,531" next_keyboard="42,840"
+start_recording() {
+  local said="$1/recording.txt"
+  for _ in 1 2 3; do
+    xcrun simctl io "$SCENARIO_UDID" recordVideo --codec h264 --force "$1/moves.mp4" >"$said" 2>&1 &
+    video=$!
+    for _ in $(seq 40); do
+      grep -q "Recording started" "$said" && return
+      kill -0 "$video" 2>/dev/null || break
+      sleep 0.25
+    done
+    kill -INT "$video" 2>/dev/null || true
+    wait "$video" || true
+  done
+  video=""
+  echo "The simulator did not start recording:" >&2
+  cat "$said" >&2
+  return 1
+}
 record() {
   local pass="$1" rest="$2"
   mkdir -p "$out/$pass"
-  xcrun simctl io "$SCENARIO_UDID" recordVideo --codec h264 --force "$out/$pass/moves.mp4" >/dev/null 2>&1 &
-  video=$!
-  sleep 1
+  start_recording "$out/$pass"
   bash "$here/drive.sh" "$out/$pass" app sleep:1 "drag:0.05,0.4,0.2,10,450,330,450" sleep:2 \
     "tap:$search" "sleep:$rest" shot:risen "tap:$close_search" "sleep:$rest" shot:closed "tap:$search" "sleep:$rest" \
     "tap:$next_keyboard" "sleep:$rest" shot:emoji "tap:$next_keyboard" "sleep:$rest" "soft:rust" "sleep:$rest" \
