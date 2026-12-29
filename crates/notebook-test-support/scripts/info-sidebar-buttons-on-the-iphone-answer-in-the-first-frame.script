@@ -36,3 +36,5 @@ refresh
 expect drawn in 364 21 28 by 26 rounded rect held fill 364 21 28 by 26 radius 6
 finger up at 378 34
 expect menu "Note Actions" holds menu item "Set Written Date", menu item "Delete Note" destructive, menu item "Created" disabled, menu item "Written" disabled, menu item "Edited" disabled
+refresh
+expect drawn in 364 21 28 by 26 fill paper 0 0 400 by 800, fill paper 160 0 240 by 800, rounded rect ink 371.92 32.8 2.4 by 2.4 radius 1.2, rounded rect ink 376.8 32.8 2.4 by 2.4 radius 1.2, rounded rect ink 381.67 32.8 2.4 by 2.4 radius 1.2 and no others
