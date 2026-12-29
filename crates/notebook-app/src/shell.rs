@@ -16,10 +16,10 @@ use notebook_store::{LaunchRequest, Storage};
 use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock, ScrollSpeed};
 use text_layout::Fonts;
 
-use crate::new_ids::NewIds;
 use crate::service_ids::ServiceIds;
 use crate::settings::BLOCKS_LAID_OUT_IN_A_FRAME;
 use crate::wakes::Wakes;
+use notebook_model::NewIds;
 use pointer::FingerInMargin;
 
 mod advancing;
@@ -105,7 +105,6 @@ pub use settings_in_effect::type_settings_in;
 pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
 use sidebars::ShownSidebars;
 pub use sidebars::{side_of, side_panels_sizes};
-pub use spelling_menu::SpellingMenuItem;
 use text_input::InputStretch;
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;

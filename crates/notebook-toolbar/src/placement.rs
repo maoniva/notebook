@@ -3,7 +3,7 @@ use std::fmt;
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::PointerKind;
 use interface_kit::ControlSizes;
-use notebook_model::{BlockId, TextPosition, TextSelection};
+use notebook_model::{BlockId, Selection, TextPosition, TextSelection};
 
 /// The part of the app area the toolbar may use: its size, the parts the platform covers and the on-screen
 /// keyboard.
@@ -118,7 +118,35 @@ pub struct ToolbarPlacement {
     kept: Option<KeptPlace>,
 }
 
+/// A bar to be placed beside a selection.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BarToPlace {
+    /// The selection, which may be a note date.
+    pub selection: Selection,
+    /// The bar's width and height.
+    pub size: Size,
+}
+
+/// Where a bar placed beside a selection lies in the app area.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlacedBar {
+    /// Its top left corner.
+    pub top_left: Point,
+    /// The point beside the selection that it grows from.
+    pub grows_from: Point,
+}
+
 impl ToolbarPlacement {
+    /// Places a bar for `input` as [`Self::place`] does, and gives the point it grows from too.
+    pub fn place_bar(&mut self, input: &PlacementInput<'_>) -> Option<PlacedBar> {
+        let top_left = self.place(input)?;
+        let bar = Rect::new(top_left, input.toolbar);
+        Some(PlacedBar {
+            top_left,
+            grows_from: toolbar_grows_from(bar, input.selection.rect),
+        })
+    }
+
     /// Places the toolbar for `input`, and gives its top left corner, at whole pixels, or `None` when it does not fit inside the
     /// room, outside the covered parts and off the keyboard.
     ///

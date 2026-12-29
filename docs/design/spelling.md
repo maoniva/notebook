@@ -21,8 +21,8 @@ takes what the platform puts in place of typed text. It is the design note of th
 | Underlines, suggestions and Ignore on the iPhone (#961) | "The iPhone" |
 
 **The app draws the underlines on every platform, the iPhone too.** iOS draws none in Notebook's text view, with any of
-the five pairs of traits tried. **The app shows its own menu there too** (#961), since iOS's cannot hold Ignore: the
-host refuses iOS's tap on a word the app finds misspelled, which keeps iOS's menu away and leaves the keyboard
+the five pairs of traits tried. **The app shows its own choices there too** (#961), in a bar that looks
+as the toolbar does (#1087), since iOS's menu cannot hold Ignore: the host refuses iOS's tap on a word the app finds misspelled, which keeps iOS's menu away and leaves the keyboard
 correcting.
 
 ## Decision records it touches
@@ -180,7 +180,8 @@ With `FindsAndReplaces`, a right-click with the pointer on an underlined word:
    platform's own and opens where the pointer was pressed, as the Mac's context menus do, also when the word
    has moved while the answer was awaited. The kit's opens at the word.
 
-On a host with `FindsAndSuggests` a finger's tap opens the menu instead ("The iPhone").
+On a host with `FindsAndSuggests` a finger's tap opens the choices instead, in a bar that looks as the toolbar does
+("The iPhone").
 
 The menu waits for its answer because its size depends on it. The Mac's suggestions took 45 ms at worst, which is
 under three frames of 60 a second. Before then the answer is dropped by a press of a key or a button, a text
@@ -473,10 +474,11 @@ whatever the platform says. No notebook holds a value of it.
 ## The iPhone
 
 - **Underlines**: the app's, by `FindMisspelledWords`, as on the Mac.
-- **Suggestions**: the app's menu, with `FindsAndSuggests`. A finger's tap on a misspelled word selects it by
-  `SelectMisspelledWord`, raises the keyboard and opens the menu of "The menu on the Mac": up to five suggestions or "No
-  Suggestions", a separator and Ignore, which does what Ignore Spelling does. There is no Learn Spelling, as iOS's menu
-  has none. A suggestion chosen is an undo step of its own, by the same action as on the Mac.
+- **Suggestions**: the app's spelling bar, with `FindsAndSuggests`. A finger's tap on a misspelled word selects it by
+  `SelectMisspelledWord`, raises the keyboard and opens the bar ("The spelling bar" below): up to five suggestions, best
+  first, or "No Suggestions", which cannot be pressed, and then Ignore, which does what Ignore Spelling does. There is
+  no Learn Spelling, as iOS's menu has none. A suggestion chosen is an undo step of its own, by the same action as on
+  the Mac.
   - **A tap** is a finger up within 10 pixels of where it went down on the word, however long it rested, unless the
     platform took it first, of which `Cancel` tells: for the loupe, which begins after half a second, or for a pan. So
     every press that the refused tap of iOS's would have answered is answered by the app. Where the finger went down
@@ -487,29 +489,51 @@ whatever the platform says. No notebook holds a value of it.
     what is selected when it is told that the selection changes. So the iOS host tells it so before the lift of a finger
     that went down on such a word goes to the app, while the caret is still where the word was typed. The correction may
     move the tapped word along its line, so the app carries the word over the change. Where the word tapped is the one
-    corrected, it is misspelled no more and no menu opens.
+    corrected, it is misspelled no more and no bar opens.
   - **Not at the caret**: a tap close beside the caret in such a word is a tap on the caret, which shows the toolbar
     (`docs/design/toolbar.md`, "A tap on the caret"), a row in `docs/not-yet.md`.
   - **Not a word selected already**, whose tap is the platform's, nor one in a block with an open composition.
-  - **The menu waits for the keyboard.** Where the keyboard was down, the menu opens 100 ms after its last move, or 400
+  - **The bar waits for the keyboard.** Where the keyboard was down, the bar opens 100 ms after its last move, or 400
     ms after the tap where it never moves, as with a hardware keyboard. A keyboard that starts to rise later puts the
-    open menu away until it stands still, and one that is still waited for goes on waiting. Once its
-    suggestions have come, a remote change carries a menu that waits for the keyboard over it, as it does an open one.
-    Before that, a change to the block's text drops the menu. The notebook scrolls to keep the word in sight meanwhile,
+    open bar away until it stands still, and one that is still waited for goes on waiting. Once its
+    suggestions have come, a remote change carries a bar that waits for the keyboard over it, as it does an open one.
+    Before that, a change to the block's text drops the bar. The notebook scrolls to keep the word in sight meanwhile,
     and that scroll drops no answer.
-  - **The menu is the kit's**, below the word, though the iPhone's other menus are iOS's own: iOS opens a menu over what
-    it opens from, so its menu hid the word (seen in the simulator, 28 December 2026).
-  - **The menu stays above the keyboard**: the kit gives a menu the room the on-screen keyboard leaves.
+- **The spelling bar** is `notebook_toolbar::SpellingBar`, one row of choices side by side with a divider between each
+  two and Ignore last:
+  - **It looks as the toolbar does** and comes and goes as it does with a finger: height, fill, corners, shadow, type,
+    growing in and shrinking away are the toolbar's own (`docs/design/toolbar.md`). It is as wide as its choices, up to
+    the toolbar's room, and lies centred on the word as far as that room allows.
+  - **Its place** is the toolbar's with a finger ("Where it floats" there), worked out by the same function in each
+    frame: above the word, or below it where there is no room above, never over the word and never under the keyboard.
+  - **A row wider than the room scrolls sideways** inside the bar, and a press on it takes the choice nearest the finger,
+    both as in the toolbar.
+  - **It closes** at a choice, at a press of any button beside it, at Escape and at Tab, whenever the word goes or is no
+    longer selected, and whenever the bar has no place, as where the word is scrolled off the screen; it does not come
+    back with the word. Where that press is a tap on the word, which stays selected, iOS then asks for the toolbar, as
+    at any tap on a selection.
+  - **A hardware keyboard's keys go to it**, as they go to a menu, and change nothing in the note. The arrows, Home and
+    End move among the choices, the one the keys are on filled as a control shown on is, and Return and Space choose it.
+    Letters and digits do nothing. A key it has no use for, such as Backspace, goes on to the text. On the iPhone itself
+    UIKit gives letters, Return and Space to the text (`docs/not-yet.md`).
+  - **Every button of a mouse** does what its primary one does: beside the bar its press closes it, and on a choice it
+    chooses when it is let go on the choice it was pressed on. A button pressed while the bar is open is let go as the
+    primary one too, also where the bar has closed meanwhile.
+  - **For VoiceOver** it is described as a menu labelled with the word, each choice an item of it, "No Suggestions" as
+    one that is disabled. No host gives the platform's screen reader the kit's descriptions yet (`docs/not-yet.md`).
+  - **To the host** all of the bar is `HitKind::Toolbar`.
+  - **What it offers** comes from the description the kit's menu and the Mac's are made from too, `spelling_menu_items`
+    in `notebook-toolbar`, so the hosts differ in how the choices look and not in which there are.
 - **iOS's menu is kept away** by the hit kind `TextTakingTaps` (`docs/design/host-contract.md`), which the app answers
   over such a word. There the iOS host refuses `UITextInteraction`'s single tap, by the recognizer's public name
   `UITextInteractionNameSingleTap`, in `gestureRecognizerShouldBegin:`. The loupe still begins there. The traits of the
   text view stay as they are, so the keyboard goes on correcting. While the host tells UIKit that the app changed the
   selection, it takes no selection from it, since the keyboard may collapse the app's new one then
   (`docs/research/spelling.md`, "Keeping iOS's menu away"). Where a later iOS names the recognizer otherwise, its menu
-  comes beside the app's, and s41 fails, since it looks for the row iOS's menu shows for a word with no suggestion.
+  comes beside the app's bar, and s41 fails, since it looks for the row iOS's menu shows for a word with no suggestion.
 - **iOS's own menu still comes** for a word the app does not take the tap of: part of an address, a word right in one of
   the person's languages, an ignored word, and every word while checking is off. It has no Ignore.
-- **How a choice arrives.** One in iOS's menu comes as the action `replace:`, with a private `UITextReplacement` that
+- **How a choice in iOS's menu arrives.** It comes as the action `replace:`, with a private `UITextReplacement` that
   holds the range and the text. `UITextView` answers it and `UITextInput` does not name it, so a view of our own that
   lacks it closes the menu and changes nothing. The host answers it, but reads only a sender whose class is named
   `UITextReplacement` and which answers `range`, `originalText` and `replacementText`. It does nothing for any other,
@@ -636,6 +660,15 @@ Scripts on the test host, in the format of `docs/design/scripts.md`, which #712 
     "the " with the date still selected and the caret in the column it started from.
 - #713's scripts release the right button and move the mouse after the right-click: no toolbar shows before the menu
   opens or while it is open, and one shows after it has closed and after a scroll dropped the answer.
+- #1087's scripts look at the spelling bar beside the toolbar's size, fill and type and see it grow in and shrink away
+  (`the-spelling-bar-looks-and-moves-as-the-toolbar`), scroll a row wider than the screen
+  (`the-spelling-bar-scrolls-sideways`), and tap words at the top of the screen and just above the keyboard
+  (`the-spelling-bar-keeps-clear-of-its-word`). They press the keys of a hardware keyboard
+  (`the-spelling-bar-takes-the-keys-of-a-hardware-keyboard`) and a mouse's secondary and middle buttons
+  (`the-spelling-bar-takes-any-button-of-a-mouse-as-the-primary-one`), slide a finger off a choice
+  (`a-finger-that-leaves-a-choice-of-the-spelling-bar-chooses-nothing`), scroll the word away
+  (`the-spelling-bar-closes-when-its-word-leaves-the-screen`) and turn the platform dark
+  (`the-spelling-bar-changes-with-the-appearance`).
 - #716's scripts tap an underlined word on iOS's host, choose each suggestion and undo it, and have the keyboard
   correct a word, which leaves no underline and is undone in one step.
 - #961's scripts tap a misspelled word on iOS's host, choose a suggestion and Ignore
@@ -688,7 +721,7 @@ scenarios of `tools/ios-scenarios/`, in the simulator.
 | 5. Corrected words, text replacements, quotes and dashes, as System Settings say | `a-corrected-word-keeps-its-formats`, `typed-text-is-replaced-on-macos`, `typed-text-is-replaced-only-by-the-kinds-switched-on`; in the program's window, but for text replacements, which are the person's own; `host-macos`'s `macos_spell_checker` tests |
 | 6. One Undo gives back what was typed | `a-corrected-word-undone-is-left-as-typed`, `a-smart-quote-undone-stays-straight`; in the program's window |
 | 7. Checking and correcting switched in the Edit menu | `spelling-is-checked-and-corrected-by-the-switches-in-the-edit-menu`, `a-spelling-switch-follows-the-platforms-until-chosen`; in the program's window |
-| 8. Underlines on the iPhone, and suggestions on a tap | `a-tap-on-a-misspelled-word-on-the-iphone-offers-to-ignore-it`; s29 and s41 |
+| 8. Underlines on the iPhone, and suggestions on a tap | `a-tap-on-a-misspelled-word-on-the-iphone-offers-to-ignore-it`, `the-spelling-bar-looks-and-moves-as-the-toolbar`; s29 and s41 |
 | 9. The iPhone's keyboard goes on correcting | `a-word-the-iphone-keyboard-corrects-loses-its-underline`, `undo-a-corrected-word-on-ios`; s2 and s29 |
 | 10. Typing and scrolling as quick as before | The instruction counts `typing-a-key-with-a-spell-checker`, `ending-a-corrected-word` and `scrolling-the-notebook-view-with-a-spell-checker`; `spelling-requests-wait-for-room`; on the Mac, `docs/speed-measurements.md`, "At the end of the spelling spec" |
 | 11. Words checked on the device and sent nowhere, but for the words ignored, which sync since #960 | `misspelled-and-learned-words-stay-on-their-device-and-ignored-words-sync`, `spelling-switches-stay-on-their-device`. That the system's own checkers send nothing is Apple's word and was not tried. |
@@ -701,7 +734,7 @@ Each row comes with the ticket that leaves the thing out:
 |---|---|
 | Following iOS's Check Spelling switch, which an app cannot read | #716 |
 | Ignore on a word whose tap iOS's menu takes, such as one in an address | #961 |
-| A tap on another misspelled word while the menu is open, which only closes it | #961 |
+| A tap on another misspelled word while the spelling bar is open, which only closes it | #961 |
 | Underlines on the iPhone for a person all of whose languages iOS's checker marks nothing in, such as Hebrew | #716 |
 | An underline on the iPhone for a misspelled word that a full stop joins to the next, such as "recieve.it" | #716 |
 | Taking a choice in iOS's menu in a way the App Store accepts | #716 |
@@ -719,6 +752,9 @@ Each row comes with the ticket that leaves the thing out:
   lays every block out a second time and depends on a view nobody sees. `UITextChecker` answers directly.
 - **iOS's menu on the iPhone, with an Ignore button of ours beside it.** #716 left the suggestions to iOS's menu, since
   no way to refuse it alone had been found. #961 found one, so one menu holds both.
+- **The kit's menu on the iPhone, below the word.** #961 built it, since iOS opens a menu over what it opens from, so
+  its own hid the word (seen in the simulator, 28 December 2026). #1087 put the bar in its place, which is what a
+  person sees above a selection anywhere else in a note.
 - **Turning off the traits for spelling and correcting to keep iOS's menu away.** The keyboard would correct nothing.
 - **Misspelled words in the interface model.** Only actions change it (ADR 0014), and an answer is not something a
   person asked for.

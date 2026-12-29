@@ -1,0 +1,130 @@
+# A mouse's secondary or middle button does to the spelling bar what its primary one does. Going down beside the bar it
+# only closes it. Let go on the choice it went down on it chooses that, unless it is No Suggestions, and let go
+# elsewhere it chooses nothing. A button that is held as Escape closes the bar is let go like any other, so the mouse
+# then shapes its pointer and brings the toolbar again.
+
+note
+  body "Did you recieve it?"
+  body "Or was it xqzvk?"
+host ios that finds misspelled words showing the platform's menus
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+window gains focus
+keyboard shows 336 pixels tall
+refresh
+refresh
+tap at 115 362
+refresh
+wait 300 ms
+refresh
+right click at 300 450
+expect handled
+refresh
+expect no menu "recieve"
+expect selection from note 1 block 1 offset 8 to note 1 block 1 offset 15
+expect no toolbar
+wait 300 ms
+refresh
+platform selects 0 to 0
+refresh
+tap at 115 362
+refresh
+wait 300 ms
+refresh
+middle press at 300 450
+middle release at 300 450
+refresh
+expect no menu "recieve"
+expect selection from note 1 block 1 offset 8 to note 1 block 1 offset 15
+expect no toolbar
+wait 300 ms
+refresh
+platform selects 0 to 0
+refresh
+tap at 115 362
+refresh
+wait 300 ms
+refresh
+right press at 140 310
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+right release at 350 150
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+middle press at 140 310
+middle release at 57 310
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+expect note 1 blocks body "Did you recieve it?", body "Or was it xqzvk?"
+right press at 140 310
+refresh
+press key escape
+refresh
+wait 300 ms
+refresh
+right release at 140 310
+refresh
+expect no menu "recieve"
+expect no toolbar
+move pointer to 130 396
+refresh
+expect pointer shape text
+wait 300 ms
+refresh
+expect toolbar at 16 285 358 by 50
+wait 300 ms
+refresh
+platform selects 0 to 0
+refresh
+tap at 115 362
+refresh
+wait 300 ms
+refresh
+middle press at 140 310
+refresh
+press key escape
+refresh
+wait 300 ms
+refresh
+middle release at 140 310
+refresh
+expect no menu "recieve"
+expect no toolbar
+move pointer to 130 396
+refresh
+expect pointer shape text
+wait 300 ms
+refresh
+expect toolbar at 16 285 358 by 50
+wait 300 ms
+refresh
+platform selects 0 to 0
+refresh
+tap at 115 362
+refresh
+wait 300 ms
+refresh
+middle press at 140 310
+middle release at 140 310
+refresh
+expect no menu "recieve"
+expect note 1 blocks body "Did you relieve it?", body "Or was it xqzvk?"
+wait 300 ms
+refresh
+platform selects 0 to 0
+refresh
+tap at 125 396
+refresh
+wait 300 ms
+refresh
+right click menu item "No Suggestions"
+refresh
+expect menu "xqzvk" holds menu item "No Suggestions" disabled, menu item "Ignore"
+middle press at 150 344
+middle release at 150 344
+refresh
+expect menu "xqzvk" holds menu item "No Suggestions" disabled, menu item "Ignore"
+right click menu item "Ignore"
+refresh
+expect no menu "xqzvk"
