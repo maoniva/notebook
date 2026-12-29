@@ -2,7 +2,7 @@ use host_contract::HostRequest;
 use notebook_editor::NoteListShows;
 use notebook_editor::{Action, NamedAction};
 use notebook_notes_sidebar::{
-    CountedNotes, LibraryNotebooks, NoteDialogAsks, NoteListFilterMenuOffers, NotebookDialogKind,
+    LibraryNotebooks, NoteDialogAsks, NoteListFilterMenuOffers, NotebookDialogKind,
     NotebookSwitcher, NotesSidebarControls, NotesSidebarMenu, NotesSidebarMenuItem, SwitcherPlace,
 };
 
@@ -25,19 +25,12 @@ impl NotebookShell {
             switcher.hide();
             return;
         };
-        let counted = match self.model.note_list_shows() {
-            NoteListShows::Notes => CountedNotes::Notes(notebook.notes.len()),
-            NoteListShows::RecentlyDeleted => {
-                CountedNotes::Deleted(self.library.deleted_notes().len())
-            }
-        };
         switcher.place(
             SwitcherPlace {
                 rect: controls.notebook_switcher(),
                 width_at_rest: controls.notebook_switcher_at_rest().size.width,
                 search_mode: controls.search_mode,
                 name: &notebook.name,
-                counted,
             },
             &mut self.fonts,
         );

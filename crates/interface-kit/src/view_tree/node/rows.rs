@@ -13,7 +13,9 @@ use crate::easing::Easing;
 use crate::theme::Theme;
 use crate::view_tree::layer::row_path;
 use crate::view_tree::leaf_context::KitRequests;
-use crate::view_tree::list::{ListParts, ListSizes, ListSizing, RowReveal, RowSource, RowsParts};
+use crate::view_tree::list::{
+    ListParts, ListSizes, ListSizing, RevealPace, RowReveal, RowSource, RowsParts,
+};
 use crate::view_tree::node::overlays::NodeOverlay;
 use crate::view_tree::node::scrolling::NodeScroller;
 use crate::view_tree::node::{Layouts, Mounting, Node, ParentPlace, compute_layout};
@@ -173,6 +175,11 @@ impl<A> NodeList<A> {
         let Some(target) = self.offset_revealing(index, scroller, region) else {
             return false;
         };
+        if asked.pace == RevealPace::AtOnce {
+            self.reveal.set(None);
+            scroller.jump_to(target);
+            return true;
+        }
         let from = self
             .reveal
             .get()

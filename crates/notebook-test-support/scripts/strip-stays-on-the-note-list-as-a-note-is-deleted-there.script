@@ -1,0 +1,92 @@
+# On the iPhone a note deleted from the note list, by its swipe or its menu, leaves the note list showing, whether or not
+# the caret was in it, and so do Undo and Redo of it. The caret goes to the next note with the keyboard left down, also
+# when the note was the last one, and when it was the only one and a blank note takes its place.
+note
+  body "Eggs"
+note
+  body "Milk"
+note
+  body "Bread"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list "Note List" holds list row "Eggs", list row "Milk", list row "Bread" marked
+expect text input requests start, changed geometry, stop, start, changed geometry
+
+# By its swipe, the last note, which holds the caret.
+finger down at 200 226
+finger moves to 212 226
+finger moves to 330 226
+finger up at 330 226
+refresh
+tap button "Delete"
+refresh
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list "Note List" holds list row "Eggs", list row "Milk" marked
+expect caret at note 2 block 1 offset 0
+expect text input requests stop, start, changed selection, changed selection, changed geometry
+press keys for undo
+refresh
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list "Note List" holds list row "Eggs", list row "Milk" marked, list row "Bread"
+expect caret at note 3 block 1 offset 5
+press keys for redo
+refresh
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list "Note List" holds list row "Eggs", list row "Milk" marked
+expect text input requests changed text and selection, changed text and selection, changed text and selection and geometry, changed text and selection, changed text and selection, changed geometry
+
+# By its menu, a note without the caret.
+finger down at 200 86
+wait 500 ms
+refresh
+finger up at 200 86
+tap menu item "Delete"
+refresh
+tap button "Delete"
+refresh
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list "Note List" holds list row "Milk" marked
+
+# The only note.
+finger down at 200 86
+wait 500 ms
+refresh
+finger up at 200 86
+tap menu item "Delete"
+refresh
+tap button "Delete"
+refresh
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list "Note List" holds list row "New Note" marked
+expect caret at note 1 block 1 offset 0
+expect text input requests stop, start, changed geometry, stop, start, changed text and selection, changed selection
+press keys for undo
+refresh
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list "Note List" holds list row "Milk" marked
+press keys for redo
+refresh
+wait 1000 ms
+refresh
+expect strip offset 400
+expect list "Note List" holds list row "New Note" marked
+expect text input requests changed text and selection, changed text and selection, changed text and selection, changed selection, changed text and selection
