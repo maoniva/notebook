@@ -83,7 +83,7 @@ pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_store_check::check_key_store;
 pub use keyboard_tops::{KeyboardTops, height_covered, height_covered_of_moving_view};
 pub use layout_pass_work::LayoutPassWork;
-pub use menu_shape::{entries_between_lines, menu_button_rect};
+pub use menu_shape::{MenuButtonPlace, entries_between_lines, menu_button_place};
 pub use misspelled_in_every_language::{
     languages_checked, misspelled_in_every_language, spellings_in_turn,
 };

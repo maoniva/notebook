@@ -13,7 +13,7 @@ struct ProcessorYieldsAtEachDragLine(Vec<u32>);
 
 impl Write for ProcessorYieldsAtEachDragLine {
     fn write(&mut self, buf: &[u8]) -> Result<usize> {
-        if buf.starts_with(b"drag over appearance preview") {
+        if buf.starts_with(b"drag in sheet") {
             self.0.push(times_this_thread_gave_up_the_processor()?);
         }
         Ok(buf.len())
@@ -38,7 +38,7 @@ fn times_this_thread_gave_up_the_processor() -> Result<u32> {
 }
 
 #[test]
-fn the_drag_over_the_appearance_preview_keeps_the_processor_busy_between_moves() {
+fn the_drag_in_the_sheet_keeps_the_processor_busy_between_moves() {
     let test_folder = new_test_folder();
     let path = test_folder.path().join("small.sqlite");
     make_generated_library(&Recipe::SMALL, &path).expect("the small library is made");

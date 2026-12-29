@@ -55,6 +55,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if self.take_reply_of_a_leaf(event) {
             return EventOutcome::Handled;
         }
+        if self.goes_down_on_a_page_that_only_scrolls(event) {
+            return if self.offer_to_scrollers(event) {
+                EventOutcome::Handled
+            } else {
+                EventOutcome::Ignored
+            };
+        }
         self.send_any_pointer(event);
         self.offer_finger_down_to_panes(event);
         let taken_by_scroller = !kept_by_leaf && self.offer_to_scrollers(event);
@@ -75,6 +82,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         } else {
             EventOutcome::Ignored
         }
+    }
+
+    fn goes_down_on_a_page_that_only_scrolls(&self, event: &HostEvent) -> bool {
+        matches!(&event.kind, HostEventKind::Pointer(pointer)
+            if pointer.phase == PointerPhase::Down
+                && self.lies_on_a_page_that_only_scrolls(pointer.position))
     }
 
     pub(super) fn cancel_what_the_pointer_began(&mut self, pointer: &PointerEvent, time: HostTime) {

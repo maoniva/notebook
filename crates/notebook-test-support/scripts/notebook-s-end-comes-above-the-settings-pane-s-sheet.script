@@ -1,0 +1,69 @@
+# The notebook keeps room below its last note for the iPhone's sheet while the settings pane lies in it, so its last lines
+# can be scrolled above the sheet. Opening the sheet moves no text, and once it is gone the text eases down to the end.
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+  body "Line 31"
+  body "Line 32"
+  body "Line 33"
+  body "Line 34"
+  body "Line 35"
+  body "Line 36"
+  body "Line 37"
+  body "Line 38"
+  body "Line 39"
+  body "Line 40"
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+
+covered insets 59 0 34 0
+refresh
+expect scroller "notebook" at 916 of 1760
+press keys for appearance
+refresh
+expect sheet 390 by 300
+expect scroller "notebook" at 916 of 1860
+
+finger pans 600 pixels up at 200 500
+wait 1000 ms
+refresh
+expect scroller "notebook" at 1016 of 1860
+expect blocks drawn at 0 34 68 102 136 170 204 238 272 306 340 374 408 442 476 510
+
+tap button "Done"
+refresh
+wait 100 ms
+refresh
+expect scroller "notebook" at 938 of 1782
+wait 400 ms
+refresh
+expect scroller "notebook" at 916 of 1760

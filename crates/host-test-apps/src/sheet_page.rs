@@ -2,9 +2,9 @@ use drawing::Colour;
 use geometry::{Insets, Point, Rect, Scaling, Size};
 use host_contract::{ScrollAxis, ScrollBar, ScrollerName, SheetArea};
 use interface_kit::{
-    Length, PasteControlLook, Placing, PlatformSheet, Role, ScrollViewOptions, SliderAmounts,
-    SliderChange, SliderEvents, Style, TextFieldEvents, TextFieldLook, TextFieldShape, View,
-    column, scroll_view, slider, text_field,
+    Length, PageBehindSheet, PasteControlLook, Placing, PlatformSheet, Role, ScrollViewOptions,
+    SliderAmounts, SliderChange, SliderEvents, Style, TextFieldEvents, TextFieldLook,
+    TextFieldShape, View, column, scroll_view, slider, text_field,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
@@ -246,7 +246,6 @@ fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
     )
     .style(WHOLE_AREA),))
     .style(WHOLE_AREA)
-    .draw(fill_paper)
 }
 
 /// The sheet page: a button "Open Sheet" that opens a sheet of the platform's, over a list of `rows`, marked as `marked`
@@ -284,6 +283,7 @@ pub fn sheet_page(
                 PlatformSheet {
                     set_up: page_sheet,
                     height: SHEET_HEIGHT,
+                    page_behind: PageBehindSheet::InReach,
                     close: ControlsAction::Sheet(SheetAction::Close),
                 },
             ),

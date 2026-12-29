@@ -8,14 +8,13 @@ use host_contract::{
     HostTime, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use interface_kit::{
-    ControlDescriptions, DescribesControls, KitApp, KitParts, Length, OverlayOfViews, Placing,
-    RowGlide, RowReveal, SidePanelsPlace, Style, View, column, component, current_event_time,
-    panes_place, shown_when, side_panels_place,
+    ControlDescriptions, DescribesControls, KitApp, KitParts, Length, Placing, RowGlide, RowReveal,
+    SidePanelsPlace, Style, View, column, component, current_event_time, panes_place, shown_when,
+    side_panels_place,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook};
 use notebook_model::Time;
 use notebook_notes_sidebar::NotesFound;
-use notebook_settings_pane::SettingsPaneAction;
 use notebook_store::Storage;
 use notebook_toolbar::toolbar_views;
 use reactive_values::{Reactive, Worker};
@@ -23,14 +22,12 @@ use reactive_values::{Reactive, Worker};
 use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
 use app_news::AppNews;
-use appearance_preview_leaf::settings_pane_with_appearance_preview;
 use notes_sidebar_values::NotesSidebarValues;
 use sidebar_chrome::{SidePanelsSources, SidebarChromeValues};
 use toolbar_values::ToolbarValues;
 pub use value_stamps::KeptValuesChangedAt;
 
 mod app_news;
-mod appearance_preview_leaf;
 mod covered_top_value;
 mod host_values;
 mod new_note_control_view;
@@ -39,6 +36,7 @@ mod notebook_view_leaf;
 mod notes_sidebar_values;
 mod readers;
 mod settings_events;
+mod settings_pane_views;
 mod settings_values;
 mod sidebar_chrome;
 mod sidebar_views;
@@ -248,19 +246,8 @@ fn root(values: &RootValues) -> View<AppNews> {
         height: Length::Fill,
         ..Style::COLUMN
     });
-    let views = values.spelling_menu.menu_over(views).overlay_of_views(
-        values.interface.settings_pane_open,
-        "settings pane overlay",
-        values.settings.settings_pane_with_appearance_preview_props(
-            values.interface.custom_note_date_format,
-            values.notebook_view.shell(),
-            values.host,
-        ),
-        OverlayOfViews {
-            set_up: settings_pane_with_appearance_preview,
-            close: AppNews::SettingsPane(SettingsPaneAction::Close),
-        },
-    );
+    let views = values.spelling_menu.menu_over(views);
+    let views = settings_pane_views::settings_pane_over(views, values);
     values.warm_up_dialog.dialog_over(views)
 }
 

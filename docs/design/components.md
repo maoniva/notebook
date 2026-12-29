@@ -881,6 +881,7 @@ pub struct ControlDescriptions(Vec<ControlDescription>);
 | `Dialog` | `dialog` | A dialog | `Modal` |
 | `Calendar` | `calendar` | A calendar's month | `Focused` |
 | `Day` | `day` | One day of a calendar, labelled in full, as "22 November 2026" | `Marked` for the chosen day, `On` for today, `Focused` |
+| `Heading` | `heading` | The title of what lies below it, such as "Appearance" over the settings in the iPhone's sheet | |
 | `Text` | `text` | Words a person reads and cannot press: a count line, a dialog's message, a field's problem line | |
 | `TextArea` | `text area` | Text of many lines that a person edits: the notebook view | `Focused` |
 
@@ -1647,7 +1648,6 @@ pub struct PanelContent<A> {
     pub line_length: f32,         // one line of a wheel
     pub close: A,                 // what a sheet's Done and its drag send: the overlay's closing action
     pub body: View<A>,
-    pub foot: Option<PanelFoot<A>>, // what a sheet shows under its body
 }
 ```
 
@@ -1666,9 +1666,8 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
 - **The sheet** (#810) lies over the whole app area below what the platform covers at the top, its top corners a dialog's
   and its other edges past the area's. Its header, `panel_header_height`, 44 / 52, tall, holds the title in its middle
   and Done at its trailing end, `panel_header_side_room`, 6 / 10, from it, over a hairline. Its body scrolls in the room
-  left, and its foot, under a hairline, stays in place. All three keep clear of what the platform covers at the sides
-  and the bottom and of an on-screen keyboard. The foot is a `PanelFoot`, a set-up function and its props, since only a
-  sheet sets it up: a floating panel has neither header nor foot, and no view of either.
+  left. Both keep clear of what the platform covers at the sides and the bottom and of an on-screen keyboard. A floating
+  panel has no header, and no view of one.
 - **A leaf held as its overlay closes**, such as a slider dragged as the app's value closes the panel, is sent a cancel
   before the overlay goes, so that the slider settles where it had got to (#199).
 - **Closing.** Escape that nothing inside took sends the overlay's closing action. So does a sheet's Done, as it is let
@@ -1679,7 +1678,7 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
   as it leaves every overlay of views, and goes to what lies there.
 - **The sheet's drag** (#811, #812). Its header is a handle that waits for the pointer to move ("Animation", "A gesture
   drives it"), so a press let go on Done presses it, and one that first goes 10 pixels up or down holds the sheet and
-  presses nothing. The header and the foot, with every control in them, and the view behind the sheet, which shows above
+  presses nothing. The header, with every control in it, and the view behind the sheet, which shows above
   it and where a drag has moved it down from, answer `HitKind::KeepsPans`, so no scroller of the page behind the sheet
   takes the finger (`docs/design/host-contract.md`, "What lies under a point"). The sheet then lies as far below its
   place as the finger went down from where it touched, and never above its place. Let go past a third of its height, or

@@ -1,0 +1,50 @@
+# In the iPhone's sheet the title "Appearance" lies on the tick's line, level with the labels, and scrolls with the
+# settings, which show up to the sheet's top edge, under the tick. The tick stays where it is, and a press on it is its
+# own, while a row partly under it is pressed beside it. The sheet's background is the platform's, which shows through
+# wherever no setting is.
+note
+  body "Milk"
+host ios
+app area 390 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for appearance
+refresh
+expect button "Done" at 342 10, 38 by 38 in sheet
+expect heading "Appearance" at 20 18, 101 by 22 in sheet
+expect text "Mode" at 20 109, 47 by 22 in sheet
+expect sheet draws no background
+expect segment "EB Garamond" at 260 150, 110 by 36 in sheet
+finger pans 25 pixels up at 20 200 in sheet
+refresh
+expect heading "Appearance" at 20 0, 101 by 15 in sheet
+expect button "Done" at 342 10, 38 by 38 in sheet
+expect segment "EB Garamond" at 260 125, 110 by 36 in sheet
+finger pans 114 pixels up at 20 200 in sheet
+refresh
+expect button "Done" at 342 10, 38 by 38 in sheet
+expect segment "EB Garamond" at 260 11, 110 by 36 in sheet
+tap at 300 29 in sheet
+refresh
+expect setting font "eb_garamond"
+tap at 200 29 in sheet
+refresh
+expect setting font "system"
+tap at 350 29 in sheet
+refresh
+expect no sheet
+expect setting font "system"
+
+press keys for appearance
+refresh
+finger pans 2000 pixels up at 20 200 in sheet
+refresh
+expect button "Reset Appearance" at 20 258, 152 by 36 in sheet
+finger pans 2000 pixels down at 20 200 in sheet
+refresh
+expect heading "Appearance" at 20 18, 101 by 22 in sheet
+expect sheet 390 by 300
+finger pans 200 pixels down at 100 20 in sheet
+refresh
+expect no sheet

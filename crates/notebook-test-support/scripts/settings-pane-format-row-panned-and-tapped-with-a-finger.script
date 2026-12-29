@@ -1,46 +1,43 @@
-# With a finger, a pan of the settings pane's body that starts on the row Format scrolls it and opens no menu, and a tap
-# on the row opens the menu from where the row is drawn.
+# With a finger, a pan of the settings pane that starts on the row Format scrolls it and opens no menu, and a tap on the
+# row opens the menu from where the row is drawn, inside the iPhone's sheet. A tap and a key choose from it there.
 note
   body "Milk"
-host ios leaving scrolling to the app
+host ios
 app area 390 by 700
 launched at 2026-12-24 09:00:00
 setting note_date_shown "written"
 
 refresh
 press keys for appearance
-wait 600 ms
 refresh
-finger down at 20 450
-finger moves to 20 400
+finger pans 2000 pixels up at 20 200 in sheet
 refresh
-finger moves to 20 60
-refresh
-wait 200 ms
-finger up at 20 60
-refresh
-finger down at 20 450
-finger moves to 20 400
-refresh
-finger moves to 20 60
-refresh
-wait 200 ms
-finger up at 20 60
-refresh
-expect menu button "Format" at 207 188, 163 by 36
+expect menu button "Format" at 207 22, 163 by 36 in sheet
 
-finger down on menu button "Format"
+finger pans 20 pixels down at 288 130 in sheet
 refresh
 expect no menu "Format"
-finger moves to 288 226
-refresh
-finger moves to 288 286
-refresh
-wait 200 ms
-finger up at 288 286
-refresh
-expect no menu "Format"
-expect menu button "Format" at 207 268, 163 by 36
+expect menu button "Format" at 207 42, 163 by 36 in sheet
 tap menu button "Format"
 refresh
-expect menu "Format" in menu button "Format" at 74 308, 308 by 364
+expect menu "Format" in menu button "Format" at 74 8, 308 by 284 in sheet
+tap menu item "24 December 2026"
+refresh
+expect no menu "Format"
+expect menu button "Format" reads "24 December 2026"
+expect library setting note_date_format "d MMMM yyyy"
+
+tap menu button "Format"
+refresh
+press key down
+press key return
+refresh
+expect no menu "Format"
+expect menu button "Format" reads "December 24, 2026"
+
+tap menu button "Format"
+refresh
+press key escape
+refresh
+expect no menu "Format"
+expect dialog "Appearance" is focused

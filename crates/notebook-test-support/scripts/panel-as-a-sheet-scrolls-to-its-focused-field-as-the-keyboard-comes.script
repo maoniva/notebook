@@ -1,5 +1,5 @@
 # An on-screen keyboard that comes up or grows while the text field in a sheet has the focus scrolls the sheet's body until
-# the whole field shows above the foot. One that comes while a button has the focus scrolls nothing, though it covers part
+# the whole field shows above the keyboard. One that comes while a button has the focus scrolls nothing, though it covers part
 # of the button, and neither does one that goes, though part of the field is scrolled out of sight.
 controls panel
 host ios
@@ -16,7 +16,7 @@ press key tab
 refresh
 expect focus on button "First"
 expect button "First" at 16 68, 80 by 28
-keyboard shows 262 pixels tall
+keyboard shows 314 pixels tall
 wait 500 ms
 refresh
 expect button "First" at 16 68, 80 by 18
@@ -29,11 +29,11 @@ finger down at 96 122
 finger up at 96 122
 refresh
 expect text field "Word" at 16 104, 160 by 36
-keyboard shows 220 pixels tall
+keyboard shows 272 pixels tall
 wait 500 ms
 refresh
 expect text field "Word" at 16 92, 160 by 36
-keyboard shows 240 pixels tall
+keyboard shows 292 pixels tall
 wait 500 ms
 refresh
 expect text field "Word" at 16 72, 160 by 36

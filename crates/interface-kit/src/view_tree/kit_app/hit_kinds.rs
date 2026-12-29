@@ -6,6 +6,9 @@ use crate::view_tree::node::Node;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn topmost_hit_kind(&self, point: Point) -> HitKind {
+        if self.lies_on_a_page_that_only_scrolls(point) {
+            return HitKind::ControlLettingPans;
+        }
         self.topmost_answer(|node| node.hit_kind_at(point))
             .unwrap_or(HitKind::Background)
     }

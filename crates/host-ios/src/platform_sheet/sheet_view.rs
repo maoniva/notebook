@@ -111,7 +111,9 @@ impl SheetView {
         });
         // SAFETY: `init` is UIView's initialiser that takes no arguments, and gives a view with an empty frame.
         let view: Retained<Self> = unsafe { msg_send![super(this), init] };
-        view.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
+        if !the_sheet_has_a_background_of_glass() {
+            view.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
+        }
         view.setMultipleTouchEnabled(true);
         let text_input_view = TextInputView::in_sheet(mtm, scroll_view, &view);
         add_filling(&view, &text_input_view);
@@ -214,10 +216,8 @@ impl SheetView {
         self.ivars()
             .height_under_keyboard_as_told
             .set(height_under_keyboard);
-        let told = scroll_view.with_host(|host, now| {
-            host.set_sheet_under_keyboard(area, pixels_from_f64(height_under_keyboard), now);
-        });
-        if told.is_none() {
+        let told = scroll_view.tell_of_sheet(area, pixels_from_f64(height_under_keyboard));
+        if !told {
             self.setNeedsLayout();
         }
         if height_under_keyboard > 0.0 {
@@ -303,17 +303,19 @@ impl SheetView {
             self.follow_finger(touch_id(touch), place, phase);
             return;
         }
-        let (kind, over_scroller) = (self.ivars().scroll_view.load())
+        let (kind, axes_of_scrollers) = (self.ivars().scroll_view.load())
             .and_then(|scroll_view| {
                 scroll_view.with_host(|host, _| {
-                    let mut scrollers = host.scrollers().into_iter();
-                    let over_scroller = scrollers.any(|kept| kept.region.contains(place));
-                    (host.hit_kind(place), over_scroller)
+                    let axes_there = (host.scrollers().into_iter())
+                        .filter(|scroller| scroller.region.contains(place))
+                        .map(|scroller| scroller.axis)
+                        .collect();
+                    (host.hit_kind(place), axes_there)
                 })
             })
-            .unwrap_or((HitKind::Background, false));
+            .unwrap_or((HitKind::Background, Vec::new()));
         let mut fingers = self.ivars().fingers.borrow_mut();
-        fingers.went_down(touch_id(touch), place, kind, over_scroller);
+        fingers.went_down(touch_id(touch), place, kind, &axes_of_scrollers);
     }
 
     fn follow_finger(&self, id: usize, place: Point, phase: PointerPhase) {
@@ -324,4 +326,8 @@ impl SheetView {
             PointerPhase::Down | PointerPhase::Enter => {}
         }
     }
+}
+
+fn the_sheet_has_a_background_of_glass() -> bool {
+    objc2::available!(ios = 26.0)
 }

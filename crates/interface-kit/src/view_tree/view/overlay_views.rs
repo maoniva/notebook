@@ -18,11 +18,28 @@ pub struct ShownWhen<A> {
 }
 
 /// An overlay a view opens: the component it shows while a value is true, what the kit sends to close it, which one
-/// of a single leaf names none of, and the height of the platform sheet its views lie in, if they lie in one.
+/// of a single leaf names none of, and the platform sheet its views lie in, if they lie in one.
 pub struct OverlayOpening<A> {
     pub shown_when: ShownWhen<A>,
     pub close: Option<Sent<A>>,
-    pub sheet_height: Option<f32>,
+    pub sheet: Option<SheetOpening>,
+}
+
+/// What a view asks of the platform sheet that its component lies in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SheetOpening {
+    pub height: f32,
+    pub page_behind: PageBehindSheet,
+}
+
+/// What a person can do on the page behind a platform sheet while the sheet shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageBehindSheet {
+    /// Everything they can without the sheet.
+    InReach,
+    /// Only scroll it: a press there reaches no view, and the host is told a control lies there that lets pans begin
+    /// ([`host_contract::HitKind::ControlLettingPans`]).
+    OnlyScrolls,
 }
 
 /// A component of several views opened as an overlay, and the action that closes it.
@@ -34,14 +51,16 @@ pub struct OverlayOfViews<P, A> {
     pub close: A,
 }
 
-/// A component of several views shown in a sheet of the platform's, how tall the sheet is, and the action that closes
-/// it.
+/// A component of several views shown in a sheet of the platform's, how tall the sheet is, what the page behind it
+/// takes, and the action that closes it.
 #[derive(Debug)]
 pub struct PlatformSheet<P, A> {
     /// Sets up the component, as [`component`] does.
     pub set_up: fn(P) -> View<A>,
     /// The height the views want inside the sheet, in pixels, without what the platform adds.
     pub height: f32,
+    /// What the person can do on the page behind the sheet.
+    pub page_behind: PageBehindSheet,
     /// The action the kit sends when the person dismissed the sheet or pressed Escape, which turns the value that
     /// shows it false.
     pub close: A,
@@ -71,7 +90,7 @@ impl<A> View<A> {
         self.overlays.push(OverlayOpening {
             shown_when: overlay_shown_when(shown, name, props, set_up),
             close: None,
-            sheet_height: None,
+            sheet: None,
         });
         self
     }
@@ -95,7 +114,7 @@ impl<A> View<A> {
         self.overlays.push(OverlayOpening {
             shown_when: overlay_shown_when(shown, name, props, overlay.set_up),
             close: Some(Sent::Action(overlay.close)),
-            sheet_height: None,
+            sheet: None,
         });
         self
     }
@@ -104,10 +123,11 @@ impl<A> View<A> {
     /// a host that shows sheets, and nothing on any other (`docs/design/platform-sheet.md`).
     ///
     /// The component is an overlay of views as [`Self::overlay_of_views`] opens one, laid out over the sheet area
-    /// instead of the app area, as are the overlays its own views open. A press on the app area reaches what lies
-    /// there and leaves the sheet open. The kit asks the host for the sheet and sets the component up once the host
-    /// has said how much room it has; when the value turns false the component goes at once, since the platform moves
-    /// the sheet away with the picture it has. Of several whose values are true, the first in tree order is shown.
+    /// instead of the app area, as are the overlays its own views open. A press on the app area leaves the sheet open,
+    /// and reaches what lies there as `sheet` says of the page behind. The kit asks the host for the sheet and sets the
+    /// component up once the host has said how much room it has; when the value turns false the component goes at once,
+    /// since the platform moves the sheet away with the picture it has. Of several whose values are true, the first in
+    /// tree order is shown.
     #[must_use]
     pub fn platform_sheet<P: Copy + 'static>(
         mut self,
@@ -122,7 +142,10 @@ impl<A> View<A> {
         self.overlays.push(OverlayOpening {
             shown_when: overlay_shown_when(shown, name, props, sheet.set_up),
             close: Some(Sent::Action(sheet.close)),
-            sheet_height: Some(sheet.height),
+            sheet: Some(SheetOpening {
+                height: sheet.height,
+                page_behind: sheet.page_behind,
+            }),
         });
         self
     }

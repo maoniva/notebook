@@ -5,8 +5,8 @@ use host_contract::{
     PointerPhase, ScrollAxis, ScrollBar, ScrollerName, Scrolling, SheetArea, Sheets,
 };
 use interface_kit::{
-    ControlId, DescribesControls, DrawContext, KitApp, OverlayOfViews, Placing, PlatformSheet,
-    ScrollViewOptions, Style, View, column, scroll_view,
+    ControlId, DescribesControls, DrawContext, KitApp, OverlayOfViews, PageBehindSheet, Placing,
+    PlatformSheet, ScrollViewOptions, Style, View, column, scroll_view,
 };
 
 use reactive_values::Reactive;
@@ -74,6 +74,15 @@ fn opener(
     set_up: fn(Values) -> View<Logged>,
     shown: fn(&Log) -> bool,
 ) -> View<Logged> {
+    opener_with_the_page_behind(PageBehindSheet::InReach, values, set_up, shown)
+}
+
+fn opener_with_the_page_behind(
+    page_behind: PageBehindSheet,
+    values: &Values,
+    set_up: fn(Values) -> View<Logged>,
+    shown: fn(&Log) -> bool,
+) -> View<Logged> {
     described_button("opener", "open", BUTTON).platform_sheet(
         values.log.map(shown),
         "sheet",
@@ -81,6 +90,7 @@ fn opener(
         PlatformSheet {
             set_up,
             height: 200.0,
+            page_behind,
             close: Logged::Pressed("shut"),
         },
     )
@@ -229,6 +239,58 @@ fn a_press_on_the_page_behind_reaches_it_and_leaves_the_sheet_open() {
 
     assert_eq!(logged(&app), r#"Pressed("open"), Pressed("other")"#);
     assert_eq!(sheet_requests(&mut app), []);
+}
+
+fn page_that_only_scrolls(values: &Values) -> View<Logged> {
+    column((
+        opener_with_the_page_behind(
+            PageBehindSheet::OnlyScrolls,
+            values,
+            in_the_sheet,
+            sheet_open,
+        ),
+        described_button("other", "other", BUTTON),
+        log_view(values),
+    ))
+    .named("root")
+}
+
+#[test]
+fn a_press_on_a_page_that_only_scrolls_reaches_no_view_until_the_sheet_closes() {
+    let mut app = with_the_sheet_open(page_that_only_scrolls);
+    let outcome = mouse_at(&mut app, 30, PointerPhase::Down, 5.0, 25.0);
+    mouse_at(&mut app, 31, PointerPhase::Up, 5.0, 25.0);
+
+    assert_eq!(outcome, EventOutcome::Ignored);
+    assert_eq!(
+        app.hit_kind(Point::new(5.0, 25.0)),
+        HitKind::ControlLettingPans
+    );
+    assert_eq!(logged(&app), r#"Pressed("open")"#);
+
+    click(&mut app, 40, 25.0, 8192.0 + 45.0);
+    key(&mut app, 50, NamedKey::Escape);
+    report(&mut app, 60, None);
+    app.draw_frame(frame_at(61));
+    click(&mut app, 70, 5.0, 25.0);
+    assert_eq!(
+        logged(&app),
+        r#"Pressed("open"), Pressed("first"), Pressed("shut"), Pressed("other")"#
+    );
+}
+
+#[test]
+fn a_press_while_the_sheet_is_on_its_way_reaches_no_view_of_a_page_that_only_scrolls() {
+    let mut app = started_on_a_phone(page_that_only_scrolls);
+    click(&mut app, 10, 5.0, 5.0);
+    app.draw_frame(frame_at(11));
+    click(&mut app, 12, 5.0, 25.0);
+
+    assert_eq!(logged(&app), r#"Pressed("open")"#);
+    assert_eq!(
+        app.hit_kind(Point::new(5.0, 25.0)),
+        HitKind::ControlLettingPans
+    );
 }
 
 #[test]
@@ -390,6 +452,7 @@ fn page_with_two_sheets(values: &Values) -> View<Logged> {
             PlatformSheet {
                 set_up: second_sheet,
                 height: 200.0,
+                page_behind: PageBehindSheet::InReach,
                 close: Logged::Pressed("shut second"),
             },
         ),)),

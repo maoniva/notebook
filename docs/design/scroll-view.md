@@ -303,6 +303,9 @@ length the notebook height with its margins. On top of it, the notebook's own:
   (`EasingText` in `notebook-editor`), each frame moving the kit scroller with `KeepMotion`. While any
   finger is down, wherever it is and whatever takes its touch, or one drags the notebook, nothing eases, so that the
   text follows the finger alone; what is left goes on from there once the last has lifted.
+- **Room for a platform sheet.** While one shows, the notebook view keeps as much room below the last note as the sheet
+  is tall, so the last lines can be scrolled above it. Its coming moves no text, and as it goes the room goes as it does
+  for the keyboard.
 - **Why it moves the scroller.** Keeping the anchor, revealing the caret and jumping to a place stay the notebook's
   reasons, which `notebook-app` maps onto `KeepMotion`, `Animate` and `Jump` when it calls `move_to`.
 - **Reading ahead by scroll speed** (`scroll_speed.rs`) and **a far place** (`far_viewport.rs`, ADR 0013) read the

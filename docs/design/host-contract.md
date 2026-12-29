@@ -1130,7 +1130,7 @@ begin. On iOS the notebook's scroll view refuses its own pan wherever one starts
 trackpad's scroll over the toolbar keeps the nesting rule under "Scrolling".
 
 The app answers `KeepsPans` over a surface of its own that lies over scrollers and scrolls none of them, as the header
-and the foot of the kit's sheet do, and the view behind the sheet, which shows above it and where a drag has moved it
+of the kit's sheet does, and the view behind the sheet, which shows above it and where a drag has moved it
 down from; the sheet's body answers `Control` where no view in it says otherwise. A finger's pan that starts there
 begins on no scroller, whichever lie under it and whatever its direction, so no scroller takes the finger from the app
 and its moves keep coming: on iOS the notebook's scroll view and each child refuse their pan there, and a touch whose

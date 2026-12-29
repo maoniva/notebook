@@ -16,6 +16,7 @@ use super::tap_watch::TapWatch;
 use crate::caret_tap::CaretPlace;
 use crate::frame_watcher::{FrameCause, tell_frame_watcher};
 use crate::gesture_ending::end_gesture;
+use crate::scroll_view::is_pan_of_the_window;
 use host_apple::time_since_event;
 
 const SINGLE_TAP_OF_TEXT_INTERACTION: &str = "UITextInteractionNameSingleTap";
@@ -30,9 +31,10 @@ impl TextInputView {
         } else {
             self.kind_where_gesture_started(recognizer) != Some(HitKind::Toolbar)
                 && self.app_touches_let_pans_begin()
-                && self
-                    .sheet()
-                    .is_none_or(|sheet| sheet.lets_pan_begin(recognizer))
+                && self.sheet().map_or_else(
+                    || !is_pan_of_the_window(recognizer),
+                    |sheet| sheet.lets_pan_begin(recognizer),
+                )
         };
         // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on the superclass as
         // here, and is called with the arguments UIKit passed.

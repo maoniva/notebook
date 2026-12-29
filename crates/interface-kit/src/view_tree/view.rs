@@ -27,7 +27,8 @@ mod motion_views;
 mod overlay_views;
 
 pub use overlay_views::{
-    OnSecondaryPress, OverlayOfViews, OverlayOpening, PlatformSheet, ShownWhen,
+    OnSecondaryPress, OverlayOfViews, OverlayOpening, PageBehindSheet, PlatformSheet, SheetOpening,
+    ShownWhen,
 };
 mod paste_control_views;
 mod press_views;

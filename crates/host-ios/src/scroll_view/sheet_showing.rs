@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use host_apple::{ScrollerHost, SheetChange};
-use host_contract::HostTime;
+use host_contract::{HostTime, SheetArea};
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, Message};
 
@@ -48,6 +48,16 @@ impl HostScrollView {
         } else {
             self.need_layout();
         }
+    }
+
+    /// Tells the app the area of the sheet that shows, of which the on-screen keyboard covers the lowest
+    /// `height_under_keyboard` points. It gives whether the app could be told now.
+    pub fn tell_of_sheet(&self, area: SheetArea, height_under_keyboard: f32) -> bool {
+        self.with_host(|host, now| {
+            let children = self.ivars().children.borrow();
+            children.report_with_sheet(host, area, height_under_keyboard, now);
+        })
+        .is_some()
     }
 
     pub(super) fn sheet_view(&self) -> Option<Retained<SheetView>> {

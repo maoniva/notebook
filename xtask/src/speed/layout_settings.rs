@@ -9,7 +9,7 @@ use crate::speed_budgets::{self, ShareWithin, SpeedBudget};
 
 pub const MEASUREMENT: Measurement = Measurement {
     name: "layout-settings",
-    summary: "changes each setting the notes are laid out at in the settings pane, and drags one over the appearance preview, over the large \
+    summary: "changes each setting the notes are laid out at in the settings pane, and drags one in the iPhone's sheet, over the large \
               generated library",
     take,
     report,
@@ -52,9 +52,9 @@ fn timed_changes() -> Vec<TimedChange> {
         })
         .collect();
     changes.push(TimedChange {
-        name: "line height, over the appearance preview",
-        logged_as: "drag over appearance preview".to_owned(),
-        budget: &speed_budgets::DRAGGING_OVER_THE_APPEARANCE_PREVIEW,
+        name: "line height, in the iPhone's sheet",
+        logged_as: "drag in sheet".to_owned(),
+        budget: &speed_budgets::DRAGGING_A_SLIDER_IN_THE_SHEET,
     });
     changes
 }

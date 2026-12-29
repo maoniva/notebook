@@ -1,7 +1,7 @@
 use host_contract::ScrollAxis;
 use objc2::msg_send;
 use objc2::runtime::AnyObject;
-use objc2_ui_kit::{UIGestureRecognizer, UIPanGestureRecognizer, UIView};
+use objc2_ui_kit::{UIGestureRecognizer, UIPanGestureRecognizer, UIView, UIWindow};
 
 use super::HostScrollView;
 use crate::gesture_ending::end_gesture;
@@ -30,6 +30,7 @@ impl HostScrollView {
         // here, and is called with the argument UIKit passed.
         !across
             && !notebook_pan_held
+            && !is_pan_of_the_window(recognizer)
             && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
     }
 
@@ -39,6 +40,17 @@ impl HostScrollView {
             end_gesture(&self.panGestureRecognizer());
         }
     }
+}
+
+/// Whether `recognizer` is a pan of the window's own, such as the one with which `UIKit` drags a sheet away once a
+/// finger that went down beside it reaches it. None begins over the app area, whose scrollers go on with the finger
+/// instead.
+pub fn is_pan_of_the_window(recognizer: &UIGestureRecognizer) -> bool {
+    let object: &AnyObject = recognizer.as_ref();
+    object.downcast_ref::<UIPanGestureRecognizer>().is_some()
+        && recognizer
+            .view()
+            .is_some_and(|view| view.downcast_ref::<UIWindow>().is_some())
 }
 
 /// Whether `recognizer` is a pan whose finger has travelled further across `axis` than along it, in `view`, or moves

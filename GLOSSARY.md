@@ -294,7 +294,8 @@ _Avoid_: Guess
 
 **Notebook height**:
 The height of a whole notebook view: every note view and note separator, any blank paper kept above the first
-note, any room kept below the last note for an on-screen keyboard or the new note control, and any room past the end.
+note, any room kept below the last note for an on-screen keyboard, a platform sheet or the new note control, and any
+room past the end.
 _Avoid_: Spine, height map
 _Not in code_: spine, height map
 
@@ -488,8 +489,9 @@ _Avoid_: Scope, sync flag
 _Not in code_: sync flag
 
 **Settings pane**:
-The surface that shows the settings and changes them over the app: a floating panel under a mouse, a sheet with a
-finger. Its page of theme settings is titled "Appearance".
+The surface that shows the settings and changes them over the app: a floating panel on the Mac and on Linux, and on the
+iPhone a sheet of the platform's, about as tall as its keyboard, with the notebook view in sight above it. Its page of
+theme settings is titled "Appearance", a title the iPhone does not show.
 _Avoid_: Settings sheet, settings window, preferences
 _Not in code_: settings sheet, settings window
 
@@ -508,11 +510,6 @@ _Not in code_: colour scheme
 A control for an amount: a rounded bar that holds its setting's name and value and fills from the leading side to
 the value. A drag or a press sets it, and a double-click or double tap puts it back at its default.
 _Avoid_: Adjuster, range input, stepper (for this)
-
-**Appearance preview**:
-A sample notebook view pinned at the foot of the settings pane with a finger, drawn from fixed text, never from the
-library, so that a person sees each change while the pane covers their notebook.
-_Avoid_: Preview on its own, sample, live preview
 
 **Text width**:
 The widest a block's text is laid out, however wide the app area. It is part of the text layout environment, and on

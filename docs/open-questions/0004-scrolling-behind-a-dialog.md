@@ -17,11 +17,11 @@ dialog"). Should a wheel or a trackpad over its scrim also scroll nothing?
   notebook and the note list still scroll under the scrim. Nothing can be pressed or typed there, and the dialog
   does not move.
 
-- The kit's panel as a sheet with a finger (`docs/design/components.md`, "The panel") has a header and a foot that no
-  scroller of its own covers. On a host that owns its scrollers a scroll that starts on either moves the page's scroller
-  behind the sheet, out of sight. The test host showed it with a wheel (#810). A finger's pan that starts there scrolls
-  nothing since #203: the app answers `HitKind::KeepsPans` over both (`docs/design/host-contract.md`, "What lies under a
-  point"). A dialog's scrim could answer the same, for a finger alone.
+- The kit's panel as a sheet with a finger (`docs/design/components.md`, "The panel") has a header that no scroller of
+  its own covers. On a host that owns its scrollers a scroll that starts on it moves the page's scroller behind the
+  sheet, out of sight. The test host showed it with a wheel (#810). A finger's pan that starts there scrolls nothing
+  since #203: the app answers `HitKind::KeepsPans` over it (`docs/design/host-contract.md`, "What lies under a point").
+  A dialog's scrim could answer the same, for a finger alone.
 
 **Ways to stop it:**
 

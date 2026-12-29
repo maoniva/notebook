@@ -40,7 +40,7 @@ def log(moment):
 
 
 def page_lines(moment):
-    return [line for line in log(moment) if line.startswith("sheet page")]
+    return [line for line in log(moment) if line.startswith("sheet page") and "scrolled to" not in line]
 
 
 def amounts(moment):

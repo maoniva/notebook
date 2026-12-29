@@ -1,8 +1,8 @@
 use drawing::Colour;
-use host_contract::{HostState, PointerKind};
+use host_contract::{HostState, PointerKind, Sheets};
+use interface_kit::Theme;
 use reactive_values::{Derived, Reactive, Readable, derived};
 
-use super::appearance_preview_leaf::AppearancePreviewRoom;
 use crate::environment::paper;
 use crate::shell::NotebookShell;
 
@@ -11,7 +11,8 @@ pub(super) struct HostValues {
     pub(super) state: Reactive<Option<HostState>>,
     pub(super) paper: Derived<Option<Colour>>,
     pub(super) primary_pointer: Derived<PointerKind>,
-    pub(super) appearance_preview_room: Derived<AppearancePreviewRoom>,
+    pub(super) kit_theme: Derived<Theme>,
+    pub(super) shows_sheets: Derived<bool>,
 }
 
 impl HostValues {
@@ -29,11 +30,14 @@ impl HostValues {
                         .map_or(PointerKind::Mouse, |state| state.abilities.primary_pointer)
                 })
             }),
-            appearance_preview_room: derived("appearance preview room", move || {
+            kit_theme: derived("kit theme", move || {
+                state.with(|state| state.as_ref().map_or(Theme::LIGHT, Theme::for_host))
+            }),
+            shows_sheets: derived("host shows sheets", move || {
                 state.with(|state| {
                     state
                         .as_ref()
-                        .map_or(AppearancePreviewRoom::NONE, AppearancePreviewRoom::of)
+                        .is_some_and(|state| state.abilities.sheets == Sheets::Shown)
                 })
             }),
         }

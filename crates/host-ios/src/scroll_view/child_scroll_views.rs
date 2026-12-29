@@ -14,7 +14,7 @@ use objc2_ui_kit::{
 };
 
 use super::HostScrollView;
-use super::notebook_pan::pan_is_across;
+use super::notebook_pan::{is_pan_of_the_window, pan_is_across};
 use super::platform_following::moved_rect;
 use super::scroller_applying::set_content_size_keeping_offset;
 use crate::platform_sheet::SheetView;
@@ -53,7 +53,9 @@ define_class!(
             let is_own = std::ptr::eq(own_pan, recognizer);
             let across = is_own && pan_is_across(recognizer, view, self.ivars().axis);
             let kept_by_app = self.sheet().map_or_else(
-                || self.text_input_view_keeps_pan(recognizer),
+                || {
+                    is_pan_of_the_window(recognizer) || self.text_input_view_keeps_pan(recognizer)
+                },
                 |sheet| {
                     if is_own {
                         !sheet.lets_scroller_pan(self.ivars().axis)

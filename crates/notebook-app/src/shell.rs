@@ -101,7 +101,7 @@ pub use notebook_view_events::is_taken_by_the_app;
 use notebook_view_scrolling::NotebookViewScrolling;
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
-pub use settings_in_effect::{note_separator_look_in, note_spacing_in, type_settings_in};
+pub use settings_in_effect::type_settings_in;
 pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
 use sidebars::ShownSidebars;
 pub use sidebars::{side_of, side_panels_sizes};
@@ -349,6 +349,7 @@ impl NotebookShell {
         }
         self.follow_appearance(before.as_deref(), state);
         self.follow_keyboard(before.as_deref(), state, time);
+        self.follow_sheet(before.as_deref(), state, time);
         self.follow_platforms_typing_switches(state);
         self.requests.push(HostRequest::Frame);
     }

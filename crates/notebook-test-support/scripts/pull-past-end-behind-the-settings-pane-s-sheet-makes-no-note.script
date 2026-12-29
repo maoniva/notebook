@@ -1,0 +1,31 @@
+# While the settings pane lies in the iPhone's sheet, a pull of the notebook past its end shows no new note control, plays
+# no haptic and makes no note, since the page behind the sheet can only be scrolled.
+note
+  body "The oldest note."
+note
+  body "Milk"
+host ios
+app area 400 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for appearance
+refresh
+expect sheet 400 by 300
+
+wait 100 ms
+move scroller notebook by 80 dragging
+refresh
+wait 100 ms
+move scroller notebook by 90 dragging
+refresh
+expect bounce 170
+expect no control for new note
+expect haptics none
+
+wait 100 ms
+move scroller notebook by -10 decelerating
+refresh
+expect note count 2
+expect haptics none
+expect sheet 400 by 300

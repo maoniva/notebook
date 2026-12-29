@@ -31,6 +31,10 @@ impl NotebookShell {
         if !self.new_note_pull.follows_fingers {
             return EventOutcome::Handled;
         }
+        if self.settings_pane_lies_in_a_sheet() {
+            self.new_note_pull.pull = NewNotePull::default();
+            return EventOutcome::Handled;
+        }
         let distance = self.distance_past_end();
         let before = self.new_note_pull.pull;
         let change =

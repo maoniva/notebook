@@ -69,10 +69,7 @@ impl ScriptRun {
             Step::RepeatUntilNoFrame(steps) => repeating::repeat_until_no_frame(self, steps),
             Step::Spelling(spelling_step) => self.take_spelling_step(spelling_step),
             Step::Sync(sync_step) => self.take_sync_step(sync_step),
-            Step::Sheet(_) => Err(
-                "the notebook shows no platform sheet: the step is one for a page of controls"
-                    .to_owned(),
-            ),
+            Step::Sheet(sheet_step) => self.take_sheet_step(*sheet_step),
             Step::On { .. } => {
                 Err("the step names a device, and the scene names no devices".to_owned())
             }

@@ -13,6 +13,7 @@ finger up at 80 80
 expect sheet 390 by 200
 refresh
 expect sheet drawn
+expect sheet draws no background
 expect button "First" at 20 24, 100 by 40 in sheet
 expect button "Close" at 140 24, 100 by 40 in sheet
 expect slider "Amount" at 20 96, 240 by 36 in sheet

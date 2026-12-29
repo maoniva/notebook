@@ -1,11 +1,33 @@
 use geometry::{Point, Rect, Size};
-use host_contract::{MenuAnchor, PlatformMenuEntry};
+use host_contract::{MenuAnchor, PlatformMenuEntry, SheetArea};
 
 const SIDE_OF_A_BUTTON_AT_A_POINT: f32 = 2.0;
 
-/// Where the empty button lies that a menu opens from, in the app area: over the menu's control, or around its point.
+/// Where the empty button lies that a menu opens from: the area whose view holds it, and its rectangle there, counted
+/// from that area's top left corner.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum MenuButtonPlace {
+    /// Over the app area.
+    InAppArea(Rect),
+    /// Inside the platform sheet, where a menu of the sheet's views opens.
+    InSheet(Rect),
+}
+
+/// Where the empty button lies that a menu opens from `anchor`: over the menu's control, or around its point.
 #[must_use]
-pub const fn menu_button_rect(anchor: MenuAnchor) -> Rect {
+pub const fn menu_button_place(anchor: MenuAnchor) -> MenuButtonPlace {
+    let rect = menu_button_rect(anchor);
+    if SheetArea::is_place_of(rect.origin) {
+        MenuButtonPlace::InSheet(Rect::new(
+            SheetArea::from_app_area_coordinates(rect.origin),
+            rect.size,
+        ))
+    } else {
+        MenuButtonPlace::InAppArea(rect)
+    }
+}
+
+const fn menu_button_rect(anchor: MenuAnchor) -> Rect {
     match anchor {
         MenuAnchor::Control { rect, .. } => rect,
         MenuAnchor::Point(point) => {
