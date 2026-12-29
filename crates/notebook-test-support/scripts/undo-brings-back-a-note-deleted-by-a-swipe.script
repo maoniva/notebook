@@ -4,7 +4,7 @@ note
   body "Eggs"
 note
   body "Milk"
-host ios
+host ios, ios showing the platform's menus and alerts
 app area 400 by 800
 launched at 2026-11-22 09:00:00
 

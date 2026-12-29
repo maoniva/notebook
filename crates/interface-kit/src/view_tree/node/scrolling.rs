@@ -405,6 +405,7 @@ const fn event_reach(event: &HostEvent) -> EventReach {
         | HostEventKind::SheetDismissed
         | HostEventKind::HeldRowLifted { .. }
         | HostEventKind::LiftedRowBack
+        | HostEventKind::AlertTextChanged { .. }
         | HostEventKind::ServiceReply { .. }
         | HostEventKind::MenuBarItemChosen { .. } => EventReach::NoScrollView,
     }

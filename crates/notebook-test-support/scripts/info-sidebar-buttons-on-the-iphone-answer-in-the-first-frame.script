@@ -21,7 +21,7 @@ expect drawn in 176 740 46 by 46 rounded rect held fill 176 740 46 by 46 radius 
 finger up at 199 763
 refresh
 expect button "Spell Check" is plain
-expect drawn in 176 740 46 by 46 fill paper 0 0 400 by 800, fill paper 160 0 240 by 800, fill fading up paper 160 716 240 by 70, shadow row shadow 176 740 46 by 46 radius 23 drop 6 blur 16, rounded rect row fill 176 740 46 by 46 radius 23, stroke row edge 176 740 46 by 46 width 1, stroke ink 190.77 755.6 16.46 by 15.21 width 1.46 and no others
+expect drawn in 176 740 46 by 46 fill paper 0 0 400 by 800, fill paper 160 0 240 by 800, shadow row shadow 176 740 46 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 176 740 46 by 46 radius 23, stroke row edge 176 740 46 by 46 width 1, stroke ink 190.77 755.6 16.46 by 15.21 width 1.46 and no others
 
 finger down on button "Auto-Caps"
 refresh
@@ -29,7 +29,7 @@ expect drawn in 234 740 46 by 46 rounded rect held fill 234 740 46 by 46 radius 
 finger up at 257 763
 refresh
 expect button "Auto-Caps" is plain
-expect drawn in 234 740 46 by 46 fill paper 0 0 400 by 800, fill paper 160 0 240 by 800, fill fading up paper 160 716 240 by 70, shadow row shadow 234 740 46 by 46 radius 23 drop 6 blur 16, rounded rect row fill 234 740 46 by 46 radius 23, stroke row edge 234 740 46 by 46 width 1, stroke ink 248.35 756.44 16.88 by 12.29 width 1.46 and no others
+expect drawn in 234 740 46 by 46 fill paper 0 0 400 by 800, fill paper 160 0 240 by 800, shadow row shadow 234 740 46 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 234 740 46 by 46 radius 23, stroke row edge 234 740 46 by 46 width 1, stroke ink 248.35 756.44 16.88 by 12.29 width 1.46 and no others
 
 finger down on menu button "Note Actions"
 refresh

@@ -3,8 +3,8 @@ use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
     ControlId, ControlState, ControlStates, DrawContext, FieldEnd, FingerRestForMenu, GroupNumbers,
-    HeaderButtonDrawing, HeaderButtonLook, Length, Placing, Role, ShownHeaderButton, Style, View,
-    column, draw_glass, opens_menu, shown_when,
+    HeaderBand, HeaderButtonDrawing, HeaderButtonLook, Length, Placing, Role, ShownHeaderButton,
+    Style, View, bottom_fade, column, draw_floating_glass, header_band, opens_menu, shown_when,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
@@ -46,6 +46,8 @@ pub struct NotesSidebarLook {
     pub controls: Option<NotesSidebarControls>,
     /// How much of the sidebar shows: from 0 for none of it to 255 for all of it.
     pub opacity: u8,
+    /// The band under its header's button and over the note list, beside the notebook view alone.
+    pub header_band: Option<HeaderBand>,
     /// The paper it is filled with on a phone's strip, where it is a pane of its own, and nothing where it lies beside
     /// the notebook view.
     pub strip_paper: Option<Colour>,
@@ -60,6 +62,7 @@ impl NotesSidebarLook {
         note_list_filter_menu_open: false,
         controls: None,
         opacity: u8::MAX,
+        header_band: None,
         strip_paper: None,
     };
 }
@@ -111,17 +114,46 @@ impl<A> Clone for NotesSidebarProps<A> {
 
 impl<A> Copy for NotesSidebarProps<A> {}
 
-/// The notes sidebar as views over the whole of the pane or panel it lies in, in its own coordinates, faded with the
-/// chrome.
+/// The notes sidebar beside the notebook view, as views over the whole of the panel it lies in, in its own coordinates,
+/// faded with the chrome.
 ///
-/// It holds what backs it on a phone's strip, the note list, its header's note list filter button, in a floating circle
-/// on the strip, and its controls. The header is described before the note list, though it draws over it.
+/// It holds the note list, the header band over it with its header's note list filter button, and its controls. The
+/// header is described before the note list, though it draws over it.
 #[must_use]
-pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
+pub fn notes_sidebar_beside<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let look = props.look;
-    column(vec![
-        strip_paper(look),
-        note_list(props.note_list),
+    let band = derived("notes sidebar header band", move || {
+        look.with(|look| look.header_band)
+    });
+    notes_sidebar(props, vec![note_list(props.note_list), header_band(band)])
+}
+
+/// The notes sidebar on a phone's strip, as [`notes_sidebar_beside`] is beside the notebook view.
+///
+/// Paper backs it, the note list fades out at the screen's bottom, and the note list filter button sits in a floating
+/// circle.
+#[must_use]
+pub fn notes_sidebar_on_strip<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
+    let look = props.look;
+    let fade = derived("notes sidebar bottom fade", move || {
+        look.with(|look| look.controls?.bottom_fade)
+    });
+    notes_sidebar(
+        props,
+        vec![
+            strip_paper(look),
+            note_list(props.note_list),
+            bottom_fade(fade),
+        ],
+    )
+}
+
+fn notes_sidebar<A: Clone + 'static>(
+    props: NotesSidebarProps<A>,
+    mut under_its_controls: Vec<View<A>>,
+) -> View<A> {
+    let look = props.look;
+    under_its_controls.extend([
         notes_sidebar_controls(props),
         shown_when(
             look.map(|look| is_shown(look.note_list_filter.as_ref())),
@@ -131,13 +163,14 @@ pub fn notes_sidebar<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
         )
         .style(WHOLE_AREA)
         .described_before_siblings(),
-    ])
-    .named("notes sidebar views")
-    .style(WHOLE_AREA)
-    .group_numbers_from(look, |look| GroupNumbers {
-        opacity: look.opacity,
-        ..GroupNumbers::NONE
-    })
+    ]);
+    column(under_its_controls)
+        .named("notes sidebar views")
+        .style(WHOLE_AREA)
+        .group_numbers_from(look, |look| GroupNumbers {
+            opacity: look.opacity,
+            ..GroupNumbers::NONE
+        })
 }
 
 fn is_shown(button: Option<&ShownHeaderButton>) -> bool {
@@ -199,7 +232,7 @@ fn draw_note_list_filter_button(
         button.place.size,
     );
     if look.note_list_filter_in_circle {
-        draw_glass(&button.theme, place, display_list);
+        draw_floating_glass(&button.theme, place, display_list);
     }
     let mut items = DisplayList::new();
     HeaderButtonDrawing {

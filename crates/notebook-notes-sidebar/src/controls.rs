@@ -1,9 +1,8 @@
-use drawing::Colour;
 use geometry::{Point, Rect, Size};
-use interface_kit::{ControlId, ControlsFade, FloatingControlSizes, Theme};
+use interface_kit::{BottomFade, ControlId, FloatingControlSizes, Theme};
 use notebook_editor::SearchMode;
 
-use crate::theme::CONTROLS_LEAST_HEIGHT;
+use crate::theme::{CONTROLS_LEAST_HEIGHT, NOTE_LIST_ROOM_ABOVE_CONTROLS};
 
 /// The search button's id, which its view is named after.
 pub const SEARCH_BUTTON: ControlId = ControlId::new("notes sidebar search", 0);
@@ -32,17 +31,18 @@ pub struct NotesSidebarControls {
     pub search_mode: SearchMode,
     /// How far the search button has grown into the search field: from 0 for the button to 1 for the field.
     pub search_grown: f32,
-    /// The paper the note list fades into under them.
-    pub paper: Colour,
+    /// How the note list fades into the paper at the foot of a phone's strip, and nothing beside the notebook view,
+    /// where it does not fade.
+    pub bottom_fade: Option<BottomFade>,
     /// Their theme, which sizes them.
     pub theme: Theme,
 }
 
 impl NotesSidebarControls {
-    /// The room below the last row that brings it clear of the controls and of what fades above them.
+    /// The room below the last row that brings it clear of the controls.
     #[must_use]
     pub fn room_below_rows(&self) -> f32 {
-        self.above_foot() + self.height() + FloatingControlSizes::FADE_ABOVE
+        self.above_foot() + self.height() + NOTE_LIST_ROOM_ABOVE_CONTROLS
     }
 
     /// Where the search button lies, grown towards the search field as far as it has.
@@ -94,15 +94,6 @@ impl NotesSidebarControls {
             Point::new(right - height, self.top()),
             Size::new(height, height),
         )
-    }
-
-    pub(crate) fn fade(&self) -> ControlsFade {
-        ControlsFade {
-            content: self.content,
-            controls_top: self.top(),
-            controls_height: self.height(),
-            paper: self.paper,
-        }
     }
 
     const fn sizes(&self) -> FloatingControlSizes {

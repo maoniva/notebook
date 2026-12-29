@@ -1,7 +1,7 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 
-use crate::bar_drawing::draw_glass;
+use crate::bar_drawing::draw_floating_glass;
 use crate::{Picture, Theme};
 
 /// The sizes of the round controls that float over a sidebar's foot, in pixels, for one kind of pointer.
@@ -43,7 +43,7 @@ impl FloatingControlDrawing {
     pub fn draw(&self, theme: &Theme, display_list: &mut DisplayList) {
         let height = self.size.height;
         let place = Rect::new(Point::new(0.0, 0.0), self.size);
-        draw_glass(theme, place, display_list);
+        draw_floating_glass(theme, place, display_list);
         let state_fill = if self.held {
             Some(theme.held_fill)
         } else if self.on {
@@ -69,49 +69,5 @@ impl FloatingControlDrawing {
             theme.ink,
             display_list,
         );
-    }
-}
-
-/// The paper that what scrolls under the controls over a sidebar's foot fades into: from clear at the top of its place
-/// to whole at the controls' foot, and whole below that.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ControlsFade {
-    /// Where the content of the sidebar lies.
-    pub content: Rect,
-    /// Where the controls begin.
-    pub controls_top: f32,
-    /// How tall the controls are.
-    pub controls_height: f32,
-    /// The colour it fades into.
-    pub paper: Colour,
-}
-
-impl ControlsFade {
-    /// Where it lies, beside the content it was made for.
-    #[must_use]
-    pub fn place(&self) -> Rect {
-        let content = self.content;
-        let top = self.controls_top - FloatingControlSizes::FADE_ABOVE;
-        Rect::new(
-            Point::new(content.origin.x, top),
-            Size::new(
-                content.size.width,
-                content.origin.y + content.size.height - top,
-            ),
-        )
-    }
-
-    /// Adds it to a display list, from its own top left corner.
-    pub fn draw(self, display_list: &mut DisplayList) {
-        let Size { width, height } = self.place().size;
-        let depth = FloatingControlSizes::FADE_ABOVE + self.controls_height;
-        display_list.push(DisplayItem::FillRectFadingUp {
-            rect: Rect::new(Point::new(0.0, 0.0), Size::new(width, depth)),
-            colour: self.paper,
-        });
-        display_list.push(DisplayItem::FillRect {
-            rect: Rect::new(Point::new(0.0, depth), Size::new(width, height - depth)),
-            colour: self.paper,
-        });
     }
 }

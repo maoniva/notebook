@@ -8,7 +8,7 @@
 //! [`caret_rect_where_laid_out`] places it beyond the viewport too, and
 //! [`draw_composing_underlines`] underlines composing text. [`lay_out_note_date`] and [`draw_note_dates`] do the same
 //! for the note date above a note's first block, when one shows. [`NotesShift`] is how far a bounce and a fraction of a
-//! pixel draw the notes from their places.
+//! pixel draw the notes from their places, and [`TextColumn`] the part of the app area the text is laid out in.
 
 mod block_layout;
 mod composing;
@@ -18,6 +18,7 @@ mod note_date;
 mod note_separator_look;
 mod notes_shift;
 mod share_of_alpha;
+mod text_column;
 mod theme;
 mod type_settings;
 mod viewport;
@@ -33,12 +34,13 @@ pub use note_date::{
 };
 pub use note_separator_look::NoteSeparatorLook;
 pub use notes_shift::NotesShift;
+pub use text_column::{TextColumn, TextColumnSides};
 pub use theme::{
-    COMPOSING_UNDERLINES, ComposingUnderlineSizes, DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH,
-    FOUND_WORD_OVERHANG, INFO_SIDEBAR_WIDTHS, KindTypography, LEAST_NOTE_SEPARATOR_WIDTH,
-    LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT, NEW_NOTE_CONTROL_HEIGHT, NEW_NOTE_PULL,
-    NOTE_VIEW_MARGINS, NOTES_SIDEBAR_WIDTHS, NewNotePull, SIDE_MARGIN, SidebarWidths, Theme,
-    Typography,
+    COMPOSING_UNDERLINES, ComposingUnderlineSizes, DEFAULT_SIDE_MARGIN, DEFAULT_TEXT_SIZE,
+    DEFAULT_TEXT_WIDTH, FOUND_WORD_OVERHANG, INFO_SIDEBAR_WIDTHS, KindTypography,
+    LEAST_NOTE_SEPARATOR_WIDTH, LEAST_TEXT_COLUMN_WIDTH, LEAST_WINDOW_HEIGHT,
+    NEW_NOTE_CONTROL_HEIGHT, NEW_NOTE_PULL, NOTE_VIEW_MARGINS, NOTES_SIDEBAR_WIDTHS, NewNotePull,
+    SidebarWidths, Theme, Typography,
 };
 pub use type_settings::{NoteDateTypeSettings, TextLayoutEnvironment, TypeSettings};
 pub use viewport::{

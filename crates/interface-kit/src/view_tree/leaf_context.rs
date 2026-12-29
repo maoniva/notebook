@@ -72,7 +72,13 @@ impl<A> KitRequests<A> {
     }
 
     pub(crate) fn drain_host_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        self.put_closed_alerts_first();
         requests.append(&mut self.host_requests);
+    }
+
+    fn put_closed_alerts_first(&mut self) {
+        self.host_requests
+            .sort_by_key(|request| !matches!(request, HostRequest::CloseAlert(_)));
     }
 
     pub(crate) fn ask_for(
@@ -120,6 +126,11 @@ impl<A> KitRequests<A> {
 
     pub(crate) fn take_drainer(&mut self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
         live_leaf_of(&mut self.drainers, id)
+    }
+
+    pub(crate) fn asker_still_waiting(&self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        let (leaf, place) = self.askers.get(&id)?;
+        leaf.upgrade().map(|leaf| (leaf, *place))
     }
 
     pub(crate) fn take_asker(&mut self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {

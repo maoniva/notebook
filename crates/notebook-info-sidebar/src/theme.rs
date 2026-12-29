@@ -40,9 +40,9 @@ pub const NOTE_ACTIONS_GAP_TO_EDGE: f32 = 8.0;
 /// How tall a note's header is.
 pub const HEADER_HEIGHT: f32 = 44.0;
 
-/// The highest a header rises, while its note's text runs on below it, where the sidebar lies beside the notebook
-/// view: below its header band of 42, and 12 more.
-pub const PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW: f32 = 54.0;
+/// How far below the header band, as tall as the kit theme's `header_band_height`, a note info header is
+/// held, while its note's text runs on below it, where the sidebar lies beside the notebook view.
+pub const PIN_TOP_BELOW_HEADER_BAND: f32 = 12.0;
 
 /// How far below the part the platform covers at the top a header is held, while its note's text runs on below it, on
 /// a phone's strip, where the sidebar has no header band.

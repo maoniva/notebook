@@ -28,7 +28,7 @@ wait 60 ms
 refresh
 expect text "Spell check off" at 890 724, 117 by 30
 expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
-expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, text #37342c40 902.74 734.1 91.42 by 12.56 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, text #37342c40 902.74 734.1 91.42 by 12.56 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
 expect device pixels at 886 739 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
 expect device pixels at 940 721 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
 expect device pixels at 940 727 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
@@ -39,7 +39,7 @@ expect device pixels at 900 752 253 252 250, 253 252 250, 253 252 250, 253 252 2
 wait 60 ms
 refresh
 expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
-expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, text #37342c7f 902.74 734.1 91.42 by 12.56 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, text #37342c7f 902.74 734.1 91.42 by 12.56 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
 expect device pixels at 886 739 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
 expect device pixels at 940 721 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
 expect device pixels at 940 727 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
@@ -52,7 +52,7 @@ refresh
 wait 150 ms
 refresh
 expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
-expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, text #37342c40 902.74 734.1 91.42 by 12.56 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, text #37342c40 902.74 734.1 91.42 by 12.56 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
 expect device pixels at 886 739 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
 expect device pixels at 940 721 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
 expect device pixels at 940 727 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252, 255 254 252
@@ -78,7 +78,7 @@ wait 60 ms
 refresh
 expect text "Spell check on" at 890 724, 115 by 30
 expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
-expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, text #e0e0e040 902.74 734.42 89.08 by 12.24 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, text #e0e0e040 902.74 734.42 89.08 by 12.24 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
 expect device pixels at 886 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
 expect device pixels at 940 721 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
 expect device pixels at 940 727 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
@@ -89,7 +89,7 @@ expect device pixels at 900 752 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
 wait 60 ms
 refresh
 expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
-expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, text #e0e0e07f 902.74 734.42 89.08 by 12.24 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, text #e0e0e07f 902.74 734.42 89.08 by 12.24 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
 expect device pixels at 886 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
 expect device pixels at 940 721 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
 expect device pixels at 940 727 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
@@ -102,7 +102,7 @@ refresh
 wait 150 ms
 refresh
 expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
-expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, text #e0e0e040 902.74 734.42 89.08 by 12.24 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, text #e0e0e040 902.74 734.42 89.08 by 12.24 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
 expect device pixels at 886 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
 expect device pixels at 940 721 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
 expect device pixels at 940 727 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0

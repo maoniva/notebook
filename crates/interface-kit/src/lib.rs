@@ -34,6 +34,7 @@ mod bar_items;
 mod bar_motion;
 mod bar_segments;
 mod bar_views;
+mod bottom_fade;
 mod calendar;
 mod calendar_panel;
 mod centring;
@@ -46,6 +47,7 @@ mod easing;
 mod fade;
 mod floating_control;
 mod form;
+mod header_band;
 mod header_button;
 mod keyboard_focus;
 mod keys_among_choices;
@@ -76,11 +78,12 @@ pub use animation::{
 };
 pub use bar_button_content::{BarButtonContent, Letters};
 pub use bar_coming::{BarComing, bar_coming, bar_group_numbers, bar_look};
-pub use bar_drawing::draw_glass;
+pub use bar_drawing::{draw_floating_glass, draw_glass};
 pub use bar_items::{BarItemSized, BarItems, bar_items_by_key, bar_size};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use bar_segments::{BarSegment, bar_segmented_control};
 pub use bar_views::{BarScroll, bar, bar_button, bar_divider, scrolled_bar};
+pub use bottom_fade::{BottomFade, bottom_fade};
 pub use calendar::{CalendarContent, CalendarDay, CalendarWords, Weekday};
 pub use calendar_panel::{CalendarEvents, CalendarShown, calendar};
 pub use choice::{ChoiceSegment, choice};
@@ -96,10 +99,11 @@ pub use dialog::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
-pub use floating_control::{ControlsFade, FloatingControlDrawing, FloatingControlSizes};
+pub use floating_control::{FloatingControlDrawing, FloatingControlSizes};
 pub use form::{
     FormWordsKind, form, form_button, form_group, form_lines, form_row, form_row_across, form_words,
 };
+pub use header_band::{HeaderBand, header_band};
 pub use header_button::{HeaderButtonDrawing, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, opens_menu, presses_button};
 pub use keys_among_choices::{KeyAmongChoices, MoveAmongChoices};

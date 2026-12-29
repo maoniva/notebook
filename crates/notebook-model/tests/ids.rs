@@ -1,4 +1,4 @@
-use notebook_model::{BlockId, Id, IdTextError, NoteId, Time};
+use notebook_model::{BlockId, Id, IdTextError, NewIds, NoteId, Time};
 
 const TIME: Time = Time::from_unix_millis(0x0190_1234_5678);
 const RANDOM: [u8; 10] = [0xff; 10];
@@ -109,4 +109,27 @@ fn the_time_since_an_earlier_time_is_to_the_millisecond_and_zero_since_a_later_o
 
     assert_eq!(later.since(earlier), std::time::Duration::from_millis(499));
     assert_eq!(earlier.since(later), std::time::Duration::ZERO);
+}
+
+#[test]
+fn new_ids_from_one_seed_are_the_same_on_each_run_and_differ_from_each_other() {
+    let mut new_ids = NewIds::new(7);
+    let mut run_again = NewIds::new(7);
+    let (first, second) = (new_ids.note_id(TIME), new_ids.note_id(TIME));
+
+    assert_eq!(
+        [first, second],
+        [run_again.note_id(TIME), run_again.note_id(TIME)]
+    );
+    assert_ne!(first, second);
+    assert_ne!(NewIds::new(8).note_id(TIME), first);
+}
+
+#[test]
+fn new_ids_numbered_in_order_sort_as_they_were_made_at_one_time() {
+    let mut new_ids = NewIds::numbered_in_order();
+    let made: Vec<Id> = (0..300).map(|_| new_ids.block_id(TIME).id()).collect();
+
+    assert!(made.is_sorted());
+    assert_eq!(made[0], Id::new(TIME, [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]));
 }

@@ -1,0 +1,18 @@
+# An iPhone that turns upright may tell its new size before it tells that its sides are no longer covered. The text is
+# laid out again with the second, at the default side margin too.
+note
+  body "Milk from the farm at the end of the lane, and bread from the baker on the corner by the station"
+host ios
+app area 874 by 402
+launched at 2026-12-24 09:00:00
+
+covered insets 0 62 21 62
+refresh
+platform selects 0 to 96
+refresh
+app area 402 by 874
+refresh
+expect selection rects answered 61 355 254 by 26, 61 381 277 by 26, 61 407 222 by 26
+covered insets 62 0 34 0
+refresh
+expect selection rects answered 23 355 328 by 26, 23 381 342 by 26, 23 407 84 by 26

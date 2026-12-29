@@ -380,6 +380,7 @@ impl<A: App> ScrollerHost<A> {
                     self.platform.keep_service_to_answer(id, service);
                 }
                 HostRequest::CloseMenu(id) => self.platform.close_menu(id),
+                HostRequest::CloseAlert(_) | HostRequest::AlertFieldChecked(..) => {}
                 HostRequest::SetScroller(scroller) => self.keep_scroller_change(scroller),
                 HostRequest::RemoveScroller(name) => self.keep_scroller_removal(name),
                 HostRequest::Close => self.close_wanted = self.close_requested,

@@ -122,6 +122,10 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
         self.inner.text_input_content_type()
     }
 
+    fn stops_text_input_under_it(&self) -> bool {
+        self.inner.stops_text_input_under_it()
+    }
+
     fn takes_keys_before_text_input(&self) -> bool {
         self.inner.takes_keys_before_text_input()
     }

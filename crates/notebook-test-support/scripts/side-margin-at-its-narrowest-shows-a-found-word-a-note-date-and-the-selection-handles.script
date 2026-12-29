@@ -1,0 +1,47 @@
+# At the narrowest side margin the note date starts at the text's left edge, the fill behind a found word, 1 pixel wider
+# than the word at each side, lies whole on the screen at the start and at the end of a full line, and a finger takes hold of
+# a selection's handles at both ends of one.
+note written 2026-12-05
+  body "Milk from the farm at the end of the lane, bread"
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+setting side_margin 4
+setting note_date_shown "written"
+
+refresh
+expect drawn note dates "December 5, 2026" at 4 343
+platform selects 0 to 48
+expect caret rect at 0 answered at 3 395 2 by 26
+expect caret rect at 48 answered at 382 395 2 by 26
+expect hit kind at 1 386 selection-handle
+expect hit kind at 1 401 selection-handle
+expect hit kind at 389 401 selection-handle
+expect hit kind at 389 431 selection-handle
+finger pans 300 pixels right at 100 700
+wait 1000 ms
+refresh
+tap button "Search"
+wait 250 ms
+refresh
+type "Milk"
+refresh
+tap list row "Milk from the farm at the end of the lane, bread"
+wait 1000 ms
+refresh
+expect found word drawn 3 395 34.9209 by 26
+finger pans 300 pixels right at 100 700
+wait 1000 ms
+refresh
+tap text field "Search"
+refresh
+press key backspace
+press key backspace
+press key backspace
+press key backspace
+type "bread"
+refresh
+tap list row "Milk from the farm at the end of the lane, bread"
+wait 1000 ms
+refresh
+expect found word drawn 335.4048 395 48.559082 by 26

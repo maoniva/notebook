@@ -6,7 +6,7 @@ use interface_kit::{
     TextFieldEvents, View, column, opens_menu, presses_button, shown_when, text_field_following,
 };
 use notebook_editor::SearchMode;
-use reactive_values::{Derived, Readable, derived};
+use reactive_values::{Readable, derived};
 
 use crate::SwitcherLook;
 use crate::controls::{CLOSE_SEARCH_BUTTON, NEW_NOTE_BUTTON, NotesSidebarControls, SEARCH_BUTTON};
@@ -32,12 +32,10 @@ const PLUS: Picture = Picture {
     ],
 };
 
-/// The notes sidebar controls over the sidebar's foot, with the paper the note list fades into under them.
+/// The notes sidebar controls over the sidebar's foot.
 pub fn notes_sidebar_controls<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
-    let look = props.look;
     let switcher = props.switcher;
     column(vec![
-        controls_fade(look),
         in_search_mode(props, SearchMode::Off, "search button shown", search_button),
         in_search_mode(props, SearchMode::On, "search field shown", search_field),
         column(())
@@ -84,19 +82,6 @@ fn in_search_mode<A: Clone + 'static>(
         })
     });
     shown_when(in_mode, name, props, control).style(WHOLE_AREA)
-}
-
-fn controls_fade<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
-    column(())
-        .named("notes sidebar controls fade")
-        .style_from(look, |look| {
-            placed_at(place_of(look, |controls| controls.fade().place()))
-        })
-        .draw_from(look, |look, _, display_list| {
-            if let Some(controls) = look.controls {
-                controls.fade().draw(display_list);
-            }
-        })
 }
 
 fn place_of(

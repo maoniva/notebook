@@ -6,12 +6,12 @@ use std::time::Duration;
 use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
-    RequestId, ScrollEvent, Scroller, Scrolling, ServiceRequest, ServiceResult, SheetArea,
-    TextCommand, TextInputRequest, ThreadWaker, WindowPlace, can_be_typed,
+    HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PlatformMenu,
+    PointerEvent, RequestId, ScrollEvent, Scroller, Scrolling, ServiceRequest, ServiceResult,
+    SheetArea, TextCommand, TextInputRequest, ThreadWaker, WindowPlace, can_be_typed,
 };
 
-use host_shared::offer_thread_working_time_to_time_limit;
+use host_shared::{PressesUnderMenusAndAlerts, offer_thread_working_time_to_time_limit};
 
 use crate::TestKeyStore;
 
@@ -20,21 +20,26 @@ mod full_screen;
 mod held_rows;
 mod key_store;
 mod menu_bar;
+mod platform_alerts;
+mod platform_editing;
 mod platform_menus;
+mod platform_presses;
 mod scrollers;
 mod selection_drags;
 mod sheet;
+mod shown_in_turn;
 mod slots_laid;
 mod time_passing;
 mod warming_up;
 mod window_sizing;
 
 use held_rows::HeldRowGesture;
-use platform_menus::PlatformMenus;
+use platform_alerts::PlatformAlerts;
 pub use scrollers::PLATFORM_WHEEL_LINE;
 use selection_drags::PlatformSelectionDrag;
 pub use sheet::KeyboardOverSheet;
 use sheet::{SheetHeightAndKeyboard, check_sheet_drawn};
+use shown_in_turn::ShownInTurn;
 use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
 use window_sizing::{WindowSizing, check_window_chrome_opacity};
@@ -80,7 +85,9 @@ pub struct TestHost<A: App> {
     sheet_height_and_keyboard: SheetHeightAndKeyboard,
     state_before_full_screen: Option<HostState>,
     menu_bar: host_contract::MenuBar,
-    platform_menus: PlatformMenus,
+    platform_menus: ShownInTurn<PlatformMenu>,
+    platform_alerts: PlatformAlerts,
+    presses: PressesUnderMenusAndAlerts,
     held_row_gesture: HeldRowGesture,
     fingers_passed_on: Option<bool>,
     selection_drag: PlatformSelectionDrag,
@@ -130,7 +137,9 @@ impl<A: App> TestHost<A> {
             sheet_height_and_keyboard: SheetHeightAndKeyboard::default(),
             state_before_full_screen: None,
             menu_bar: host_contract::MenuBar::default(),
-            platform_menus: PlatformMenus::default(),
+            platform_menus: ShownInTurn::default(),
+            platform_alerts: PlatformAlerts::default(),
+            presses: PressesUnderMenusAndAlerts::default(),
             held_row_gesture: HeldRowGesture::default(),
             fingers_passed_on: None,
             selection_drag: PlatformSelectionDrag::Ended,
@@ -189,23 +198,23 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::WindowFocus(focused))
     }
 
-    /// Sends a pointer event, unless a menu of the platform's takes it.
+    /// Sends a pointer event, unless a menu or an alert of the platform's takes it.
     pub fn send_pointer(&mut self, pointer: PointerEvent) -> EventOutcome {
-        if self.platform_menu_takes_pointer(&pointer) {
+        if self.open_menu_or_alert_takes_pointer(&pointer) {
             return EventOutcome::Handled;
         }
         self.follow_finger_on_a_row(&pointer);
         self.deliver(HostEventKind::Pointer(pointer))
     }
 
-    /// Sends a key going down or up, unless a menu of the platform's takes it, or drops a release whose press was
+    /// Sends a key going down or up, unless a menu or an alert of the platform's takes it, or drops a release whose press was
     /// never sent and gives `None`.
     ///
     /// A pressed key the app ignores, with text, is typed through the text input document over the selection when
     /// text input is started, as on a real host, and dropped otherwise. As on a real host too, text that cannot be
     /// typed, such as a control character, is left out of the event.
     pub fn send_key(&mut self, mut key: KeyEvent) -> Option<EventOutcome> {
-        if self.platform_menu_takes_key(&key) {
+        if self.platform_menu_takes_key(&key) || self.platform_alert_takes_key(&key) {
             return Some(EventOutcome::Handled);
         }
         let pressed = key.state == KeyState::Pressed;
@@ -245,26 +254,6 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::TextCommand(command))
     }
 
-    /// Tells the app the person pressed the platform's own paste control.
-    pub fn send_platform_paste_control_press(&mut self) -> EventOutcome {
-        self.deliver(HostEventKind::PlatformPasteControlPressed)
-    }
-
-    /// Tells the app the keyboard began floating the caret (`true`), as the person holds its space bar and drags, or
-    /// that the finger lifted.
-    pub fn send_keyboard_caret_float(&mut self, started: bool) -> EventOutcome {
-        self.deliver(if started {
-            HostEventKind::KeyboardCaretFloatStarted
-        } else {
-            HostEventKind::KeyboardCaretFloatEnded
-        })
-    }
-
-    /// Tells the app the platform ended the text input it started, as when the person dismisses the on-screen keyboard.
-    pub fn send_text_input_ended(&mut self) -> EventOutcome {
-        self.deliver(HostEventKind::TextInputEnded)
-    }
-
     /// The host service requests the app made that have no reply yet, oldest first.
     pub fn unanswered_services(&self) -> &[RequestId] {
         &self.unanswered_request_ids
@@ -283,6 +272,7 @@ impl<A: App> TestHost<A> {
             .unwrap_or_else(|| panic!("the app has no unanswered service request {id:?}"));
         self.unanswered_request_ids.remove(place);
         self.platform_menus.forget(id);
+        self.platform_alerts.shown.forget(id);
         let outcome = self.deliver(HostEventKind::ServiceReply { id, result });
         self.put_back_row_of_closed_menu();
         outcome
@@ -364,6 +354,7 @@ impl<A: App> TestHost<A> {
     pub(crate) fn take_app_requests(&mut self) {
         self.take_requests_and_thread_wakes();
         self.close_and_open_platform_menus();
+        self.close_and_open_platform_alerts();
     }
 
     fn take_requests_and_thread_wakes(&mut self) {
@@ -415,12 +406,30 @@ impl<A: App> TestHost<A> {
         }
     }
 
+    fn keep_service_request(&mut self, id: RequestId, service: &ServiceRequest) {
+        assert!(
+            self.used_request_ids.insert(id),
+            "the app used the service request id {id:?} twice"
+        );
+        self.unanswered_request_ids.push(id);
+        self.keep_platform_menu(id, service);
+        self.keep_platform_alert(id, service);
+        if matches!(
+            service,
+            ServiceRequest::ReadSecrets { .. }
+                | ServiceRequest::WriteSecret { .. }
+                | ServiceRequest::DeleteSecret { .. }
+        ) {
+            self.key_store_requests.push((id, service.clone()));
+        }
+    }
+
     fn apply(&mut self, request: &HostRequest) {
         match request {
             HostRequest::Frame => self.frame_wanted = true,
             HostRequest::WakeAt(time) => self.wake_at = Some(*time),
             HostRequest::TextInput(TextInputRequest::Start { content_type, .. }) => {
-                self.text_input_content_type = Some(*content_type);
+                self.start_text_input(*content_type);
             }
             HostRequest::TextInput(TextInputRequest::Stop) => self.text_input_content_type = None,
             HostRequest::TextInput(TextInputRequest::RaiseKeyboard) => assert!(
@@ -430,22 +439,7 @@ impl<A: App> TestHost<A> {
             HostRequest::TextInput(TextInputRequest::EndComposing) => {
                 self.end_composing_wanted = true;
             }
-            HostRequest::Service { id, service } => {
-                assert!(
-                    self.used_request_ids.insert(*id),
-                    "the app used the service request id {id:?} twice"
-                );
-                self.unanswered_request_ids.push(*id);
-                self.keep_platform_menu(*id, service);
-                if matches!(
-                    service,
-                    ServiceRequest::ReadSecrets { .. }
-                        | ServiceRequest::WriteSecret { .. }
-                        | ServiceRequest::DeleteSecret { .. }
-                ) {
-                    self.key_store_requests.push((*id, service.clone()));
-                }
-            }
+            HostRequest::Service { id, service } => self.keep_service_request(*id, service),
             HostRequest::Close => {
                 assert_ne!(
                     self.window,
@@ -469,6 +463,8 @@ impl<A: App> TestHost<A> {
             HostRequest::GrowWindow { left, right, .. } => self.grow_window(*left, *right),
             HostRequest::SetMenuBar(menu_bar) => self.menu_bar.clone_from(menu_bar),
             HostRequest::CloseMenu(id) => self.keep_platform_menu_to_close(*id),
+            HostRequest::CloseAlert(id) => self.keep_platform_alert_to_close(*id),
+            HostRequest::AlertFieldChecked(id, check) => self.show_alert_field_check(*id, check),
             HostRequest::ShowEditMenu => self.show_edit_menu(),
             HostRequest::LookUp(_) => self.check_text_can_be_looked_up(),
             HostRequest::ShowSheet { height } => self.show_sheet(*height),

@@ -153,7 +153,7 @@ pub trait Leaf<A>: 'static {
     /// overlay's leaf, when the overlay is one leaf, is offered the edit menu and the paste control; every kind that no
     /// overlay settled is offered to the focused leaf of an open overlay of views that holds a text input document,
     /// then to the leaf outside the overlays that the kit lends the host's text input, or would while no overlay holds
-    /// it.
+    /// it. The text changed in an alert of the platform's goes to the leaf that asked for the alert.
     fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (event, context);
         EventOutcome::Ignored
@@ -238,6 +238,13 @@ pub trait Leaf<A>: 'static {
     /// while the leaf has the keyboard's focus.
     fn text_input_content_type(&self) -> Option<InputContentType> {
         None
+    }
+
+    /// Whether the focused field under it holds no text input while this leaf is the topmost open overlay, as while the
+    /// platform shows it as an alert, whose field is the platform's. The field takes it again once that is over. A leaf
+    /// that holds its own text input ([`Leaf::holds_own_text_input`]) stops and starts it itself.
+    fn stops_text_input_under_it(&self) -> bool {
+        false
     }
 
     /// Whether it holds the host's text input without the keyboard's focus, starting and stopping the host's text

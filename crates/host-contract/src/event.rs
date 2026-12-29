@@ -108,6 +108,14 @@ pub enum HostEventKind {
     /// The platform puts the lifted row back in its list, or the row is gone with it, so the app draws it again. What the
     /// platform still shows of it fades over what the app draws.
     LiftedRowBack,
+    /// The text in the field of an alert the platform shows changed, however the person changed it. The app answers with
+    /// [`HostRequest::AlertFieldChecked`](crate::HostRequest::AlertFieldChecked) among the requests of this call.
+    AlertTextChanged {
+        /// The [`ServiceRequest::ShowAlert`](crate::ServiceRequest::ShowAlert) that asked for the alert.
+        alert: RequestId,
+        /// All the text the field holds now.
+        text: String,
+    },
     /// The reply to a host service request.
     ServiceReply {
         /// The id the request was sent with.

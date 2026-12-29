@@ -1,8 +1,9 @@
 use drawing::Colour;
 use geometry::{Point, Rect, Size};
-use interface_kit::{ControlsFade, Picture, PictureStep, Theme};
+use interface_kit::{BottomFade, Picture, PictureStep, Theme};
 
 use crate::pressed_switch_label::pressed_switch_label_size;
+use crate::theme::HEADER_HEIGHT;
 
 const LETTER_WITH_A_CHECK_MARK: Picture = Picture {
     steps: &[
@@ -129,8 +130,11 @@ pub struct InfoSidebarSwitches {
 pub struct InfoSidebarControls {
     /// How far up the platform covers the app area at the bottom, as the home indicator does.
     pub covered_bottom: f32,
-    /// The paper the note info headers fade into under them, and that the label's capsule is filled with.
+    /// The paper the label's capsule is filled with.
     pub paper: Colour,
+    /// How the note info headers fade into the paper at the foot of a phone's strip, and nothing beside the notebook
+    /// view, where they do not fade.
+    pub bottom_fade: Option<BottomFade>,
     /// The switches, or `None` on a host with no checker of spelling, where none shows.
     pub switches: Option<InfoSidebarSwitches>,
     /// The label of the switch pressed last.
@@ -138,6 +142,15 @@ pub struct InfoSidebarControls {
 }
 
 impl InfoSidebarControls {
+    /// The room below the last note that lets its note info header, which may reach further down than the note, be
+    /// scrolled clear of the controls.
+    #[must_use]
+    pub fn room_below_last_note(&self, theme: &Theme) -> f32 {
+        self.above_foot(theme)
+            + f32::from(theme.sizes.floating_control.control_size)
+            + HEADER_HEIGHT
+    }
+
     pub(crate) fn is_on(&self, control: InfoSidebarControl) -> bool {
         self.switches.is_some_and(|switches| match control {
             InfoSidebarControl::SpellCheck => switches.spell_check,
@@ -183,21 +196,13 @@ impl InfoSidebarControls {
         )
     }
 
-    pub(crate) fn fade(&self, content: Rect, theme: &Theme) -> ControlsFade {
-        let sizes = theme.sizes.floating_control;
-        ControlsFade {
-            content,
-            controls_top: self.top(content, theme),
-            controls_height: f32::from(sizes.control_size),
-            paper: self.paper,
-        }
+    fn top(&self, content: Rect, theme: &Theme) -> f32 {
+        content.origin.y + content.size.height
+            - self.above_foot(theme)
+            - f32::from(theme.sizes.floating_control.control_size)
     }
 
-    fn top(&self, content: Rect, theme: &Theme) -> f32 {
-        let sizes = theme.sizes.floating_control;
-        content.origin.y + content.size.height
-            - self.covered_bottom
-            - f32::from(sizes.foot_room)
-            - f32::from(sizes.control_size)
+    fn above_foot(&self, theme: &Theme) -> f32 {
+        self.covered_bottom + f32::from(theme.sizes.floating_control.foot_room)
     }
 }

@@ -1,0 +1,43 @@
+# An alert of the platform's that asks about a note found by a search goes when another device deletes that note, and the
+# search field under it takes typing again.
+devices A B
+notebook "Journal"
+note
+  body "Recipe for bread"
+note
+  body "Recipe for soup"
+host macos desktop signed for the keychain showing the platform's menus and alerts
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+on A: refresh
+on B: refresh
+on B: window gains focus
+on B: click button "Search"
+on B: wait 250 ms
+on B: refresh
+on B: type "recip"
+on B: refresh
+on B: right click list row "Recipe for bread"
+on B: click menu item "Delete"
+on B: refresh
+on B: expect dialog "Delete “Recipe for bread”?" is modal
+
+on A: right click list row "Recipe for bread"
+on A: click menu item "Delete"
+on A: refresh
+on A: click button "Delete"
+on A: refresh
+on A: wait 800 ms
+on A: refresh
+
+sync A
+sync B
+on B: refresh
+on B: expect no dialog "Delete “Recipe for bread”?"
+on B: expect list "Note List" holds list row "Recipe for soup" marked
+on B: type "e"
+on B: expect text field "Search" reads "recipe"
+on B: wait 400 ms
+on B: refresh

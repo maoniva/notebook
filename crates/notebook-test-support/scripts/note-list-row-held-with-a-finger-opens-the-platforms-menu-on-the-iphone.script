@@ -16,7 +16,7 @@ notebook "Work"
 note
   body "Plan the launch"
 # `drive` skips it, since the script driver's window draws the kit's menus.
-host ios showing the platform's menus
+host ios showing the platform's menus, ios showing the platform's menus and alerts
 app area 400 by 800
 launched at 2026-11-22 09:00:00
 

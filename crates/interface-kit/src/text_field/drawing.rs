@@ -49,7 +49,7 @@ impl TextField {
                     blur_deviation: f32::from(sizes.row_shadow_blur_deviation),
                     colour: theme.row_shadow,
                 }));
-                (radius, theme.row_fill)
+                (radius, theme.floating_control_fill)
             }
             TextFieldShape::Rounded => {
                 (f32::from(sizes.text_field_corner_radius), theme.field_fill)

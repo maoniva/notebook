@@ -1,0 +1,28 @@
+use host_contract::{App, HostEventKind, PointerEvent, PointerPhase};
+
+use super::TestHost;
+
+impl<A: App> TestHost<A> {
+    pub(super) fn open_menu_or_alert_takes_pointer(&mut self, pointer: &PointerEvent) -> bool {
+        let menu_is_open = self.platform_menu().is_some();
+        if !menu_is_open && self.platform_alert().is_none() {
+            return self.presses.follow_and_say_if_taken(pointer);
+        }
+        if pointer.phase == PointerPhase::Down {
+            self.presses.take_press(pointer.pointer);
+            if menu_is_open {
+                self.close_platform_menu();
+            }
+        } else {
+            self.presses.follow_and_say_if_taken(pointer);
+        }
+        true
+    }
+
+    pub(super) fn cancel_presses_that_are_down(&mut self) {
+        self.forget_finger_on_a_row();
+        for end in self.presses.taken_as_one_opens() {
+            self.deliver(HostEventKind::Pointer(end));
+        }
+    }
+}

@@ -62,6 +62,8 @@ pub struct HostAbilities {
     pub menus: Menus,
     /// Who opens the menu of a list's row a finger is held on.
     pub held_rows: HeldRows,
+    /// Who shows the app's dialogs.
+    pub alerts: Alerts,
     /// Whether the host shows the platform's edit menu when the app asks, and under what name the app offers it.
     pub edit_menu: EditMenu,
     /// Whether a paste from the toolbar is the platform's own paste control, laid over the toolbar's Paste control.
@@ -190,6 +192,17 @@ pub enum HeldRows {
     /// row with [`App::held_row`](crate::App::held_row) and sends
     /// [`HostEventKind::HeldRowLifted`](crate::HostEventKind::HeldRowLifted). Only a host that shows the menus does.
     LiftedByPlatform,
+}
+
+/// Who shows the app's dialogs, which ask one thing and wait for the answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Alerts {
+    /// The app draws them.
+    Drawn,
+    /// The host shows them as the platform's own alerts, each asked for with
+    /// [`ServiceRequest::ShowAlert`](crate::ServiceRequest::ShowAlert). A dialog that holds a calendar is never asked
+    /// for: the app draws it on every host.
+    Platform,
 }
 
 /// Whether a host shows the platform's edit menu, the menu of editing commands beside a selection.

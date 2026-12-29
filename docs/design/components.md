@@ -265,7 +265,8 @@ own result. It holds exactly what its view shows.
   dialogs over the switcher, the note list filter menu and Delete All over the note list filter button, a row's menu and its
   Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
   dialog over the Note Actions button of the note's header. The shell keeps which one is open, and forgets it once its
-  opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view.
+  opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view. A dialog that
+  goes so gives the notebook view its text input back, as an answered one does.
 - No script switches the notebook while a row's menu is open, as #339 asked, since nothing can switch it then. A
   press anywhere outside an open menu closes the menu and reaches nothing under it, and no key or menu bar item
   switches notebooks. Another device deleting the open notebook does not switch it either, menu or not
@@ -443,7 +444,7 @@ side panels' middle part is still empty, it is set up under the sidebars and the
 own coordinates: the host scroller's fraction of a pixel is its group's offset, a value of its own, so a scroll that moves
 by less than a pixel draws it again no more. The paper is an item of its own, a view at the root under the strip that
 fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a view after the leaf in
-the middle pane, named `strip bottom fade`, so a pan moves it with the pane and draws it again no more; the fade under a
+the middle pane, named `bottom fade`, so a pan moves it with the pane and draws it again no more; the fade under a
 covered top is a view at the end of the root, named `covered top fade` (#342), which fills the app area, so the fade
 spans the app area's width rather than the notebook view's. On a host that draws the selection, the slot of its selection views follows the leaf's content
 layer (#341), so everything drawn after the leaf, the strip's fade, the toolbar and the pane after the middle one among
@@ -1418,15 +1419,15 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
 A floating control (#958) is a button over a sidebar's foot, such as one of the info sidebar controls or, since #956,
 the search and New Note buttons of the notes sidebar controls. It is round, or a capsule with its picture in the round
 part at its leading end where it is wider than tall, as the search button is while it shrinks back from the field. The
-notebook switcher beside them is none: it is a capsule with a name that draws itself with the same `draw_glass`.
-`FloatingControlDrawing` draws it from its view's corner: a bar's shadow, fill and hairline (`draw_glass`), the on
-fill while it is a switch that is on or the held fill while a press holds it, and its picture, turned by an angle
-where the control turns into another, as New Note's + does into an X. `FloatingControlSizes`, a part of the theme's
-sizes, holds its size, picture, gap and rooms for a finger and for a mouse. How far above it the fade begins is
-the same for both, so it is its constant, which a comparison of two themes does not read. Where the controls lie is the
-sidebar's (`docs/design/sidebars.md`, "The notes sidebar controls" and "The info sidebar controls").
-
-`ControlsFade` is the paper what lies under the controls fades into, from clear above them to whole at their foot.
+notebook switcher beside them is none: it is a capsule with a name that draws itself with the same
+`draw_floating_glass`. `FloatingControlDrawing` draws it from its view's corner: a bar's shadow and hairline round the
+theme's `floating_control_fill` (`draw_floating_glass`), the on fill while it is a switch that is on or the held fill
+while a press holds it, and its picture, turned by an angle where the control turns into another, as New Note's + does
+into an X. `FloatingControlSizes`, a part of the theme's sizes, holds its size, picture, gap and rooms for a finger and
+for a mouse. Where the controls lie, and the room kept for what is scrolled clear above them, are the sidebar's: the
+note list keeps 24 below its last row, and the info sidebar a note info header's height
+(`docs/design/sidebars.md`, "The notes sidebar controls" and "The info sidebar controls"). What lies under the controls
+does not fade there, but over the screen's bottom on a phone's strip, by the `BottomFade` the notebook view has too.
 
 ## A header button
 
@@ -1435,6 +1436,10 @@ It is 28 by 26 with a picture of 18 across in its middle, in the ink, filled whi
 while what it stands for is on (`HeaderButtonLook`), as that button's is while Recently Deleted shows, with corners of
 radius 6, the same as the buttons that open the sidebars, which draw through the same code (`HeaderButtonDrawing`). The
 sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the app area that shows, and take its presses.
+
+Beside the notebook view the buttons at the top of a sidebar lie over a `header_band` (#1093), 42 tall. It draws opaque
+paper behind each, so that they read over the rows and headers that scroll under them, and takes every press beside them
+(`docs/design/sidebars.md`, "The desktop: three parts side by side").
 
 ## The menu
 
@@ -1557,7 +1562,8 @@ pub enum TextFieldShape { Capsule, Rounded }
   the leading picture if it has one, 11 / 15 across, then 5, the text, and at the trailing side the clear button
   and 6, or 10 when no clear button shows. `Capsule` has fully rounded ends, for a field that stands alone, such as
   search; `Rounded` has corners of radius 6, for a field in a dialog.
-- **Its look.** `Capsule` takes the toolbar's look: the paper's colour at 92%, its hairline and its shadow.
+- **Its look.** `Capsule` takes a floating control's look: `floating_control_fill`, with the toolbar's hairline and its
+  shadow.
   `Rounded` is `field_fill` with the hairline and no shadow. A field with a problem (below, in a dialog, and a marked
   text field in a form) draws its hairline in the destructive colour.
 - **The text** is one line and holds no line break: a line break in typed, composed or pasted text becomes a space.
@@ -1649,6 +1655,14 @@ pub struct DialogEvents<A> { pub answered: fn(DialogAnswer) -> A }
 - **Described** as a `Dialog` that is `Modal`, labelled by its title, holding its message as `Text`, its field, its
   problem line as the field's `problem`, and its buttons. While one shows, the script runner and a later screen
   reader take only its parts as reachable.
+
+**On a host whose alerts are the platform's** (`HostAbilities::alerts`, ADR 0024) the view draws and describes nothing,
+and holds no text input. It hands the host its title, message, field and buttons as an alert and sends `answered` with
+what the host answers, by the same `DialogAnswer` (`docs/design/host-contract.md`, "Alerts the platform shows"). It
+checks the field's text with the same `problem` function each time the host says it changed, and shows the problem from
+the first change on. While it is open it is still modal: it takes every event the host may send. No view under it
+takes the host's text input then, and the one that had it, such as the search field, takes it again afterwards. A dialog
+that holds a calendar, or has no `Cancel` button, is the kit's on every host.
 
 A wheel or a trackpad over the scrim still scrolls the notebook on a host that owns its scrollers
 (`docs/open-questions/0004-scrolling-behind-a-dialog.md`).
@@ -2188,6 +2202,7 @@ The colours of the panels and fields, with the ink and the paper those of the to
 |---|---|---|---|
 | `panel_fill` | 255, 254, 252 | 28, 27, 24 | A menu, a dialog and the calendar's panel: the paper, opaque |
 | `marked_row_fill` | 248, 247, 245 | 22, 21, 19 | A list's marked row: about halfway between the paper and `menu_highlight_fill`, opaque |
+| `floating_control_fill` | the row's fill, at 98% in place of 92% | the same | A floating control, wherever it lies: those over a sidebar's foot, the note list filter button on a phone's strip and the settings sheet's Done, and a `Capsule` text field |
 | `list_row_outline` | 55, 52, 44 | 240, 239, 236 | The line around the list row a menu was opened on, opaque: the ink in the light, near white in the dark |
 | `secondary_ink` | the ink at 50% | the ink at 50% | A second line, a placeholder, a message, weekdays, a picture that is not pressed |
 | `destructive` | 201, 52, 37 | 255, 105, 97 | A destructive item's label, a destructive button's fill, a problem line, a swipe past its threshold |

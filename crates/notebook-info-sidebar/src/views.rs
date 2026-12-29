@@ -6,6 +6,7 @@ use interface_kit::{
     HeaderButtonDrawing, HeaderButtonLook, Length, ListRows, Picture, PictureStep, PlaceInSet,
     Placing, Role, Style, Theme, View, column, opens_menu, views_by_key, with_kit_fonts,
 };
+use notebook_editor::SidebarArrangement;
 use notebook_model::NoteId;
 use reactive_values::{Reactive, Readable, derived};
 use text_layout::{Paragraph, ParagraphStyle, TextColours};
@@ -69,11 +70,11 @@ impl<A> Clone for InfoSidebarProps<A> {
 
 impl<A> Copy for InfoSidebarProps<A> {}
 
-/// The info sidebar's headers and the controls over its foot as views over the whole of the pane or panel it lies in,
-/// in its own coordinates.
+/// The info sidebar beside the notebook view: its headers, the header band over them and the controls over its foot, as
+/// views over the whole of the panel it lies in, in its own coordinates.
 ///
 /// They fade with the chrome: a header beside each note while any of the header is in view, cut to the part of the
-/// sidebar that shows below the look's cut at the top, over what backs it on a phone's strip.
+/// sidebar that shows.
 ///
 /// Each header is described as a group of its note's place in the notebook, holding a button for each date line whose
 /// value is the date in words, and its Note Actions menu button, expanded while its menu or calendar is open, which
@@ -83,13 +84,37 @@ impl<A> Copy for InfoSidebarProps<A> {}
 /// scrolling, so a scroll moves the headers and draws again only a header that comes into view or whose words change,
 /// and the label of a pressed switch while another part of it comes to lie over a header.
 #[must_use]
-pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
+pub fn info_sidebar_beside<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
+    info_sidebar(props, SidebarArrangement::Beside, Vec::new())
+}
+
+/// The info sidebar on a phone's strip, as [`info_sidebar_beside`] is beside the notebook view.
+///
+/// Paper backs it, and its headers fade out at the screen's bottom.
+#[must_use]
+pub fn info_sidebar_on_strip<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
+    let look = props.look;
+    let strip_paper = derived("info sidebar strip paper", move || {
+        look.with(|look| look.strip_paper)
+    });
+    let paper = column(())
+        .named("info sidebar strip paper")
+        .style(WHOLE_AREA)
+        .fill_from(strip_paper, |paper, _| *paper);
+    info_sidebar(props, SidebarArrangement::Strip, vec![paper])
+}
+
+fn info_sidebar<A: Clone + 'static>(
+    props: InfoSidebarProps<A>,
+    arrangement: SidebarArrangement,
+    mut views: Vec<View<A>>,
+) -> View<A> {
     let (look, notes) = (props.look, props.notes);
     let headers = derived("info sidebar headers", move || {
         look.with(|look| notes.with(|notes| headers_in_clip(notes, look)))
     });
     let header_rects = derived("info sidebar header rects", move || {
-        let clip = look.with(InfoSidebarLook::clip);
+        let clip = look.with(|look| look.shown);
         let to_sidebar = Vector::new(clip.origin.x, clip.origin.y);
         headers.with(|headers| {
             headers
@@ -98,14 +123,7 @@ pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
                 .collect::<Vec<Rect>>()
         })
     });
-    let strip_paper = derived("info sidebar strip paper", move || {
-        look.with(|look| look.strip_paper)
-    });
-    column((
-        column(())
-            .named("info sidebar strip paper")
-            .style(WHOLE_AREA)
-            .fill_from(strip_paper, |paper, _| *paper),
+    views.extend([
         column((views_by_key(
             "note header",
             headers,
@@ -119,21 +137,22 @@ pub fn info_sidebar<A: Clone + 'static>(props: InfoSidebarProps<A>) -> View<A> {
         )
         .style(WHOLE_AREA),))
         .named("info sidebar shown part")
-        .style_from(look, |look| placed_at(look.clip()))
+        .style_from(look, |look| placed_at(look.shown))
         .clips(),
-        info_sidebar_controls(look, header_rects, props.control_pressed),
-    ))
-    .named("info sidebar views")
-    .style(WHOLE_AREA)
-    .describe_in(props.described_in)
-    .group_numbers_from(look, |look| GroupNumbers {
-        opacity: look.opacity,
-        ..GroupNumbers::NONE
-    })
+        info_sidebar_controls(look, arrangement, header_rects, props.control_pressed),
+    ]);
+    column(views)
+        .named("info sidebar views")
+        .style(WHOLE_AREA)
+        .describe_in(props.described_in)
+        .group_numbers_from(look, |look| GroupNumbers {
+            opacity: look.opacity,
+            ..GroupNumbers::NONE
+        })
 }
 
 fn headers_in_clip(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownHeader> {
-    let clip = look.clip().origin;
+    let clip = look.shown.origin;
     shown_headers(notes, look)
         .into_iter()
         .map(|header| ShownHeader {

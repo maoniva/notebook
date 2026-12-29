@@ -8,7 +8,7 @@ note
   body "Book the hall"
 note
   body "Milk"
-host linux desktop, macos desktop
+host linux desktop, macos desktop, macos desktop showing the platform's menus and alerts
 app area 1600 by 800
 launched at 2026-11-22 09:00:00
 sidebars at first launch of the app

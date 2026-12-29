@@ -16,4 +16,4 @@ expect menu button "Note List Filter" at 344 2, 44 by 44
 expect menu button "Notebook of a text that runs on and on" at 74 740, 252 by 46
 expect button "Search" at 16 740, 46 by 46
 expect button "New Note" at 338 740, 46 by 46
-expect drawn in 74 740 252 by 46 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, fill fading up paper 0 716 400 by 70, shadow row shadow 74 740 252 by 46 radius 23 drop 6 blur 16, rounded rect row fill 74 740 252 by 46 radius 23, stroke row edge 74 740 252 by 46 width 1, text ink 89.32 756.57 194.99 by 11.62 "Inter Regular" opsz 14 wght 600 size 15 baseline 768, stroke secondary ink 303.06 758.81 5.88 by 8.38 width 0.88 and no others
+expect drawn in 74 740 252 by 46 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, shadow row shadow 74 740 252 by 46 radius 23 drop 6 blur 16, rounded rect floating control fill 74 740 252 by 46 radius 23, stroke row edge 74 740 252 by 46 width 1, text ink 89.32 756.57 194.99 by 11.62 "Inter Regular" opsz 14 wght 600 size 15 baseline 768, stroke secondary ink 303.06 758.81 5.88 by 8.38 width 0.88 and no others

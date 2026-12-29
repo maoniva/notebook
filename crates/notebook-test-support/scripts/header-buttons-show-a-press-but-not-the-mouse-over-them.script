@@ -16,7 +16,7 @@ expect menu button "Note List Filter" at 214 12, 28 by 26
 move pointer to menu button "Note List Filter"
 refresh
 expect no frame
-expect drawn in 214 12 28 by 26 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, stroke ink 221.34 20.59 13.31 by 8.81 width 1.31 and no others
+expect drawn in 214 12 28 by 26 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, rounded rect paper 214 12 28 by 26 radius 6, stroke ink 221.34 20.59 13.31 by 8.81 width 1.31 and no others
 press menu button "Note List Filter"
 refresh
 expect drawn in 214 12 28 by 26 rounded rect held fill 214 12 28 by 26 radius 6
@@ -39,7 +39,7 @@ move pointer to 26 25
 wait 400 ms
 refresh
 expect opacity of notes sidebar 1, info sidebar 1, notes sidebar button 1, info sidebar button 0.3
-expect drawn in 12 12 28 by 26 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, stroke ink 18.59 19.09 14.81 by 11.81 width 1.31 and no others
+expect drawn in 12 12 28 by 26 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, rounded rect paper 12 12 28 by 26 radius 6, stroke ink 18.59 19.09 14.81 by 11.81 width 1.31 and no others
 press at 26 25
 refresh
 expect drawn in 12 12 28 by 26 rounded rect held fill 12 12 28 by 26 radius 6

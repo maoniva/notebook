@@ -1,12 +1,12 @@
 use drawing::Colour;
-use host_contract::{Appearance, HostState, PointerKind};
 use text_layout::ParagraphStyle;
 
 mod bar_motions;
+mod choosing_theme;
 mod control_sizes;
 mod label_colours;
 
-use bar_motions::{FINGER_BAR_MOTION, MOUSE_BAR_MOTION};
+use bar_motions::MOUSE_BAR_MOTION;
 
 use crate::{BarMotion, CoastTimes, Easing, FadeTimes, FloatingControlSizes, SpringTimes};
 
@@ -29,6 +29,9 @@ pub struct Theme {
     pub row_edge: Colour,
     /// The see-through fill of a row behind its controls.
     pub row_fill: Colour,
+    /// The fill of a floating control, such as those over a sidebar's foot: the row fill, closer to opaque, since what
+    /// scrolls under the sidebars' controls does not fade there and its words would show through theirs.
+    pub floating_control_fill: Colour,
     /// The colour of a row's soft shadow where it is deepest. The shadow falls
     /// [`ControlSizes::row_shadow_drop`] below the row, blurred by [`ControlSizes::row_shadow_blur_deviation`], and
     /// is drawn only outside the row, so that the row's see-through fill shows the paper with no shadow in it.
@@ -161,6 +164,11 @@ pub struct ControlSizes {
     pub sidebar_button_picture_size: u16,
     /// The radius of the corners of the fill of the button that opens a sidebar, while a press holds it.
     pub sidebar_button_corner_radius: u16,
+    /// How tall the header band at the top of a sidebar beside the middle part is.
+    pub header_band_height: u16,
+    /// How far the paper behind the window's own buttons, where the platform draws them over the area, begins before
+    /// them.
+    pub paper_before_window_buttons: u16,
     /// The room kept clear above and below the label of the kit's button view.
     pub view_button_padding_vertical: u16,
     /// The room kept clear left and right of the label of the kit's button view.
@@ -348,6 +356,22 @@ const fn with_alpha(colour: Colour, alpha: u8) -> Colour {
 const LIGHT_INK: Colour = Colour::opaque(55, 52, 44);
 const DARK_INK: Colour = Colour::opaque(224, 224, 224);
 
+const FLOATING_CONTROL_OPACITY: u8 = 250;
+
+const LIGHT_ROW_FILL: Colour = Colour {
+    red: 255,
+    green: 254,
+    blue: 252,
+    alpha: 235,
+};
+
+const DARK_ROW_FILL: Colour = Colour {
+    red: 28,
+    green: 27,
+    blue: 24,
+    alpha: 235,
+};
+
 impl Theme {
     /// Dark ink on a light row, for a mouse.
     pub const LIGHT: Self = Self {
@@ -360,12 +384,8 @@ impl Theme {
         bar_motion: MOUSE_BAR_MOTION,
         segment_slide_millis: 220,
         row_edge: with_alpha(LIGHT_INK, 31),
-        row_fill: Colour {
-            red: 255,
-            green: 254,
-            blue: 252,
-            alpha: 235,
-        },
+        row_fill: LIGHT_ROW_FILL,
+        floating_control_fill: with_alpha(LIGHT_ROW_FILL, FLOATING_CONTROL_OPACITY),
         row_shadow: Colour {
             red: 0,
             green: 0,
@@ -422,12 +442,8 @@ impl Theme {
     /// Light ink on a dark row, for a mouse.
     pub const DARK: Self = Self {
         row_edge: with_alpha(DARK_INK, 31),
-        row_fill: Colour {
-            red: 28,
-            green: 27,
-            blue: 24,
-            alpha: 235,
-        },
+        row_fill: DARK_ROW_FILL,
+        floating_control_fill: with_alpha(DARK_ROW_FILL, FLOATING_CONTROL_OPACITY),
         row_shadow: Colour {
             red: 0,
             green: 0,
@@ -461,33 +477,4 @@ impl Theme {
         },
         ..Self::LIGHT
     };
-
-    /// The theme of `appearance`: [`Self::LIGHT`] or [`Self::DARK`].
-    #[must_use]
-    pub const fn for_appearance(appearance: Appearance) -> Self {
-        match appearance {
-            Appearance::Light => Self::LIGHT,
-            Appearance::Dark => Self::DARK,
-        }
-    }
-
-    /// The theme of the host's appearance mode in `state`, sized for its primary pointer.
-    #[must_use]
-    pub const fn for_host(state: &HostState) -> Self {
-        Self::for_appearance(state.preferences.appearance)
-            .for_pointer(state.abilities.primary_pointer)
-    }
-
-    /// This theme for `pointer`: sized for it, with the motion of a bar of controls on its platform.
-    #[must_use]
-    pub const fn for_pointer(self, pointer: PointerKind) -> Self {
-        Self {
-            sizes: ControlSizes::for_pointer(pointer),
-            bar_motion: match pointer {
-                PointerKind::Finger => FINGER_BAR_MOTION,
-                PointerKind::Mouse | PointerKind::Pen => MOUSE_BAR_MOTION,
-            },
-            ..self
-        }
-    }
 }
