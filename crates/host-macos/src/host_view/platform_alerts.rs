@@ -9,31 +9,31 @@ use objc2_app_kit::{NSTextViewDidChangeSelectionNotification, NSWindow};
 use objc2_foundation::NSNotificationCenter;
 
 use super::HostContentView;
-use crate::alert_buttons::AlertButtonKey;
+use crate::alert_buttons::{AlertButtonKey, FieldEditing};
 use crate::platform_alert::AlertOnWindow;
 
-/// The alert of `AppKit`'s that is open, how the last one closed until the app was told, and the wake whose turn of the
-/// main run loop tells the app so, and what the open alert's field holds, and opens the next one.
+/// The alert of `AppKit`'s that is open, how the last one closed until the app was told, and the wake for a turn of the
+/// main run loop that holds nothing of the app's. That turn tells the app what it was not told yet and opens the next
+/// alert.
 #[derive(Debug, Default)]
 pub struct AlertShowing {
-    alert_wake: Option<MainThreadWake>,
+    wake: Option<MainThreadWake>,
     open: Option<Rc<AlertOnWindow>>,
     untold_answer: Option<AlertAnswer>,
 }
 
 impl HostContentView {
-    pub(super) fn open_alerts_from_the_run_loop(&self) {
+    pub(super) fn install_alert_wake(&self) {
         let content_view = Weak::new(self);
         let alert_wake = MainThreadWake::new(self.mtm(), move || {
             if let Some(content_view) = content_view.load() {
                 content_view.tell_of_and_open_alerts();
             }
         });
-        self.ivars().following.borrow_mut().alert.alert_wake = Some(alert_wake);
-        self.watch_text_composed_in_fields();
+        self.ivars().following.borrow_mut().alert.wake = Some(alert_wake);
     }
 
-    fn watch_text_composed_in_fields(&self) {
+    pub(super) fn watch_text_composed_in_fields(&self) {
         // SAFETY: the content view answers `alertFieldSelectionChanged:` with the notification as its one argument, on
         // the main thread, where `AppKit` posts it, and the center holds an observer weakly. The name is a constant
         // `AppKit` defines before any code runs and never frees.
@@ -57,8 +57,10 @@ impl HostContentView {
     }
 
     pub(super) fn close_open_alert(&self) {
-        if let Some(alert) = self.open_alert() {
-            alert.close();
+        if let Some(alert) = self.open_alert()
+            && !alert.close()
+        {
+            self.platform_alert_closed(None);
         }
     }
 
@@ -66,15 +68,15 @@ impl HostContentView {
         self.ivars().following.borrow().alert.open.is_some()
     }
 
-    pub(super) fn draw_open_alert_as(&self, window: &NSWindow) {
+    pub(super) fn open_alert_follows_appearance_of(&self, window: &NSWindow) {
         if let Some(alert) = self.open_alert() {
             alert.follow_appearance_of(window);
         }
     }
 
-    pub(super) fn edit_open_alert_s_field(&self, selector: Sel) {
+    pub(super) fn edit_field_of_open_alert(&self, editing: FieldEditing) {
         if let Some(alert) = self.open_alert() {
-            alert.edit_field(selector);
+            alert.edit_field(editing);
             self.tell_of_alert_text();
         }
     }
@@ -102,7 +104,7 @@ impl HostContentView {
     }
 
     fn wake_for_alerts(&self) {
-        let alert_wake = self.ivars().following.borrow().alert.alert_wake;
+        let alert_wake = self.ivars().following.borrow().alert.wake;
         if let Some(alert_wake) = alert_wake {
             alert_wake.wake();
         }
@@ -164,12 +166,12 @@ impl HostContentView {
         };
         match self.with_host(|host, now| host.alert_text_changed(text.clone(), now)) {
             Some(Some(check)) => alert.show_check(text, check),
-            Some(None) => {}
+            Some(None) => alert.keep_as_checked(text),
             None => self.wake_for_alerts(),
         }
     }
 
-    pub(super) fn follow_alert_field_s_selection(&self) {
+    pub(super) fn follow_selection_in_alert_field(&self) {
         let changed =
             (self.open_alert()).is_some_and(|alert| alert.text_yet_to_be_checked().is_some());
         if changed {

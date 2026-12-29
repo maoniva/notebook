@@ -84,9 +84,7 @@ use host_contract::{
     SpellChecker,
 };
 
-pub use alert_buttons::{
-    AlertButtonKey, AlertButtonsPlaced, PlacedAlertButton, field_editing_selector,
-};
+pub use alert_buttons::{AlertButtonKey, AlertButtonsPlaced, FieldEditing, PlacedAlertButton};
 pub use control_click::MainButton;
 pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_presses::{
@@ -95,7 +93,7 @@ pub use key_presses::{
 pub use key_store_check::check_key_store;
 pub use menu_pictures::pictures_in_menu;
 pub use menu_placing::MenuByControl;
-pub use menus_and_alerts::MenusAndAlertsToFollow;
+pub use menus_and_alerts::menus_and_alerts_to_follow;
 #[cfg(target_os = "macos")]
 pub use pasteboard::Pasteboard;
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};

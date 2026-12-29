@@ -1106,7 +1106,7 @@ HostRequest::CloseAlert(RequestId)
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
 | `alerts` | `Drawn` | `Platform`: `NSAlert` as a sheet on the window, `Cancel` left of the other button, and under it where a label is too long for half the alert | `Platform`: `UIAlertController`, over whatever shows then, such as the platform sheet | either; a script's host line says which |
-| The field | | one `NSTextField` as the alert's `accessoryView`. The host also follows its editor's selection, since `AppKit` tells of no change made by composing text or by undo | the alert's own, from `addTextFieldWithConfigurationHandler:`, with no capitals, correction or spelling of the platform's, as the kit's | its text, and whether it is all selected |
+| The field | | one `NSTextField` as the alert's `accessoryView`, in its single-line mode, so that a line break pasted becomes a space, as in the kit's. The host also follows its editor's selection, since `AppKit` tells of no change made by composing text or by undo | the alert's own, from `addTextFieldWithConfigurationHandler:`, with no capitals, correction or spelling of the platform's, as the kit's | its text, and whether it is all selected |
 | The problem with the text | | in place of the alert's message, and the alert grows to hold it | in place of the alert's message | kept for a script to read |
 | `CloseAlert` | | ends the sheet, as a press of `Cancel` does | closes it with no animation, so that a sheet the app closes in the same call can go too | closed at once |
 

@@ -4,6 +4,7 @@ use host_contract::{
 };
 
 use super::ScrollerHost;
+use super::platform_menus::MenusToFollow;
 use super::shown_in_turn::ShownInTurn;
 
 #[derive(Debug, Default)]
@@ -30,7 +31,25 @@ pub struct AlertsToFollow {
     pub opens_next: bool,
 }
 
+/// What the app's last calls left the caller to do about the platform's menus and alerts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MenusAndAlertsToFollow {
+    /// What is left to do about the menus.
+    pub menus: MenusToFollow,
+    /// What is left to do about the alerts.
+    pub alerts: AlertsToFollow,
+}
+
 impl<A: App> ScrollerHost<A> {
+    /// What is left to do about the menus and the alerts since the last call, taken as
+    /// [`Self::take_alerts_to_follow`] says.
+    pub fn take_menus_and_alerts_to_follow(&mut self) -> MenusAndAlertsToFollow {
+        MenusAndAlertsToFollow {
+            menus: self.take_menus_to_follow(),
+            alerts: self.take_alerts_to_follow(),
+        }
+    }
+
     /// What is left to do about the alerts since the last call. A caller that takes the requests of text input
     /// and the change of the sheet too takes those first, since no alert opens before them.
     pub fn take_alerts_to_follow(&mut self) -> AlertsToFollow {

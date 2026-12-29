@@ -2,8 +2,8 @@ use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 
 use block2::RcBlock;
-use host_apple::{AlertsToFollow, MainThreadWake, MenusToFollow, ScrollerHost};
-use host_contract::{AlertAnswer, App};
+use host_apple::{AlertsToFollow, MainThreadWake, MenusAndAlertsToFollow, ScrollerHost};
+use host_contract::AlertAnswer;
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly};
 use objc2_quartz_core::CATransaction;
@@ -21,22 +21,8 @@ pub struct AlertShowing {
     alert_wake: OnceCell<MainThreadWake>,
 }
 
-pub struct MenusAndAlertsToFollow {
-    pub(super) menus: MenusToFollow,
-    pub(super) alerts: AlertsToFollow,
-}
-
-impl MenusAndAlertsToFollow {
-    pub fn of(host: &mut ScrollerHost<Box<dyn App>>) -> Self {
-        Self {
-            menus: host.take_menus_to_follow(),
-            alerts: host.take_alerts_to_follow(),
-        }
-    }
-}
-
 impl HostScrollView {
-    pub(super) fn follow_menus_and_alerts(&self, to_follow: &MenusAndAlertsToFollow) {
+    pub(super) fn follow_menus_and_alerts(&self, to_follow: MenusAndAlertsToFollow) {
         self.follow_menus(to_follow.menus);
         self.follow_alerts(to_follow.alerts);
     }

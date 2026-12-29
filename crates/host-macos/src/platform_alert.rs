@@ -3,18 +3,18 @@ use std::cell::RefCell;
 use block2::RcBlock;
 use host_contract::{AlertButton, AlertField, AlertFieldCheck, PlatformAlert};
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::{ProtocolObject, Sel};
-use objc2::{MainThreadMarker, MainThreadOnly};
+use objc2::runtime::ProtocolObject;
+use objc2::{MainThreadMarker, MainThreadOnly, sel};
 use objc2_app_kit::{
     NSAccessibility as _, NSAlert, NSAppearanceCustomization as _, NSButton, NSModalResponse,
     NSModalResponseStop, NSTextField, NSWindow,
 };
-use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+use objc2_foundation::{NSSize, NSString};
 
-use crate::alert_buttons::{AlertButtonKey, AlertButtonsPlaced};
+use crate::alert_buttons::{AlertButtonKey, AlertButtonsPlaced, FieldEditing};
 use crate::host_view::HostContentView;
 
-const FIELD_SIZE: NSSize = NSSize::new(228.0, 24.0);
+const WIDTH_OF_THE_ROW_OF_BUTTONS: f64 = 228.0;
 
 /// An alert of `AppKit`'s that shows what the app described, as a sheet on the window of `content_view`, which it tells
 /// how it closed and of each change of its field.
@@ -72,12 +72,14 @@ impl AlertOnWindow {
             .beginSheetModalForWindow_completionHandler(window, Some(&closed));
     }
 
-    /// Ends the alert with no button pressed.
-    pub fn close(&self) {
+    /// Ends the alert with no button pressed, and says whether it was on a window, which then tells how it closed.
+    pub fn close(&self) -> bool {
         let sheet = self.alert.window();
-        if let Some(window) = sheet.sheetParent() {
+        let window = sheet.sheetParent();
+        if let Some(window) = &window {
             window.endSheet_returnCode(&sheet, NSModalResponseStop);
         }
+        window.is_some()
     }
 
     pub fn follow_appearance_of(&self, window: &NSWindow) {
@@ -100,10 +102,15 @@ impl AlertOnWindow {
         (self.text()).filter(|text| *text != *self.checked_text.borrow())
     }
 
+    /// Keeps `text` as what the app was asked about last.
+    pub fn keep_as_checked(&self, text: String) {
+        *self.checked_text.borrow_mut() = text;
+    }
+
     /// Shows what the app says of `text`, which the field holds: its problem in place of the alert's message, and the button the
     /// text keeps from being pressed as disabled.
     pub fn show_check(&self, text: String, check: AlertFieldCheck) {
-        *self.checked_text.borrow_mut() = text;
+        self.keep_as_checked(text);
         if let Some(field) = &mut self.described.borrow_mut().field {
             field.check = check;
         }
@@ -111,14 +118,22 @@ impl AlertOnWindow {
         self.alert.layout();
     }
 
-    /// Has the field do what `selector`, one of the Edit menu's, asks.
-    pub fn edit_field(&self, selector: Sel) {
+    /// Has the field do what `editing` asks.
+    pub fn edit_field(&self, editing: FieldEditing) {
+        let selector = match editing {
+            FieldEditing::Cut => sel!(cut:),
+            FieldEditing::Copy => sel!(copy:),
+            FieldEditing::Paste => sel!(paste:),
+            FieldEditing::SelectAll => sel!(selectAll:),
+            FieldEditing::Undo => sel!(undo:),
+            FieldEditing::Redo => sel!(redo:),
+        };
         if let Some(focused) = self
             .field
             .as_ref()
             .and_then(|_| self.alert.window().firstResponder())
         {
-            // SAFETY: each selector of the Edit menu takes its sender as the one argument, which may be nil.
+            // SAFETY: each of these selectors takes its sender as the one argument, which may be nil.
             unsafe { focused.tryToPerform_with(selector, None) };
         }
     }
@@ -147,9 +162,7 @@ impl AlertOnWindow {
         for (placed, button) in (self.placed.from_the_trailing_side().iter()).zip(&self.buttons) {
             button.setEnabled(!described.disables(&described.buttons[placed.place_in_alert]));
         }
-        let shown = (described.field.as_ref())
-            .and_then(|field| field.check.problem())
-            .or(described.message.as_deref());
+        let shown = described.words_under_title();
         self.alert
             .setInformativeText(&NSString::from_str(shown.unwrap_or_default()));
     }
@@ -176,8 +189,13 @@ fn new_field(
     described: &AlertField,
     content_view: &HostContentView,
 ) -> Retained<NSTextField> {
-    let frame = NSRect::new(NSPoint::ZERO, FIELD_SIZE);
-    let field = NSTextField::initWithFrame(NSTextField::alloc(mtm), frame);
+    let field = NSTextField::new(mtm);
+    field.setUsesSingleLineMode(true);
+    field.sizeToFit();
+    field.setFrameSize(NSSize::new(
+        WIDTH_OF_THE_ROW_OF_BUTTONS,
+        field.frame().size.height,
+    ));
     field.setStringValue(&NSString::from_str(&described.text));
     field.setPlaceholderString(Some(&NSString::from_str(&described.placeholder)));
     field.setAccessibilityLabel(Some(&NSString::from_str(&described.label)));

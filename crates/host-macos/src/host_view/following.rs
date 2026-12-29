@@ -14,14 +14,15 @@ use crate::host_views::draw_window_in;
 use crate::host_window::{set_window_buttons_opacity, set_window_edge_opacity};
 use crate::menu_bar::show_app_menu_bar;
 use crate::system_spell_checker::watch_typing_switches;
-use crate::{MainButton, MenusAndAlertsToFollow, WindowGrowing, WindowMoving};
+use crate::{MainButton, WindowGrowing, WindowMoving, menus_and_alerts_to_follow};
 
 use super::HostContentView;
 use super::input::unmark;
 use super::platform_alerts::AlertShowing;
 use super::platform_menus::OpenMenu;
 use host_apple::{
-    ScrollerHost, WakeTimer, WindowChange, system_time_zone_offsets, watch_system_time_zone,
+    MenusAndAlertsToFollow, ScrollerHost, WakeTimer, WindowChange, system_time_zone_offsets,
+    watch_system_time_zone,
 };
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
@@ -51,7 +52,8 @@ impl HostContentView {
         self.follow_system_time_zone_changes();
         self.follow_typing_switches();
         self.open_menus_from_the_run_loop();
-        self.open_alerts_from_the_run_loop();
+        self.install_alert_wake();
+        self.watch_text_composed_in_fields();
     }
 
     /// Tells the app the window became hidden or visible, if that changed.
@@ -126,7 +128,7 @@ impl HostContentView {
             }
             if let Some(appearance) = appearance {
                 draw_window_in(&window, appearance);
-                self.draw_open_alert_as(&window);
+                self.open_alert_follows_appearance_of(&window);
                 self.setNeedsLayout(true);
             }
         }
@@ -137,9 +139,9 @@ impl HostContentView {
         if let Some(text) = text_to_look_up {
             self.show_what_the_platform_knows_of(&text);
         }
+        self.set_wake_timer(wake_at, now);
         self.follow_menus(menus_and_alerts.menus);
         self.follow_alerts(menus_and_alerts.alerts);
-        self.set_wake_timer(wake_at, now);
     }
 
     fn change_window(&self, window: &NSWindow, change: WindowChange) {
@@ -296,7 +298,7 @@ impl HostContentView {
             host.take_pointer_shape(),
             (host.take_window_changes(), host.take_appearance()),
             (host.take_menu_bar(), host.take_text_to_look_up()),
-            MenusAndAlertsToFollow::of(host),
+            menus_and_alerts_to_follow(host),
             (host.wake_at(), now),
         ))
     }

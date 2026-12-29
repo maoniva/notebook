@@ -192,7 +192,7 @@ define_class!(
 
         #[unsafe(method(alertFieldSelectionChanged:))]
         fn alert_field_selection_changed(&self, _notification: &NSNotification) {
-            self.follow_alert_field_s_selection();
+            self.follow_selection_in_alert_field();
         }
 
         #[unsafe(method(validateMenuItem:))]

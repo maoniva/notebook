@@ -7,7 +7,7 @@ use host_contract::{
     HostRequest, HostTime, MenuAnchor, PlatformAlert, PlatformMenu, PlatformMenuEntry, RequestId,
     ServiceRequest, ServiceResult,
 };
-use host_macos::{MACOS_ABILITIES, MenusAndAlertsToFollow};
+use host_macos::{MACOS_ABILITIES, menus_and_alerts_to_follow};
 use host_test_apps::RecordingApp;
 
 use crate::support::{AT_START, WINDOW, preferences};
@@ -93,7 +93,7 @@ fn an_alert_opens_though_the_app_asked_for_a_sheet_the_mac_does_not_show() {
         _ => Vec::new(),
     });
 
-    let to_follow = MenusAndAlertsToFollow::of(&mut host);
+    let to_follow = menus_and_alerts_to_follow(&mut host);
 
     assert!(to_follow.alerts.opens_next);
     assert_eq!(host.take_alert_to_open(AT_100), Some(rename_alert()));
@@ -106,13 +106,13 @@ fn a_menu_asked_for_with_an_alert_opens_first() {
         _ => Vec::new(),
     });
 
-    let at_first = MenusAndAlertsToFollow::of(&mut host);
+    let at_first = menus_and_alerts_to_follow(&mut host);
     assert!(at_first.menus.opens_next);
     assert!(!at_first.alerts.opens_next);
     assert_eq!(host.take_menu_to_open(AT_100), Some(menu()));
     host.menu_closed(None, AT_100);
 
-    assert!(MenusAndAlertsToFollow::of(&mut host).alerts.opens_next);
+    assert!(menus_and_alerts_to_follow(&mut host).alerts.opens_next);
 }
 
 #[test]
@@ -159,7 +159,7 @@ fn the_app_s_closing_of_an_alert_ends_the_open_one_and_drops_the_one_that_waits(
 
     host.set_focus(false, AT_100);
 
-    assert!(MenusAndAlertsToFollow::of(&mut host).alerts.closes_open);
+    assert!(menus_and_alerts_to_follow(&mut host).alerts.closes_open);
     let closed_by_the_host = AlertAnswer {
         button: None,
         text: Some("Garden".to_owned()),
