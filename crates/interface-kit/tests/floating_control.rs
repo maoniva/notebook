@@ -1,5 +1,5 @@
 use drawing::{DisplayItem, DisplayList, Group, Path, PathStep};
-use geometry::{Point, Size, Turn};
+use geometry::{Point, Rect, Size, Turn};
 use interface_kit::{FloatingControlDrawing, Picture, PictureStep, Theme};
 
 const CORNER: Picture = Picture {
@@ -49,4 +49,32 @@ fn a_floating_control_turns_its_picture_with_the_same_lines_at_every_turn() {
             .collect();
         assert_eq!(drawn, [&lines], "turned by {turned}");
     }
+}
+
+#[test]
+fn a_capsule_that_changes_its_size_in_every_frame_draws_its_edge_as_no_path() {
+    let mut display_list = DisplayList::new();
+    FloatingControlDrawing {
+        size: Size::new(101.5, 36.0),
+        picture: CORNER,
+        picture_turned: 0.0,
+        on: false,
+        held: false,
+    }
+    .draw(&Theme::LIGHT, &mut display_list);
+    let edges: Vec<DisplayItem> = display_list
+        .items()
+        .iter()
+        .filter(|item| matches!(item, DisplayItem::StrokeRoundedRect { .. }))
+        .cloned()
+        .collect();
+    assert_eq!(
+        edges,
+        [DisplayItem::StrokeRoundedRect {
+            rect: Rect::new(Point::new(0.5, 0.5), Size::new(100.5, 35.0)),
+            corner_radius: 17.5,
+            width: 1.0,
+            colour: Theme::LIGHT.row_edge,
+        }]
+    );
 }

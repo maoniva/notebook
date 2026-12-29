@@ -147,6 +147,18 @@ pub enum DisplayItem {
     RoundedRectShadow(RoundedRectShadow),
     /// Glyphs from one font, at one size, in one colour.
     GlyphRun(GlyphRun),
+    /// The line of a rectangle with its corners rounded to quarter circles, drawn with a pen of one width in one colour.
+    /// A renderer needs no path of it, so one that changes its size in every frame costs no more than one that does not.
+    StrokeRoundedRect {
+        /// The rectangle whose edge the middle of the pen follows, corners and all.
+        rect: Rect,
+        /// The radius of each corner's quarter circle, at most half the rectangle's shorter side.
+        corner_radius: f32,
+        /// How wide the pen is.
+        width: f32,
+        /// The colour it draws in.
+        colour: Colour,
+    },
     /// A path's line drawn with a pen of one width, with round ends and round corners, in one colour.
     StrokePath {
         /// The line the pen follows.
@@ -217,6 +229,17 @@ impl DisplayItem {
                 origin: run.origin.moved_by(by),
                 ..run
             }),
+            Self::StrokeRoundedRect {
+                rect,
+                corner_radius,
+                width,
+                colour,
+            } => Self::StrokeRoundedRect {
+                rect: rect_moved(rect),
+                corner_radius,
+                width,
+                colour,
+            },
             Self::StrokePath {
                 path,
                 width,

@@ -124,6 +124,10 @@ fn ink_of(drawn: &DisplayItem, typefaces: &mut Typefaces) -> Option<Ink> {
         }),
         DisplayItem::RoundedRectShadow(shadow) => Some(shadow_ink(shadow)),
         DisplayItem::GlyphRun(glyph_run) => glyph_ink(glyph_run, typefaces),
+        DisplayItem::StrokeRoundedRect { rect, width, .. } => Some(Ink {
+            rect: skia_rect(*rect).with_outset((width / 2.0, width / 2.0)),
+            margin: Margin::DevicePixels(DEVICE_PIXELS_ROUND_A_PATH),
+        }),
         DisplayItem::StrokePath { path, width, .. } => path_ink(path, width / 2.0),
         DisplayItem::FillPath { path, .. } => path_ink(path, 0.0),
         DisplayItem::Clip { .. } | DisplayItem::Group(_) | DisplayItem::PlatformViewSlot(_) => None,

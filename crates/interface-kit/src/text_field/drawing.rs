@@ -3,7 +3,6 @@ use geometry::{Point, Rect, Size};
 use text_layout::TextColours;
 
 use super::{TextField, TextFieldShape};
-use crate::outline::rounded_path;
 
 impl TextField {
     /// Adds it to a display list: its look, its leading picture, its text or placeholder with the selection behind
@@ -70,8 +69,9 @@ impl TextField {
         } else {
             theme.row_edge
         };
-        display_list.push(DisplayItem::StrokePath {
-            path: rounded_path(inset, radius - edge / 2.0),
+        display_list.push(DisplayItem::StrokeRoundedRect {
+            rect: inset,
+            corner_radius: radius - edge / 2.0,
             width: edge,
             colour,
         });

@@ -14,6 +14,8 @@ use crate::ink_bounds::ink_bounds_of;
 use crate::shadow_images::ShadowImages;
 use crate::typefaces::Typefaces;
 
+const PIXELS_LEFT_BETWEEN_CORNERS: f32 = 0.001;
+
 /// Makes the canvas calls of `display_list` on `canvas`, at `scale`: the one translation of a display list into Skia's calls, which every target of the renderer shares.
 ///
 /// A clip with square corners lets through whole device pixels, those whose centres it holds, and covers none part
@@ -51,6 +53,17 @@ fn draw_items(canvas: &Canvas, kept_for_drawing: &mut KeptForDrawing, display_li
                 colour,
             } => {
                 canvas.draw_rrect(rounded_rect(*rect, *corner_radius), &fill_paint(*colour));
+            }
+            DisplayItem::StrokeRoundedRect {
+                rect,
+                corner_radius,
+                width,
+                colour,
+            } => {
+                canvas.draw_rrect(
+                    rounded_rect(*rect, *corner_radius),
+                    &stroke_paint(*width, *colour),
+                );
             }
             DisplayItem::StrokePath {
                 path,
@@ -238,6 +251,7 @@ pub fn fill_shadow(canvas: &Canvas, shadow: &RoundedRectShadow) {
 /// Lets what is drawn on `canvas` next through only inside `rect`, with its corners rounded.
 pub fn clip_to(canvas: &Canvas, rect: Rect, corner_radius: f32) {
     if corner_radius > 0.0 {
+        let corner_radius = with_one_radius_at_every_corner(rect, corner_radius);
         canvas.clip_rrect(rounded_rect(rect, corner_radius), ClipOp::Intersect, true);
     } else {
         canvas.clip_rect(
@@ -246,6 +260,13 @@ pub fn clip_to(canvas: &Canvas, rect: Rect, corner_radius: f32) {
             false,
         );
     }
+}
+
+/// `corner_radius`, or a hair less than half `rect`'s shorter side where it is that half. Skia rounds the rectangle's
+/// sides apart from its radii on the way to device pixels, and shortens the radii of single corners where two no longer
+/// fit their side, which then takes another program of the graphics card.
+fn with_one_radius_at_every_corner(rect: Rect, corner_radius: f32) -> f32 {
+    corner_radius.min(rect.size.width.min(rect.size.height) / 2.0 - PIXELS_LEFT_BETWEEN_CORNERS)
 }
 
 fn on_whole_device_pixels(canvas: &Canvas, rect: skia_safe::Rect) -> skia_safe::Rect {

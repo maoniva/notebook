@@ -127,7 +127,8 @@ fn rough_bounds(drawn: &DisplayItem) -> Option<Rect> {
         DisplayItem::FillRect { rect, .. }
         | DisplayItem::FillRectFadingDown { rect, .. }
         | DisplayItem::FillRectFadingUp { rect, .. }
-        | DisplayItem::FillRoundedRect { rect, .. } => corners(*rect),
+        | DisplayItem::FillRoundedRect { rect, .. }
+        | DisplayItem::StrokeRoundedRect { rect, .. } => corners(*rect),
         DisplayItem::RoundedRectShadow(shadow) => corners(shadow.rect),
         DisplayItem::GlyphRun(run) => run
             .glyphs

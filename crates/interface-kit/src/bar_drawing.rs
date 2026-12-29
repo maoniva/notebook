@@ -1,8 +1,8 @@
-use drawing::{Colour, DisplayItem, DisplayList, Path, PathStep, RoundedRectShadow};
+use drawing::{Colour, DisplayItem, DisplayList, RoundedRectShadow};
 use geometry::{Point, Rect, Size};
 
 use crate::bar_button_content::{ButtonShape, Face};
-use crate::outline::{QUARTER_CIRCLE_CONTROL, inset};
+use crate::outline::inset;
 use crate::plus::{ControlPlace, draw_plus};
 use crate::{BarButtonContent, Theme};
 
@@ -79,8 +79,10 @@ pub fn draw_glass(theme: &Theme, rect: Rect, display_list: &mut DisplayList) {
     }));
     rounded(display_list, rect, radius, theme.row_fill);
     let edge_width = f32::from(theme.sizes.row_edge_width);
-    display_list.push(DisplayItem::StrokePath {
-        path: capsule_path(inset(rect, edge_width / 2.0)),
+    let edge = inset(rect, edge_width / 2.0);
+    display_list.push(DisplayItem::StrokeRoundedRect {
+        rect: edge,
+        corner_radius: edge.size.width.min(edge.size.height) / 2.0,
         width: edge_width,
         colour: theme.row_edge,
     });
@@ -178,39 +180,4 @@ fn rounded(display_list: &mut DisplayList, rect: Rect, corner_radius: f32, colou
         corner_radius,
         colour,
     });
-}
-
-fn capsule_path(rect: Rect) -> Path {
-    let radius = rect.size.width.min(rect.size.height) / 2.0;
-    let pull = radius * QUARTER_CIRCLE_CONTROL;
-    let (left, top) = (rect.origin.x, rect.origin.y);
-    let (right, bottom) = (left + rect.size.width, top + rect.size.height);
-    let point = Point::new;
-    Path::new(vec![
-        PathStep::MoveTo(point(left + radius, top)),
-        PathStep::LineTo(point(right - radius, top)),
-        PathStep::CubicTo(
-            point(right - radius + pull, top),
-            point(right, top + radius - pull),
-            point(right, top + radius),
-        ),
-        PathStep::LineTo(point(right, bottom - radius)),
-        PathStep::CubicTo(
-            point(right, bottom - radius + pull),
-            point(right - radius + pull, bottom),
-            point(right - radius, bottom),
-        ),
-        PathStep::LineTo(point(left + radius, bottom)),
-        PathStep::CubicTo(
-            point(left + radius - pull, bottom),
-            point(left, bottom - radius + pull),
-            point(left, bottom - radius),
-        ),
-        PathStep::LineTo(point(left, top + radius)),
-        PathStep::CubicTo(
-            point(left, top + radius - pull),
-            point(left + radius - pull, top),
-            point(left + radius, top),
-        ),
-    ])
 }
