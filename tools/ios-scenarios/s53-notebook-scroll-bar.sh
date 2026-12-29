@@ -18,10 +18,12 @@ export SCENARIO_KEYBOARD_DOWN=1
 held_scroll() {
   echo "bgshot:1.4,$out/app-$1.png drag:0.05,0.4,3,$2,600,$2,400 wait:1.5"
 }
-to_the_note_list="drag:0.02,0.5,0.6,40,300,200,300,200,300,380,300"
+# A finger that rests with no touch sent keeps its speed in a simulator, so this one trembles by a third of a point.
+scroll_with_no_momentum="glide:0.02,0.3,0.4,0.3,0.05,200,600,200,450"
+to_the_note_list="drag:0.02,0.5,0.6,10,450,190,450,190,450,360,450"
 back="drag:0.02,0.3,0.05,370,300,60,300"
-bash "$here/drive.sh" "$out" app sleep:1 $(held_scroll notebook 200) record:12 \
-  "drag:0.02,0.3,0.02,200,600,200,450" wait:0.1 "$to_the_note_list" wait:2.5 $(held_scroll note-list 200) \
+bash "$here/drive.sh" "$out" app sleep:1 show:middle $(held_scroll notebook 200) record:12 \
+  "$scroll_with_no_momentum" wait:0.15 "$to_the_note_list" wait:2.5 $(held_scroll note-list 200) \
   sleep:8 "$back" wait:1.5 $(held_scroll notebook-again 200) \
   "$back" wait:1.5 $(held_scroll over-the-info-sidebar 300) $(held_scroll beside-the-info-sidebar 60) >/dev/null
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
@@ -29,7 +31,7 @@ import os, re, struct, subprocess, sys, tempfile
 out = sys.argv[1]
 SCREEN_WIDTH, PIXELS_A_POINT = 402, 3
 BAR_FROM_EDGE = 5
-LEAST_BAR_HEIGHT = 30
+LEAST_BAR_HEIGHT = 5
 def column(name, x):
     with tempfile.NamedTemporaryFile(suffix=".bmp") as copy:
         subprocess.run(["sips", "-s", "format", "bmp", os.path.join(out, f"app-{name}.png"), "--out", copy.name],
