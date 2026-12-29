@@ -147,7 +147,7 @@ impl NotebookShell {
         self.place_notes_header(place, shows);
         let bands = self.note_list_bands();
         let now = self.wall_time(self.last_event_time);
-        let note_read = self.note_read();
+        let row_read = self.row_of_note_being_read();
         let search_found = self.search_found();
         let rows = sample_notes.map_or_else(
             || {
@@ -184,7 +184,7 @@ impl NotebookShell {
             &self.sidebars.time_zone,
             &mut self.fonts,
         );
-        note_list.follow_note_read(note_read, rows)
+        note_list.follow_note_read(row_read, rows)
     }
 
     pub(super) fn keep_marked_row_clear_of_the_first_covered_parts(
@@ -384,9 +384,8 @@ impl NotebookShell {
             .is_some_and(|place| place.shows())
     }
 
-    fn note_read(&self) -> Option<usize> {
-        let anchor = self.view.as_ref()?.viewport_anchor()?;
-        let note = self.library.loaded_note_block(anchor.block)?.note;
+    fn row_of_note_being_read(&self) -> Option<usize> {
+        let note = self.note_being_read()?;
         self.library
             .notebook()?
             .notes

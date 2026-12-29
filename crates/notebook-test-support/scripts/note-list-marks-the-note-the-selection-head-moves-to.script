@@ -1,0 +1,35 @@
+# A selection extended by keys into other notes marks the note its head is in, as the notebook view follows the head.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "Echo"
+host linux desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+refresh
+window gains focus
+refresh
+wait 400 ms
+refresh
+click list row "Alpha"
+refresh
+wait 400 ms
+refresh
+expect list row "Alpha" is marked
+repeat 5 times, press keys for extend selection down, refresh
+expect viewport offset 1188
+expect block tops 1518 1962
+expect list row "Echo" is marked
+repeat 5 times, press keys for extend selection up, refresh
+expect list row "Alpha" is marked
+wait 1000 ms
+refresh
