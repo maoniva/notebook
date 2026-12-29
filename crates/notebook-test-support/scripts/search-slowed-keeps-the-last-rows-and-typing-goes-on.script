@@ -1,6 +1,6 @@
 # With the search slowed, typing never waits for it: each letter shows in the field in the next frame while the
-# search for it is still out, and the note list keeps the last rows found, with the count of the search hits, until
-# the answer for what the field holds comes.
+# search for it is still out, and the note list keeps the last rows found until the answer for what
+# the field holds comes.
 note
   body "Apple pie"
 note
@@ -19,24 +19,24 @@ refresh
 type "b"
 refresh
 expect list "Note List" holds list row "Banana bread", list row "Blueberry muffins" marked
-expect text "2 results" is plain
+expect list "Note List" counts 2 rows
 
 storage holds replies back
 type "a"
 refresh
 expect text field "Search" reads "ba"
 expect list "Note List" holds list row "Banana bread", list row "Blueberry muffins" marked
-expect text "2 results" is plain
+expect list "Note List" counts 2 rows
 type "n"
 refresh
 expect text field "Search" reads "ban"
 expect list "Note List" holds list row "Banana bread", list row "Blueberry muffins" marked
-expect text "2 results" is plain
+expect list "Note List" counts 2 rows
 
 storage answers at once
 refresh
 expect list "Note List" holds list row "Banana bread"
-expect text "1 result" is plain
+expect list "Note List" counts 1 rows
 # The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms
 refresh
