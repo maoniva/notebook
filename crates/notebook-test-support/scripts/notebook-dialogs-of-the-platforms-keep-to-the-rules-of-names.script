@@ -32,7 +32,7 @@ click button "Cancel"
 refresh
 expect no dialog "New Notebook"
 expect focus on text area "Notebook"
-expect menu button "Journal" reads "1 note"
+expect menu button "Journal" is plain
 expect list "Note List" counts 1 rows
 
 click menu button "Journal"
@@ -53,7 +53,7 @@ expect text field "Name" has no problem
 press key return
 refresh
 expect no dialog "Rename Notebook"
-expect menu button "wORK Diary" reads "1 note"
+expect menu button "wORK Diary" is plain
 
 press keys for "move to notebook end"
 type "!"
@@ -67,7 +67,7 @@ press key return
 expect dialog "Delete “wORK Diary”?" is modal
 press key escape
 refresh
-expect menu button "wORK Diary" reads "1 note"
+expect menu button "wORK Diary" is plain
 
 click menu button "wORK Diary"
 click menu item "New Notebook…"
@@ -75,7 +75,7 @@ refresh
 type "Travel"
 click button "Create"
 refresh
-expect menu button "Travel" reads "1 note"
+expect menu button "Travel" is plain
 type "Pack"
 expect note 1 blocks body "Pack"
 
