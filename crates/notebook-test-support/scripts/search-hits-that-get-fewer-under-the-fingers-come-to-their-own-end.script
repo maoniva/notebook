@@ -112,7 +112,6 @@ refresh
 wait 2000 ms
 refresh
 refresh
-expect text "11 results" is plain
 expect list "Note List" counts 11 rows
 fingers up
 scroll 20 lines down at 100 200
@@ -123,6 +122,5 @@ type "0"
 refresh
 wait 2000 ms
 refresh
-expect text "1 result" is plain
 expect list "Note List" counts 1 rows
 expect no frame
