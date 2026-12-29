@@ -101,7 +101,8 @@ view's renderer, or warms the sheet up, should not have it.
 - iOS 26 floats the sheet 8 points in from the sides and scales the whole of it by 0.96, our layer with it. Text drawn at
   the screen's scale is therefore resampled, and a touch must be read in the view's own points, as UIKit gives it.
 - The platform adds the home indicator's 34 points below the height asked for: 336 became 370, 355 on screen.
-- The layer is opaque, so our paper hides the sheet's glass, and an app that fills no paper shows black.
+- The layer is opaque, so our paper hides the sheet's glass, and an app that fills no paper shows black. Since
+  #973 the layer is see-through and the app fills no paper, so the glass shows.
 - A finger down on it makes the whole sheet grow by about 1% while it stays, with no work of ours.
 
 ## Limits

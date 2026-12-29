@@ -123,10 +123,11 @@ impl<A> View<A> {
     /// a host that shows sheets, and nothing on any other (`docs/design/platform-sheet.md`).
     ///
     /// The component is an overlay of views as [`Self::overlay_of_views`] opens one, laid out over the sheet area
-    /// instead of the app area, as are the overlays its own views open. A press on the app area
-    /// leaves the sheet open, and reaches what lies there as `sheet` says of the page behind. The kit asks the host for the sheet and sets the component up once the host
-    /// has said how much room it has; when the value turns false the component goes at once, since the platform moves
-    /// the sheet away with the picture it has. Of several whose values are true, the first in tree order is shown.
+    /// instead of the app area, as are the overlays its own views open. A press on the app area leaves the sheet open,
+    /// and reaches what lies there as `sheet` says of the page behind. The kit asks the host for the sheet and sets the
+    /// component up once the host has said how much room it has; when the value turns false the component goes at once,
+    /// since the platform moves the sheet away with the picture it has. Of several whose values are true, the first in
+    /// tree order is shown.
     #[must_use]
     pub fn platform_sheet<P: Copy + 'static>(
         mut self,

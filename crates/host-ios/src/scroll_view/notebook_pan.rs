@@ -42,8 +42,9 @@ impl HostScrollView {
     }
 }
 
-/// Whether `recognizer` is a pan of the window's own, such as the one with which `UIKit` drags a sheet away once a finger
-/// that went down beside it reaches it. None begins over the app area, whose scrollers go on with the finger instead.
+/// Whether `recognizer` is a pan of the window's own, such as the one with which `UIKit` drags a sheet away once a
+/// finger that went down beside it reaches it. None begins over the app area, whose scrollers go on with the finger
+/// instead.
 pub fn is_pan_of_the_window(recognizer: &UIGestureRecognizer) -> bool {
     let object: &AnyObject = recognizer.as_ref();
     object.downcast_ref::<UIPanGestureRecognizer>().is_some()

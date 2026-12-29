@@ -1,0 +1,78 @@
+# With the notebook scrolled to its end over the iPhone's sheet, the text above the sheet stays where it is as the sheet grows
+# for the custom date format's keyboard and as it shrinks again.
+note
+  body "Line 1"
+  body "Line 2"
+  body "Line 3"
+  body "Line 4"
+  body "Line 5"
+  body "Line 6"
+  body "Line 7"
+  body "Line 8"
+  body "Line 9"
+  body "Line 10"
+  body "Line 11"
+  body "Line 12"
+  body "Line 13"
+  body "Line 14"
+  body "Line 15"
+  body "Line 16"
+  body "Line 17"
+  body "Line 18"
+  body "Line 19"
+  body "Line 20"
+  body "Line 21"
+  body "Line 22"
+  body "Line 23"
+  body "Line 24"
+  body "Line 25"
+  body "Line 26"
+  body "Line 27"
+  body "Line 28"
+  body "Line 29"
+  body "Line 30"
+  body "Line 31"
+  body "Line 32"
+  body "Line 33"
+  body "Line 34"
+  body "Line 35"
+  body "Line 36"
+  body "Line 37"
+  body "Line 38"
+  body "Line 39"
+  body "Line 40"
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+setting note_date_format "d.M.yy"
+setting note_date_shown "written"
+
+covered insets 59 0 34 0
+refresh
+press keys for appearance
+refresh
+finger pans 900 pixels up at 200 500
+wait 1000 ms
+refresh
+expect scroller "notebook" at 1068 of 1912
+expect blocks drawn at 0 34 68 102 136 170 204 238 272 306 340 374 408 442 476 510
+finger pans 2000 pixels up at 20 200 in sheet
+finger pans 240 pixels down at 20 200 in sheet
+refresh
+tap text field "Custom format"
+refresh
+keyboard covers 300 pixels of sheet and makes it 100 pixels taller
+wait 1000 ms
+refresh
+expect blocks drawn at 0 34 68 102 136 170 204 238 272 306 340 374 408 442 476 510
+platform ends text input
+keyboard uncovers sheet
+refresh
+expect blocks drawn at 0 34 68 102 136 170 204 238 272 306 340 374 408 442 476 510
+wait 100 ms
+refresh
+expect blocks drawn at 0 34 68 102 136 170 204 238 272 306 340 374 408 442 476 510
+wait 1000 ms
+refresh
+expect scroller "notebook" at 1068 of 1912
+expect blocks drawn at 0 34 68 102 136 170 204 238 272 306 340 374 408 442 476 510

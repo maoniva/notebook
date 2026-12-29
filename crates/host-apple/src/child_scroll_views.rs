@@ -51,8 +51,8 @@ impl<V: ChildScrollView> ChildScrollViews<V> {
     }
 
     /// Tells the app the area of the sheet that shows, as [`ScrollerHost::set_sheet_under_keyboard`] does, and before
-    /// that where each child scroll view is and how it moves. So an app told of a sheet that a finger drags down knows by
-    /// then that the finger drags what the sheet holds, and scrolls nothing there from under it.
+    /// that where each child scroll view is and how it moves. So an app told of a sheet that a finger drags down knows
+    /// by then that the finger drags what the sheet holds, and scrolls nothing there from under it.
     pub fn report_with_sheet<A: App>(
         &self,
         host: &mut ScrollerHost<A>,

@@ -37,8 +37,8 @@ const AS_TALL_AS_ITS_SETTINGS: Style = Style {
 ///
 /// The pane draws no background, which is the platform's.
 ///
-/// Its user opens it as a platform sheet [`SETTINGS_PANE_HEIGHT_IN_SHEET`](crate::SETTINGS_PANE_HEIGHT_IN_SHEET) tall, and turns each
-/// [`SettingsPaneAction`] into an action of its own.
+/// Its user opens it as a platform sheet [`SETTINGS_PANE_HEIGHT_IN_SHEET`](crate::SETTINGS_PANE_HEIGHT_IN_SHEET) tall,
+/// and turns each [`SettingsPaneAction`] into an action of its own.
 #[must_use]
 pub fn settings_pane_in_sheet<A: Clone + From<SettingsPaneAction> + 'static>(
     props: SettingsPaneProps,

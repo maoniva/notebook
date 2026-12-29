@@ -526,8 +526,8 @@ controls `appearance changes to`.
 
 A control is written `<role> "<label>"`:
 
-- The role is one of `button`, `menu button`, `segment`, `group`, `list`, `list row`, `menu`, `menu item`,
-  `text field`, `slider`, `dialog`, `calendar`, `day`, `heading`, `text` and `text area`. The label is the control's whole label, in
+- The role is one of `button`, `menu button`, `segment`, `group`, `list`, `list row`, `menu`, `menu item`, `text field`,
+  `slider`, `dialog`, `calendar`, `day`, `heading`, `text` and `text area`. The label is the control's whole label, in
   quotes, compared exactly.
 - A number after the role, as in `list row 3 "Groceries"`, names the third control of that role and label, in the
   order the app describes them. A list row's number is its place in its list, from 1, so a row keeps its number

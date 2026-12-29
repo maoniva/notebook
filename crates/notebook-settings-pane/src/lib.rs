@@ -6,9 +6,8 @@
 //! Its page holds a group Text, with the mode, the font, the weight, the font size, the line height and the note width,
 //! which a finger is not shown; a group Paragraphs and lists, with the spacings and the first line indent; a group
 //! Between notes; a group Note date, whose Custom format is typed in a field with an example and a key to the codes;
-//! and Reset Appearance, which asks first. On a host that
-//! shows sheets the page lies in a platform sheet instead, with a tick that closes it and no title. Whether the pane is
-//! open is the interface model's.
+//! and Reset Appearance, which asks first. On a host that shows sheets the page lies in a platform sheet instead, where
+//! the title scrolls with the settings under a tick that closes it. Whether the pane is open is the interface model's.
 
 mod appearance_page;
 mod custom_note_date_format;

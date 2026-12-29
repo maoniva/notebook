@@ -1469,8 +1469,8 @@ in the checks' image, four scripts at once. The spread is the most minus the lea
 `typing-a-key-in-a-long-note` came later the same day (#560; "A typed key within its budget" above).
 `typing-in-an-overlay-of-views` (#759) is the budget of a letter typed into a text field of an overlay: its count held
 to its baseline, since `TYPING_WORK` and `KEY_TO_FRAME` time the notebook's own text alone.
-`dragging-a-slider-in-the-iphones-sheet` (#973) is three moves of a finger on the line height, with the notebook laid out
-anew behind the sheet. Until #973 it was `dragging-a-slider-over-the-appearance-preview` (#710).
+`dragging-a-slider-in-the-iphones-sheet` (#973) is three moves of a finger on the line height, with the notebook laid
+out anew behind the sheet. Until #973 it was `dragging-a-slider-over-the-appearance-preview` (#710).
 
 Until #642 the counts also held the runner's check of derived values, which works each one out again on every frame
 and the app that ships never runs. That check made #595, which made the note list's look and rows derived values, look

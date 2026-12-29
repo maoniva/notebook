@@ -6,13 +6,13 @@ use notebook_view::NotebookView;
 
 const TEXT_EASING_TIME: Duration = Duration::from_millis(250);
 
-/// The text easing to where it lies with less of an on-screen keyboard or of a platform sheet, or with none, fast at first and slowing to a
-/// stop.
+/// The text easing to where it lies with less of an on-screen keyboard or of a platform sheet, or with none, fast at
+/// first and slowing to a stop.
 ///
 /// Two things would move it in one step: the margins held while the keyboard was up being given up, and the viewport
-/// stopping sooner at the notebook view's end as the room kept there for the keyboard or the sheet goes. This keeps what is left of
-/// both. Any finger that is down or drags the notebook view stops the easing where it is, so that the text follows the
-/// finger alone, and what is left eases over the whole time again once the last has let go.
+/// stopping sooner at the notebook view's end as the room kept there for the keyboard or the sheet goes. This keeps
+/// what is left of both. Any finger that is down or drags the notebook view stops the easing where it is, so that the
+/// text follows the finger alone, and what is left eases over the whole time again once the last has let go.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct EasingText {
     margins: LeftToEase,

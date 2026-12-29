@@ -618,9 +618,9 @@ The stepper, the switch and the swatch of the November note are not built; the p
 ## The settings pane
 
 `notebook-settings-pane`, a screen crate under rule 27, on screen code, and rule 28, on blocking work, of
-`docs/architecture.md`: a set-up function that returns the kit's panel titled "Appearance", holding one form, and another
-that returns the same form for the iPhone's sheet.
-`notebook-app` sets it up in the root's scope, hands it the settings in effect, and applies the actions it names.
+`docs/architecture.md`: a set-up function that returns the kit's panel titled "Appearance", holding one form, and
+another that returns the same form for the iPhone's sheet. `notebook-app` sets it up in the root's scope, hands it the
+settings in effect, and applies the actions it names.
 
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
   Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height
@@ -662,26 +662,28 @@ that returns the same form for the iPhone's sheet.
 - **It shows and writes the library's values**, whatever the current notebook holds, since no interface sets a
   notebook's yet. A row follows the library's value as it changes, from a remote change too.
 - **On the iPhone it lies in a sheet of the platform's** (#973, `settings_pane_in_sheet.rs`,
-  `docs/design/platform-sheet.md`), 300 pixels tall and with that about as tall as the keyboard, so the notebook above it
-  shows each change as the person makes it.
-  - Over it, 10 pixels from the sheet's top and trailing edges, floats a tick, a floating control described as the button
-    "Done". The page scrolls over the whole sheet, so its rows show up to the sheet's top edge, under the tick. This is
-    the owner's choice over a strip that rows end at, and a press on the tick is the tick's alone.
+  `docs/design/platform-sheet.md`), 300 pixels tall and with that about as tall as the keyboard, so the notebook above
+  it shows each change as the person makes it.
+  - Over it, 10 pixels from the sheet's top and trailing edges, floats a tick, a floating control described as the
+    button "Done". The page scrolls over the whole sheet, so its rows show up to the sheet's top edge, under the tick.
+    This is the owner's choice over a strip that rows end at, and a press on the tick is the tick's alone.
   - The page starts with room as tall as the panel's header, so that scrolled to its top no row lies under the tick. In
     that room, on the tick's line and level with the labels, lies the title "Appearance" (`panel_title`), in the type of
-    the panel's title and described as a heading. It scrolls with the settings.
+    the panel's title and described as a heading. It scrolls with the settings. A pull down from their top moves the
+    sheet, and the title with it.
   - It draws no paper. The background is the platform's (`docs/design/platform-sheet.md`), glass from iOS 26 on, over
     which the labels and values are in the kit's ink and the sliders, choices and the field have the kit's fills.
   - The tick, Escape and a drag down that finds the page at its top close it. With the keyboard up for the custom
     format's field, `UIKit` takes a first drag down to put the keyboard away, and the next closes the pane.
   - The page behind it can only be scrolled (`PageBehindSheet::OnlyScrolls`): a press there edits, selects, opens and
-    closes nothing, and leaves the focus in the pane, so the keyboard stays down. While the custom
-    format's field has the keyboard, `UIKit` dims the page and it can't be scrolled either. The strip takes no pan, as while any
-    settings pane or dialog shows, and a pull of the notebook past its end makes no new note.
+    closes nothing, and leaves the focus in the pane, so the keyboard stays down. While the custom format's field has
+    the keyboard, `UIKit` dims the page and it can't be scrolled either. The strip takes no pan, as while any settings
+    pane or dialog shows, and a pull of the notebook past its end makes no new note.
   - The notebook view keeps room for the sheet below its last note (`docs/design/scroll-view.md`), so the end of the
     notebook can be read above it.
-  - The place kept as a setting changes the layout is the caret's block only where the caret shows above the sheet.
-    A caret hidden under it is out of sight, so the viewport anchor's block is kept then ("What a saved note height is keyed by").
+  - The place kept as a setting changes the layout is the caret's block only where the caret shows above the sheet. A
+    caret hidden under it is out of sight, so the viewport anchor's block is kept then ("What a saved note height is
+    keyed by").
   - `notebook-app` chooses by `HostAbilities::sheets` (`settings_pane_views.rs`), so a host without sheets shows the
     kit's panel.
 
@@ -707,12 +709,12 @@ the interface for them, when it comes, adds its actions and nothing beneath them
 - **While it shows** the chrome does not hide, no caret is drawn, and the toolbar is gone; they come back as it
   closes. The model keeps whether the toolbar shows and answers that it is hidden meanwhile, so it comes back over the
   same selection.
-- **Keys while it shows.** The panel and the sheet keep every key, so `NotebookApp` turns a key for an action that applies
-  over the pane, its own key and the text size keys, into the choice of the menu bar's item of that name, as the Mac
-  sends it (`NamedAction::applies_over_the_settings_pane`). While a dialog asks, the pane's own among them, the pane's
-  key and menu item do nothing. While the menu of a row is open, such as Format's, they close the menu and the pane
-  together, whichever way the menu was opened, and the focus goes back to the notebook view, as when the pane closes
-  alone (#832).
+- **Keys while it shows.** The panel and the sheet keep every key, so `NotebookApp` turns a key for an action that
+  applies over the pane, its own key and the text size keys, into the choice of the menu bar's item of that name, as the
+  Mac sends it (`NamedAction::applies_over_the_settings_pane`). While a dialog asks, the pane's own among them, the
+  pane's key and menu item do nothing. While the menu of a row is open, such as Format's, they close the menu and the
+  pane together, whichever way the menu was opened, and the focus goes back to the notebook view, as when the pane
+  closes alone (#832).
 - **Its scroller** on a host that owns its scrollers lies wholly inside the notebook's and clear of the note list's
   under a mouse, and in the iPhone's sheet spans the sheet area, as the scripts
   `settings-pane-scroller-lies-clear-of-the-sidebars-on-macos` and

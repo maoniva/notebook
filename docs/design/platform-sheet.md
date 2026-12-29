@@ -72,9 +72,9 @@ SheetFrame { size: Size, display_list: DisplayList }
 - **A platform view slot** lies in the display list of the area its view lies in, so each area can have a paste control,
   and the selection views' slot is in the sheet's list while a field of the sheet has the text input. In the sheet it
   is in that list's own coordinates. A frame with no sheet leaves the sheet its slots with its picture.
-- The host draws it onto a see-through layer inside the sheet, and presents that in the commit that presents the app area's. So
-  there is at most one presented frame in each commit, as without a sheet. A layer whose display list did not change
-  is not drawn again, so scrolling the notebook behind the sheet draws no sheet.
+- The host draws it onto a see-through layer inside the sheet, and presents that in the commit that presents the app
+  area's. So there is at most one presented frame in each commit, as without a sheet. A layer whose display list did not
+  change is not drawn again, so scrolling the notebook behind the sheet draws no sheet.
 - **The app draws nothing while the platform moves the sheet.** The host sends no event for such a move, and a layout
   pass that finds the sheet area as it was asks for no frame. When the size changes, as when the keyboard comes, the
   state changes and a frame is drawn.
@@ -103,8 +103,9 @@ SheetFrame { size: Size, display_list: DisplayList }
 
 ## The kit's side
 
-`view.platform_sheet(shown, name, props, PlatformSheet { set_up, height, page_behind, close })` sets up a component in the sheet
-while `shown` is true, as `overlay_of_views` does over the app area. It is an overlay of views in every way but these:
+`view.platform_sheet(shown, name, props, PlatformSheet { set_up, height, page_behind, close })` sets up a component in
+the sheet while `shown` is true, as `overlay_of_views` does over the app area. It is an overlay of views in every way
+but these:
 
 - It is laid out in the sheet area, is set up once the host has reported one, and is drawn into `Frame::sheet`.
 - The kit asks for the sheet when the value turns true and closes it when the value turns false. An overlay the
@@ -209,15 +210,16 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
   `EditMenuWanted`, which would otherwise go on to the notebook behind the sheet.
 - The sheet's own pan begins only while no finger has gone across, or went down where the app keeps pans
   (`SheetFingers`), and never over a scroller that scrolls up and down, but on text. `UIKit` drags the sheet by that
-  scroller's pan once its content is at its top, and asks the two pans in either order: the sheet's, asked first, took
-  a short drag from settings that could still scroll (#973). A scroller that scrolls up and down leaves a control the finger that has gone across it, so a slider
-  dragged across and then down scrolls nothing. On plain content the platform judges the finger's travel as the pan
-  begins. A control keeps its finger from both pans only where no scroller lies under it: over one, a pan takes the
-  finger and the app is told it was cancelled, as in a list of buttons.
+  scroller's pan once its content is at its top, and asks the two pans in either order: the sheet's, asked first, took a
+  short drag from settings that could still scroll (#973). A scroller that scrolls up and down leaves a control the
+  finger that has gone across it, so a slider dragged across and then down scrolls nothing. On plain content the
+  platform judges the finger's travel as the pan begins. A control keeps its finger from both pans only where no
+  scroller lies under it: over one, a pan takes the finger and the app is told it was cancelled, as in a list of
+  buttons.
 - A menu of the platform's opened from the sheet opens from a button on the sheet's view, since the sheet lies over the
   app area's, and otherwise from one on the root view (`menu_button_place`, `MenuButton::place_on`).
-- A finger that goes down on the app area and is dragged into the sheet scrolls the notebook on. `UIKit` has a pan on the
-  window that would drag the sheet away with it, and the app area's views let none of the window's pans begin
+- A finger that goes down on the app area and is dragged into the sheet scrolls the notebook on. `UIKit` has a pan on
+  the window that would drag the sheet away with it, and the app area's views let none of the window's pans begin
   (`is_pan_of_the_window`).
 - With the keyboard up over the sheet, `UIKit` dims what is behind it, whichever detent is named as the largest undimmed
   one, and a tap there would dismiss the sheet. While the sheet's field has the keyboard its delegate lets nothing
@@ -226,7 +228,9 @@ while `shown` is true, as `overlay_of_views` does over the app area. It is an ov
 - **The background** is `UIKit`'s: from iOS 26 on the glass it gives every sheet that is not at full height, which
   shows only while the sheet's view has no background colour and its layers are not opaque, and before that
   `systemBackgroundColor`, which `SheetView` sets. The glass follows the appearance the app asked for and the person's
-  Reduce Transparency by itself.
+  Reduce Transparency by itself: with that on, the simulator (iOS 26.5) showed the settings pane's sheet solid in both
+  appearances. `SheetView` goes by iOS's version alone, so a sheet at full height, or an app built with
+  `UIDesignRequiresCompatibility`, would have no background. Neither happens today.
 - On an iPhone held sideways the sheet keeps to the foot of the screen at its height, with the notebook above it
   (`prefersEdgeAttachedInCompactHeight`), in place of the whole screen.
 - While a sheet shows, `UIKit` adds a gesture of its own to a finger on the app area. Only a gesture on the text input

@@ -215,7 +215,7 @@ fn a_sheet_dragged_down_from_its_scrollers_top_with_the_keyboard_up_leaves_the_s
     let mut host = with_the_focus_in_the_sheets_field();
     host.set_sheet_under_keyboard(SHEET, 120.0, LATER);
     lay_out(&mut host);
-    assert!(offset_of_sheet_scroller(&mut host).is_some_and(|offset| offset > 0.0));
+    assert_eq!(offset_of_sheet_scroller(&mut host), Some(78.0));
     let motion = Rc::new(Cell::new(ScrollerMotion::Settled));
     let mut children = ChildScrollViews::default();
     for scroller in host.scrollers() {
