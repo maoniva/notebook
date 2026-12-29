@@ -567,7 +567,9 @@ CREATE TABLE saved_sidebars (
 
 Each sidebar's width and whether it is open, on this device: the person's own state, in a table sync will leave
 alone. A row for each sidebar, `0` the notes sidebar and `1` the info sidebar, and none for a sidebar the person
-has never opened, closed or resized.
+has never opened, closed or resized. On a phone's strip only the notes sidebar's `open` is used and changed: whether the
+note list was showing, which the next launch opens at (`docs/design/sidebars.md`, "The iPhone: a strip of three"). Its
+`width` there is the one saved, or the width of a first launch.
 
 | Column | Why |
 |---|---|
@@ -978,7 +980,7 @@ Measured on 22 November 2026 on the Linux machine, with `livetree task speed` in
 
 ## Reading the notebooks
 
-The notebook switcher lists every notebook by name, and the dialog that deletes one says how many notes it holds.
+The notebook switcher's menu lists every notebook by name with its count of notes under it (#1098), and the dialog that deletes one says how many notes it holds.
 Step 1 of the read at launch runs this, and the app holds the answer and keeps it right as it saves notebooks and
 notes:
 

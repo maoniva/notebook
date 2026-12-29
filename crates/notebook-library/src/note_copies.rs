@@ -120,7 +120,7 @@ impl OpenLibrary {
         self.whole_note.take()
     }
 
-    fn count_note_in(&mut self, notebook: NotebookId) {
+    pub(crate) fn count_note_in(&mut self, notebook: NotebookId) {
         if let Some(listed) = self
             .notebooks
             .iter_mut()

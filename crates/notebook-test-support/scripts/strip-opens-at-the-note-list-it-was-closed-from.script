@@ -1,0 +1,174 @@
+# On the iPhone the app closed from the note list opens at the note list again, in its first frame and with no slide,
+# with the current note's row marked and in view and the keyboard down. Closed from the notebook view or the info
+# sidebar it opens at the notebook view, and after five minutes away it opens at a new note.
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+note
+  body "Note 14"
+note
+  body "Note 15"
+note
+  body "Note 16"
+note
+  body "Note 17"
+note
+  body "Note 18"
+note
+  body "Note 19"
+note
+  body "Note 20"
+host ios
+app area 400 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+expect strip offset 0
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+
+# Closed by the platform while in the background.
+app goes to background
+launch again
+refresh
+expect strip offset 400
+expect list row "Note 20" is marked
+expect list row "Note 20" at 12 652, 376 by 64
+expect text input requests start, changed geometry, stop, start, changed geometry, start, changed geometry
+wait 100 ms
+refresh
+expect strip offset 400
+
+# The iPhone tells what it covers only after the app started, after the first frame or before it. The marked row, the
+# last, is kept clear of the controls over the list's foot, at once.
+covered insets 62 0 34 0
+refresh
+expect list row "Note 20" at 12 618, 376 by 64
+wait 1000 ms
+refresh
+expect list row "Note 20" at 12 618, 376 by 64
+covered insets 0 0 0 0
+refresh
+app goes to background
+launch again
+covered insets 62 0 34 0
+refresh
+expect strip offset 400
+expect list row "Note 20" at 12 618, 376 by 64
+wait 1000 ms
+refresh
+expect list row "Note 20" at 12 618, 376 by 64
+
+# Covered parts that come later leave the list where the person scrolled it.
+move scroller "note list" to 0 settled
+refresh
+expect list row "Note 1" at 12 116, 376 by 64
+covered insets 0 0 0 0
+refresh
+covered insets 62 0 34 0
+refresh
+wait 1000 ms
+refresh
+expect list row "Note 1" at 12 116, 376 by 64
+covered insets 0 0 0 0
+refresh
+
+# So do the first ones, when the person dragged the list before they came.
+app goes to background
+launch again
+refresh
+move scroller "note list" to 100 dragging
+move scroller "note list" to 0 settled
+refresh
+expect list row "Note 1" at 12 54, 376 by 64
+covered insets 20 0 0 0
+refresh
+wait 1000 ms
+refresh
+expect list row "Note 1" at 12 74, 376 by 64
+covered insets 0 0 0 0
+refresh
+
+# From the notebook view.
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+expect strip offset 0
+app goes to background
+launch again
+refresh
+expect strip offset 0
+
+# Closed by the person, with nothing saved since the note list opened.
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+close window
+launch again
+refresh
+expect strip offset 400
+expect list row "Note 20" is marked
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+expect strip offset 0
+
+# From the info sidebar.
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+expect strip offset -240
+app goes to background
+launch again
+refresh
+expect strip offset 0
+
+# From the note list, five minutes before.
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+app goes to background
+device sleeps for 300000 ms
+launch again
+refresh
+expect strip offset 0
+expect caret at note 21 block 1 offset 0
+type "Eggs"
+refresh
+expect note 21 blocks body "Eggs"
+wait 1000 ms
+refresh
+
+# And from its notebook view again, sooner.
+app goes to background
+launch again
+refresh
+expect strip offset 0
+expect note count 21

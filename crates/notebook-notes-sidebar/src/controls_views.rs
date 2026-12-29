@@ -225,7 +225,6 @@ fn notebook_switcher<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A>
             (props.used_by_key)(NotesSidebarButton::NotebookSwitcher),
         )
         .describe(Role::MenuButton, switcher.map(SwitcherLook::name))
-        .describe_value(switcher.map(SwitcherLook::counted))
         .describe_states_from(switcher, SwitcherLook::states)
         .describe_in(NOTES_SIDEBAR)
         .with_menu(props, NotesSidebarMenuOpener::NotebookSwitcher)

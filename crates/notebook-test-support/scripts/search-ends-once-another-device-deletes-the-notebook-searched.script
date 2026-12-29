@@ -52,7 +52,7 @@ on B: refresh
 on B: expect library notebooks "Journal" with 2 notes
 on B: expect note count 2
 on B: expect no text field "Search"
-on B: expect menu button "Journal" reads "2 notes"
+on B: expect menu button "Journal" is plain
 on B: expect list "Note List" holds list row "Ferry on Monday", list row "Tuesday" marked
 
 on A: wait 400 ms
