@@ -2,7 +2,7 @@
 //!
 //! Drawing is on the graphics card onto a Metal layer ([`LayerDrawing`]). The data folder is here too, the key
 //! store in the keychain ([`SyncedKeychain`]) with, on the Mac, whether the app is signed to reach it, and the
-//! offsets of the system's time zone.
+//! offsets of the system's time zone, and the names of the system's symbols for a menu's pictures.
 //!
 //! [`ScrollerHost`] is built on every platform, so that both hosts' rules are tested on Linux; the parts that talk to
 //! Apple's libraries are built for macOS and iOS alone.
@@ -17,6 +17,7 @@ mod keychain_signing;
 mod layer_drawing;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod main_thread_wake;
+mod menu_symbols;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod pasteboard_types;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -49,6 +50,7 @@ pub use layer_drawing::{
 };
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use main_thread_wake::{MainThreadWake, release_arc, retain_arc};
+pub use menu_symbols::menu_symbol_name;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use pasteboard_types::pasteboard_type;
 #[cfg(any(target_os = "macos", target_os = "ios"))]

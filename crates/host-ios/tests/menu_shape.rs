@@ -1,10 +1,8 @@
 use geometry::{Point, Rect, Size};
-use host_contract::{
-    MenuAnchor, MenuPicture, Menus, PlatformMenuButton, PlatformMenuEntry, PlatformMenuItem,
-};
+use host_contract::{MenuAnchor, Menus, PlatformMenuButton, PlatformMenuEntry, PlatformMenuItem};
 use host_ios::{
     IOS_ABILITIES, MenuButtonPlace, MenuGroup, MenuLine, Placed, menu_button_place, menu_groups,
-    spoken_label, symbol_name,
+    spoken_label,
 };
 
 fn item(label: &str) -> PlatformMenuItem {
@@ -154,18 +152,5 @@ fn a_screen_reader_reads_a_button_s_whole_label_without_its_ellipsis() {
     assert_eq!(
         spoken_label(&button("New Notebook…", "New")),
         "New Notebook"
-    );
-}
-
-#[test]
-fn each_picture_is_a_symbol_of_the_system_s() {
-    assert_eq!(
-        [
-            MenuPicture::Plus,
-            MenuPicture::Pencil,
-            MenuPicture::TrashCan
-        ]
-        .map(symbol_name),
-        ["plus", "pencil", "trash"]
     );
 }

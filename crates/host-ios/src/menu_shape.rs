@@ -1,6 +1,6 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    MenuAnchor, MenuPicture, PlatformMenuButton, PlatformMenuEntry, PlatformMenuItem, SheetArea,
+    MenuAnchor, PlatformMenuButton, PlatformMenuEntry, PlatformMenuItem, SheetArea,
 };
 
 const SIDE_OF_A_BUTTON_AT_A_POINT: f32 = 2.0;
@@ -126,14 +126,4 @@ const fn placed<T>(shown: T, next_place: &mut usize) -> Placed<T> {
 #[must_use]
 pub fn spoken_label(button: &PlatformMenuButton) -> &str {
     button.item.label.trim_end_matches('…')
-}
-
-/// The name of the system's symbol that draws `picture`.
-#[must_use]
-pub const fn symbol_name(picture: MenuPicture) -> &'static str {
-    match picture {
-        MenuPicture::Plus => "plus",
-        MenuPicture::Pencil => "pencil",
-        MenuPicture::TrashCan => "trash",
-    }
 }

@@ -86,7 +86,6 @@ pub use keyboard_tops::{KeyboardTops, height_covered, height_covered_of_moving_v
 pub use layout_pass_work::LayoutPassWork;
 pub use menu_shape::{
     MenuButtonPlace, MenuGroup, MenuLine, Placed, menu_button_place, menu_groups, spoken_label,
-    symbol_name,
 };
 pub use misspelled_in_every_language::{
     languages_checked, misspelled_in_every_language, spellings_in_turn,
