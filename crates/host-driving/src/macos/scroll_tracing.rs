@@ -134,7 +134,7 @@ pub fn start(
     .filter_map(|(activities, order, callout)| add_loop_observer(activities, order, callout))
     .collect();
     let opens_menus = options.scroll.contains(&ScrollInputStep::MenuButtonClick);
-    let watches_for_windows = opens_menus && options.menus == Menus::Platform;
+    let watches_for_windows = opens_menus && options.menus.are_the_platforms();
     let tracing = Tracing {
         started_s: CACurrentMediaTime(),
         trace: ScrollTrace::default(),

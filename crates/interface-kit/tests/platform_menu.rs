@@ -211,7 +211,11 @@ fn with_buttons() -> Vec<MenuItem<u32>> {
             .as_button(MenuButton::new("Pick")),
         MenuItem::item(3, "Throw Fruit Away…")
             .with_picture(MenuPicture::TrashCan)
-            .as_button(MenuButton::new("Throw").destructive().in_a_list(false))
+            .as_button(
+                MenuButton::new("Throw")
+                    .destructive_in_a_row()
+                    .left_out_of_a_list(),
+            )
             .enabled(false),
         MenuItem::item(4, "Wash Fruit…").as_button(MenuButton::new("Wash")),
         MenuItem::Section,
@@ -297,4 +301,28 @@ fn buttons_are_a_list_in_the_menu_the_kit_draws() {
         .collect();
 
     assert_eq!(labels, ["Apples", "Pick Fruit…", "Wash Fruit…", "Pears"]);
+}
+
+#[test]
+fn a_destructive_item_is_destructive_in_a_row_too() {
+    let throw_away = MenuItem::item(1, "Throw Away")
+        .destructive()
+        .as_button(MenuButton::new("Throw"));
+    let mut app = open_holding(
+        vec![throw_away],
+        MenuFrom::Control(BUTTON),
+        showing_button_rows(),
+        false,
+    );
+
+    assert_eq!(
+        menu_asked_for(&mut app).1.entries,
+        [PlatformMenuEntry::ButtonRow(vec![PlatformMenuButton {
+            item: PlatformMenuItem {
+                destructive: true,
+                ..item("Throw Away")
+            },
+            short_label: "Throw".to_owned(),
+        }])]
+    );
 }

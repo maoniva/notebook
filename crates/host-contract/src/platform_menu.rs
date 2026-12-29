@@ -41,7 +41,7 @@ pub struct PlatformMenuButton {
     pub short_label: String,
 }
 
-/// A picture of an item of a menu, named by what it shows. Each host draws it with its platform's own.
+/// A picture of an item of a menu, named by what it shows. A host that shows it chooses the drawing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MenuPicture {
     /// A plus sign.

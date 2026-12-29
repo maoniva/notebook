@@ -65,13 +65,13 @@ pub enum MenuLine<'menu> {
     },
 }
 
-/// What is chosen of a menu, with its place among [`PlatformMenu::items`](host_contract::PlatformMenu::items).
+/// What a menu shows to choose, with its place among [`PlatformMenu::items`](host_contract::PlatformMenu::items).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Placed<T> {
     /// Its place, which choosing it answers.
     pub place: usize,
-    /// What is chosen.
-    pub chosen: T,
+    /// The item or the button shown there.
+    pub shown: T,
 }
 
 /// The groups of a menu of `entries`, top to bottom: its rows of buttons, and then the entries its separators part.
@@ -115,10 +115,10 @@ fn groups_counting_from<'menu>(
     rows
 }
 
-const fn placed<T>(chosen: T, next_place: &mut usize) -> Placed<T> {
+const fn placed<T>(shown: T, next_place: &mut usize) -> Placed<T> {
     let place = *next_place;
     *next_place += 1;
-    Placed { place, chosen }
+    Placed { place, shown }
 }
 
 /// What a screen reader reads of a button of a menu: its item's whole label, without the ellipsis that says more is

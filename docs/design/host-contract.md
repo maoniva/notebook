@@ -982,7 +982,7 @@ HostRequest::CloseMenu(RequestId)
   `label` stays the whole one, which a screen reader reads. Only a host whose `menus` is `PlatformWithButtonRows` is
   handed one. For every other the kit lists the row's items in its place, without those the app keeps out of a list, so
   no host has to tell the two apart (`docs/design/components.md`, "The menu").
-- **A picture** is named by what it shows, and each host draws it with its platform's own.
+- **A picture** is named by what it shows, and a host that shows it chooses the drawing, as iOS does a system symbol.
 - **The menu opens after the host's call has returned.** `AppKit` runs a loop of its own inside the call that opens a
   menu, until it closes. Opened while the host still holds the app, it would keep every wake, reply and frame waiting.
   So the host keeps the request, and opens the menu from a turn of its main loop in which it holds nothing.

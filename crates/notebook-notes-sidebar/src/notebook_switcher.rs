@@ -282,6 +282,7 @@ const fn name_style(theme: &Theme) -> ParagraphStyle {
 }
 
 fn notebook_changes(can_delete: bool) -> [MenuItem<NotesSidebarMenuItem>; 3] {
+    let delete = MenuButton::new("Delete").destructive_in_a_row();
     [
         MenuItem::item(NotesSidebarMenuItem::NewNotebook, "New Notebook…")
             .with_picture(MenuPicture::Plus)
@@ -291,11 +292,11 @@ fn notebook_changes(can_delete: bool) -> [MenuItem<NotesSidebarMenuItem>; 3] {
             .as_button(MenuButton::new("Rename")),
         MenuItem::item(NotesSidebarMenuItem::DeleteNotebook, "Delete Notebook…")
             .with_picture(MenuPicture::TrashCan)
-            .as_button(
-                MenuButton::new("Delete")
-                    .destructive()
-                    .in_a_list(can_delete),
-            )
+            .as_button(if can_delete {
+                delete
+            } else {
+                delete.left_out_of_a_list()
+            })
             .enabled(can_delete),
     ]
 }

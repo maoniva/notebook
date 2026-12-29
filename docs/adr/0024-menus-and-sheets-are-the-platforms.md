@@ -16,7 +16,8 @@ prototypes the iOS half waited on are done: iOS opens its own menus from our dra
 - **A menu** is already described as data. The app hands that to a host that says it shows menus (ADR 0006), and hears
   what was chosen. Items can be a row of buttons, each a picture over a short word, as New, Rename and Delete in the
   notebook switcher's menu are on the iPhone (#1105, the owner's wish of 29 December 2026). The host's ability says
-  whether its menus have such rows. Every other host, the Mac's and the kit's menus among them, lists the same items.
+  whether its menus have such rows. Every other host, the Mac's and the kit's menus among them, lists the same
+  items, without one that is greyed only to keep the row's shape.
 - **A sheet** is a native container for our own drawing. The host contract gains a second area with its own drawing,
   scrollers and input. The controls inside stay the kit's, so that they are the same as on the Mac.
   A prototype held with the keyboard down, given one rule: the sheet's own pan is refused once a finger has gone across.

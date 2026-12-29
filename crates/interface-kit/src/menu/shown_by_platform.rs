@@ -96,7 +96,6 @@ fn platform_entries<K: MenuItemKey>(
     menus: Menus,
     keys: &mut Vec<K>,
 ) -> Vec<PlatformMenuEntry> {
-    let shows_button_rows = menus == Menus::PlatformWithButtonRows;
     let mut entries = Vec::new();
     for item in items {
         match item {
@@ -110,7 +109,7 @@ fn platform_entries<K: MenuItemKey>(
                 enabled,
                 destructive,
             } => {
-                let button = button.as_ref().filter(|_| shows_button_rows);
+                let button = button.as_ref().filter(|_| menus.have_button_rows());
                 if button.is_none() && !item.is_in_a_list() {
                     continue;
                 }
@@ -121,7 +120,8 @@ fn platform_entries<K: MenuItemKey>(
                     picture: *picture,
                     checked: *checked,
                     enabled: *enabled,
-                    destructive: button.map_or(*destructive, |button| button.destructive),
+                    destructive: *destructive
+                        || button.is_some_and(|button| button.destructive_in_a_row),
                 };
                 match button {
                     Some(button) => push_in_row(

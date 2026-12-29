@@ -166,6 +166,15 @@ impl Menus {
             Self::Platform | Self::PlatformWithButtonRows => true,
         }
     }
+
+    /// Whether a menu may hold rows of buttons.
+    #[must_use]
+    pub const fn have_button_rows(self) -> bool {
+        match self {
+            Self::Drawn | Self::Platform => false,
+            Self::PlatformWithButtonRows => true,
+        }
+    }
 }
 
 /// Whether a host shows the platform's edit menu, the menu of editing commands beside a selection.

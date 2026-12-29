@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 
 use host_contract::{
-    App, EventOutcome, HostEventKind, Key, KeyEvent, KeyState, Menus, NamedKey, PlatformMenu,
+    App, EventOutcome, HostEventKind, Key, KeyEvent, KeyState, NamedKey, PlatformMenu,
     PlatformMenuEntry, PlatformMenuItem, PointerEvent, PointerPhase, RequestId, ServiceRequest,
     ServiceResult,
 };
@@ -94,7 +94,7 @@ impl<A: App> TestHost<A> {
                 "the app asked a host that shows no menus for one"
             );
             assert!(
-                menus == Menus::PlatformWithButtonRows || !holds_button_row(&menu.entries),
+                menus.have_button_rows() || !holds_button_row(&menu.entries),
                 "the app asked a host that shows no rows of buttons for one"
             );
             self.platform_menus.asked_for.push_back((id, menu.clone()));

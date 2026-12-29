@@ -44,9 +44,9 @@ impl MenuMaking<'_> {
             MenuGroup::ButtonRow(buttons) => {
                 let buttons: Vec<_> = buttons
                     .iter()
-                    .map(|&Placed { place, chosen }| {
-                        let action = self.item(place, &chosen.item, &chosen.short_label);
-                        let spoken = NSString::from_str(spoken_label(chosen));
+                    .map(|&Placed { place, shown }| {
+                        let action = self.item(place, &shown.item, &shown.short_label);
+                        let spoken = NSString::from_str(spoken_label(shown));
                         action.setAccessibilityLabel(Some(&spoken), self.mtm);
                         Retained::into_super(action)
                     })
@@ -75,8 +75,8 @@ impl MenuMaking<'_> {
 
     fn line(&self, line: &MenuLine<'_>) -> Retained<UIMenuElement> {
         match line {
-            MenuLine::Item(Placed { place, chosen }) => {
-                Retained::into_super(self.item(*place, chosen, &chosen.label))
+            MenuLine::Item(Placed { place, shown }) => {
+                Retained::into_super(self.item(*place, shown, &shown.label))
             }
             MenuLine::Submenu { label, groups } => {
                 Retained::into_super(UIMenu::menuWithTitle_children(

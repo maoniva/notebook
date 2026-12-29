@@ -29,8 +29,8 @@ fn button(label: &str, short_label: &str) -> PlatformMenuButton {
     }
 }
 
-const fn line(place: usize, chosen: &PlatformMenuItem) -> MenuLine<'_> {
-    MenuLine::Item(Placed { place, chosen })
+const fn line(place: usize, shown: &PlatformMenuItem) -> MenuLine<'_> {
+    MenuLine::Item(Placed { place, shown })
 }
 
 #[test]
@@ -130,11 +130,11 @@ fn a_row_of_buttons_is_at_the_top_and_each_place_is_the_one_the_app_lists() {
             MenuGroup::ButtonRow(vec![
                 Placed {
                     place: 2,
-                    chosen: &button("New Notebook…", "New")
+                    shown: &button("New Notebook…", "New")
                 },
                 Placed {
                     place: 3,
-                    chosen: &button("Rename Notebook…", "Rename")
+                    shown: &button("Rename Notebook…", "Rename")
                 },
             ]),
             MenuGroup::Lines(vec![
