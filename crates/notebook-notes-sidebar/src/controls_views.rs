@@ -3,8 +3,7 @@ use geometry::Rect;
 use host_contract::HitKind;
 use interface_kit::{
     ControlId, DrawContext, FloatingControlDrawing, Picture, PictureStep, Role, TextFieldEvents,
-    View, column, draw_floating_label, opens_menu, presses_button, shown_when,
-    text_field_following,
+    View, column, opens_menu, presses_button, shown_when, text_field_following,
 };
 use notebook_editor::SearchMode;
 use reactive_values::{Derived, Readable, derived};
@@ -33,8 +32,7 @@ const PLUS: Picture = Picture {
     ],
 };
 
-/// The notes sidebar controls over the sidebar's foot, with the paper the note list fades into under them and, above
-/// the search field, how many notes the search found.
+/// The notes sidebar controls over the sidebar's foot, with the paper the note list fades into under them.
 pub fn notes_sidebar_controls<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let look = props.look;
     let switcher = props.switcher;
@@ -42,13 +40,6 @@ pub fn notes_sidebar_controls<A: Clone + 'static>(props: NotesSidebarProps<A>) -
         controls_fade(look),
         in_search_mode(props, SearchMode::Off, "search button shown", search_button),
         in_search_mode(props, SearchMode::On, "search field shown", search_field),
-        shown_when(
-            look.map(|look| search_count(look).is_some()),
-            "search count shown",
-            props,
-            search_count_label,
-        )
-        .style(WHOLE_AREA),
         column(())
             .named("notebook switcher drawing")
             .style(WHOLE_AREA)
@@ -220,33 +211,6 @@ fn search_field<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
         placed_at(place_of(look, NotesSidebarControls::search))
     })
     .describe_in(NOTES_SIDEBAR)
-}
-
-fn search_count(look: &NotesSidebarLook) -> Option<String> {
-    look.controls?.search_count()
-}
-
-fn search_count_label<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
-    let look = props.look;
-    column(())
-        .named("search count")
-        .style_from(look, |look| {
-            placed_at(
-                look.controls
-                    .and_then(|controls| controls.search_count_place()),
-            )
-        })
-        .draw_from(look, |look, _, display_list| {
-            if let Some((controls, count)) = look.controls.zip(search_count(look)) {
-                draw_floating_label(&count, &controls.theme, display_list);
-            }
-        })
-        .describe(
-            Role::Text,
-            look.map(|look| search_count(look).unwrap_or_default()),
-        )
-        .described_where_shown()
-        .describe_in(NOTES_SIDEBAR)
 }
 
 fn notebook_switcher<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {

@@ -1,16 +1,20 @@
+use drawing::Colour;
 use geometry::{Point, Rect, Size};
 use host_contract::HitKind;
 use interface_kit::{
-    Animated, ControlState, ControlStates, Ease, Easing, FloatingControlDrawing, Goal,
-    GroupNumbers, Motion, Role, Theme, View, animated, animation, column, draw_floating_label,
-    presses_button, shown_when,
+    Animated, ControlState, ControlStates, Ease, Easing, FloatingControlDrawing,
+    FloatingLabelDrawing, Goal, GroupNumbers, Motion, Role, Theme, View, animated, animation,
+    column, presses_button, shown_when,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::controls::{InfoSidebarControl, InfoSidebarControls};
 use crate::headers::InfoSidebarLook;
-use crate::theme::{PRESSED_SWITCH_LABEL_FADE_IN_MILLIS, PRESSED_SWITCH_LABEL_FADE_OUT_MILLIS};
-use crate::views::{WHOLE_AREA, placed_at};
+use crate::theme::{
+    DATE_INK_PERCENT, PRESSED_SWITCH_LABEL_FADE_IN_MILLIS, PRESSED_SWITCH_LABEL_FADE_OUT_MILLIS,
+    PRESSED_SWITCH_LABEL_FILL_PERCENT,
+};
+use crate::views::{WHOLE_AREA, placed_at, share_of};
 
 const LABEL_RESTS_WITHIN: f64 = 1e-3;
 
@@ -221,6 +225,7 @@ const fn label_goal(shown: bool) -> Goal {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct LabelShown {
     words: &'static str,
+    background: Colour,
     place: Rect,
     theme: Theme,
 }
@@ -232,6 +237,7 @@ fn label_words<A: 'static>(props: LabelProps) -> View<A> {
             let look = look.as_ref()?;
             Some(LabelShown {
                 words: look.controls.label?.words,
+                background: look.controls.paper,
                 place: look.controls.label_place(look.content, &look.theme),
                 theme: look.theme,
             })
@@ -255,7 +261,12 @@ fn label_words<A: 'static>(props: LabelProps) -> View<A> {
                 let Some(shown) = shown else {
                     return;
                 };
-                draw_floating_label(shown.words, &shown.theme, display_list);
+                FloatingLabelDrawing {
+                    words: shown.words,
+                    fill: share_of(shown.background, PRESSED_SWITCH_LABEL_FILL_PERCENT),
+                    ink: share_of(shown.theme.ink, DATE_INK_PERCENT),
+                }
+                .draw(&shown.theme, display_list);
             })
             .describe(Role::Text, words)
             .described_where_shown(),

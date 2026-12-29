@@ -131,23 +131,37 @@ pub fn floating_label_size(words: &str, theme: &Theme) -> Size {
     )
 }
 
-/// Adds a label of `words` that floats over a sidebar's foot to a display list, from its own top left corner: the
-/// controls' shadow, fill and hairline, and the words in the theme's ink.
-pub fn draw_floating_label(words: &str, theme: &Theme, display_list: &mut DisplayList) {
-    draw_glass(
-        theme,
-        Rect::new(Point::new(0.0, 0.0), floating_label_size(words, theme)),
-        display_list,
-    );
-    let padding = FloatingControlSizes::LABEL_PADDING;
-    label_layout(words, theme).draw(
-        Point::new(padding.width, padding.height),
-        TextColours {
-            ink: theme.ink,
-            highlight: theme.label_highlight,
-        },
-        display_list,
-    );
+/// A label of words that floats over a sidebar's foot, as its view draws it from its top left corner: a capsule of its
+/// fill, with no edge or shadow of its own, and the words in their ink.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FloatingLabelDrawing<'words> {
+    /// Its words.
+    pub words: &'words str,
+    /// What fills its capsule.
+    pub fill: Colour,
+    /// The colour of its words.
+    pub ink: Colour,
+}
+
+impl FloatingLabelDrawing<'_> {
+    /// Adds it to a display list, as large as [`floating_label_size`] says of its words.
+    pub fn draw(&self, theme: &Theme, display_list: &mut DisplayList) {
+        let size = floating_label_size(self.words, theme);
+        display_list.push(DisplayItem::FillRoundedRect {
+            rect: Rect::new(Point::new(0.0, 0.0), size),
+            corner_radius: size.height / 2.0,
+            colour: self.fill,
+        });
+        let padding = FloatingControlSizes::LABEL_PADDING;
+        label_layout(self.words, theme).draw(
+            Point::new(padding.width, padding.height),
+            TextColours {
+                ink: self.ink,
+                highlight: theme.label_highlight,
+            },
+            display_list,
+        );
+    }
 }
 
 fn label_layout(words: &str, theme: &Theme) -> ParagraphLayout {

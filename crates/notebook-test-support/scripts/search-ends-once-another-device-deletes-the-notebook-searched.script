@@ -32,7 +32,7 @@ on B: refresh
 on B: wait 250 ms
 on B: refresh
 on B: expect list "Note List" holds list row "Ferry tickets", list row "Book the ferry" marked
-on B: expect text "2 results" at 16 716, 78 by 30
+on B: expect list "Note List" counts 2 rows
 
 on A: click menu button "Journal"
 on A: click menu item "Work"

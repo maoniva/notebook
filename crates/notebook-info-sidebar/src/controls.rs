@@ -127,7 +127,7 @@ pub struct InfoSidebarSwitches {
 pub struct InfoSidebarControls {
     /// How far up the platform covers the app area at the bottom, as the home indicator does.
     pub covered_bottom: f32,
-    /// The paper the note info headers fade into under them.
+    /// The sidebar's background, which the note info headers fade into under them and the label is filled with.
     pub paper: Colour,
     /// The switches, or `None` on a host with no checker of spelling, where none shows.
     pub switches: Option<InfoSidebarSwitches>,

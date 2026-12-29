@@ -89,7 +89,7 @@ expect button "Close Search" at 338 442, 46 by 46
 type "Mon"
 refresh
 expect list "Note List" holds list row "Monday", list row "Next Monday"
-expect text "2 results" at 16 398, 86 by 32
+expect list "Note List" counts 2 rows
 
 # Closing the search gives the text input back to the notebook view without raising the keyboard for it, and as the
 # keyboard hides the controls sink with it.

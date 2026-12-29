@@ -1415,7 +1415,8 @@ Where the controls lie is the sidebar's (`docs/design/sidebars.md`, "The notes s
 controls").
 
 `ControlsFade` is the paper what lies under the controls fades into, from clear above them to whole at their foot, and
-`draw_floating_label` a capsule of words over them, such as the count of the search hits.
+`FloatingLabelDrawing` a capsule of words over them, in the fill and ink its user gives and with no edge or shadow: the
+label of a pressed switch of the info sidebar.
 
 ## A header button
 

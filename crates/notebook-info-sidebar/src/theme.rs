@@ -47,6 +47,10 @@ pub const PIN_TOP_BESIDE_THE_NOTEBOOK_VIEW: f32 = 54.0;
 /// where the sidebar has no header band.
 pub const PIN_TOP_BELOW_COVERED_TOP: f32 = 12.0;
 
+/// How opaque the capsule behind the label of a pressed switch is, in the sidebar's own background colour, so that a
+/// header it lies over shows through only faintly.
+pub const PRESSED_SWITCH_LABEL_FILL_PERCENT: u16 = 90;
+
 pub const PRESSED_SWITCH_LABEL_FADE_IN_MILLIS: u16 = 120;
 
 pub const PRESSED_SWITCH_LABEL_FADE_OUT_MILLIS: u16 = 300;

@@ -1,0 +1,72 @@
+# The label a pressed switch shows over the info sidebar's foot looks like plain words of the sidebar: its capsule has
+# the background's own colour, a little see-through, and no hairline or shadow, so its edge shows nowhere over bare
+# background, in either appearance and while it fades in and out. In the light the renderer rounds what it lays over the
+# paper, which may leave a channel one step of 255 off, too little to see; black over black leaves nothing to round.
+note
+  body "Tea"
+test host only
+host macos desktop with a spell checker
+app area 1104 by 800
+launched at 2026-12-27 09:00:00
+
+window gains focus
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+click button "Spell Check"
+refresh
+wait 60 ms
+refresh
+expect text "Spell check off" at 890 724, 117 by 30
+expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, rounded rect #fffefc73 890 724 117 by 30 radius 15, text #37342c40 902.74 734.1 91.42 by 12.56 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+wait 60 ms
+refresh
+expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, rounded rect #fffefce5 890 724 117 by 30 radius 15, text #37342c7f 902.74 734.1 91.42 by 12.56 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+wait 1880 ms
+refresh
+wait 150 ms
+refresh
+expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, rounded rect #fffefc73 890 724 117 by 30 radius 15, text #37342c40 902.74 734.1 91.42 by 12.56 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+
+wait 1000 ms
+appearance changes to dark
+refresh
+click button "Spell Check"
+refresh
+wait 60 ms
+refresh
+expect text "Spell check on" at 890 724, 115 by 30
+expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, rounded rect #00000073 890 724 115 by 30 radius 15, text #e0e0e040 902.74 734.42 89.08 by 12.24 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect device pixels at 886 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 721 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 727 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 752 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 758 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 1000 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+wait 60 ms
+refresh
+expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, rounded rect #000000e5 890 724 115 by 30 radius 15, text #e0e0e07f 902.74 734.42 89.08 by 12.24 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect device pixels at 886 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 721 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 727 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 752 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 758 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 1000 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+wait 1880 ms
+refresh
+wait 150 ms
+refresh
+expect drawn in 880 716 140 by 6 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800 and no others
+expect drawn in 880 722 140 by 40 fill paper 0 0 1104 by 800, fill paper 874 0 230 by 800, fill fading up paper 874 738 230 by 52, rounded rect #00000073 890 724 115 by 30 radius 15, text #e0e0e040 902.74 734.42 89.08 by 12.24 "Inter Regular" opsz 14 wght 500 size 13 baseline 744 and no others
+expect device pixels at 886 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 721 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 727 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 752 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 940 758 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0
+expect device pixels at 1000 739 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0, 0 0 0

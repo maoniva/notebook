@@ -1,8 +1,8 @@
 # Typing in the search field at the foot of the notes sidebar searches the notebook: each word typed matches the start
 # of a word, and a note is found when every word is somewhere in it. The note list then shows the notes found, in the
 # note order, each with its note preview over about ten words of its matching block, with an ellipsis where words are
-# left out, and a label over the field counts the results. The row of the note being read stays marked. A search that
-# finds nothing reads "No Matches". The clear button empties the field and the note list comes back as it was.
+# left out, and nothing over the field. The row of the note being read stays marked. A search that finds nothing reads
+# "No Matches". The clear button empties the field and the note list comes back as it was.
 note
   body "Groceries"
   body "Eggs, milk and the good bread from the bakery on the corner of Elm Street"
@@ -33,13 +33,14 @@ expect text field "Search" reads "brea"
 expect list "Note List" holds list row "Groceries", list row "Bread recipe" marked
 expect list row "Groceries" reads "…milk and the good bread from the bakery on the…"
 expect list row "Bread recipe" reads "Bread recipe"
-expect text "2 results" is plain
+expect list "Note List" counts 2 rows
+expect no text "2 results"
 expect frame like search-shows-the-notes-found
 
 type " corner"
 refresh
 expect list "Note List" holds list row "Groceries"
-expect text "1 result" is plain
+expect list "Note List" counts 1 rows
 
 type "s"
 refresh
@@ -50,7 +51,6 @@ click button "Clear"
 refresh
 expect text field "Search" reads ""
 expect list "Note List" holds list row "Groceries", list row "Dentist", list row "Bread recipe" marked
-expect no text "1 result"
 # The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms
 refresh

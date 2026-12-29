@@ -307,9 +307,8 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
 
 - **Where it lies.** From the foot of the header band, 42 below the sidebar's top, to the sidebar's foot, at the
   sidebar's whole width, with 4 kept clear above the first row. It runs under the notes sidebar controls and fades
-  there, and its last row can be scrolled to end 24 above them, or at the top of the label that counts the search hits
-  while that shows. An empty notebook shows "No Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`),
-  centred in the sidebar. A search that finds nothing shows "No Matches" in the same place, in the first line's type, as
+  there, and its last row can be scrolled to end 24 above them, a search's last hit too. An empty notebook shows "No
+  Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`), centred in the sidebar. A search that finds nothing shows "No Matches" in the same place, in the first line's type, as
   the Swift app did.
 - **A row** reads the note preview, or "New Note" for a blank note, over the date of the note order: the created
   time under Written and Created, and the modified time under Edited, each as the time if it is today, "Nov 22" if
@@ -544,9 +543,9 @@ their places from the sidebar's content, and the switcher takes the width the tw
   stay. With none the scroll leaves search, and then the list stays under the finger rather than going to the current
   note's row. A mouse or a trackpad on the desktop scrolls the list and changes nothing of the search, and neither does
   a scroll while a dialog or the settings pane is open.
-- **The count of the search hits** is a label in a capsule over the field, "1 result" or "<n> results", since the
-  switcher, which counts the notes otherwise, is hidden then. A search that finds nothing shows none: the list says
-  "No Matches", which "0 results" would only say again.
+- **Nothing over the field counts the search hits** (#1100), as the owner asked. The list is described with them: each
+  hit says which it is of how many (`docs/design/components.md`, "Describing"), so a screen reader
+  tells their number from the list. A search that finds nothing shows "No Matches" in the list.
 - **While the sidebar is put away** nothing of them moves, so it comes back with them where they go.
 - **They rise with the keyboard** over its own 250 ms, easing out, and sink as it goes.
 
@@ -1060,7 +1059,12 @@ the sidebar's chrome:
   start of a sentence gets a capital, and names `"capitalize sentences"`, the setting `capitalize_sentences`
   (`docs/design/spelling.md`, "The capitals switch").
 - **The label.** A press on a switch shows its new state, "Spell check on" or "Auto-caps off", in a capsule above the
-  buttons, fading in over 120 ms. Two seconds after the press it fades out over 300 ms. Another press puts its words in
+  buttons, fading in over 120 ms. It looks like plain words of the sidebar (#1100): they are in the ink of the headers'
+  dates, and the capsule is filled with the sidebar's own background colour at 90% (`PRESSED_SWITCH_LABEL_FILL_PERCENT`),
+  with no hairline and no shadow. So over bare background the capsule cannot be seen, and over a note's header it sets
+  the words off, with the header showing through only faintly. The headers neither move nor fade for it. A renderer
+  rounds a see-through fill to whole steps of a channel, so in the light a pixel of the capsule may be one step of 255
+  off the background. Two seconds after the press it fades out over 300 ms. Another press puts its words in
   and starts the two seconds again. A choice in the menu bar shows none, and takes away one that shows, since its words
   no longer hold; the label goes with the sidebar too. The shell keeps what it says and wakes to start its fade; the
   fade is the kit's animated value.

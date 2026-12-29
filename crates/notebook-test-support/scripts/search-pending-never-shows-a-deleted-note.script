@@ -27,7 +27,7 @@ refresh
 click button "Delete"
 refresh
 expect list "Note List" holds list row "Blueberry muffins" marked
-expect text "1 result" is plain
+expect list "Note List" counts 1 rows
 click list row "Blueberry muffins"
 refresh
 expect selection from note 2 block 1 offset 0 to note 2 block 1 offset 9

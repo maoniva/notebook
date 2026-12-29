@@ -282,10 +282,10 @@ fn lay_out(text: &str, style: ParagraphStyle) -> text_layout::ParagraphLayout {
     with_kit_fonts(|fonts| fonts.lay_out_paragraph(Paragraph::plain(text, style), u16::MAX))
 }
 
-fn share_of(ink: Colour, percent: u16) -> Colour {
+pub fn share_of(colour: Colour, percent: u16) -> Colour {
     Colour {
-        alpha: u8::try_from(u16::from(ink.alpha) * percent / 100).unwrap_or(u8::MAX),
-        ..ink
+        alpha: u8::try_from(u16::from(colour.alpha) * percent / 100).unwrap_or(u8::MAX),
+        ..colour
     }
 }
 
