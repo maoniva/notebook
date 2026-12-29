@@ -1,8 +1,11 @@
+use std::time::Instant;
+
 use host_apple::{MainThreadWake, MenusToFollow, ScrollerHost};
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly};
 
 use super::HostScrollView;
+use crate::frame_watcher::tell_frame_watcher;
 use crate::menu_button::MenuButton;
 use crate::menu_shape::{MenuButtonPlace, menu_button_place};
 
@@ -35,6 +38,7 @@ impl HostScrollView {
     }
 
     fn open_next_menu(&self) {
+        let turned_to_menu = Instant::now();
         let button = MenuButton::new(self, self.mtm());
         let menu = if self.places_button_for_next_menu(&button) {
             self.with_host(ScrollerHost::take_menu_to_open).flatten()
@@ -43,7 +47,10 @@ impl HostScrollView {
         };
         if let Some(menu) = menu {
             *self.ivars().button_of_open_menu.borrow_mut() = Some(button.clone());
-            if !button.open(&menu) {
+            if button.open(&menu) {
+                let took = turned_to_menu.elapsed();
+                tell_frame_watcher(|watcher| watcher.platform_menu_shown(took));
+            } else {
                 self.ivars().button_of_open_menu.take();
                 button.removeFromSuperview();
                 self.note_happening("menu not shown", &menu.label);
