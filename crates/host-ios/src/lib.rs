@@ -52,6 +52,7 @@ mod scroll_view;
 mod scroll_view_activity;
 mod sheet_fingers;
 mod sheet_presence;
+mod spring_move;
 #[cfg(target_os = "ios")]
 mod system_text_checker;
 mod text_input_place;
@@ -100,6 +101,7 @@ pub use scene_watcher::SceneWatcher;
 pub use scroll_view_activity::{PlatformMenuPresence, ScrollViewActivity, ScrollViewMotion};
 pub use sheet_fingers::SheetFingers;
 pub use sheet_presence::{SheetPresence, SheetStep};
+pub use spring_move::{Refresh, SpringMove};
 use std::path::PathBuf;
 use std::time::Instant;
 pub use text_input_place::{TextInputAnswering, TextInputHandover, TextInputPlace, ViewOffset};
