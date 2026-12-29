@@ -197,77 +197,28 @@ impl DisplayItem {
     /// The item drawn `by` further right and down, with every item it holds: a group's own coordinates move with its
     /// offset, so its items stay as they are.
     #[must_use]
-    pub fn moved_by(self, by: Vector) -> Self {
-        let rect_moved = |rect: Rect| Rect::new(rect.origin.moved_by(by), rect.size);
-        match self {
-            Self::FillRect { rect, colour } => Self::FillRect {
-                rect: rect_moved(rect),
-                colour,
-            },
-            Self::FillRectFadingDown { rect, colour } => Self::FillRectFadingDown {
-                rect: rect_moved(rect),
-                colour,
-            },
-            Self::FillRectFadingUp { rect, colour } => Self::FillRectFadingUp {
-                rect: rect_moved(rect),
-                colour,
-            },
-            Self::FillRoundedRect {
-                rect,
-                corner_radius,
-                colour,
-            } => Self::FillRoundedRect {
-                rect: rect_moved(rect),
-                corner_radius,
-                colour,
-            },
-            Self::RoundedRectShadow(shadow) => Self::RoundedRectShadow(RoundedRectShadow {
-                rect: rect_moved(shadow.rect),
-                ..shadow
-            }),
-            Self::GlyphRun(run) => Self::GlyphRun(GlyphRun {
-                origin: run.origin.moved_by(by),
-                ..run
-            }),
-            Self::StrokeRoundedRect {
-                rect,
-                corner_radius,
-                width,
-                colour,
-            } => Self::StrokeRoundedRect {
-                rect: rect_moved(rect),
-                corner_radius,
-                width,
-                colour,
-            },
-            Self::StrokePath {
-                path,
-                width,
-                colour,
-            } => Self::StrokePath {
-                path: path.moved_by(by),
-                width,
-                colour,
-            },
-            Self::FillPath { path, colour } => Self::FillPath {
-                path: path.moved_by(by),
-                colour,
-            },
-            Self::Clip {
-                rect,
-                corner_radius,
-                items,
-            } => Self::Clip {
-                rect: rect_moved(rect),
-                corner_radius,
-                items: items.moved_by(by),
-            },
-            Self::Group(group) => Self::Group(Group {
-                offset: group.offset.plus(by),
-                ..group
-            }),
-            Self::PlatformViewSlot(slot) => Self::PlatformViewSlot(slot.moved_by(by)),
+    pub fn moved_by(mut self, by: Vector) -> Self {
+        match &mut self {
+            Self::FillRect { rect, .. }
+            | Self::FillRectFadingDown { rect, .. }
+            | Self::FillRectFadingUp { rect, .. }
+            | Self::FillRoundedRect { rect, .. }
+            | Self::StrokeRoundedRect { rect, .. } => rect.origin = rect.origin.moved_by(by),
+            Self::RoundedRectShadow(shadow) => {
+                shadow.rect.origin = shadow.rect.origin.moved_by(by);
+            }
+            Self::GlyphRun(run) => run.origin = run.origin.moved_by(by),
+            Self::StrokePath { path, .. } | Self::FillPath { path, .. } => {
+                *path = std::mem::replace(path, Path::new(Vec::new())).moved_by(by);
+            }
+            Self::Clip { rect, items, .. } => {
+                rect.origin = rect.origin.moved_by(by);
+                *items = std::mem::take(items).moved_by(by);
+            }
+            Self::Group(group) => group.offset = group.offset.plus(by),
+            Self::PlatformViewSlot(slot) => *slot = slot.moved_by(by),
         }
+        self
     }
 }
 
