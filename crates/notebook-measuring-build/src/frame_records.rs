@@ -1,7 +1,7 @@
 use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
-use host_contract::Frame;
+use host_contract::{Frame, PointerPhase};
 use host_ios::{FrameCause, FrameTimes, FrameWatcher};
 
 use super::records::{Recorder, Section, SectionKind};
@@ -170,7 +170,7 @@ impl FrameWatcher for FrameRecords {
         self.with_recorder(|recorder| recorder.note_event_time(took));
     }
 
-    fn touch_arrived(&self, timestamp: f64) {
+    fn touch_arrived(&self, timestamp: f64, _phase: PointerPhase) {
         self.with_recorder(|recorder| recorder.note_touch(timestamp));
     }
 
@@ -190,6 +190,8 @@ impl FrameWatcher for FrameRecords {
         let now = (self.clock)();
         self.with_recorder(|recorder| recorder.note_frame(times, presented, now));
     }
+
+    fn platform_menu_shown(&self, _took: Duration) {}
 
     fn frames_finished(&self, drawing_times: &[Duration], lost: u32) {
         self.with_recorder(|recorder| recorder.note_finished_frames(drawing_times, lost));

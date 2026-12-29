@@ -1,6 +1,6 @@
 [package]
 name = "host-ios-scenarios"
-description = "The iPhone's text input scenarios: the hooks a scenario script drives the app through, and the platform's own text view to compare with."
+description = "The iPhone's text input scenarios: the hooks a scenario script drives the app through, the recording of the scroll view, the timing of touches, frames and menus, the platform's own text view to compare with, and a platform sheet over the app."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
