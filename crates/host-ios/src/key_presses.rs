@@ -1,7 +1,81 @@
-use host_contract::{Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, can_be_typed};
+use std::cell::RefCell;
+
+use host_contract::{
+    EventOutcome, Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, can_be_typed,
+};
 
 use host_apple::{KeyFacts, KeyTaker};
-use objc2_ui_kit::{UIKey, UIKeyModifierFlags, UIKeyboardHIDUsage};
+use objc2::MainThreadMarker;
+use objc2::rc::Retained;
+use objc2_foundation::NSSet;
+use objc2_ui_kit::{UIKey, UIKeyModifierFlags, UIKeyboardHIDUsage, UIPress};
+
+use crate::scroll_view::HostScrollView;
+
+/// The hardware keys that are down and whose press the app took from one responder, so that their release follows it.
+#[derive(Debug, Default)]
+pub struct KeysAppTook {
+    codes: RefCell<Vec<isize>>,
+}
+
+impl KeysAppTook {
+    /// Offers the app each of `presses` that is a key's and that `goes_to_app` picks, and gives the presses it did not
+    /// take. While text is `composing` no key is its own.
+    pub fn offer_pressed(
+        &self,
+        presses: &NSSet<UIPress>,
+        scroll_view: &HostScrollView,
+        composing: bool,
+        goes_to_app: impl Fn(KeyTaker) -> bool,
+    ) -> Vec<Retained<UIPress>> {
+        let mtm = MainThreadMarker::from(scroll_view);
+        (presses.iter())
+            .filter(|press| {
+                let Some(key) = press.key(mtm) else {
+                    return true;
+                };
+                let (key_event, taker) = key_event(&key, KeyState::Pressed, composing);
+                let handled = goes_to_app(taker)
+                    && scroll_view.with_host(|host, now| host.send_key(key_event, now))
+                        == Some(EventOutcome::Handled);
+                if handled {
+                    scroll_view.note_typing();
+                    self.codes.borrow_mut().push(key.keyCode().0);
+                }
+                scroll_view.note_happening(
+                    "key pressed",
+                    &format!("code={} taken_by_app={handled}", key.keyCode().0),
+                );
+                !handled
+            })
+            .collect()
+    }
+
+    /// Tells the app of the release of each of `presses` that it took, and gives the others.
+    pub fn tell_released(
+        &self,
+        presses: &NSSet<UIPress>,
+        scroll_view: &HostScrollView,
+    ) -> Vec<Retained<UIPress>> {
+        let mtm = MainThreadMarker::from(scroll_view);
+        (presses.iter())
+            .filter(|press| {
+                let Some(key) = press.key(mtm).filter(|key| self.forget(key.keyCode().0)) else {
+                    return true;
+                };
+                let (key_event, _) = key_event(&key, KeyState::Released, false);
+                scroll_view.with_host(|host, now| host.send_key(key_event, now));
+                false
+            })
+            .collect()
+    }
+
+    fn forget(&self, code: isize) -> bool {
+        let mut codes = self.codes.borrow_mut();
+        let place = codes.iter().position(|taken| *taken == code);
+        place.map(|place| codes.remove(place)).is_some()
+    }
+}
 
 /// The key event a hardware key press makes, and who takes it first.
 ///

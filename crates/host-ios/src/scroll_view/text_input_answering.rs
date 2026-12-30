@@ -27,6 +27,13 @@ impl HostScrollView {
         self.text_input_view_at(self.text_input_place())
     }
 
+    pub(super) fn has_text_input_with_the_keys(&self) -> bool {
+        [TextInputPlace::AppArea, TextInputPlace::SheetArea]
+            .into_iter()
+            .filter_map(|place| self.text_input_view_at(place))
+            .any(|view| view.isFirstResponder())
+    }
+
     fn text_input_view_at(&self, place: TextInputPlace) -> Option<Retained<TextInputView>> {
         match place {
             TextInputPlace::AppArea => self.text_input_view().map(Message::retain),

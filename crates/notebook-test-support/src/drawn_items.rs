@@ -1,6 +1,6 @@
 use drawing::{Colour, DisplayItem, DisplayList, GlyphRun, Path, PathStep, RoundedRectShadow};
-use geometry::{Point, Rect, Size};
-use host_contract::Frame;
+use geometry::{Point, Rect, Size, Vector};
+use host_contract::{Frame, SheetArea};
 
 use crate::drawn_items::font_tables::{FontTables, GlyphBox};
 use crate::drawn_items::placing::Placing;
@@ -82,6 +82,18 @@ pub struct DrawnFont {
 #[must_use]
 pub fn drawn_items(frame: &Frame) -> Vec<DrawnItem> {
     list_drawn_items(&frame.display_list, frame.size)
+}
+
+/// Every item `frame` draws in the platform sheet, in drawing order and in app area coordinates, or `None` when it draws
+/// no sheet.
+pub fn drawn_items_in_sheet(frame: &Frame) -> Option<Vec<DrawnItem>> {
+    let sheet = frame.sheet.as_ref()?;
+    let to_app_area = Vector::new(SheetArea::CORNER.x, SheetArea::CORNER.y);
+    let mut items = list_drawn_items(&sheet.display_list, sheet.size);
+    for item in &mut items {
+        item.bounds = item.bounds.moved_by(to_app_area);
+    }
+    Some(items)
 }
 
 fn list_drawn_items(list: &DisplayList, size: Size) -> Vec<DrawnItem> {

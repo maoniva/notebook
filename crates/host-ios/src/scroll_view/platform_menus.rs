@@ -99,7 +99,7 @@ impl HostScrollView {
         lifting.carry_row_to(place);
     }
 
-    fn button_of_open_menu(&self) -> Option<Retained<MenuButton>> {
+    pub(super) fn button_of_open_menu(&self) -> Option<Retained<MenuButton>> {
         self.ivars().menu.button_of_open.borrow().clone()
     }
 

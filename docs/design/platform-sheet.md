@@ -248,6 +248,7 @@ but these:
   `s64-line-height-dragged-in-the-sheet.sh` counts the refreshes without a frame while a finger drags the line height
   there (`docs/speed-measurements.md`, "A slider dragged in the settings pane's sheet in the simulator").
   `s65-segmented-controls-in-the-settings.sh` checks iOS's own segmented controls in it.
+  `s66-tab-in-the-settings.sh` checks a hardware keyboard's Tab, Shift+Tab and arrows in it.
 
 ## On the test host
 
