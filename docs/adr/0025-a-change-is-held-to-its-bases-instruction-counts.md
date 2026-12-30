@@ -34,11 +34,13 @@ reason line. Decided on 26 December 2026 (#932).
   is then set, from that run's counts, with the spec's reason (`cargo xtask instruction-counts --measured <file>
   --write "<why>"`).
 
-- **A merge may leave a count 1% past the commit before it,** twice what a change may add. A pull request is counted
-  on its base, and another merged before it moves that base. On 29 December 2026 #1087 passed at +0.40%; #1100, merged
-  three minutes earlier, had made the same count 0.68% smaller, so the merge came out at +0.51%, though the count was
-  0.75% under its baseline. The branch went red for growth no pull request could have fixed, and held the merges
-  behind it. The pull request's 0.5% still limits each change, and `main`'s 1% the spec.
+- **A merge may leave a count 1% past the commit before it,** twice what a change may add. The merge is another
+  count of the change, beside whatever merged since its pull request was counted. On 29 December 2026 #1087 passed with
+  `placing-the-caret` at +0.40%, 2,720 instructions; merged three minutes after #1100, which had made the same count
+  smaller, it came out at +0.51%, 3,401 instructions, the rest being noise or the two changes together, though the
+  count was 0.75% under its baseline. The branch went red for growth the pull request had not shown, and held the
+  merges behind it. The pull request's 0.5% still limits each change, and `main`'s 1% the spec. A run by hand on the
+  branch is judged as its merge was.
 - **A push that makes a branch is held to `baseline.txt`,** as `main` is, since it replaces no commit. It was held to
   the first parent of its commit until `spec-native` was made on 28 December 2026 from the merge of a whole spec
   into `main` (#939): the spec's growth of `switching-notebooks` over eighteen tickets, 0.52%, was taken for one
@@ -50,14 +52,14 @@ reason line. Decided on 26 December 2026 (#932).
   runner now sleeps 100 ms inside each counted step, and for a second before the first, so that nothing the setup left
   running, such as closing an earlier launch's library, is counted. Sixteen counts on eight of GitHub's runners, of
   five processor models, then put `saving` 0.14% apart and no interaction more than 0.25%.
-- **A count that moved past its allowance, up or down, is counted twice more**, and the middle of the three stands and
-  is saved. It catches a count that jumps in one run, and not one that holds for a whole job, as `saving`'s did. A
+- **A count that moved past what a change may add, up or down, is counted twice more**, after a merge too, and the
+  middle of the three stands and is saved. It catches a count that jumps in one run, and not one that holds for a whole job, as `saving`'s did. A
   growth the change made shows in every run and still fails.
 
 ## Consequences
 
-- A merge into a spec's branch is checked against the commit before it, so two pull requests that each passed on their
-  own and together grow a count past the merge's allowance turn the branch red, and say which merge did it.
+- A merge into a spec's branch is checked against the commit before it, so a merge that leaves a count more than 1%
+  past that commit's turns the branch red, and the run says which merge did it.
 - The allowance for a change, 0.5%, sits above the noise seen so far and below the spec's 1%. If the noise grows past
   it, counts will fail by chance again, and the allowance or the counting changes.
 - GitHub's cache keeps an entry seven days unless it is read, and drops the oldest when the repository passes 10 GB. A

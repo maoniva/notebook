@@ -11,9 +11,9 @@ const HUNDREDTHS_IN_THE_WHOLE: u128 = 10_000;
 /// only over several of them. `docs/adr/0025-a-change-is-held-to-its-bases-instruction-counts.md` says why.
 pub const GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT: u128 = 50;
 
-/// How far a merge may leave a count past the count of the commit before it, in hundredths of a percent. Each pull
-/// request was held to [`GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT`] on the base it was counted on, and
-/// another merged since can have moved that base, so a merge is allowed twice as much.
+/// How far a merge may leave a count past the count of the commit before it, in hundredths of a percent. Its pull
+/// request was held to [`GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT`]; the merge is a second count of it, with
+/// the noise of one and whatever merged in between, so it is allowed twice as much.
 pub const GROWTH_ALLOWED_AFTER_A_MERGE_HUNDREDTHS_OF_A_PERCENT: u128 = 100;
 
 /// Whether `count` is over `baseline` by more than [`GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT`], which fails.

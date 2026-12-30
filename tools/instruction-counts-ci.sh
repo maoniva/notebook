@@ -3,8 +3,7 @@
 # baseline in crates/notebook-test-support/instruction-counts/baseline.txt, so a spec's growth is decided there with a
 # reason. A change into any other branch holds each count to the count of the commit it is built on, its base: the
 # commit a push replaced, or the first parent of a pull request's merge. A push to such a branch is a merge, which may
-# grow a count further than a pull request may (`--after-merge`), since another merge can have moved the base its pull
-# request was counted on. A push that makes a branch replaces no commit,
+# grow a count further than a pull request may (`--after-merge`), as may a run by hand, which counts the same commits. A push that makes a branch replaces no commit,
 # so its base is its own commit, and it holds each count to its baseline as `main` does. The job restores the counts the
 # base's own run saved, as instruction-counts-ci/saved-counts.txt, and says whether it did. When it did not, this counts
 # the change, then the base, in a worktree of it under /var/tmp sharing the checkout's `target`, and judges the change's
@@ -49,7 +48,7 @@ cargo build --locked --quiet -p xtask
 cp target/debug/xtask "$folder/xtask"
 set --
 [ -s "$base_baseline" ] && set -- --base-baseline "$base_baseline"
-[ "$event" = push ] && set -- "$@" --after-merge
+[ "$event" != pull_request ] && set -- "$@" --after-merge
 
 if [ -s "$base_counts" ]; then
     exec "$folder/xtask" instruction-counts --against "$base_counts" "$@" --save "$saved"
