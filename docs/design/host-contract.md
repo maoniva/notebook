@@ -1020,7 +1020,9 @@ HostRequest::CloseMenu(RequestId)
   with a line under it, as the menus of iOS's own apps do. UIKit opens the
   menu from the button's place as Core Animation last committed it, so the host commits the new place before it opens one.
   The commit may lay out, and the app may close the menu in that pass, so the host takes the menu only after it
-  (`ScrollerHost::next_menu_to_open`). UIKit says that a menu displays before `performPrimaryAction` returns, on iOS 26.5
+  (`ScrollerHost::next_menu_to_open`). When the app closes a menu just as the host takes it, one that waits behind it
+  opens in a turn of its own, after a button is placed for it. The button is an accessibility element, with the menu's
+  label, only while its menu shows. UIKit says that a menu displays before `performPrimaryAction` returns, on iOS 26.5
   in the simulator, and the host relies on it: a menu not said to display by then is answered as not shown.
 - **`PointOverText`** is a point over the text the menu acts on, which is what the text input document has selected. The
   Mac opens such a menu with `popUpContextMenu`, so that `AppKit` adds what it adds to a text view's: AutoFill, and
