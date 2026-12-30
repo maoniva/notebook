@@ -4,7 +4,7 @@ use host_contract::{HitKind, KeyEvent};
 use interface_kit::{
     ControlId, ControlState, ControlStates, DrawContext, Length, MENU_VERSIONS, MenuContent,
     MenuEvents, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Placing, Property, Role, Style,
-    TextLook, Theme, Version, VersionOnEachPlatform, View, column, menu_wanting, opens_menu, text,
+    TextLook, Theme, VersionOnEachPlatform, View, column, menu_wanting, opens_menu, text,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -17,10 +17,7 @@ pub const MENU_BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::new(120.0,
 /// Where the menu page's menu button lies whose menu is the kit's on an iPhone too.
 pub const OUR_MENU_BUTTON: Rect = Rect::new(Point::new(260.0, 20.0), Size::new(120.0, 28.0));
 
-const OURS_ON_IOS: VersionOnEachPlatform = VersionOnEachPlatform {
-    ios: Version::Drawn,
-    ..MENU_VERSIONS
-};
+const OURS_ON_IOS: VersionOnEachPlatform = MENU_VERSIONS.with_ours_on_ios();
 
 /// How far the menu page's low menu button lies above the bottom of the page, from its own bottom.
 pub const LOW_MENU_BUTTON_ABOVE_BOTTOM: f32 = 20.0;

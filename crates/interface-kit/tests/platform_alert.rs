@@ -9,8 +9,8 @@ use host_contract::{
 use interface_kit::{
     ControlId, DIALOG_VERSIONS, DescribesControls, DialogAnswer, DialogBody, DialogButton,
     DialogButtonKind, DialogContent, DialogEvents, KitApp, KitParts, Role, TextFieldEvents,
-    TextFieldLook, TextFieldShape, TextInputUnderOverlay, Version, VersionOnEachPlatform, View,
-    column, dialog_checking_wanting, dialog_wanting, leaf, text_field,
+    TextFieldLook, TextFieldShape, TextInputUnderOverlay, VersionOnEachPlatform, View, column,
+    dialog_checking_wanting, dialog_wanting, leaf, text_field,
 };
 use reactive_values::{Reactive, Readable, derived, set_time_limit_clock};
 
@@ -124,10 +124,7 @@ fn fruit_dialog(asks: Reactive<Asks>) -> View<Action> {
     fruit_dialog_wanting(DIALOG_VERSIONS, asks)
 }
 
-const OURS_ON_IOS: VersionOnEachPlatform = VersionOnEachPlatform {
-    ios: Version::Drawn,
-    ..DIALOG_VERSIONS
-};
+const OURS_ON_IOS: VersionOnEachPlatform = DIALOG_VERSIONS.with_ours_on_ios();
 
 fn our_fruit_dialog_on_ios(asks: Reactive<Asks>) -> View<Action> {
     fruit_dialog_wanting(OURS_ON_IOS, asks)
@@ -161,30 +158,17 @@ fn root(values: &Values) -> View<Action> {
         .overlay(values.open, "fruit dialog", values.asks, fruit_dialog)
 }
 
-fn root_over_a_views_follower(values: &Values) -> View<Action> {
+fn root_over_a_views_follower(
+    values: &Values,
+    dialog: fn(Reactive<Asks>) -> View<Action>,
+) -> View<Action> {
     column((leaf("views follower", ViewsFollower),))
         .named("root")
-        .overlay(values.open, "fruit dialog", values.asks, fruit_dialog)
+        .overlay(values.open, "fruit dialog", values.asks, dialog)
 }
 
 fn root_wanting_ours_on_ios(values: &Values) -> View<Action> {
-    column((leaf("views follower", ViewsFollower),))
-        .named("root")
-        .overlay(
-            values.open,
-            "fruit dialog",
-            values.asks,
-            our_fruit_dialog_on_ios,
-        )
-}
-
-fn root_wanting_ours_unchecked_on_ios(values: &Values) -> View<Action> {
-    column(()).named("root").overlay(
-        values.open,
-        "fruit dialog",
-        values.asks,
-        our_unchecked_fruit_dialog_on_ios,
-    )
+    root_over_a_views_follower(values, our_fruit_dialog_on_ios)
 }
 
 fn closed_from_outside(_: &Model, event: &HostEvent) -> Option<Action> {
@@ -656,11 +640,9 @@ fn a_dialog_wanted_as_ours_on_ios_is_the_platforms_on_the_mac() {
 
 #[test]
 fn a_dialog_that_checks_nothing_may_be_wanted_as_ours_too() {
-    let mut app = asking_on(
-        able_ios_host(),
-        Asks::Deletion,
-        root_wanting_ours_unchecked_on_ios,
-    );
+    let mut app = asking_on(able_ios_host(), Asks::Deletion, |values| {
+        root_over_a_views_follower(values, our_unchecked_fruit_dialog_on_ios)
+    });
 
     assert!(shows_a_dialog(&app));
     assert_eq!(alert_requests(&mut app), []);
@@ -668,7 +650,7 @@ fn a_dialog_that_checks_nothing_may_be_wanted_as_ours_too() {
 
 #[test]
 fn a_leaf_that_follows_the_views_is_told_what_becomes_of_the_text_input_under_either_dialog() {
-    let under = |asks, root| {
+    let under = |asks, root: fn(&Values) -> View<Action>| {
         forget_views_seen();
         let mut app = asking_on(able_ios_host(), asks, root);
         let while_open = last_views_seen().text_input_under_overlay;
@@ -678,19 +660,27 @@ fn a_leaf_that_follows_the_views_is_told_what_becomes_of_the_text_input_under_ei
     };
 
     assert_eq!(
-        under(Asks::Name, root_over_a_views_follower),
-        (TextInputUnderOverlay::Stopped, TextInputUnderOverlay::Left)
+        under(Asks::Name, |values| {
+            root_over_a_views_follower(values, fruit_dialog)
+        }),
+        (
+            TextInputUnderOverlay::Stopped,
+            TextInputUnderOverlay::LeftAsItIs
+        )
     );
     assert_eq!(
         under(Asks::Name, root_wanting_ours_on_ios),
         (
             TextInputUnderOverlay::HeldByItsField,
-            TextInputUnderOverlay::Left
+            TextInputUnderOverlay::LeftAsItIs
         )
     );
     assert_eq!(
         under(Asks::Deletion, root_wanting_ours_on_ios),
-        (TextInputUnderOverlay::Left, TextInputUnderOverlay::Left)
+        (
+            TextInputUnderOverlay::LeftAsItIs,
+            TextInputUnderOverlay::LeftAsItIs
+        )
     );
 }
 

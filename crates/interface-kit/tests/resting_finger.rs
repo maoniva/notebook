@@ -5,8 +5,8 @@ use host_contract::{
     App, HostEventKind, HostRequest, HostState, HostTime, PointerEvent, PointerPhase,
 };
 use interface_kit::{
-    FingerRestForMenu, KitApp, KitParts, Length, MENU_VERSIONS, Style, Version,
-    VersionOnEachPlatform, View, column,
+    FingerRestForMenu, KitApp, KitParts, Length, MENU_VERSIONS, Style, VersionOnEachPlatform, View,
+    column,
 };
 use reactive_values::set_time_limit_clock;
 
@@ -149,10 +149,7 @@ fn a_wake_that_comes_before_the_rest_is_over_is_followed_by_another_ask() {
 
 #[test]
 fn a_finger_resting_on_a_button_whose_menu_is_ours_on_ios_opens_it_as_it_lifts() {
-    let ours_on_ios = VersionOnEachPlatform {
-        ios: Version::Drawn,
-        ..MENU_VERSIONS
-    };
+    let ours_on_ios = MENU_VERSIONS.with_ours_on_ios();
     let mut app = held_from_0_ms(able_ios_host(), ours_on_ios, 50.0);
 
     app.handle_event(at(200, HostEventKind::Wake));

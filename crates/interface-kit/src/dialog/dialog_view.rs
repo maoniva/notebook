@@ -51,12 +51,7 @@ impl<A> Clone for DialogEvents<A> {
 impl<A> Copy for DialogEvents<A> {}
 
 /// What says what is wrong with the text in a dialog's field.
-pub type NameCheck = Rc<dyn Fn(&str) -> Option<String>>;
-
-/// The problem `check` has with `text`, or `None` without a check.
-pub fn problem_with(check: Option<&NameCheck>, text: &str) -> Option<String> {
-    check.and_then(|check| check(text))
-}
+pub type DialogTextProblem = Rc<dyn Fn(&str) -> Option<String>>;
 
 #[derive(Clone, Copy)]
 struct DialogHost {
@@ -68,7 +63,7 @@ struct DialogHost {
 
 struct DialogLeaf<A> {
     content: Derived<DialogContent>,
-    check: Option<NameCheck>,
+    check: Option<DialogTextProblem>,
     opened: RefCell<Option<Dialog>>,
     host: Cell<Option<DialogHost>>,
     drawn_changes: Reactive<u64>,
@@ -88,8 +83,9 @@ pub const DIALOG_VERSIONS: VersionOnEachPlatform = VersionOnEachPlatform {
 /// A dialog, which asks one thing: a title, a message, a text field or nothing, and buttons.
 ///
 /// It is an adaptive component, which opens the version of [`DIALOG_VERSIONS`] where the host can show it
-/// ([`Alerts::Platform`]). A dialog that has no `Cancel` button is the kit's on every host. It is the one view of an
-/// overlay, which [`View::overlay`] opens in its opener's scope on top of everything. It sends `events.answered` when a
+/// ([`Alerts::Platform`]). A dialog that has no `Cancel` button is the kit's on every host. It must be the one view of an
+/// overlay, which [`View::overlay`] opens in its opener's scope on top of everything, once the host has started the app:
+/// anywhere else no version is picked, which fails in a debug build and shows the kit's in a release build. It sends `events.answered` when a
 /// button is pressed, and goes once its opener's value turns false.
 ///
 /// The drawn one is a panel centred over a scrim that covers the whole app area (`docs/design/components.md`, "The
@@ -140,14 +136,15 @@ pub fn dialog_checking_wanting<A: 'static, C: 'static>(
     problem: fn(&C, &str) -> Option<String>,
     events: DialogEvents<A>,
 ) -> View<A> {
-    let check: NameCheck = Rc::new(move |text| checked.read_with(|checked| problem(checked, text)));
+    let check: DialogTextProblem =
+        Rc::new(move |text| checked.read_with(|checked| problem(checked, text)));
     adaptive_dialog(wanted, content, Some(check), events)
 }
 
 fn adaptive_dialog<A: 'static>(
     wanted: VersionOnEachPlatform,
     content: impl Property<DialogContent>,
-    check: Option<NameCheck>,
+    check: Option<DialogTextProblem>,
     events: DialogEvents<A>,
 ) -> View<A> {
     let content = derived_for_kit("dialog content", move || content.read_with(Clone::clone));
@@ -170,7 +167,7 @@ fn adaptive_dialog<A: 'static>(
 
 fn drawn_dialog<A: 'static>(
     content: Derived<DialogContent>,
-    check: Option<NameCheck>,
+    check: Option<DialogTextProblem>,
     events: DialogEvents<A>,
 ) -> View<A> {
     let mut view = leaf(
@@ -215,8 +212,8 @@ impl<A> DialogLeaf<A> {
         let mut dialog = RefMut::map(opened, |opened| {
             opened.as_mut().expect("the dialog was just shown")
         });
-        if self.check.is_some() {
-            let problem = problem_with(self.check.as_ref(), dialog.text().unwrap_or_default());
+        if let Some(check) = &self.check {
+            let problem = check(dialog.text().unwrap_or_default());
             dialog.set_accepts(problem.is_none());
             let touched = dialog.is_touched();
             dialog.set_problem(problem.filter(|_| touched));

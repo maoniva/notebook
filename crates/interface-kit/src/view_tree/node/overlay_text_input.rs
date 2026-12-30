@@ -5,6 +5,7 @@ use geometry::Point;
 use crate::describing::ControlId;
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::node::Node;
+use crate::view_tree::views_seen::TextInputUnderOverlay;
 
 const OVERLAY_INPUT_PART: u64 = u64::MAX;
 
@@ -16,6 +17,17 @@ pub enum OverlayTextInput<A> {
     Held(ControlId, Rc<dyn Leaf<A>>, Point),
     /// Its one leaf keeps the focused field under it from holding any ([`Leaf::stops_text_input_under_it`]).
     StoppedUnderIt,
+}
+
+impl<A> OverlayTextInput<A> {
+    /// What a leaf under the overlay that follows the views is told of it.
+    pub const fn seen_under_it(&self) -> TextInputUnderOverlay {
+        match self {
+            Self::NotHeld => TextInputUnderOverlay::LeftAsItIs,
+            Self::Held(..) => TextInputUnderOverlay::HeldByItsField,
+            Self::StoppedUnderIt => TextInputUnderOverlay::Stopped,
+        }
+    }
 }
 
 impl<A: Clone + 'static> Node<A> {

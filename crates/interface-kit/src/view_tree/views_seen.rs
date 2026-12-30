@@ -36,7 +36,7 @@ pub enum FocusRequest {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextInputUnderOverlay {
     /// It leaves the text input as it is, or there is no such overlay.
-    Left,
+    LeftAsItIs,
     /// Its field holds the text input, which the kit started for it.
     HeldByItsField,
     /// No text input goes on under it, as under an alert of the platform's.

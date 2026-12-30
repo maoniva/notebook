@@ -1089,7 +1089,7 @@ HostEventKind::LiftedRowBack
 
 ADR 0024 gives iOS and macOS their own alerts too. The app describes every dialog as data already, for the kit's dialog
 view (`docs/design/components.md`, "The dialog"). On a host whose `alerts` is `Platform`, that view hands the data over
-instead of drawing it, as the menu view does:
+instead of drawing it, as the menu view does, but for the two kinds of dialog at the end of the list below:
 
 ```
 ServiceRequest::ShowAlert(Box<PlatformAlert>)
@@ -1150,6 +1150,8 @@ HostRequest::CloseAlert(RequestId)
 - **The warm-up waits** while an alert waits or is open, as for a menu (`AppActivity::shown_by_platform_open`).
 - **A dialog with no `Cancel` button** is never asked for: the kit draws it on every host, since an alert that
   closed with no button pressed would leave it unanswered.
+- **A dialog the app wants as the kit's** on this platform is never asked for either (`docs/design/components.md`, "The
+  dialog").
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|

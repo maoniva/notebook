@@ -54,7 +54,7 @@ impl NotebookShell {
 
     pub(super) fn show_notes_sidebar_dialog(&mut self, dialog: NotesSidebarDialog) {
         if matches!(dialog.content.body, DialogBody::TextField { .. }) {
-            self.end_composition_and_leave_text_input_to_the_dialog_as_it_opens();
+            self.end_composition_while_text_input_goes_on();
         } else {
             self.end_composition_and_stop_text_input();
         }
@@ -62,12 +62,15 @@ impl NotebookShell {
         self.requests.push(HostRequest::Frame);
     }
 
-    pub(super) fn give_text_input_to_dialog(&mut self, under_overlay: TextInputUnderOverlay) {
+    pub(super) fn follow_text_input_under_sidebar_dialog(
+        &mut self,
+        under_overlay: TextInputUnderOverlay,
+    ) {
         if !self.sidebar_dialog_shows() {
             return;
         }
         match under_overlay {
-            TextInputUnderOverlay::Left => {}
+            TextInputUnderOverlay::LeftAsItIs => {}
             TextInputUnderOverlay::HeldByItsField => {
                 self.end_composition_and_hand_text_input_to_a_kit_field();
             }

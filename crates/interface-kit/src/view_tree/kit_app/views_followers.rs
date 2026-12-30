@@ -1,8 +1,7 @@
 use crate::describing::{ControlId, DescribedControls};
 use crate::keyboard_focus::{FocusCause, KeyboardFocus};
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::node::OverlayTextInput;
-use crate::view_tree::views_seen::{FocusRequest, FocusSeen, TextInputUnderOverlay, ViewsSeen};
+use crate::view_tree::views_seen::{FocusRequest, FocusSeen, ViewsSeen};
 
 /// The focus requests the kit took from the leaves that follow the views and has not yet applied.
 #[derive(Debug, Default)]
@@ -85,11 +84,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         ViewsSeen {
             described: self.described_controls(),
             focus: self.focus_seen(),
-            text_input_under_overlay: match self.tree.text_input_of_topmost_overlay() {
-                OverlayTextInput::NotHeld => TextInputUnderOverlay::Left,
-                OverlayTextInput::Held(..) => TextInputUnderOverlay::HeldByItsField,
-                OverlayTextInput::StoppedUnderIt => TextInputUnderOverlay::Stopped,
-            },
+            text_input_under_overlay: (self.tree.text_input_of_topmost_overlay()).seen_under_it(),
         }
     }
 

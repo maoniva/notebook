@@ -23,7 +23,7 @@ pub fn platform_menu<K: MenuItemKey + 'static, A: 'static>(
         service: ServiceRequest::ShowMenu(menu),
         until_closed: UntilClosed {
             close: HostRequest::CloseMenu,
-            check_field: None,
+            field_checked: None,
             once_closed: Box::new(move |result| OnceClosed {
                 actions: chosen_among(&keys, result)
                     .map(events.chosen)

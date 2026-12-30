@@ -53,22 +53,16 @@ impl NotebookShell {
     }
 
     pub(super) fn end_composition_and_stop_text_input(&mut self) {
-        if !self.text_input_started {
-            return;
-        }
-        self.end_composition_for_own_change();
+        self.end_composition_while_text_input_goes_on();
         self.stop_text_input();
     }
 
     pub(super) fn end_composition_and_hand_text_input_to_a_kit_field(&mut self) {
-        if !self.text_input_started {
-            return;
-        }
-        self.end_composition_for_own_change();
+        self.end_composition_while_text_input_goes_on();
         self.text_input_started = false;
     }
 
-    pub(super) fn end_composition_and_leave_text_input_to_the_dialog_as_it_opens(&mut self) {
+    pub(super) fn end_composition_while_text_input_goes_on(&mut self) {
         if self.text_input_started {
             self.end_composition_for_own_change();
         }

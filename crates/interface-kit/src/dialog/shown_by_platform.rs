@@ -5,7 +5,7 @@ use host_contract::{
     PlatformAlert, ServiceRequest, ServiceResult,
 };
 
-use super::dialog_view::{NameCheck, problem_with};
+use super::dialog_view::DialogTextProblem;
 use super::{DialogAnswer, DialogBody, DialogButtonKind, DialogContent, DialogEvents};
 use crate::over_everything::{OnceClosed, ShownByPlatform, UntilClosed};
 
@@ -13,7 +13,7 @@ use crate::over_everything::{OnceClosed, ShownByPlatform, UntilClosed};
 pub struct PlatformDialog<A> {
     content: DialogContent,
     cancel: u32,
-    check: Option<NameCheck>,
+    check: Option<DialogTextProblem>,
     events: DialogEvents<A>,
 }
 
@@ -22,7 +22,7 @@ impl<A: 'static> PlatformDialog<A> {
     /// an alert closed with no button pressed would leave unanswered.
     pub fn of(
         content: DialogContent,
-        check: Option<NameCheck>,
+        check: Option<DialogTextProblem>,
         events: DialogEvents<A>,
     ) -> Option<Rc<Self>> {
         let cancel =
@@ -42,7 +42,9 @@ impl<A: 'static> PlatformDialog<A> {
             service: self.alert(None),
             until_closed: UntilClosed {
                 close: HostRequest::CloseAlert,
-                check_field: Some(Box::new(move |text| checking.check_of(text))),
+                field_checked: Some(Box::new(move |alert, text| {
+                    HostRequest::AlertFieldChecked(alert, checking.check_of(text))
+                })),
                 once_closed: Box::new(move |result| closing.once_closed(result)),
             },
         }
@@ -84,7 +86,8 @@ impl<A: 'static> PlatformDialog<A> {
     }
 
     fn check_of(&self, text: &str) -> AlertFieldCheck {
-        problem_with(self.check.as_ref(), text).map_or(AlertFieldCheck::Accepted, |problem| {
+        let problem = self.check.as_ref().and_then(|check| check(text));
+        problem.map_or(AlertFieldCheck::Accepted, |problem| {
             AlertFieldCheck::Refused {
                 problem: Some(problem),
             }

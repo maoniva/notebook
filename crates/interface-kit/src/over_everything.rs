@@ -4,8 +4,8 @@ use std::rc::Rc;
 use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
-    AlertFieldCheck, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostState,
-    HostTime, KeyEvent, PointerEvent, RequestId, ServiceRequest, ServiceResult, TextCommand,
+    EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostState, HostTime, KeyEvent,
+    PointerEvent, RequestId, ServiceRequest, ServiceResult, TextCommand,
 };
 
 use crate::view_tree::{DrawContext, Leaf, LeafContext};
@@ -22,17 +22,18 @@ pub struct ShownByPlatform<A> {
 pub struct UntilClosed<A> {
     /// The request that closes it, where its opener closes it before the person does.
     pub close: fn(RequestId) -> HostRequest,
-    /// The check of each text its field comes to hold, for one that may hold a field.
-    pub check_field: Option<FieldCheck>,
+    /// What tells the host of each text its field comes to hold whether it can be accepted, for one that may hold a
+    /// field.
+    pub field_checked: Option<FieldChecked>,
     /// What follows the reply that says how it closed.
-    pub once_closed: AfterReply<A>,
+    pub once_closed: MakesOnceClosed<A>,
 }
 
-/// What says whether the text in a field can be accepted.
-pub type FieldCheck = Box<dyn Fn(&str) -> AlertFieldCheck>;
+/// What makes the request that says whether the text in the field of what this request showed can be accepted.
+pub type FieldChecked = Box<dyn Fn(RequestId, &str) -> HostRequest>;
 
-/// What gives what follows the reply that says how what the platform showed closed.
-pub type AfterReply<A> = Box<dyn Fn(&ServiceResult) -> OnceClosed<A>>;
+/// What makes, from the reply that says how it closed, what follows.
+pub type MakesOnceClosed<A> = Box<dyn Fn(&ServiceResult) -> OnceClosed<A>>;
 
 /// What follows once the platform closed what it showed.
 pub struct OnceClosed<A> {
@@ -103,11 +104,10 @@ impl<A, D> OverEverything<A, D> {
         }
     }
 
-    fn check_of_field(&self, asked: RequestId, text: &str) -> Option<HostRequest> {
+    fn field_checked(&self, asked: RequestId, text: &str) -> Option<HostRequest> {
         match &*self.progress.borrow() {
             Progress::Asked(id, until_closed) if *id == asked => {
-                let check = until_closed.check_field.as_ref()?;
-                Some(HostRequest::AlertFieldChecked(asked, check(text)))
+                (until_closed.field_checked.as_ref()).map(|checked| checked(asked, text))
             }
             _ => None,
         }
@@ -164,7 +164,7 @@ impl<A: 'static, D: Fn(&HostState) -> ShownByPlatform<A> + 'static> Leaf<A>
 
     fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         if let HostEventKind::AlertTextChanged { alert, text } = &event.kind {
-            if let Some(checked) = self.check_of_field(*alert, text) {
+            if let Some(checked) = self.field_checked(*alert, text) {
                 context.request(checked);
             }
             return EventOutcome::Handled;

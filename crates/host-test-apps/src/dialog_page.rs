@@ -1,7 +1,7 @@
 use geometry::{Point, Rect, Size};
 use interface_kit::{
     ControlId, DIALOG_VERSIONS, DialogAnswer, DialogBody, DialogButton, DialogButtonKind,
-    DialogContent, DialogEvents, Role, Version, VersionOnEachPlatform, View, column,
+    DialogContent, DialogEvents, Role, VersionOnEachPlatform, View, column,
     dialog_checking_wanting, dialog_wanting,
 };
 use reactive_values::{Reactive, Readable, derived};
@@ -21,10 +21,7 @@ pub const OUR_RENAME_BUTTON: Rect = Rect::new(Point::new(20.0, 100.0), Size::new
 /// Where the dialog page's Throw Away… button lies whose dialog is the kit's on an iPhone too.
 pub const OUR_THROW_AWAY_BUTTON: Rect = Rect::new(Point::new(160.0, 100.0), Size::new(150.0, 28.0));
 
-const OURS_ON_IOS: VersionOnEachPlatform = VersionOnEachPlatform {
-    ios: Version::Drawn,
-    ..DIALOG_VERSIONS
-};
+const OURS_ON_IOS: VersionOnEachPlatform = DIALOG_VERSIONS.with_ours_on_ios();
 
 const NAME_LINE: Point = Point::new(20.0, 64.0);
 const DIALOG: ControlId = ControlId::new("fruit dialog", 0);

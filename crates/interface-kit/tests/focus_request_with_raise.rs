@@ -18,7 +18,7 @@ fn views_with_focus_on(focused: ControlId, controls: &[ControlId]) -> ViewsSeen 
             focused,
             ring_shows: false,
         },
-        text_input_under_overlay: TextInputUnderOverlay::Left,
+        text_input_under_overlay: TextInputUnderOverlay::LeftAsItIs,
     }
 }
 
