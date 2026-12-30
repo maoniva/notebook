@@ -445,6 +445,10 @@ impl App for NotebookApp {
         self.kit.hit_kind(point)
     }
 
+    fn leaves_finger_to_platform_view(&self, point: Point) -> bool {
+        self.kit.leaves_finger_to_platform_view(point)
+    }
+
     fn is_bare_paper(&self, point: Point) -> bool {
         self.kit.is_bare_paper(point)
     }

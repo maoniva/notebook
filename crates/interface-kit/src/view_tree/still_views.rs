@@ -87,6 +87,8 @@ impl<A: Clone + 'static> StillViews<A> {
             scale_stamp: 0,
             shown_area: Rect::new(Point::new(0.0, 0.0), self.area.size),
             selection_views_leaf: None,
+            host_lays_paste_control: false,
+            out_of_reach: false,
         });
         display_list.push(DisplayItem::Group(group));
     }

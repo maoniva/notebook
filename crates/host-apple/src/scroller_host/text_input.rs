@@ -190,6 +190,12 @@ impl<A: App> ScrollerHost<A> {
         self.app.hit_kind(point)
     }
 
+    /// Whether a finger that goes down on the platform's view at `point` is that view's, and not one of the app's own
+    /// views' over it.
+    pub fn leaves_finger_to_platform_view(&self, point: Point) -> bool {
+        self.app.leaves_finger_to_platform_view(point)
+    }
+
     /// Whether something over the text takes a key that types before the text does.
     pub fn takes_keys_before_text_input(&self) -> bool {
         self.app.takes_keys_before_text_input()

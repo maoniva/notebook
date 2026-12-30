@@ -28,6 +28,7 @@ use crate::script::mouse_button_steps::MOUSE_BUTTON_STEPS;
 use crate::script::mouse_leave_and_cancel_steps::{
     MOUSE_LEAVE_AND_CANCEL_STEPS, MouseLeaveOrCancel,
 };
+use crate::script::paste_control_steps::PASTE_CONTROL_STEPS;
 use crate::script::pointer_place::{
     CONTROL_STEPS, POINTER_SHAPES, PointerPlace, PointerStep, action_row,
 };
@@ -392,6 +393,7 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         WINDOW_STEPS,
         TOOLBAR_STEPS,
         SLOT_STEPS,
+        PASTE_CONTROL_STEPS,
         HAPTIC_STEPS,
         LOOKED_UP_STEPS,
         TOUCH_STEPS,

@@ -29,6 +29,7 @@ use crate::script::run::{CountingStart, counted_step, let_the_setup_finish};
 use crate::script::scene::{HostKind, Scene};
 use crate::script::scroller_steps::check_host_owns_scrollers;
 use crate::script::sheet_steps::take_sheet_step;
+use crate::script::slot_steps::{check_platform_views, laid_by};
 use crate::script::steps::{Expectation, InputStep, Step};
 use crate::script::text_input_checks::{
     ScriptTextInputRequests, check_caret_rect_answered, check_composing_range,
@@ -237,6 +238,9 @@ impl ControlsRun {
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
             Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
             Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
+            Expectation::PlatformViews(expected) => {
+                check_platform_views(self.host.app(), &laid_by(&self.host)?, expected)
+            }
             _ => Err(not_on_a_page()),
         }
     }

@@ -1,10 +1,10 @@
 use std::time::Duration;
 
-use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Scaling, Size};
+use drawing::{Colour, DisplayItem, DisplayList, PasteControlColours};
+use geometry::{Point, Rect, Size};
 use host_contract::{
     App, Frame, HostEvent, HostEventKind, HostRequest, HostState, HostTime, Key, PasteControl,
-    PlatformViewSlot, PointerPhase, ScrollAxis, ScrollBar, ScrollerMotion, ScrollerName, Scrolling,
+    PointerPhase, ScrollAxis, ScrollBar, ScrollerMotion, ScrollerName, Scrolling,
 };
 use interface_kit::{
     ControlId, ControlSizes, DrawContext, Ease, Easing, Goal, KitApp, KitParts, Leaf, ListLook,
@@ -19,7 +19,7 @@ use reactive_values::{
 
 use crate::bar_segments::type_at;
 use crate::scrolled_views::wheel_lines_at;
-use crate::support::finger_event_of;
+use crate::support::{finger_event_of, paste_controls};
 use crate::view_tree::{at, drawn_fills, frame_at, never_kept, rect, sized, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -278,10 +278,10 @@ fn under_a_paste_control(values: &Values) -> View<Change> {
         let shade = values.shade_inside;
         move || {
             Some(PasteControlLook {
-                ink: Colour::opaque(0, 0, 0),
-                fill: Colour::opaque(255, 255, 255),
-                opacity: shade.get(),
-                scaling: Scaling::NONE,
+                colours: PasteControlColours {
+                    ink: Colour::opaque(shade.get(), 0, 0),
+                    fill: Colour::opaque(255, 255, 255),
+                },
                 takes_presses: true,
             })
         }
@@ -309,13 +309,10 @@ fn a_paste_control_that_changes_over_a_branch_the_frame_left_out_asks_for_a_fram
     let frame = app.draw_frame(frame_at(20));
 
     assert!(requests.contains(&HostRequest::Frame));
-    let opacities: Vec<u8> = (frame.display_list.slots().into_iter())
-        .filter_map(|slot| match slot {
-            PlatformViewSlot::PasteControl(control) => Some(control.opacity),
-            PlatformViewSlot::SelectionViews(_) => None,
-        })
+    let inks: Vec<u8> = (paste_controls(&frame).iter())
+        .filter_map(|laid| Some(laid.paste_control_colours()?.ink.red))
         .collect();
-    assert_eq!(opacities, [1]);
+    assert_eq!(inks, [1]);
 }
 
 fn plain_view_of_two(values: &Values) -> View<Change> {

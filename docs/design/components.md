@@ -717,10 +717,11 @@ and which compares by the pointer. So:
   A kept frame skips the focus ring's drawing, the check switch's pass and the leaves' wish for another frame.
 - On a host that draws the selection, the view of the leaf whose text input document the kit lends the host, the
   focused leaf that holds one or else a leaf that holds its own, is followed in its parent's group by the slot of the
-  platform's selection views, at the view's laid-out place less its group numbers' offset, clipped to what of it
-  shows. Only that one leaf emits it, so any text holder can: the notebook view's leaf, or a focused text field.
-- On a host whose paste control is the platform's, the slot of the paste control that the first view in tree order
-  places, through the leaf trait's `paste_control`, ends the root's list, after every overlay.
+  platform's selection views, at the view's laid-out place less its group numbers' offset, whole: the clips
+  around it cut it. Only that one leaf emits it, so any text holder can: the notebook view's leaf, or a focused text field.
+- On a host whose paste control is the platform's, a view that the control lies over, by
+  `View::platform_paste_control_over`, is followed in its own group by the control's slot, in the page and in an overlay
+  alike.
 - An event `other_events` turns into an action is reported `Handled`, whatever applying it does
   (`docs/not-yet.md`).
 - Stamping the values draws the notebook view once a frame has moved the shell on, which keeps the last frame's
@@ -1079,7 +1080,7 @@ to give it back.
   while the branch's last run read it, so a branch that has come to rest is left out. Three things move without a value
   in the list changing, so a branch that holds one is visited in every frame while it does: a list's row gliding into
   place, a scroll view whose host's scroller is not settled, and an overlay mounted from inside it, open or going.
-  An event's walk for changed reads leaves a branch out the same way, but for one that holds a paste control.
+  An event's walk for changed reads leaves a branch out the same way.
 - **Plain views left out** (#675). A view that neither scrolls, lists, opens an overlay, shows views that come and go,
   has the focus at the start nor holds a leaf but the kit's words is plain, which holds from its mount on. The
   walks for scrolling, overlays, what leaves ask for and the followers of the views leave out a view that is plain with
@@ -1087,12 +1088,12 @@ to give it back.
 - **Nested layers** are each their own: the outer layer's content number and covered rectangle leave out an inner
   layer's views and group numbers, but note its size and its shown-when value, since those move the views after it. That is right only for a renderer that keeps the inner layer as its own
   image, drawn over the outer one; one that keeps the outer layer whole must draw the inner layers in it again.
-- **Slots.** A platform view slot names a view the host owns, where it goes and what clips it (#341). A view whose
-  group holds a slot gets no layer group, even when it declares one: the kit adds what its layer would have added up
-  to, its stamps and what it covers, to the layer around it, and the layers inside it stay. The
+- **Slots.** A platform view slot names a view the host owns and the rectangle it takes (#341, #1162). It lies in the
+  group of the view it lies over, so it is moved, clipped, scaled and faded as that view is. A view whose
+  group holds a slot gets no layer group, even when it declares one: the kit adds what its layer
+  would have added up to, its stamps and what it covers, to the layer around it, and the layers inside it stay. The
   root is the one layer group that may hold slots. The display list refuses a slot in a layer group below
-  the top level, and in a group that is scaled, turned or faded, in debug builds; the kit's views keep it out of both,
-  as no fade or scaling lies around a text holder or the root's end.
+  the top level, and in a group that is turned, in debug builds.
 - The frame is one group, the root's, holding each view's group in tree order: its own drawing, then its children's.
 - An offset at rest is rounded to whole device pixels. While a far place is read, the kit hands the host the last
   frame again (ADR 0013).
@@ -1337,17 +1338,11 @@ by the ticket that builds it.
     scrolls a bar by the name of its scroller, with no pointer and no scroll event. Its views declare no layers, send
     nothing and ask the host for nothing, and dropping it drops every value they made.
   - **The platform's paste control over a button** (#653): `platform_paste_control_over(look)`, on a button or any
-    view, lays the platform's paste control over it, in the colours, opacity and scaling of a property's
-    `PasteControlLook`, or none for `None`. The kit gives the place: the view's, as the scroll leaves it in the same
-    frame, clipped to the nearest view around it that clips, the bar's capsule, and none while none of the view lies
-    inside that. While the bar is out of reach the control takes no press. The slot is emitted as the paste control's
-    slot below is.
-- **The paste control's slot** (#337, #341): `paste_control_slot(place)`, a leaf of no size that emits the slot of
-  the platform's paste control where a property says, on a host whose paste control is the platform's, through the
-  leaf trait's `paste_control`: the first such view in tree order that gives one, or that lies under one by
-  `platform_paste_control_over`. The slot goes at the end of the
-  root's list, over everything, and carries the toolbar's opacity, scaling and colours, since a slot sits in no group
-  that fades or scales.
+    view, lays the platform's paste control over it, in the colours of a property's
+    `PasteControlLook`, or none for `None`. The control's slot follows the view in its group, so it scrolls, is
+    clipped, fades and scales with it, and there is none while none of the view shows. While the bar is out of reach,
+    or the overlay it lies in is going, the control takes no press. A view of the app's own over the control that takes a finger keeps it, a handle of a
+    drag among them (`Node::leaves_finger_to_platform_view_at`).
 - **The menu** (#339): `menu(shown, MenuEvents { chosen, closed })` shows a menu from a property of a
   `MenuShown`: its content, where it opens from and what opened it. It is meant as an overlay: it opens once,
   when it is mounted, at the time of the event that mounted it, inside the app area, takes every pointer while it is

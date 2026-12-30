@@ -192,6 +192,10 @@ impl App for DriftLog {
         self.app.hit_kind(point)
     }
 
+    fn leaves_finger_to_platform_view(&self, point: Point) -> bool {
+        self.app.leaves_finger_to_platform_view(point)
+    }
+
     fn is_bare_paper(&self, point: Point) -> bool {
         self.app.is_bare_paper(point)
     }

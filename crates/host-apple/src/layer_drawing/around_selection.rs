@@ -40,8 +40,8 @@ impl LayerDrawing {
             })?;
         under_texture.keep_readable(self.frames_readable);
         let splitting_started = Instant::now();
-        let around_selection = (layers.over.as_ref())
-            .and_then(|_| display_list.split_at_slots().around_selection_views());
+        let around_selection =
+            (layers.over.as_ref()).and_then(|_| display_list.around_selection_views());
         let splitting = splitting_started.elapsed();
         let (under_selection, over_selection) = around_selection
             .as_ref()

@@ -1,4 +1,4 @@
-use host_contract::{App, Frame, PlatformPasteControl, PlatformViewSlot};
+use host_contract::{App, Frame, LaidPlatformView};
 
 use super::ScrollerHost;
 
@@ -11,19 +11,19 @@ pub enum SlotArea {
     Sheet,
 }
 
-/// A platform view slot and the area it lies in.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// A view of the platform's at its slot, and the area it lies in.
+#[derive(Clone, Debug, PartialEq)]
 pub struct SlotInArea {
     /// The area, in whose view the caller places the slot's view.
     pub area: SlotArea,
-    /// The slot, with 0 0 at the area's own top left corner, also in the sheet.
-    pub slot: PlatformViewSlot,
+    /// The view as its slot lays it, with 0 0 at the area's own top left corner, also in the sheet.
+    pub slot: LaidPlatformView,
 }
 
 #[derive(Debug, Default)]
 pub(super) struct SlotsFollowing {
-    in_app_area: Vec<PlatformViewSlot>,
-    in_sheet: Vec<PlatformViewSlot>,
+    in_app_area: Vec<LaidPlatformView>,
+    in_sheet: Vec<LaidPlatformView>,
 }
 
 impl SlotsFollowing {
@@ -38,7 +38,7 @@ impl SlotsFollowing {
         self.in_sheet.clear();
     }
 
-    fn in_area(&self, area: SlotArea) -> &[PlatformViewSlot] {
+    fn in_area(&self, area: SlotArea) -> &[LaidPlatformView] {
         match area {
             SlotArea::App => &self.in_app_area,
             SlotArea::Sheet => &self.in_sheet,
@@ -55,13 +55,19 @@ impl<A: App> ScrollerHost<A> {
             .into_iter()
             .flat_map(|area| {
                 let slots = self.slots.in_area(area).iter();
-                slots.map(move |slot| SlotInArea { area, slot: *slot })
+                slots.map(move |slot| SlotInArea {
+                    area,
+                    slot: slot.clone(),
+                })
             })
             .collect()
     }
 
-    /// Where and how the slot in `area` for the platform's paste control lays it, among [`Self::slots`], or `None`.
-    pub fn paste_control(&self, area: SlotArea) -> Option<PlatformPasteControl> {
-        (self.slots.in_area(area).iter()).find_map(PlatformViewSlot::paste_control)
+    /// The platform's paste controls in `area`, among [`Self::slots`], from back to front.
+    pub fn paste_controls(&self, area: SlotArea) -> Vec<LaidPlatformView> {
+        (self.slots.in_area(area).iter())
+            .filter(|laid| laid.paste_control_colours().is_some())
+            .cloned()
+            .collect()
     }
 }

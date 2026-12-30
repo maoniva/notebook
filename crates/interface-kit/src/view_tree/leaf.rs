@@ -5,8 +5,8 @@ use drawing::{Colour, DisplayList};
 use geometry::{Point, Scale, Size, pixels_from_whole_u32};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostRequest, HostState, HostTime, InputChanges,
-    InputContentType, KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent,
-    ServiceRequest, ServiceResult, SystemFontFiles, TextCommand, TextInputDocument,
+    InputContentType, KeyEvent, PointerEvent, RequestId, ScrollEvent, ServiceRequest,
+    ServiceResult, SystemFontFiles, TextCommand, TextInputDocument,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours};
@@ -296,11 +296,6 @@ pub trait Leaf<A>: 'static {
     ) -> EventOutcome {
         let _ = (id, result, context);
         EventOutcome::Ignored
-    }
-
-    /// Where the platform's paste control goes, for a leaf that places it, in the app area.
-    fn paste_control(&self) -> Option<PlatformPasteControl> {
-        None
     }
 
     /// Whether it follows the views: the kit tells it what they describe and where the keyboard's focus is, and takes

@@ -19,7 +19,6 @@ pub struct BranchReads {
     inside: Vec<Rc<Self>>,
     moves_by_itself: bool,
     may_miss_some: bool,
-    holds_paste_control: bool,
     newest_stamp_at_revision: Cell<Option<(u64, u64)>>,
 }
 
@@ -56,6 +55,8 @@ struct BranchSurroundings {
     scale_stamp: u64,
     shown_area: Rect,
     selection_views_leaf: Option<LeafIdentity>,
+    host_lays_paste_control: bool,
+    out_of_reach: bool,
     parent_in_layer: Point,
     layer_drawn: Point,
 }
@@ -128,10 +129,7 @@ impl KeptBranch {
     }
 
     fn reads_unchanged_after(&self, stamp: u64) -> bool {
-        !self.reads.may_miss_some
-            && !self.reads.holds_paste_control
-            && !self.visited_since_drawn
-            && !self.reads.changed_after(stamp)
+        !self.reads.may_miss_some && !self.visited_since_drawn && !self.reads.changed_after(stamp)
     }
 
     fn kept_drawing(&self, surroundings: BranchSurroundings) -> Option<&BranchDrawing> {
@@ -177,6 +175,8 @@ impl<A: Clone + 'static> Node<A> {
             scale_stamp: frame.scale_stamp,
             shown_area: frame.shown_area,
             selection_views_leaf: frame.selection_views_leaf,
+            host_lays_paste_control: frame.host_lays_paste_control,
+            out_of_reach: frame.out_of_reach,
             parent_in_layer,
             layer_drawn: content.place,
         };
@@ -239,13 +239,11 @@ impl<A: Clone + 'static> Node<A> {
         self.gather_own_reads(&mut reads.own);
         reads.moves_by_itself |= self.moves_by_itself();
         reads.may_miss_some |= self.scroller.is_some() || !self.layering.is_in_shown_area();
-        reads.holds_paste_control |= self.paste_control_look.is_some();
         for child in &self.children {
             match &child.kept_branch {
                 Some(inside) => {
                     reads.moves_by_itself |= inside.reads.moves_by_itself;
                     reads.may_miss_some |= inside.reads.may_miss_some;
-                    reads.holds_paste_control |= inside.reads.holds_paste_control;
                     reads.inside.push(Rc::clone(&inside.reads));
                 }
                 None => child.gather_branch_reads(reads),
@@ -263,6 +261,9 @@ impl<A: Clone + 'static> Node<A> {
         }
         if let Some(shown_when) = &self.shown_when {
             reads.gather(shown_when.shown);
+        }
+        if let Some(in_place) = self.laid_in_place {
+            reads.gather(in_place);
         }
         for overlay in &self.overlays {
             overlay.gather_reads(reads);

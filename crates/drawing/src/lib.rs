@@ -16,4 +16,7 @@ pub use display_list::{
 pub use font_data::FontData;
 pub use font_variation::VariationAxisValue;
 pub use frame_renderer::{FrameRenderer, FrameSize};
-pub use platform_view_slot::{ClippedPlace, PlatformPasteControl, PlatformViewSlot, SplitAtSlots};
+pub use platform_view_slot::{
+    ClippedPlace, LaidPlatformView, PasteControlColours, PlatformView, PlatformViewSlot,
+    RoundedClip, SplitAtSlots,
+};

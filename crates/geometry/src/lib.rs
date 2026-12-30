@@ -153,6 +153,28 @@ impl Rect {
         (left < right && top < bottom)
             .then(|| Self::new(Point::new(left, top), Size::new(right - left, bottom - top)))
     }
+
+    /// The point halfway across and halfway down.
+    #[must_use]
+    pub const fn middle(&self) -> Point {
+        Point::new(
+            self.origin.x + self.size.width / 2.0,
+            self.origin.y + self.size.height / 2.0,
+        )
+    }
+
+    /// The rectangle scaled, its place too, by a scaling with a factor above 0.
+    #[must_use]
+    pub fn scaled(self, by: Scaling) -> Self {
+        let from_about = |place: f32, about: f32| (place - about).mul_add(by.factor, about);
+        Self::new(
+            Point::new(
+                from_about(self.origin.x, by.about.x),
+                from_about(self.origin.y, by.about.y),
+            ),
+            Size::new(self.size.width * by.factor, self.size.height * by.factor),
+        )
+    }
 }
 
 /// A distance with a direction, such as how far to scroll: `x` to the right and `y` down.

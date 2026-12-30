@@ -335,31 +335,39 @@ FrameRequest { time: HostTime }
 Frame        { size: Size, scale: Scale, display_list: DisplayList }
 
 DisplayItem::PlatformViewSlot(PlatformViewSlot)
-PlatformViewSlot { SelectionViews(ClippedPlace), PasteControl(PlatformPasteControl) }
-PlatformPasteControl { place: ClippedPlace, ink: Colour, fill: Colour, opacity: u8, scaling: Scaling, takes_presses: bool }
-ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
+PlatformViewSlot { view: PlatformView, rect: Rect, takes_presses: bool }
+PlatformView { SelectionViews, PasteControl(PasteControlColours { ink: Colour, fill: Colour }) }
+
+DisplayList::slots() -> Vec<LaidPlatformView>
+LaidPlatformView { view: PlatformView, place: ClippedPlace, opacity: u8, scaling: Scaling, takes_presses: bool }
+ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f32 }> }
 ```
 
 - **A frame is one display list.** Where a view of the platform's goes over the app's drawing, the list holds a
-  **platform view slot**: it names the view, the host's own, where it goes and what clips it, and its place in the list
+  **platform view slot**: it names the view, the host's own, and the rectangle it takes, and its place in the list
   is its depth. What the list draws before a slot lies under the view, and what it draws after it over the view. A
   renderer draws nothing for a slot. A host that lays views of the platform's splits the list at its slots
   (`DisplayList::split_at_slots`) into the **stretches** between them and draws them onto surfaces with each slot's view
-  between, joining stretches that no view of its own separates (`SplitAtSlots::around_selection_views`); a host that
+  between, joining stretches that no view of its own separates (`DisplayList::around_selection_views`); a host that
   lays none draws the whole list as one stretch. The slots and these types live in `drawing`, beside the list that
   holds them, and `host-contract` names them from there.
-- **Where a slot may sit.** A slot sits at the top level of the list, or inside groups and clips whose groups are not
-  scaled, turned or faded, since a host lays its view unscaled, unturned and unfaded, and inside no layer group but one
-  at the top level, the root's, which a renderer that keeps layers keeps per stretch. The display list refuses any
-  other place in debug builds, as an item is pushed. A slot's place is in the coordinates of what holds it, and
-  `DisplayList::slots` and the split give each slot in the coordinates of the list's top level: the app area's, or for
-  the sheet's list those of the sheet from its own corner (`docs/design/platform-sheet.md`).
+- **A slot is moved, clipped, scaled and faded by the groups and clips it lies in**, as what they draw is.
+  `DisplayList::slots` works out what they add up to for the host, in the coordinates of the list's top level: the app
+  area's, or for the sheet's list those of the sheet from its own corner (`docs/design/platform-sheet.md`). `place` is
+  the whole rectangle at its whole size, with the clips around it, the outermost first: one that another
+  keeps the view inside of is left out, and two with square corners are made one where they overlap. `opacity`, from 0
+  to 255, is what the fades leave, and `scaling` is the scalings made one, about a point, which moves the place and the
+  clips.
+- **Where a slot may sit.** Anywhere but inside a group that is turned, since a host lays its view unturned, or inside a
+  layer group below the top level, the root's, which a renderer that keeps layers keeps per stretch. The display list
+  refuses both in debug builds, as an item is pushed. A fading group around the selection views' slot is drawn in
+  parts, one on each side of the slot, so where the parts overlap the one behind shows through.
 - **Only a host with the view is given its slot.** The app emits a slot only where `HostAbilities` say the host has
   the view: the selection views where `draws_selection` is `true`, and the paste control where `paste_control` is
   `Platform`. On the Mac and Linux a frame holds no slot, and the host draws it onto one surface. The test host fails
   a frame that gives it a slot for a view it does not have.
 - **The selection views' slot** comes right after the view whose leaf holds the platform's text input, the notebook
-  view's content or a focused text field, at that view's laid-out place and clipped to what of it shows. The host's
+  view's content or a focused text field, with that view's whole rectangle, clipped by the clips around it as any slot is. The host's
   highlight, handles, caret and loupe lie at that depth in the list, so what is drawn after the slot, the toolbar among
   it, lies over the selection as it lies over the app's own drawing (`docs/design/toolbar.md`). The iOS host draws the
   list onto two surfaces, the stretches up to this slot on one Metal layer under its selection views and the rest on a
@@ -367,21 +375,19 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   selection views, it draws onto the layer under them alone, toolbar and all. It takes only the slot's depth: UIKit
   places its selection views itself, from the geometry the text input reports, and the slot's place waits for a host
   that lays them by it.
-- **The paste control's slot** ends the root's list, or the sheet's for one in a platform sheet, over everything, where
-  a host whose `paste_control` is `Platform` lays the platform's own paste control over the toolbar's Paste control. Its
-  `ClippedPlace` is the control's whole rectangle, in the area whose list holds the slot, and the rounded rectangle that
-  clips it, the toolbar's bar, so that a control scrolled partly out of the bar shows only its part inside, as the
-  toolbar's own controls do. `ink` and `fill` are the colours the app draws its own words in and behind, `fill` opaque,
-  so the platform's control follows the app's appearance rather than resolving the platform's colours itself. Since a
-  slot sits in no group that fades or scales, it carries the toolbar's own: `opacity`, from 0 to 255, is how much of the
-  toolbar under it shows as it fades, and the host shows that much of the platform's control, so that it fades with the
-  bar; `scaling` is how the toolbar is scaled about a point as it grows in or shrinks away, with a finger
-  (`docs/design/toolbar.md`), and the place and the clip are at the toolbar's whole size, and the host scales the
-  platform's control, clip and all, about that point, so that it stays on the bar. `takes_presses` is `false` until the
-  toolbar has come wholly and while it goes, when it takes no press on its own control: the host's control then takes no
-  touch, which goes where it would without the control. A press on the control comes back as
-  `HostEventKind::PlatformPasteControlPressed`. The frame holds no such slot when there is no control to lay or none of
-  it would show.
+- **The paste control's slot** comes right after the view it lies over, in that view's group, on a host whose
+  `paste_control` is `Platform`. The toolbar's lies over its Paste button, so it scrolls with the row, is clipped to the
+  bar, and fades and scales with the toolbar, by the groups around it. `ink` and `fill` are the colours the app draws its
+  own words in and behind, `fill` opaque, so the platform's control follows the app's appearance rather than resolving
+  the platform's colours itself. The frame holds no such slot when there is no control to lay or none of it would show.
+  An area may hold several.
+- **Whose a finger is.** `takes_presses` is `false` for a view that is coming, going or out of reach, as the paste
+  control's is until the toolbar has come wholly and while it goes: the host's view then takes no touch, which goes
+  where it would without the view. Where it is `true`, the host asks `App::leaves_finger_to_platform_view` as a finger
+  goes down on its view. The app says no where a view of its own that takes a finger lies over it; one that only draws
+  leaves the finger to the platform's view. The host asks only at a view in place, so not of the selection views, and
+  elsewhere the answer means nothing: the kit's app says the finger is the app's. A press on the paste control comes back as
+  `HostEventKind::PlatformPasteControlPressed`.
 - `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
   current time if it cannot. Animations compute their state from it.
 - `Frame::size` and `Frame::scale` repeat the `AppArea` the app drew for. A host that is in the middle of a resize
@@ -1299,6 +1305,7 @@ HostEventKind::MenuBarItemChosen { action: String }
 App::hit_kind(&self, point: Point) -> HitKind       // Text, TextTakingTaps, SelectionHandle, Control,
                                                     // ControlLettingPans, Toolbar, KeepsPans or Background
 App::is_bare_paper(&self, point: Point) -> bool     // by default, whether hit_kind answers Background
+App::leaves_finger_to_platform_view(&self, point: Point) -> bool    // by default true; under "Whose a finger is"
 ```
 
 A host whose platform runs its own gestures over the text (`handles_selection_gestures`, iOS's
@@ -1852,6 +1859,7 @@ pub trait App {
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument>;
     fn takes_keys_before_text_input(&self) -> bool { false }
     fn hit_kind(&self, point: Point) -> HitKind;
+    fn leaves_finger_to_platform_view(&self, point: Point) -> bool { true }
     fn is_bare_paper(&self, point: Point) -> bool { .. }
     fn held_row(&self) -> Option<HeldRow> { None }
     fn place_of_row(&self, row: HeldRowId) -> Option<Rect> { None }

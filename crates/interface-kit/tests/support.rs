@@ -224,3 +224,10 @@ pub fn draws_nothing(display_list: &DisplayList) -> bool {
         _ => false,
     })
 }
+
+/// The platform's paste controls a frame lays in the app area, from back to front.
+pub fn paste_controls(frame: &host_contract::Frame) -> Vec<host_contract::LaidPlatformView> {
+    let mut laid = frame.display_list.slots();
+    laid.retain(|laid| laid.paste_control_colours().is_some());
+    laid
+}

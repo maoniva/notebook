@@ -47,6 +47,6 @@ pub use style::{Alignment, Direction, Length, Placing, Style};
 pub use view::{
     Children, FingerRestForMenu, OverlayOfViews, PageBehindSheet, PasteControlLook, PlatformSheet,
     View, animation, animation_with, button, column, component, component_set_up_by, cut_text,
-    leaf, paste_control_slot, row, shown_when, shown_when_set_up_by, text,
+    leaf, row, shown_when, shown_when_set_up_by, text,
 };
 pub use views_seen::{FocusRequest, FocusSeen, ViewsSeen};
