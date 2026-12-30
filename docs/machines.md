@@ -278,9 +278,13 @@ none of which is on an `ssh` command's `PATH`.
 
 - `livetree simulator` allows one iOS simulator and leases only its own; the booted `nb2-rustproto2` holds the slot.
   Drive it with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
+- Run scenarios from Linux with `tools/run-ios-scenarios.py run --library <file> <scenario>...` (`docs/tasks.md`). It
+  waits for the Mac and its charger, builds the app there, gives each scenario a lease of its own and keeps it, goes on
+  when the connection drops, and brings the results back. Give it a script of your own for a look at one screen.
 - `livetree simulator run` takes `--light`: without it the job waits for more memory than the Mac has free while the
   owner's apps run. Its lease ends 20 minutes after the last `livetree simulator` action, whatever `simctl` and `idb`
-  do meanwhile, and stops the command: give each run of scenarios a lease of its own, about 8 scenarios at most.
+  do meanwhile, and stops the command: a command of your own that runs longer calls `livetree simulator keepalive`
+  every few minutes.
 - `simctl launch --stderr=<path>` cannot write under `/var/tmp`; write under `~/Library/Caches/` instead.
 - `simctl launch --stderr=<path>` adds to a file already at `<path>` rather than starting it again: remove it before a
   launch whose frame log is read alone, or the lines of earlier launches come first.
@@ -290,7 +294,8 @@ none of which is on an `ssh` command's `PATH`.
   `idb ui tap --udid "$udid" <x> <y> & sleep 0.12; idb ui tap --udid "$udid" <x> <y> & wait`.
 - `xcrun simctl pbcopy <udid>` puts text on the simulator's clipboard, and a second tap on the caret shows the app's
   toolbar with Paste: the way to put colour emoji in, which `idb ui text` does not type.
-- Start a new run of scenarios after `s27`, which uses hardware keys. `s28`, `s25` and `s29` run right after it in one
-  lease found no on-screen keys (`keys: []`), and passed in a lease of their own (27 December 2026).
+- iOS hides its on-screen keyboard once a key of a hardware keyboard is typed through `idb`, and shows it again after
+  `idb set hardware-keyboard disable --udid <udid>`, which `hid.sh` runs after its `hw` and `chord` steps. A lease starts
+  with it disabled. `no key ...; keys: []` after a key typed another way means it was not.
 - Leave the simulator as you found it: uninstall what you installed, and delete your build folders, since the Mac's
   data volume is small.

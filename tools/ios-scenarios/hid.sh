@@ -176,6 +176,13 @@ async def soft_type(client, text, pause):
         await asyncio.sleep(pause)
 
 
+def bring_back_the_on_screen_keyboard():
+    """iOS hides its keyboard when a hardware keyboard types, and shows it again once that keyboard is disconnected.
+    idb connects it again for the next key."""
+    subprocess.run(["idb", "set", "hardware-keyboard", "disable", "--udid", UDID], capture_output=True, check=True)
+
+
+ON_SCREEN_KEYBOARD_STEPS = ("soft", "spacedrag", "spaceglide", "candidate", "keys")
 UDID = sys.argv[1]
 
 
@@ -187,8 +194,13 @@ async def main(udid, steps):
         if application and application[0]["frame"]["width"] > 0:
             SCALE[0] = described["screen_dimensions"]["width_points"] / application[0]["frame"]["width"]
         pause = 0.25
+        hardware_keyboard_typed = False
         for step in steps:
             verb, _, argument = step.partition(":")
+            if hardware_keyboard_typed and verb in ON_SCREEN_KEYBOARD_STEPS:
+                bring_back_the_on_screen_keyboard()
+                hardware_keyboard_typed = False
+            hardware_keyboard_typed = hardware_keyboard_typed or verb in ("hw", "chord")
             if verb == "pause":
                 pause = float(argument)
             elif verb == "wait":
@@ -268,6 +280,8 @@ async def main(udid, steps):
                 print(json.dumps([(e.get("AXLabel"), e.get("type"), e["frame"]) for e in await elements(client)], ensure_ascii=False))
             else:
                 raise SystemExit(f"unknown step {step!r}")
+        if hardware_keyboard_typed:
+            bring_back_the_on_screen_keyboard()
 
 
 asyncio.run(main(sys.argv[1], sys.argv[2:]))

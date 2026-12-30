@@ -1,4 +1,4 @@
-//! Tests of `cargo xtask check`, `speed`, `drawing-scenarios` and `touches-sync`, each run on a small fixture workspace, and of `tools/sync-library-key.py`, `tools/warm-worktree.sh`, `tools/precheck.sh`,
+//! Tests of `cargo xtask check`, `speed`, `drawing-scenarios` and `touches-sync`, each run on a small fixture workspace, and of `tools/run-ios-scenarios.py`, `tools/sync-library-key.py`, `tools/warm-worktree.sh`, `tools/precheck.sh`,
 //! `tools/check-finding-commits.py` and `tools/check-commit-message.py`, run on folders under `/var/tmp`.
 
 mod app_identifiers;
@@ -20,6 +20,7 @@ mod handle_escapes;
 mod heavy_libraries;
 mod instruction_counts;
 mod instruction_counts_recounted;
+mod ios_scenario_runs;
 mod kit_crates;
 mod layer_order;
 mod layer_picture;
