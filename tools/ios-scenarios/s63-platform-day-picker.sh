@@ -5,9 +5,9 @@
 # iOS's own wheels change the month, a month of six weeks fits, or scrolls with the iPhone on its side, and with the
 # app set to dark while iOS is in light the sheet is dark. The day tapped is the day set in zones 25 hours apart, one
 # of which is always in another day than UTC, and on the day whose midnight the clocks skip in Santiago. In a German
-# region the week starts on Monday. Another app in front for 2 seconds leaves the sheet as it was, and for 301 seconds
-# closes it, after which the app opens at a new note that takes typing, with the keys on the screen, so it takes over five minutes;
-# SCENARIO_LEAVE_OUT_AWAY leaves that part out. A day only opened on shows that no zone shifts it; that Done sets a day, the tapped
+# region the week starts on Monday. Another app in front for 2 seconds leaves the sheet as it was, and while the app's
+# clock moves on by 301 seconds closes it, after which the app opens at a new note that takes typing, with the keys on the
+# screen. A day only opened on shows that no zone shifts it; that Done sets a day, the tapped
 # days show.
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 20 times, whose last note was
 # created on 1 January 2026, in the simulator of an iPhone 17 Pro, where the days lie under its touches. The last line says
@@ -110,16 +110,11 @@ picker_on 2026-01-15 german-region shot:german-region "$(day 1 0)" sleep:0.5 "$d
 put_the_region_back
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "tap:315,803" sleep:2 "tap:335,660" sleep:1 "tap:366,573" sleep:1.5 \
   "$to_info_sidebar" sleep:1.5 "${open_picker[@]}" shot:dark "$cancel" sleep:1.5 away:1 >/dev/null
-if [ -z "${SCENARIO_LEAVE_OUT_AWAY:-}" ]; then
-  before_away="$(date '+%Y-%m-%d %H:%M:%S')"
-  bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "${open_picker[@]}" everylabel:left away:301 sleep:1 \
-    everylabel:away shot:away keyson:away "hw:jam" sleep:1 dump:away >/dev/null
-  days_written away
-  xcrun simctl spawn "$SCENARIO_UDID" log show --style compact --start "$before_away" --predicate \
-    'process == "notebook-ios" AND eventMessage CONTAINS "Setting keyboard minimized = YES"' > "$out/keyboard-minimized.txt"
-fi
+bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "${open_picker[@]}" everylabel:left awayfor:301 sleep:1 \
+  everylabel:away shot:away keyson:away "hw:jam" sleep:1 dump:away >/dev/null
+days_written away
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
-import json, os, re, sys
+import json, os, sys
 out = sys.argv[1]
 def read(name):
     return open(os.path.join(out, name)).read().strip()
@@ -131,6 +126,7 @@ def written(name):
     return sorted(set(read(f"written-{name}.txt").split()))
 def state(name):
     return json.loads(read(f"app-{name}.json"))
+typed = state("away")["text"]
 checks = [
     ("Set Written Date opens the sheet, with the keyboard down", shows("open") and keys("open") == 0, keys("open")),
     ("it is still there after another app", shows("back"), ""),
@@ -153,15 +149,10 @@ checks = [
     ("a day whose midnight the clocks skip is still the day set after Done", written("clocks-change-kept") == ["2026-09-06"], written("clocks-change-kept")),
     ("and is the day set once tapped", "2026-09-06" in written("clocks-change-tapped"), written("clocks-change-tapped")),
     ("the week starts on Monday in a German region", "2026-01-05" in written("german-region"), written("german-region")),
+    ("five minutes away close it and set nothing", shows("left") and not shows("away") and written("away") == [], written("away")),
+    ("and a new note takes typing", typed.lower().endswith("jam"), typed[-20:]),
+    ("with the keys on the screen", keys("away") > 20, keys("away")),
 ]
-if os.path.exists(os.path.join(out, "app-every-label-away.txt")):
-    typed = state("away")["text"]
-    hardware = bool(re.search(r"^\d{4}-\d\d-\d\d .* notebook-ios\[.*\] .*Setting keyboard minimized = YES$", read("keyboard-minimized.txt"), re.M))
-    checks += [
-        ("five minutes away close it and set nothing", shows("left") and not shows("away") and written("away") == [], written("away")),
-        ("and a new note takes typing", typed.lower().endswith("jam"), typed[-20:]),
-        ("with the keys on the screen, unless iOS says a hardware keyboard is attached", keys("away") > 20 or hardware, (keys("away"), hardware)),
-    ]
 for name, passed, seen in checks:
     print(f"{'pass' if passed else 'FAIL'}: {name} ({seen})")
 print("ALL AS EXPECTED" if all(passed for _, passed, _ in checks) else "NOT AS EXPECTED")
