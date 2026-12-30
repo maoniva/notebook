@@ -1,17 +1,15 @@
 use std::rc::Rc;
 
-use host_contract::{HostAbilities, HostState};
+use host_contract::HostState;
 
-use crate::picked_version::{Version, VersionOnEachPlatform, picked_version};
+use crate::picked_version::{Version, VersionChoice};
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::view::View;
 
 /// The platform version of an overlay of one leaf.
 pub struct PlatformLeaf<A> {
-    /// The version wanted on each platform.
-    pub wanted: VersionOnEachPlatform,
-    /// Whether a host with these abilities can show it.
-    pub host_can_show: fn(&HostAbilities) -> bool,
+    /// What says whether it shows.
+    pub choice: VersionChoice,
     /// The leaf that shows it, in place of the drawn version's.
     pub leaf: Rc<dyn Leaf<A>>,
 }
@@ -23,12 +21,13 @@ impl<A> View<A> {
     }
 
     pub(crate) fn with_version_picked(mut self, state: Option<&HostState>) -> Self {
-        let platform = self.platform_leaf.take().zip(state);
-        if let Some((platform, HostState { abilities, .. })) = platform {
-            let host_can_show = (platform.host_can_show)(abilities);
-            if picked_version(abilities, host_can_show, platform.wanted) == Version::Platform {
-                self.leaf = Some(platform.leaf);
-            }
+        let Some(state) = state else {
+            return self;
+        };
+        if let Some(platform) = self.platform_leaf.take()
+            && platform.choice.picked_on(&state.abilities) == Version::Platform
+        {
+            self.leaf = Some(platform.leaf);
         }
         self
     }

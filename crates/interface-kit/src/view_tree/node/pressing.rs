@@ -19,7 +19,7 @@ pub struct ViewPress<'tree, A> {
     pub enabled: bool,
     /// Whether the view shows it is held while the press lasts.
     pub shows_held: bool,
-    /// How long a finger rests on the view before the menu its press opens does.
+    /// The menu its press opens under a finger that rests on it.
     pub menu_under_a_finger: Option<MenuUnderAFinger>,
 }
 

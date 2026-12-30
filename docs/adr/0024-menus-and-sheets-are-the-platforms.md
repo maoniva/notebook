@@ -70,3 +70,5 @@ settings pane lies in it on the iPhone (#973). The prototypes both were built fr
 - **29 December 2026: the controls inside a sheet may be the platform's** (#1074, ADR 0026). This record keeps them the
   kit's, so as not to build the settings twice. An adaptive component builds them once, and iOS's own segmented control
   will be the first. Nor does the kit draw every other control for good: any component may gain a platform version.
+- **30 December 2026: a use may ask for the kit's menu on one platform** (#1168, ADR 0026). A host that says it shows
+  menus is handed each one the app wants as the platform's there, which is every menu so far.

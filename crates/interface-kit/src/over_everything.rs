@@ -14,7 +14,7 @@ use crate::view_tree::{DrawContext, Leaf, LeafContext};
 pub type ActionsOnceClosed<A> = Box<dyn Fn(&ServiceResult) -> Vec<A>>;
 
 /// What a component has the platform show over everything, as it is when the component opens.
-pub struct ToShow<A> {
+pub struct AskOfPlatform<A> {
     /// The service that shows it, whose one reply says how it closed.
     pub service: ServiceRequest,
     /// The request that closes it, where its opener closes it before the person does.
@@ -25,8 +25,12 @@ pub struct ToShow<A> {
 
 enum Progress<A> {
     ToDescribe,
-    ToAsk(ToShow<A>),
-    Shown { id: RequestId, shown: ToShow<A> },
+    ToAsk(AskOfPlatform<A>),
+    Asked {
+        id: RequestId,
+        close: fn(RequestId) -> HostRequest,
+        actions_once_closed: ActionsOnceClosed<A>,
+    },
     Closed,
 }
 
@@ -41,7 +45,7 @@ struct OverEverything<A, D> {
 /// to show. The host is then asked for it, and its reply sends the actions. Until then it keeps the pointer from what
 /// lies under it. When its opener closes it first, it has the host close it, and no late reply sends anything.
 pub fn over_everything<A: 'static>(
-    describe: impl Fn(&HostState) -> ToShow<A> + 'static,
+    describe: impl Fn(&HostState) -> AskOfPlatform<A> + 'static,
 ) -> Rc<dyn Leaf<A>> {
     Rc::new(OverEverything {
         describe,
@@ -49,7 +53,7 @@ pub fn over_everything<A: 'static>(
     })
 }
 
-impl<A: 'static, D: Fn(&HostState) -> ToShow<A> + 'static> Leaf<A> for OverEverything<A, D> {
+impl<A: 'static, D: Fn(&HostState) -> AskOfPlatform<A> + 'static> Leaf<A> for OverEverything<A, D> {
     fn measure(&self) -> Size {
         Size::new(0.0, 0.0)
     }
@@ -66,9 +70,14 @@ impl<A: 'static, D: Fn(&HostState) -> ToShow<A> + 'static> Leaf<A> for OverEvery
     fn ask_unprompted(&self, ask: &mut dyn FnMut(ServiceRequest) -> RequestId) {
         let mut progress = self.progress.borrow_mut();
         *progress = match std::mem::replace(&mut *progress, Progress::Closed) {
-            Progress::ToAsk(shown) => Progress::Shown {
-                id: ask(shown.service.clone()),
-                shown,
+            Progress::ToAsk(AskOfPlatform {
+                service,
+                close,
+                actions_once_closed,
+            }) => Progress::Asked {
+                id: ask(service),
+                close,
+                actions_once_closed,
             },
             as_it_was => as_it_was,
         };
@@ -83,20 +92,24 @@ impl<A: 'static, D: Fn(&HostState) -> ToShow<A> + 'static> Leaf<A> for OverEvery
 
     fn reply(&self, id: RequestId, result: &ServiceResult, context: &mut LeafContext<'_, A>) {
         let is_its_own =
-            matches!(*self.progress.borrow(), Progress::Shown { id: asked, .. } if asked == id);
+            matches!(*self.progress.borrow(), Progress::Asked { id: asked, .. } if asked == id);
         if !is_its_own {
             return;
         }
-        if let Progress::Shown { shown, .. } = self.progress.replace(Progress::Closed) {
-            for action in (shown.actions_once_closed)(result) {
+        if let Progress::Asked {
+            actions_once_closed,
+            ..
+        } = self.progress.replace(Progress::Closed)
+        {
+            for action in actions_once_closed(result) {
                 context.send(action);
             }
         }
     }
 
     fn unmount(&self, requests: &mut Vec<HostRequest>) {
-        if let Progress::Shown { id, shown } = self.progress.replace(Progress::Closed) {
-            requests.push((shown.close)(id));
+        if let Progress::Asked { id, close, .. } = self.progress.replace(Progress::Closed) {
+            requests.push(close(id));
         }
     }
 }

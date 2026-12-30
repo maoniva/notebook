@@ -273,8 +273,7 @@ impl<B: 'static> View<B> {
                 .collect(),
             leaf: self.leaf.map(|leaf| leaf_across(leaf, map)),
             platform_leaf: (self.platform_leaf).map(|platform| PlatformLeaf {
-                wanted: platform.wanted,
-                host_can_show: platform.host_can_show,
+                choice: platform.choice,
                 leaf: leaf_across(platform.leaf, map),
             }),
             leaf_work: self.leaf_work,

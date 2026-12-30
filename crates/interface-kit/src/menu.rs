@@ -12,10 +12,11 @@ mod menu_view;
 mod placing;
 mod pointer;
 mod rekeying;
+mod resting_finger;
 mod shown_by_platform;
 
 pub use button::MenuButton;
-pub use menu_view::{MENU_VERSIONS, MenuEvents, MenuShown, menu, menu_version, menu_wanting};
+pub use menu_view::{MENU_VERSIONS, MenuEvents, MenuShown, menu, menu_wanting};
 pub use placing::room_inside;
 
 /// What a menu's user tells its items apart by, such as an enum of its own choices.

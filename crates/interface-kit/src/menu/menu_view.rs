@@ -3,8 +3,7 @@ use std::cell::{Cell, RefCell, RefMut};
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    EventOutcome, HitKind, HostAbilities, HostEvent, HostEventKind, HostState, HostTime, KeyEvent,
-    PointerEvent,
+    EventOutcome, HitKind, HostEvent, HostEventKind, HostState, HostTime, KeyEvent, PointerEvent,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
@@ -14,7 +13,7 @@ use crate::adaptive::adaptive_overlay;
 use crate::animation::current_event_time;
 use crate::describing::ControlDescriptions;
 use crate::over_everything::over_everything;
-use crate::picked_version::{Version, VersionOnEachPlatform, picked_version};
+use crate::picked_version::{Version, VersionChoice, VersionOnEachPlatform};
 use crate::room::room_above_keyboard;
 use crate::theme::Theme;
 use crate::view_tree::{
@@ -84,9 +83,12 @@ pub const MENU_VERSIONS: VersionOnEachPlatform = VersionOnEachPlatform {
     linux: Version::Platform,
 };
 
-/// The version of a menu that opens on a host with `abilities`, of those `wanted`.
-pub const fn menu_version(abilities: &HostAbilities, wanted: VersionOnEachPlatform) -> Version {
-    picked_version(abilities, abilities.menus.are_the_platforms(), wanted)
+/// What the version of a menu is picked by, whose use wants the versions `wanted`.
+pub fn menu_choice(wanted: VersionOnEachPlatform) -> VersionChoice {
+    VersionChoice {
+        wanted,
+        host_can_show: |abilities| abilities.menus.are_the_platforms(),
+    }
 }
 
 /// A menu: a column of items, opened from a control or at a point inside the app area.
@@ -122,8 +124,7 @@ pub fn menu_wanting<A: 'static, K: MenuItemKey + 'static>(
     adaptive_overlay(
         drawn_menu(shown, events),
         PlatformLeaf {
-            wanted,
-            host_can_show: |abilities| abilities.menus.are_the_platforms(),
+            choice: menu_choice(wanted),
             leaf: over_everything(move |state| {
                 shown.with(|shown| platform_menu(shown, events, state))
             }),

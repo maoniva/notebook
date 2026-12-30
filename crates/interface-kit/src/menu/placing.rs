@@ -172,22 +172,25 @@ pub fn place_panel<K: MenuItemKey>(
     let size = panel.rect.size;
     let room_bottom = bottom(room);
     let origin = match from {
-        MenuFrom::Control(control) | MenuFrom::PointOverWord { word: control, .. } => {
+        MenuFrom::Control(opened_from)
+        | MenuFrom::PointOverWord {
+            word: opened_from, ..
+        } => {
             let gap = f32::from(theme.sizes.menu_gap);
-            let below = bottom(control) + gap;
-            let above = control.origin.y - gap - size.height;
+            let below = bottom(opened_from) + gap;
+            let above = opened_from.origin.y - gap - size.height;
             let room_below = room_bottom - below;
-            let room_above = control.origin.y - gap - room.origin.y;
+            let room_above = opened_from.origin.y - gap - room.origin.y;
             if size.height <= room_below {
-                Point::new(control.origin.x, below)
+                Point::new(opened_from.origin.x, below)
             } else if size.height <= room_above {
-                Point::new(control.origin.x, above)
+                Point::new(opened_from.origin.x, above)
             } else if room_below >= room_above {
                 panel.rect.size.height = room_below.max(0.0);
-                Point::new(control.origin.x, below)
+                Point::new(opened_from.origin.x, below)
             } else {
                 panel.rect.size.height = room_above.max(0.0);
-                Point::new(control.origin.x, room.origin.y)
+                Point::new(opened_from.origin.x, room.origin.y)
             }
         }
         MenuFrom::Point(point) | MenuFrom::PointOverText(point)
@@ -230,9 +233,12 @@ pub fn place_submenu<K: MenuItemKey>(
 /// The point of `rect`'s edge nearest what it opened from, which a finger's menu grows from.
 pub fn nearest_edge_point(rect: Rect, from: MenuFrom) -> Point {
     let toward = match from {
-        MenuFrom::Control(control) | MenuFrom::PointOverWord { word: control, .. } => Point::new(
-            control.origin.x + control.size.width / 2.0,
-            control.origin.y + control.size.height / 2.0,
+        MenuFrom::Control(opened_from)
+        | MenuFrom::PointOverWord {
+            word: opened_from, ..
+        } => Point::new(
+            opened_from.origin.x + opened_from.size.width / 2.0,
+            opened_from.origin.y + opened_from.size.height / 2.0,
         ),
         MenuFrom::Point(point) | MenuFrom::PointOverText(point) => point,
     };

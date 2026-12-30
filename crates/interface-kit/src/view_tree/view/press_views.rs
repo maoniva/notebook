@@ -3,8 +3,7 @@ use std::time::Duration;
 
 use host_contract::{Haptic, PointerKind};
 
-use crate::menu::MENU_VERSIONS;
-use crate::picked_version::VersionOnEachPlatform;
+use crate::picked_version::VersionChoice;
 use crate::view_tree::property::Property;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::View;
@@ -93,12 +92,12 @@ impl FingerRestForMenu {
     }
 }
 
-/// The menu a button opens under a finger that rests on it: how long the finger rests, and the menu's version wanted on
-/// each platform.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The menu a button opens under a finger that rests on it: how long the finger rests, and what the
+/// menu's version is picked by.
+#[derive(Clone, Copy, Debug)]
 pub struct MenuUnderAFinger {
     pub rest: FingerRestForMenu,
-    pub wanted: VersionOnEachPlatform,
+    pub choice: VersionChoice,
 }
 
 /// Whether a secondary press on a view goes to what lies under it.
@@ -184,27 +183,6 @@ impl<A> View<A> {
             PressSends::OnRelease,
             Sent::Action(action),
         ));
-        self
-    }
-
-    /// The view, whose press opens a menu, sending what a finger's lift over it sends already once the finger has
-    /// rested on it for as long as `rest` says, where the menu is the platform's, which then follows the finger into the
-    /// menu. The lift then sends nothing. Where the kit draws the menus the finger's lift opens them, as
-    /// without this.
-    #[must_use]
-    pub const fn opens_menu_under_a_resting_finger(self, rest: FingerRestForMenu) -> Self {
-        self.opens_menu_wanting_under_a_resting_finger(MENU_VERSIONS, rest)
-    }
-
-    /// The view [`Self::opens_menu_under_a_resting_finger`] makes, for a button whose menu is a
-    /// [`crate::menu_wanting`] of the same versions `wanted`.
-    #[must_use]
-    pub const fn opens_menu_wanting_under_a_resting_finger(
-        mut self,
-        wanted: VersionOnEachPlatform,
-        rest: FingerRestForMenu,
-    ) -> Self {
-        self.press_taking.menu_under_a_finger = Some(MenuUnderAFinger { rest, wanted });
         self
     }
 
