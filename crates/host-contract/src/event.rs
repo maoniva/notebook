@@ -4,7 +4,7 @@ use geometry::Point;
 
 use crate::{
     HeldRowId, HostState, KeyEvent, PointerEvent, RequestId, ScrollEvent, ScrollerName,
-    ServiceResult, TextCommand, WindowPlace,
+    ServiceResult, SlotKey, TextCommand, WindowPlace,
 };
 
 /// A time on the host's clock: how long since the host started. It is monotonic and never the wall clock.
@@ -90,6 +90,15 @@ pub enum HostEventKind {
     /// platform lets the app read the clipboard for this paste without asking the person, as for its own paste
     /// command.
     PlatformPasteControlPressed,
+    /// The person chose a segment in one of the platform's own segmented controls, laid where the last frame's slot for
+    /// it ([`PlatformView::SegmentedControl`](crate::PlatformView::SegmentedControl)) said. The next frame's slot says
+    /// what is chosen then, which the control shows, also where the app kept the choice as it was.
+    PlatformSegmentChosen {
+        /// The key of the control's slot.
+        control: SlotKey,
+        /// The place of the segment among the control's, from 0.
+        segment: usize,
+    },
     /// The person dismissed the platform sheet, or the platform took it away or could not show it, and it is gone: the
     /// state the app was sent last has none. It does not follow the app's own
     /// [`HostRequest::CloseSheet`](crate::HostRequest::CloseSheet).

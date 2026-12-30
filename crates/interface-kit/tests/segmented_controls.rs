@@ -45,7 +45,7 @@ fn wanting_the_platforms_on_linux(_: &Values) -> View<Action> {
 }
 
 #[test]
-fn a_segmented_control_has_no_version_of_the_platform_s_so_ours_shows_whichever_is_wanted() {
+fn a_host_with_no_segmented_control_of_its_own_shows_ours_whichever_is_wanted() {
     let ours = ["Width", "Wide", "Hidden"];
 
     assert_eq!(labels_shown_on(by_default, able_ios_host()), ours);

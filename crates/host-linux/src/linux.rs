@@ -19,6 +19,7 @@ pub const ABILITIES: HostAbilities = HostAbilities {
     alerts: host_contract::Alerts::Drawn,
     day_pickers: host_contract::DayPickers::Drawn,
     paste_control: host_contract::PasteControl::Drawn,
+    segmented_controls: host_contract::SegmentedControls::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::DeviceOnly,
     window_growth: host_contract::WindowGrowth::EitherSide,

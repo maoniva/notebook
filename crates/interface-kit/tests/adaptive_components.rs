@@ -16,10 +16,10 @@ fn adaptive_button(wanted: VersionOnEachPlatform) -> View<Action> {
     adaptive(
         wanted,
         || column(()).describe(Role::Button, "Ours"),
-        Some(PlatformVersion {
+        PlatformVersion {
             host_can_show: |abilities| abilities.menus.are_the_platforms(),
             view: Box::new(|| column(()).describe(Role::Button, "The platform's")),
-        }),
+        },
     )
 }
 

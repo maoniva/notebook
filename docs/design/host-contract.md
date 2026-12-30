@@ -335,11 +335,15 @@ FrameRequest { time: HostTime }
 Frame        { size: Size, scale: Scale, display_list: DisplayList }
 
 DisplayItem::PlatformViewSlot(PlatformViewSlot)
-PlatformViewSlot { view: PlatformView, rect: Rect, takes_presses: bool }
-PlatformView { SelectionViews, PasteControl(PasteControlColours { ink: Colour, fill: Colour }) }
+PlatformViewSlot { key: SlotKey, view: PlatformView, rect: Rect, takes_presses: bool }
+PlatformView {
+    SelectionViews,
+    PasteControl(PasteControlColours { ink: Colour, fill: Colour }),
+    SegmentedControl(Arc<SegmentedControlContent { label: &'static str, segments: Vec<&'static str>, chosen: Option<usize> }>),
+}
 
 DisplayList::slots() -> Vec<LaidPlatformView>
-LaidPlatformView { view: PlatformView, place: ClippedPlace, opacity: u8, scaling: Scaling, takes_presses: bool }
+LaidPlatformView { key: SlotKey, view: PlatformView, place: ClippedPlace, opacity: u8, scaling: Scaling, takes_presses: bool }
 ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f32 }> }
 ```
 
@@ -358,13 +362,17 @@ ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f
   keeps the view inside of is left out, and two with square corners are made one where they overlap. `opacity`, from 0
   to 255, is what the fades leave, and `scaling` is the scalings made one, about a point, which moves the place and the
   clips.
+- **A slot's key** (`SlotKey`) is the same from frame to frame and unique among the slots of a list, so a host with
+  several controls of one kind in an area follows each by it, also once one before it has scrolled out of sight and has
+  no slot. The kit makes it from the view's place in the tree, so a view that is taken down and set up again in its place
+  has the key it had. The test host fails a frame that gives two slots of a list one key.
 - **Where a slot may sit.** Anywhere but inside a group that is turned, since a host lays its view unturned, or inside a
   layer group below the top level, the root's, which a renderer that keeps layers keeps per stretch. The display list
   refuses both in debug builds, as an item is pushed. A fading group around the selection views' slot is drawn in
   parts, one on each side of the slot, so where the parts overlap the one behind shows through.
 - **Only a host with the view is given its slot.** The app emits a slot only where `HostAbilities` say the host has
   the view: the selection views where `draws_selection` is `true`, and the paste control where `paste_control` is
-  `Platform`. On the Mac and Linux a frame holds no slot, and the host draws it onto one surface. The test host fails
+  `Platform`, and a segmented control where `segmented_controls` is. On the Mac and Linux a frame holds no slot, and the host draws it onto one surface. The test host fails
   a frame that gives it a slot for a view it does not have.
 - **The selection views' slot** comes right after the view whose leaf holds the platform's text input, the notebook
   view's content or a focused text field, with that view's whole rectangle, clipped by the clips around it as any slot is. The host's
@@ -381,6 +389,13 @@ ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f
   own words in and behind, `fill` opaque, so the platform's control follows the app's appearance rather than resolving
   the platform's colours itself. The frame holds no such slot when there is no control to lay or none of it would show.
   An area may hold several.
+- **A segmented control's slot** lies where the kit's platform version of the control does, on a host whose
+  `segmented_controls` is `Platform`. It says the control's label, for a screen reader, the words of its segments and
+  which is chosen, which the control shows whatever the person last did in it. A choice comes back as
+  `HostEventKind::PlatformSegmentChosen` with the slot's key and the segment's place, and the next frame's slot says what
+  is chosen then. The app asks for the control's natural size with `MeasureSegmentedControl` once the control is set up
+  and whenever the appearance or the text size of `Preferences` changes, and lays out with the last size, or at first
+  with the drawn version's, until the answer comes. A control with other words is another control and is measured anew.
 - **Whose a finger is.** `takes_presses` is `false` for a view that is coming, going or out of reach, as the paste
   control's is until the toolbar has come wholly and while it goes: the host's view then takes no touch, which goes
   where it would without the view. Where it is `true`, the host asks `App::leaves_finger_to_platform_view` as a finger
@@ -908,6 +923,7 @@ Phase 1 needs two services, the clipboard and haptics, and Phase 3 adds the key 
 | `ShowMenu(PlatformMenu)` | `MenuClosed { chosen: Option<usize> }` | A menu of the platform's, answered when it closes. Sent only to a host whose `menus` is `Platform` or `PlatformWithButtonRows` (under "Menus the platform shows"). |
 | `ShowAlert(Box<PlatformAlert>)` | `AlertAnswered(AlertAnswer)` | An alert of the platform's, answered when it closes. Sent only to a host whose `alerts` is `Platform` (under "Alerts the platform shows"). |
 | `ShowDayPicker(PlatformDayPicker)` | `DayPicked(Option<DaysSinceEpoch>)` | A day picker of the platform's, answered when it closes. Sent only to a host whose `day_pickers` is `Platform` (under "Day pickers the platform shows"). |
+| `MeasureSegmentedControl { segments: Vec<&'static str> }` | `SegmentedControlMeasured(Size)` | How large the platform's own segmented control is by itself with these words, in the text size and appearance as they are now. Sent only to a host whose `segmented_controls` is `Platform`. |
 
 ```
 ClipboardContent        { representations: Vec<ClipboardRepresentation> }
@@ -1385,6 +1401,7 @@ reads `host_platform` (ADR 0026). Shared code reads `HostAbilities`, which the h
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `Played`: `NSHapticFeedbackManager` | `Played`: `UIImpactFeedbackGenerator` and `UISelectionFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms, and as a list drag lifts and changes where it would land (under "Haptics") |
 | `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which a focused text field of the kit's takes as Paste, in the app area or the platform sheet, and which the app otherwise takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
+| `segmented_controls: SegmentedControls` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Drawn` so far (#1166, `docs/not-yet.md`) | When `Platform`, a form's segmented control is the platform's own where the app wants it (`docs/design/native-views.md`), laid at its slot and measured with `MeasureSegmentedControl`, and a choice in it comes as `PlatformSegmentChosen` |
 | `menus: Menus` | `Drawn`, `Platform`, `PlatformWithButtonRows` | `Drawn` | `Platform` | `PlatformWithButtonRows` | When not `Drawn`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu from text (under "Menus the platform shows") |
 | `held_rows: HeldRows` | `TimedByApp`, `LiftedByPlatform` | `TimedByApp` | `TimedByApp` | `LiftedByPlatform`: a `UIContextMenuInteraction` | When `LiftedByPlatform`, a list times no finger's hold itself, and opens a row's menu when the host says the row is lifted (under "Rows the platform lifts") |
 | `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Platform` | When `Platform`, the kit's dialog view draws nothing and asks for the alert with `ShowAlert`, but for a dialog with no `Cancel` button (under "Alerts the platform shows") |
@@ -1925,6 +1942,7 @@ pub enum HostEventKind {
     KeyboardCaretFloatEnded,
     TextInputEnded,
     PlatformPasteControlPressed,
+    PlatformSegmentChosen { control: SlotKey, segment: usize },
     SheetDismissed,
     HeldRowLifted { id: HeldRowId, at: Point }, // under "Rows the platform lifts"
     LiftedRowBack,
@@ -1953,6 +1971,7 @@ pub struct HostAbilities {
     pub day_pickers: DayPickers,                // Drawn, Platform
     pub edit_menu: EditMenu,                    // None, OnRequest(name)
     pub paste_control: PasteControl,            // Drawn, Platform
+    pub segmented_controls: SegmentedControls,  // Drawn, Platform
     pub spell_checker: SpellChecker,            // None, FindsAndSuggests, FindsAndReplaces
     pub text_look_up: TextLookUp,               // None, Panel
 }
@@ -2055,6 +2074,10 @@ against the same promises a real host keeps:
   `ShowDayPicker` asked for as open, with the day picked in it, until the test presses Done or gives it up, or the app
   sends `CloseDayPicker`. It takes every pointer and key meanwhile and does nothing with them. It panics as for alerts:
   on a `ShowDayPicker` where `day_pickers` is `Drawn`, and on text input started as one opens or while it is open.
+- **Segmented controls of the platform's:** on a state whose `segmented_controls` is `Platform`, as `ios_state`'s is, it
+  answers every `MeasureSegmentedControl` at once with the size of its stand-in, 200 by 32 whatever the words
+  (`PLATFORM_SEGMENTED_CONTROL_SIZE`), and a test chooses a segment by the key of a slot of the last frame. It panics on
+  the request where the ability is `Drawn`.
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a unit
   boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a service request
   id is never used twice, `Close` comes only after `CloseRequested`, a change made through the document is never

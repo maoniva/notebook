@@ -153,7 +153,8 @@ pub trait Leaf<A>: 'static {
     /// overlay's leaf, when the overlay is one leaf, is offered the edit menu and the paste control; every kind that no
     /// overlay settled is offered to the focused leaf of an open overlay of views that holds a text input document,
     /// then to the leaf outside the overlays that the kit lends the host's text input, or would while no overlay holds
-    /// it. The text changed in an alert of the platform's goes to the leaf that asked for the alert.
+    /// it. The text changed in an alert of the platform's goes to the leaf that asked for the alert, and a segment chosen
+    /// in a segmented control of the platform's to the leaf of the view the control lies over.
     fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (event, context);
         EventOutcome::Ignored

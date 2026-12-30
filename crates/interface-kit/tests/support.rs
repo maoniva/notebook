@@ -261,7 +261,22 @@ pub fn draws_nothing(display_list: &DisplayList) -> bool {
 
 /// The platform's paste controls a frame lays in the app area, from back to front.
 pub fn paste_controls(frame: &host_contract::Frame) -> Vec<host_contract::LaidPlatformView> {
-    let mut laid = frame.display_list.slots();
+    let mut laid = slots_but_for_their_keys(&frame.display_list);
     laid.retain(|laid| laid.paste_control_colours().is_some());
     laid
 }
+
+/// The platform's views a display list lays, from back to front, each with [`SOME_KEY`] in place of its slot's key, for
+/// a test that is about the rest.
+pub fn slots_but_for_their_keys(
+    display_list: &DisplayList,
+) -> Vec<host_contract::LaidPlatformView> {
+    let mut laid = display_list.slots();
+    for laid in &mut laid {
+        laid.key = SOME_KEY;
+    }
+    laid
+}
+
+/// The key [`slots_but_for_their_keys`] gives every slot.
+pub const SOME_KEY: host_contract::SlotKey = host_contract::SlotKey(0);

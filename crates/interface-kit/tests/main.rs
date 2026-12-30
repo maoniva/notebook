@@ -69,6 +69,7 @@ mod plain_rows;
 mod platform_alert;
 mod platform_day_picker;
 mod platform_menu;
+mod platform_segmented_controls;
 mod platform_sheet;
 mod platform_view_slots;
 mod platform_view_slots_in_sheet;

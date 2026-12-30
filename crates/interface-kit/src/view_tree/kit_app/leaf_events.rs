@@ -1,9 +1,10 @@
+use std::iter::once;
 use std::rc::Rc;
 
 use geometry::{Point, Rect};
 use host_contract::{
     EventOutcome, HostEvent, HostEventKind, HostRequest, HostTime, InputChanges, InputOffset,
-    KeyEvent, PointerButton, PointerEvent, PointerKind, PointerPhase, TextCommand,
+    KeyEvent, PointerButton, PointerEvent, PointerKind, PointerPhase, SlotKey, TextCommand,
     TextInputDocument, TextInputRequest,
 };
 use part_timing::time_part;
@@ -322,6 +323,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 &mut LeafContext::new(&mut self.requests, &leaf, place),
             ) == EventOutcome::Handled
         })
+    }
+
+    pub(super) fn route_to_view_of_slot(&mut self, key: SlotKey, event: &HostEvent) -> bool {
+        once(&self.tree)
+            .chain(self.open_overlays_of_views())
+            .find_map(|views| views.leaf_of_slot(key))
+            .is_some_and(|(leaf, place)| {
+                let mut context = LeafContext::new(&mut self.requests, &leaf, place);
+                leaf.platform_event(event, &mut context) == EventOutcome::Handled
+            })
     }
 
     pub(super) fn follow_text_input(&mut self) {

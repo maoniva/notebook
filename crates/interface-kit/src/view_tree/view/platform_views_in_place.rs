@@ -1,11 +1,13 @@
-use drawing::{PasteControlColours, PlatformView};
+use std::sync::Arc;
+
+use drawing::{PasteControlColours, PlatformView, SegmentedControlContent};
 use reactive_values::derived_for_kit;
 
 use crate::view_tree::property::Property;
 use crate::view_tree::view::View;
 
 /// A view of the platform's that lies over a view of the app's, and whether it takes presses.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlatformViewInPlace {
     pub view: PlatformView,
     pub takes_presses: bool,
@@ -38,14 +40,28 @@ impl<A> View<A> {
         })
     }
 
-    fn platform_view_over<P: Copy + 'static>(
+    /// The view with the platform's segmented control over it, showing what the property says. It lies there as
+    /// [`Self::platform_paste_control_over`] says of that control, on a host that lays segmented controls of the
+    /// platform's. What the person chooses in it goes to the view's leaf, as a platform event.
+    #[must_use]
+    pub(crate) fn platform_segmented_control_over(
+        self,
+        content: impl Property<Option<Arc<SegmentedControlContent>>>,
+    ) -> Self {
+        self.platform_view_over(content, |content| PlatformViewInPlace {
+            view: PlatformView::SegmentedControl(Arc::clone(content)),
+            takes_presses: true,
+        })
+    }
+
+    fn platform_view_over<P: 'static>(
         mut self,
         shown: impl Property<Option<P>>,
-        in_place: fn(P) -> PlatformViewInPlace,
+        in_place: fn(&P) -> PlatformViewInPlace,
     ) -> Self {
         self.keep_animated(&shown);
         self.laid_in_place = Some(derived_for_kit("platform view", move || {
-            shown.read_with(|shown| shown.map(in_place))
+            shown.read_with(|shown| shown.as_ref().map(in_place))
         }));
         self
     }

@@ -5,6 +5,7 @@ use host_test::TestHost;
 
 use crate::script::drawn_in_steps::{read_rect, written_rect};
 use crate::script::paste_control_steps::{ExpectedPasteControl, check_paste_control};
+use crate::script::segmented_control_steps::{ExpectedSegmentedControl, check_segmented_control};
 use crate::script::steps::{Expectation, ReadStep, Step};
 use crate::script::words::Values;
 
@@ -33,11 +34,19 @@ pub struct ExpectedSlot {
     pub rect: Rect,
 }
 
-/// Which of the platform's views a slot is for.
+/// Which of the platform's views a slot is for: its kind, and its number among the slots of that kind the area has had, by
+/// their keys, from 1 in the order they came.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SlotView {
+pub struct SlotView {
+    kind: PlatformViewKind,
+    number: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PlatformViewKind {
     SelectionViews,
     PasteControl,
+    SegmentedControl,
 }
 
 /// An upper surface as a script expects it: where it lies in its area, and the view of the platform's it lies right
@@ -49,18 +58,25 @@ pub struct ExpectedSurface {
 }
 
 impl SlotView {
-    const fn of(view: PlatformView) -> Self {
-        match view {
-            PlatformView::SelectionViews => Self::SelectionViews,
-            PlatformView::PasteControl(_) => Self::PasteControl,
-        }
+    const fn of(view: &PlatformView, number: usize) -> Self {
+        let kind = match view {
+            PlatformView::SelectionViews => PlatformViewKind::SelectionViews,
+            PlatformView::PasteControl(_) => PlatformViewKind::PasteControl,
+            PlatformView::SegmentedControl(_) => PlatformViewKind::SegmentedControl,
+        };
+        Self { kind, number }
     }
 
-    const fn words(self) -> &'static str {
-        match self {
-            Self::SelectionViews => "selection views",
-            Self::PasteControl => "paste control",
+    fn words(self) -> String {
+        let kind = match self.kind {
+            PlatformViewKind::SelectionViews => "selection views",
+            PlatformViewKind::PasteControl => "paste control",
+            PlatformViewKind::SegmentedControl => "segmented control",
+        };
+        if self.number == 1 {
+            return kind.to_owned();
         }
+        format!("{kind} {}", self.number)
     }
 }
 
@@ -69,6 +85,7 @@ impl SlotView {
 pub enum PlatformViewsExpectation {
     Slots(SlotsIn, Vec<ExpectedSlot>),
     PasteControl(ExpectedPasteControl),
+    SegmentedControl(ExpectedSegmentedControl),
     Finger(ExpectedFinger),
     Surfaces(SlotsIn, Vec<ExpectedSurface>),
 }
@@ -87,6 +104,8 @@ pub struct LaidSlots {
 pub struct LaidArea {
     /// The views, from back to front.
     pub views: Vec<LaidPlatformView>,
+    /// The number of each view among those of its kind the area has had, by the slots' keys.
+    pub numbers: Vec<usize>,
     /// The upper surfaces, from back to front, without what is drawn onto them.
     pub upper_surfaces: Vec<LaidUpperSurface>,
 }
@@ -101,18 +120,24 @@ pub struct LaidUpperSurface {
 }
 
 impl LaidArea {
-    /// The area of a host that lays `views` and draws onto one surface.
+    /// The area of a host that lays `views` and draws onto one surface, each view the only one of its kind.
     #[must_use]
-    pub const fn on_the_main_surface_alone(views: Vec<LaidPlatformView>) -> Self {
+    pub fn on_the_main_surface_alone(views: Vec<LaidPlatformView>) -> Self {
         Self {
+            numbers: vec![1; views.len()],
             views,
             upper_surfaces: Vec::new(),
         }
     }
 
-    fn split_onto(split: &SplitOntoSurfaces) -> Self {
+    fn slot_view(&self, place: usize) -> SlotView {
+        SlotView::of(&self.views[place].view, self.numbers[place])
+    }
+
+    fn split_onto(split: &SplitOntoSurfaces, numbers: Vec<usize>) -> Self {
         Self {
             views: split.views.clone(),
+            numbers,
             upper_surfaces: (split.upper.iter())
                 .map(|surface| LaidUpperSurface {
                     rect: surface.rect,
@@ -144,8 +169,11 @@ pub fn laid_by<A: App>(host: &TestHost<A>) -> Result<LaidSlots, String> {
         return Err("no frame has been drawn".to_owned());
     }
     Ok(LaidSlots {
-        in_app_area: LaidArea::split_onto(host.last_surfaces()),
-        in_sheet: LaidArea::split_onto(host.last_surfaces_in_sheet()),
+        in_app_area: LaidArea::split_onto(host.last_surfaces(), host.last_slot_numbers()),
+        in_sheet: LaidArea::split_onto(
+            host.last_surfaces_in_sheet(),
+            host.last_slot_numbers_in_sheet(),
+        ),
     })
 }
 
@@ -221,14 +249,21 @@ pub const SLOT_STEPS: &[(&str, ReadStep)] = &[
 ];
 
 fn read_view(values: &mut Values<'_>) -> Result<SlotView, String> {
-    if values.next_is("selection") {
-        values.exactly("selection")?;
-        values.exactly("views")?;
-        return Ok(SlotView::SelectionViews);
-    }
-    values.exactly("paste")?;
-    values.exactly("control")?;
-    Ok(SlotView::PasteControl)
+    let kind = values.one_of(
+        "selection views, paste control or segmented control",
+        &[
+            ("selection views", PlatformViewKind::SelectionViews),
+            ("paste control", PlatformViewKind::PasteControl),
+            ("segmented control", PlatformViewKind::SegmentedControl),
+        ],
+    )?;
+    let ends = values.rest_is_empty() || values.next_is("at") || values.next_is(",");
+    let number = if ends {
+        1
+    } else {
+        values.number("the view's number among its kind")?
+    };
+    Ok(SlotView { kind, number })
 }
 
 fn read_surfaces(values: &mut Values<'_>) -> Result<Step, String> {
@@ -310,9 +345,12 @@ pub fn check_platform_views(
 ) -> Result<(), String> {
     match expected {
         PlatformViewsExpectation::Slots(slots_in, expected) => {
-            check_slots(&laid.of(*slots_in).views, expected)
+            check_slots(laid.of(*slots_in), expected)
         }
         PlatformViewsExpectation::PasteControl(expected) => check_paste_control(laid, expected),
+        PlatformViewsExpectation::SegmentedControl(expected) => {
+            check_segmented_control(laid, expected)
+        }
         PlatformViewsExpectation::Finger(expected) => check_finger(app, expected),
         PlatformViewsExpectation::Surfaces(slots_in, expected) => {
             check_surfaces(laid.of(*slots_in), expected)
@@ -324,7 +362,7 @@ fn check_surfaces(laid: &LaidArea, expected: &[ExpectedSurface]) -> Result<(), S
     let found: Vec<ExpectedSurface> = (laid.upper_surfaces.iter())
         .map(|surface| ExpectedSurface {
             rect: surface.rect,
-            over: SlotView::of(laid.views[surface.views_under - 1].view),
+            over: laid.slot_view(surface.views_under - 1),
         })
         .collect();
     if found == expected {
@@ -337,11 +375,10 @@ fn check_surfaces(laid: &LaidArea, expected: &[ExpectedSurface]) -> Result<(), S
     ))
 }
 
-fn check_slots(laid: &[LaidPlatformView], expected: &[ExpectedSlot]) -> Result<(), String> {
-    let found: Vec<ExpectedSlot> = laid
-        .iter()
-        .map(|slot| ExpectedSlot {
-            view: SlotView::of(slot.view),
+fn check_slots(laid: &LaidArea, expected: &[ExpectedSlot]) -> Result<(), String> {
+    let found: Vec<ExpectedSlot> = (laid.views.iter().enumerate())
+        .map(|(place, slot)| ExpectedSlot {
+            view: laid.slot_view(place),
             rect: slot.place.rect,
         })
         .collect();

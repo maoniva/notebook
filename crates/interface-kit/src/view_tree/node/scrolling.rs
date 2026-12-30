@@ -402,6 +402,7 @@ const fn event_reach(event: &HostEvent) -> EventReach {
         | HostEventKind::KeyboardCaretFloatEnded
         | HostEventKind::TextInputEnded
         | HostEventKind::PlatformPasteControlPressed
+        | HostEventKind::PlatformSegmentChosen { .. }
         | HostEventKind::SheetDismissed
         | HostEventKind::HeldRowLifted { .. }
         | HostEventKind::LiftedRowBack

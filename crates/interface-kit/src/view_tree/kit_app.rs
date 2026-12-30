@@ -267,6 +267,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 let views = self.overlays_mounted.views_at(&self.tree, scroll.position);
                 views.scroll_at(scroll, &mut self.requests)
             }
+            HostEventKind::PlatformSegmentChosen { control, .. } => {
+                self.route_to_view_of_slot(*control, event)
+            }
             HostEventKind::SheetDismissed => self.close_dismissed_sheet(),
             HostEventKind::HeldRowLifted { id, at } => self.lift_held_row(*id, *at),
             HostEventKind::LiftedRowBack => self.put_lifted_row_back(),

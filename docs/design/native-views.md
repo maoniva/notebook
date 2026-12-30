@@ -3,8 +3,9 @@
 How a component shows the platform's version of itself where there is one and ours elsewhere (ADR 0026), and how the
 platform's views lie among our drawing. Settled with the owner on #1074, for the spec #1158. **Built so far**:
 
-- Picking a version, and `segmented_control` over its drawn version (#1161). No adaptive component has a platform
-  version yet.
+- Picking a version, and `segmented_control` over its drawn version (#1161).
+- The platform version of `segmented_control`, on the test host alone (#1165). The iPhone's host has none yet, so ours
+  shows there until #1166.
 - A view in place follows what is around it (#1162), the paste control in the display list and on the iPhone, and the
   selection views in the display list alone, since the iPhone's host takes only their depth.
 - The surfaces of a frame are worked out and the test host reports them (#1163). No platform draws by them yet (#1164).
@@ -37,10 +38,10 @@ what it is, a name to store settings under, and is not read for this.
 
 As built (#1161), the host names its platform in `HostAbilities::host_platform`, and `picked_version` in
 `picked_version.rs` of the kit is the function. A component is written with `adaptive(wanted, drawn, platform)`, which
-mounts the version picked and picks again when the host's abilities change; a component with no platform version gives
-none, and is always the drawn one. `wanted` is a `VersionOnEachPlatform`. The segmented control's default is
-`SEGMENTED_CONTROL_VERSIONS`, the platform's on iOS and ours elsewhere, and `segmented_control_wanting` takes another:
-the default with one platform's version changed.
+mounts the version picked and picks again when the host's abilities change. `wanted` is a `VersionOnEachPlatform`. The
+segmented control's default is `SEGMENTED_CONTROL_VERSIONS`, the platform's on iOS and ours elsewhere, and
+`segmented_control_wanting` takes another: the default with one platform's version changed. Every segmented control of
+the settings takes the default, so Space below is iOS's own beside Mode, Font, Weight and Show.
 
 ### Where the platform has no lookalike
 
@@ -65,6 +66,9 @@ every component of the kind is written with. The third has only the sheet so far
 An in-place view takes its position, clip, opacity and scaling from the views around it. The paste control's own opacity
 and scaling, and its place at the end of the list, are gone. A view that turns still may not hold one: the display list
 refuses it in debug builds.
+
+**Keys.** Each slot has a key that stays the same from frame to frame, so a host can follow each of several controls of
+one kind in an area, also when one before it scrolls out of sight and has no slot.
 
 **Touch.** A slot says whether its view takes presses, as the paste control's does now, so that one that is coming,
 going or out of reach takes none. Where a view of ours that takes a finger lies over a native view, the finger is
@@ -102,6 +106,10 @@ place the control gets. The host measures again when the words, the text size or
 keeps the last size meanwhile, so that layout never waits on the platform. Until the host has said one, the kit lays out
 with the drawn version's size. The host measures while the app is made ready, so a person should not see that.
 
+As built (#1165), the platform version asks with `ServiceRequest::MeasureSegmentedControl` once it is set up, which for
+the settings is as they open, and again when the appearance or the text size changes. So the settings' first frame is
+laid out at the drawn version's size, until #1166 sees whether that shows.
+
 ## Surfaces
 
 A **surface** is something of the platform's that the renderer draws onto. There is one **main surface**, as large as
@@ -133,7 +141,9 @@ of 1206 by 180, about the toolbar's, under 3 MB. These are worked out, not measu
 ## Focus and VoiceOver
 
 A native control is one stop in the kit's Tab order, at its place in the tree, and hands the focus back at its ends. It
-keeps the VoiceOver behaviour the platform gives it. Our own controls have none yet (#1104), which is separate work.
+keeps the VoiceOver behaviour the platform gives it. As built (#1165), Left and Right choose in it as in ours, and the
+kit describes it, for scripts and the focus, as it does ours. Our own controls have none yet (#1104), which is separate
+work.
 
 ## Testing
 

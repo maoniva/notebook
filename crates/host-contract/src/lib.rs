@@ -29,7 +29,7 @@ pub use app::{App, EventOutcome, Frame, FrameRequest, HitKind};
 pub use clipboard_content::{ClipboardContent, ClipboardRepresentation, PLAIN_TEXT_FORMAT};
 pub use drawing::{
     ClippedPlace, LaidPlatformView, PasteControlColours, PlatformView, PlatformViewSlot,
-    RoundedClip,
+    RoundedClip, SegmentedControlContent, SlotKey,
 };
 pub use emoji_font::{EmojiFont, EmojiFontSizing};
 pub use event::{HostEvent, HostEventKind, HostTime, Lifecycle, ScrollerMotion};
@@ -59,7 +59,7 @@ pub use sheet::{SheetArea, SheetFrame, Sheets};
 pub use state::{
     Alerts, AppArea, Appearance, CoveredTop, DayPickers, EditMenu, Haptics, HeldRows,
     HostAbilities, HostPlatform, HostState, KeyConventions, Menus, PasteControl, PointerKind,
-    Preferences, Scrolling, Secrets, SpellChecker, TextLookUp, WindowGrowth,
+    Preferences, Scrolling, Secrets, SegmentedControls, SpellChecker, TextLookUp, WindowGrowth,
 };
 pub use system_font::SystemFontFiles;
 pub use text_input::{

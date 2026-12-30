@@ -19,6 +19,7 @@ use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
 use crate::script::mouse_phase::MousePhase;
 use crate::script::paste_control_steps::press_platform_paste_control;
 use crate::script::platform_steps::{change_appearance, change_time_zone};
+use crate::script::segmented_control_steps::{PlatformSegmentChoice, choose_platform_segment};
 use crate::script::slot_steps::{SlotsIn, laid_by};
 use crate::script::text_input_checks::selection_rects_answered_on;
 use crate::script::touch_steps::finger_event;
@@ -314,6 +315,13 @@ impl ScriptHost for TestHost<NotebookApp> {
 
     fn press_platform_paste_control(&mut self, slots_in: SlotsIn) -> Result<EventOutcome, String> {
         press_platform_paste_control(self, slots_in)
+    }
+
+    fn choose_platform_segment(
+        &mut self,
+        choice: &PlatformSegmentChoice,
+    ) -> Result<EventOutcome, String> {
+        choose_platform_segment(self, choice)
     }
 
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {

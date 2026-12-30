@@ -24,22 +24,19 @@ impl<A> fmt::Debug for PlatformVersion<A> {
 /// An adaptive component, which shows the platform's version of itself or the kit's own.
 ///
 /// The `platform` version shows where the host can show it and `wanted` asks for it on the host's platform. The one
-/// `drawn` sets up shows everywhere else, also where there is no `platform` version at all. Both are made from the same
+/// `drawn` sets up shows everywhere else. Both are made from the same
 /// props and send the same actions, so what is around the component cannot tell which shows. The one that shows is
 /// picked again when the host's abilities change.
 #[must_use]
 pub fn adaptive<A: 'static>(
     wanted: VersionOnEachPlatform,
     drawn: impl Fn() -> View<A> + 'static,
-    platform: Option<PlatformVersion<A>>,
+    platform: PlatformVersion<A>,
 ) -> View<A> {
-    let Some(PlatformVersion {
+    let PlatformVersion {
         host_can_show,
         view,
-    }) = platform
-    else {
-        return drawn();
-    };
+    } = platform;
     let picked = Reactive::new_for_kit("picked version", None);
     let shows = move |version: Version| {
         derived_for_kit("version shows", move || picked.get() == Some(version))

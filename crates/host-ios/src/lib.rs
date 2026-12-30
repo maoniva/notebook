@@ -134,6 +134,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     alerts: host_contract::Alerts::Platform,
     day_pickers: host_contract::DayPickers::Platform,
     paste_control: host_contract::PasteControl::Platform,
+    segmented_controls: host_contract::SegmentedControls::Drawn,
     covered_top: host_contract::CoveredTop::TextOnly,
     secrets: host_contract::Secrets::Shared,
     window_growth: host_contract::WindowGrowth::Never,

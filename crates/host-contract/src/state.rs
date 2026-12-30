@@ -71,6 +71,8 @@ pub struct HostAbilities {
     pub edit_menu: EditMenu,
     /// Whether a paste from the toolbar is the platform's own paste control, laid over the toolbar's Paste control.
     pub paste_control: PasteControl,
+    /// Whether the host can lay segmented controls of the platform's own, in place of those the app draws.
+    pub segmented_controls: SegmentedControls,
     /// What the platform shows in the band it covers at the top of the app area.
     pub covered_top: CoveredTop,
     /// Whether the host keeps secrets in a key store, and whether a shared one reaches the person's other devices.
@@ -152,6 +154,20 @@ pub enum PasteControl {
     /// and sends a press on it as
     /// [`HostEventKind::PlatformPasteControlPressed`](crate::HostEventKind::PlatformPasteControlPressed), since the
     /// platform asks the person before an app reads the clipboard for a paste of its own.
+    Platform,
+}
+
+/// Whether a host has a segmented control of the platform's own, which chooses one of a few values side by side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SegmentedControls {
+    /// It has none, and the app draws every one.
+    Drawn,
+    /// The host says how large the platform's own is, asked with
+    /// [`ServiceRequest::MeasureSegmentedControl`](crate::ServiceRequest::MeasureSegmentedControl), lays one where each
+    /// slot for it ([`PlatformView::SegmentedControl`](crate::PlatformView::SegmentedControl)) says, showing what the
+    /// slot says is chosen, and sends a choice made in it as
+    /// [`HostEventKind::PlatformSegmentChosen`](crate::HostEventKind::PlatformSegmentChosen). The app may still draw one
+    /// where it wants its own.
     Platform,
 }
 
