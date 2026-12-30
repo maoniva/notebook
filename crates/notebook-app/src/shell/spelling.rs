@@ -7,7 +7,7 @@ use host_contract::{
 use notebook_editor::{MisspelledWords, TypedText};
 use notebook_model::{BlockId, NoteBlock};
 use notebook_settings::CapitalsInEffect;
-use notebook_toolbar::ButtonsTakenAsPrimary;
+use notebook_toolbar::HeldMouseButtons;
 use notebook_view::{NotebookView, PlacedBlock};
 
 use super::NotebookShell;
@@ -24,7 +24,7 @@ pub(super) struct Spelling {
     loaded_blocks_revision: Option<u64>,
     frame_advanced: bool,
     pub(super) menu: Option<SpellingMenu>,
-    pub(super) buttons_taken_as_primary: ButtonsTakenAsPrimary,
+    pub(super) held_mouse_buttons: HeldMouseButtons,
     pub(super) finger_on_word: Option<FingerOnMisspelledWord>,
     pub(super) typed_text: TypedText,
     pub(super) changed_texts: Vec<ChangedText>,

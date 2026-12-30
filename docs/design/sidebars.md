@@ -338,14 +338,14 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
     let go too; letting go of a click that dragged nothing goes nowhere. So using the caret's note again after a scroll
     marks it again. Typing that is refused, as over a note date selected alone, goes to no note. An action by its name
     or its key goes there only when it did something and the viewport shows some of the note's text afterwards, since a
-    few, such as selecting the whole note, bring nothing into view (`Action::goes_to_note_of_selection_head`).
-    A paste goes there as the text arrives from the clipboard, and nowhere when there is nothing to put in.
-    It stays the note being read until the person scrolls the notebook view, also when they only push it on past its
-    end, and though the notebook cannot scroll its text to the top. A push past the start moves nothing and leaves it,
-    since the note at the start can be reached by scrolling. What the app does by itself goes to no note and scrolls
-    nothing in this sense: a reveal, a resize, a change of a setting, a correction of typed text, the caret placed at
-    launch and the one moved out of a note another device deleted. The new note it opens after a time away is gone to,
-    as one the person makes is.
+    few, such as selecting the whole note, bring nothing into view (`Action::goes_to_note_of_selection_head`). A paste
+    goes there as the text arrives from the clipboard, and nowhere when there is nothing to put in. The note gone to
+    stays the note being read until the person scrolls the notebook view, also when they only push it on past its end,
+    and though the notebook cannot scroll its text to the top. A push past the start moves nothing and leaves it, since
+    the note at the start can be reached by scrolling. What the app does by itself goes to no note and scrolls nothing
+    in this sense: a reveal, a resize, a change of a setting, a correction of typed text, the caret placed at launch and
+    the one moved out of a note another device deleted. The new note it opens after a time away is gone to, as one the
+    person makes is.
   - **Otherwise the note the viewport is at**: the first note whose blocks end below the reading line
     (`NotebookView::note_at_reading_line`). The reading line is the top of the viewport, so that a note is read until
     its last line has left. Where the notes at the end are too short for the last one to be read there, the line goes

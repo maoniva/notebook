@@ -24,10 +24,10 @@ impl Applied {
     /// paste that arrives says whether there was anything to put in.
     #[must_use]
     pub fn did_something(&self, before: &InterfaceModel, after: &InterfaceModel) -> bool {
-        let shows_something =
+        let counts_as_something_done =
             |ask: &Ask| !matches!(ask, Ask::TellTextInputAfterTyping | Ask::ReadClipboard(_));
         !self.changes.is_empty()
-            || self.asks.iter().any(shows_something)
+            || self.asks.iter().any(counts_as_something_done)
             || after.selection() != before.selection()
             || after.composition != before.composition
             || (after.typing_format.is_some() && after.typing_format != before.typing_format)

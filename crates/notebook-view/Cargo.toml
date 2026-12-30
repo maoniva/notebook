@@ -1,6 +1,6 @@
 [package]
 name = "notebook-view"
-description = "The geometry of a notebook view: note heights, block tops, the viewport offset and the viewport anchor, and how far to read ahead of a scroll."
+description = "The geometry of a notebook view: note heights, block tops, the viewport offset and the viewport anchor, and how fast the viewport scrolls and how far to read ahead of it."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

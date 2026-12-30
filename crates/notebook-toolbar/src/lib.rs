@@ -11,7 +11,7 @@
 //! [`NewNoteBar`] is the bar of one button that makes a new note, and [`NewNoteBarValues`] the values its views read.
 //! [`spelling_menu_items`] are the choices for a misspelled word, [`SpellingBar`] the bar of them where a finger tapped
 //! the word, and [`SpellingBarValues`] the values that its views read.
-//! [`ButtonsTakenAsPrimary`] gives that bar each button of a mouse as the primary one.
+//! [`HeldMouseButtons`] gives that bar each button of a mouse as the primary one.
 
 mod bar_controls;
 mod controls;
@@ -31,7 +31,7 @@ pub use controls::{
     ControlFace, ControlGroup, FINGER_CONTROLS, MORE_MENU, MOUSE_CONTROLS, OPEN_EDIT_MENU,
     OWN_CONTROL_NAMES, ToolbarControl,
 };
-pub use mouse_buttons::ButtonsTakenAsPrimary;
+pub use mouse_buttons::HeldMouseButtons;
 pub use new_note_bar::{NEW_NOTE_BAR_BUTTON, NewNoteBar, NewNoteBarValues, new_note_bar_size};
 pub use placement::{
     BarToPlace, PlacedBar, PlacementInput, SelectionOnScreen, ToolbarPlacement, ToolbarRoom,

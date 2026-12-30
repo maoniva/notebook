@@ -17,7 +17,7 @@ fn does_something(
 
 #[test]
 fn typing_refused_over_a_note_date_selected_alone_does_nothing() {
-    let mut notebook = FixedNotebook::of(&[(1, "Milk")]).with_note_dates("1 December");
+    let mut notebook = FixedNotebook::of(&[(1, "Milk")]).with_note_date_words("1 December");
     let mut model = InterfaceModel::new();
     let note_date = Selection {
         anchor: SelectionEnd::NoteDateStart(block_id(1)),

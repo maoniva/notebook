@@ -24,14 +24,15 @@ impl NotebookShell {
     }
 
     /// `event` with the primary button in place of any other of a mouse's that goes down while the spelling bar is open,
-    /// over it or beside it, and in place of the same button as it is let go.
+    /// over it or beside it, and in place of the same button as it is let go. One that goes down while the mouse holds
+    /// another button's press stays itself.
     pub fn with_primary_button_while_spelling_bar_is_open(
         &mut self,
         event: HostEvent,
     ) -> HostEvent {
         let is_open = self.spelling_bar_is_open();
         self.spelling
-            .buttons_taken_as_primary
+            .held_mouse_buttons
             .with_primary_button(event, is_open)
     }
 

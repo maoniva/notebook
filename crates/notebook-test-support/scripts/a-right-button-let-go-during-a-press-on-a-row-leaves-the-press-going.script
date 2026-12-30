@@ -1,0 +1,32 @@
+# The right button let go over a note list row, while the primary button holds a press on that row, leaves the press
+# going: the row's note is gone to when the primary button lets go of it.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+host macos desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+refresh
+window gains focus
+refresh
+click list row "Alpha"
+refresh
+wait 1000 ms
+refresh
+expect list row "Alpha" is marked
+expect list row "Charlie" at 8 162, 234 by 52
+press at 100 188
+right release at 100 188
+refresh
+expect list row "Alpha" is marked
+release at 100 188
+refresh
+expect list row "Charlie" is marked
+wait 1000 ms
+refresh

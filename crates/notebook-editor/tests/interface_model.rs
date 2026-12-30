@@ -66,7 +66,7 @@ pub struct FixedNotebook {
     reads_made: Vec<ReadFirst>,
     new_ids: u8,
     settings: Option<Settings>,
-    note_dates: Option<&'static str>,
+    note_date_words: Option<&'static str>,
 }
 
 impl FixedNotebook {
@@ -112,14 +112,14 @@ impl FixedNotebook {
             reads_made: Vec::new(),
             new_ids: 50,
             settings: None,
-            note_dates: None,
+            note_date_words: None,
         }
     }
 }
 
 impl FixedNotebook {
-    pub const fn with_note_dates(mut self, words: &'static str) -> Self {
-        self.note_dates = Some(words);
+    pub const fn with_note_date_words(mut self, words: &'static str) -> Self {
+        self.note_date_words = Some(words);
         self
     }
 
@@ -230,7 +230,7 @@ impl LoadedNotebook for FixedNotebook {
     }
 
     fn note_date_words(&self, _: NoteId) -> Option<String> {
-        self.note_dates.map(str::to_owned)
+        self.note_date_words.map(str::to_owned)
     }
 
     fn new_block_id(&mut self) -> BlockId {

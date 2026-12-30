@@ -488,59 +488,59 @@ not the leaf around it, takes a scroll over a desktop sidebar that the sidebar's
 offered a scroll before these leaves; a wheel and a gesture's start test a scroll view's region, so none of them takes a
 scroll over the notebook view, and where the app scrolls its own views a gesture a sidebar's list took stays with the
 list to its end even once its later events lie over the notebook view.
-It takes a mouse's primary press through `pointer` (#576), with the list drag's, since
-it says it takes the pointer (`Leaf::takes_pointer`): the kit offers it a primary press on its rectangle that no view
-over it takes, and once it uses the press every pointer event of the primary button up to and including the release or a
-cancel, so a selection drag that leaves the notebook view, or scrolls it past the viewport, stays with it. It takes the
-secondary press the same way, which opens the context menu and gives it the focus over note text (#577), but only the press:
-once it used one, the views hold the pointer, so the moves with the secondary button held and its release reach nothing,
-and show no pointer shape. The kit offers a secondary press only to a leaf that takes the pointer, never to one that
-only takes the focus, such as a text field's, and none while a press of a view, a row or a leaf, or a drag, is held: a
-right click then opens no menu and moves no focus, though its release ends a row's hold and a view's held press, and
-during a view's drag the drag keeps it. Only a primary or a secondary press on note text gives the notebook view the
-focus; another button's press, such as the middle one, moves none. A leaf that takes the pointer says itself whether it
-used a press, so a press it does not use, as where the platform runs the selection gestures, is ignored. A finger's or a
-pen's press reaches it the same way (#578), with the toolbar hidden by a finger's press, the list drag's, and the tap in
-the margin, which the leaf uses so that its lift reaches it; the kit's hold of a leaf is of the pointer that pressed, so
-another finger's moves and lift do not reach the leaf. Another finger's press that reaches something else, such as a
-sidebar's row, but no view that follows the pointer, ends the hold with a cancel to the leaf, so a lifted list item goes
-back; one on the leaf is given to it with no cancel, and the shell drops the list drag or the tap in the margin for it
-itself, and it takes the hold if the leaf uses it. The strip's panes are offered a finger's press before the leaf, so a
-finger that pans the strip from the notebook view still pans it, and the pan's start cancels the leaf's hold, of that
-finger or another, so the tap in the margin places no caret. `scroll around the notebook view` takes the pointer too,
-for a press in the band along the bottom, which no view takes; the strip's sidebar panes take the pointer themselves. A
-mouse's move without a press reaches the leaf that takes the pointer under it, passing over the views that follow the
-pointer with every view inside them, such as a sidebar's edge, and a leave reaches that leaf when a later move goes off
-it, or the mouse leaves the window or is cancelled (#579); a move no hold takes counts, so the moves after a press
-nothing holds hover too, as with the middle button held or after a primary press the leaf did not use, since the kit
-knows a button only through what holds its press (#582). So the notebook view's leaf, or `scroll around the notebook
+It takes a mouse's primary press through `pointer` (#576), with the list drag's, since it says it takes the pointer
+(`Leaf::takes_pointer`): the kit offers it a primary press on its rectangle that no view over it takes, and once it uses
+the press every pointer event of the primary button up to and including the release or a cancel, so a selection drag
+that leaves the notebook view, or scrolls it past the viewport, stays with it. It takes the secondary press the same
+way, which opens the context menu and gives it the focus over note text (#577), but only the press: once it used one,
+the views hold the pointer, so the moves with the secondary button held and its release reach nothing, and show no
+pointer shape. The kit offers a secondary press only to a leaf that takes the pointer, never to one that only takes the
+focus, such as a text field's, and none while a press of a view, a row or a leaf, or a drag, is held: a right click then
+opens no menu and moves no focus, and its release leaves the press going, since only the primary button's release ends
+it, and during a view's drag the drag keeps it. Only a primary or a secondary press on note text gives the notebook view
+the focus; another button's press, such as the middle one, moves none. A leaf that takes the pointer says itself whether
+it used a press, so a press it does not use, as where the platform runs the selection gestures, is ignored. A finger's
+or a pen's press reaches it the same way (#578), with the toolbar hidden by a finger's press, the list drag's, and the
+tap in the margin, which the leaf uses so that its lift reaches it; the kit's hold of a leaf is of the pointer that
+pressed, so another finger's moves and lift do not reach the leaf. Another finger's press that reaches something else,
+such as a sidebar's row, but no view that follows the pointer, ends the hold with a cancel to the leaf, so a lifted list
+item goes back; one on the leaf is given to it with no cancel, and the shell drops the list drag or the tap in the
+margin for it itself, and it takes the hold if the leaf uses it. The strip's panes are offered a finger's press before
+the leaf, so a finger that pans the strip from the notebook view still pans it, and the pan's start cancels the leaf's
+hold, of that finger or another, so the tap in the margin places no caret. `scroll around the notebook view` takes the
+pointer too, for a press in the band along the bottom, which no view takes; the strip's sidebar panes take the pointer
+themselves. A mouse's move without a press reaches the leaf that takes the pointer under it, passing over the views that
+follow the pointer with every view inside them, such as a sidebar's edge, and a leave reaches that leaf when a later
+move goes off it, or the mouse leaves the window or is cancelled (#579); a move no hold takes counts, so the moves after
+a press nothing holds hover too, as with the middle button held or after a primary press the leaf did not use, since the
+kit knows a button only through what holds its press (#582). So the notebook view's leaf, or `scroll around the notebook
 view` in the band, shapes the pointer, shows the toolbar for the move, by the rule in `docs/design/toolbar.md`, "When it
-shows with a mouse", and shows the list marker's grab, and where the
-notebook view lies under a sidebar's edge at the root it shows the edge's resize shape and holds the toolbar back. While
-a leaf holds any pointer, or a view or a row holds the mouse's press, no such move reaches a leaf, nor a leave, and the
-hover stays as it was, so a mouse moved over the notebook view or a desktop sidebar during a finger's hold of the
-notebook view, or while a sidebar's row holds its press, reaches nothing and shapes no pointer. Each desktop sidebar's
-view and each sidebar's button follow the pointer (#573), so the hover passes over them to the notebook view's leaf
-under them, which shapes the pointer and shows the toolbar there as over the notebook view, and holds the toolbar back
-over a sidebar's edge. A desktop sidebar's view takes a primary press where its contents leave it bare and holds it
-until the button lifts, so a drag begun there hovers nothing it passes over. A primary press that any view following the
-pointer takes, a sidebar's edge's among them, hides the focus ring as any press does. The root's news of every pointer,
-which the kit sends before any view takes the event and the shell applies after the views and the leaf have taken it,
-hides the toolbar for a finger's press over any sidebar, desktop or on the strip, whichever view takes it, a row that
-holds it shared among them, as for one on the notebook view, but for a press on the toolbar where it floats over a
-sidebar; a mouse's or a pen's press over a sidebar does nothing. Over a sidebar pane of the strip, the toolbar or the
-new note control, where no leaf takes the pointer, that news also shapes the pointer and shows the toolbar for a mouse's
-enter or move with no mouse button held, so that news hovers nothing while any mouse button is held, as when a press a
-row or the toolbar holds passes over a pane (#580). A mouse's leave of the window, and its cancel with no hold on, reach
-each part of the shell once: the root's news of every pointer fades the new note control, whose place it follows (#603),
-and the chrome for the leave; a mouse that leaves from over a sidebar pane of the strip, where no leaf lies, left the
-leaf when it moved onto the pane, so there is nothing hovered left to clear. A leave leaves the pointer's shape as it
-was, which the next move over the app area sets again. For a mouse's cancel with no mouse button held, the root's news
-of every pointer ends a selection still going, while when a leaf holds the pointer it is given the cancel itself (#581);
-the shell does not remember the selection's note for a cancel with no hold on, which changes no selection. A press of
-another button than the primary and the secondary, and a release of any button with no hold on, as the secondary's after
-a press no view used or the primary's after a press the leaf did not use, reach nothing and answer the host `Ignored`
-(#582). A mouse's button pressed while the spelling bar is open goes down and is let go as the primary one
+shows with a mouse", and shows the list marker's grab, and where the notebook view lies under a sidebar's edge at the
+root it shows the edge's resize shape and holds the toolbar back. While a leaf holds any pointer, or a view or a row
+holds the mouse's press, no such move reaches a leaf, nor a leave, and the hover stays as it was, so a mouse moved over
+the notebook view or a desktop sidebar during a finger's hold of the notebook view, or while a sidebar's row holds its
+press, reaches nothing and shapes no pointer. Each desktop sidebar's view and each sidebar's button follow the pointer
+(#573), so the hover passes over them to the notebook view's leaf under them, which shapes the pointer and shows the
+toolbar there as over the notebook view, and holds the toolbar back over a sidebar's edge. A desktop sidebar's view
+takes a primary press where its contents leave it bare and holds it until the button lifts, so a drag begun there hovers
+nothing it passes over. A primary press that any view following the pointer takes, a sidebar's edge's among them, hides
+the focus ring as any press does. The root's news of every pointer, which the kit sends before any view takes the event
+and the shell applies after the views and the leaf have taken it, hides the toolbar for a finger's press over any
+sidebar, desktop or on the strip, whichever view takes it, a row that holds it shared among them, as for one on the
+notebook view, but for a press on the toolbar where it floats over a sidebar; a mouse's or a pen's press over a sidebar
+does nothing. Over a sidebar pane of the strip, the toolbar or the new note control, where no leaf takes the pointer,
+that news also shapes the pointer and shows the toolbar for a mouse's enter or move with no mouse button held, so that
+news hovers nothing while any mouse button is held, as when a press a row or the toolbar holds passes over a pane
+(#580). A mouse's leave of the window, and its cancel with no hold on, reach each part of the shell once: the root's
+news of every pointer fades the new note control, whose place it follows (#603), and the chrome for the leave; a mouse
+that leaves from over a sidebar pane of the strip, where no leaf lies, left the leaf when it moved onto the pane, so
+there is nothing hovered left to clear. A leave leaves the pointer's shape as it was, which the next move over the app
+area sets again. For a mouse's cancel with no mouse button held, the root's news of every pointer ends a selection still
+going, while when a leaf holds the pointer it is given the cancel itself (#581); the shell does not remember the
+selection's note for a cancel with no hold on, which changes no selection. A press of another button than the primary
+and the secondary, and a release of any button with no hold on, as the secondary's after a press no view used or the
+primary's after a press the leaf did not use, reach nothing and answer the host `Ignored` (#582). A mouse's button
+pressed while the spelling bar is open and no other is held goes down and is let go as the primary one
 (`docs/design/spelling.md`). The root's news of every pointer ends a selection still going for a mouse's primary
 release, which matters only for a hold the kit dropped with no cancel to the leaf, as when an open overlay takes an
 event of the held pointer. So a right click during the leaf's hold of the primary press reaches nothing, its release

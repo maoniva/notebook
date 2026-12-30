@@ -6,8 +6,9 @@ use crate::NamedAction;
 /// ([`Action::goes_to_note_of_selection_head`]), which makes that the note being read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GoesToNote {
-    /// By no means, as for what changes no text and moves no selection, such as copying, a setting or a sidebar, for a
-    /// move or a correction the app makes by itself, and for an action on a note it names itself, such as going to it.
+    /// By no means. Among the actions that answer it are copying, the settings, the sidebars and the search, a list
+    /// item's checkbox and drag, switching the notebook, the moves and corrections the app makes by itself, and the
+    /// actions that name their note, such as going to it.
     Never,
     /// Each time, as a click where the caret already is does.
     Always,
