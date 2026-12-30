@@ -2608,8 +2608,8 @@ same drag with the whole app stopped for 50 ms at a time, 15 times in the drag.
 | Over the small one | 0 of 229, 0 of 228 and 6 of 229 | 44 of 224 |
 
 - From the app being told of a move to its frame it took 5.0 to 5.2 ms at the median over the large library, 5.9 to
-  6.2 ms for 95 in 100, and 13.5 ms at most. Over the small one the medians were 5.4 to
-  5.8 ms, and 95 in 100 came within 6.1 to 6.5 ms.
+  6.2 ms for 95 in 100, and 13.5 ms at most. Over the small one the medians were 5.4 to 5.8 ms, and 95 in 100 came
+  within 6.1 to 6.5 ms.
 - In each of the eight gaps over the large library iOS told the app of the finger about 28 ms after the last frame, a
   refresh late, and the app's frame came within 6 ms of that. So it was not the laying out that missed the refresh.
   What held iOS up is not known.
