@@ -5,9 +5,8 @@
 # does nothing, and another app in front for 2 seconds leaves it as it was. In Recently Deleted, Delete Permanently…
 # and Delete All… ask so too, and the switcher's Delete Notebook. Reset Appearance asks over the settings
 # pane's sheet, which stays open behind the alert, and with the app set to dark while iOS is in light the alert is dark.
-# Another app in front for 301 seconds closes both the alert over the sheet and the sheet, and the app opens at a new
-# note that takes typing, so it takes over five minutes; SCENARIO_LEAVE_OUT_AWAY leaves that part out. Return on a
-# hardware keyboard cancels.
+# Another app in front while the app's clock moves on by 301 seconds closes both the alert over the sheet and the
+# sheet, and the app opens at a new note that takes typing. Return on a hardware keyboard cancels.
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 20 times, to a copy of which
 # it adds a notebook, "Work", in the simulator of an iPhone 17 Pro, where rows and buttons lie under its touches. The last
 # line says whether every check is as expected; the pictures are for looking at.
@@ -60,10 +59,8 @@ saved "SELECT value FROM device_settings WHERE setting = 'appearance_mode'" > "$
 bash "$here/drive.sh" "$out" app sleep:1 $settings_pane "tap:335,660" sleep:1 $ask_for_a_reset \
   "button:Reset" sleep:1.5 alert:reset-taken everylabel:reset-taken shot:reset-taken "$tick" sleep:1.5 away:1 >/dev/null
 saved "SELECT value FROM device_settings WHERE setting = 'appearance_mode'" > "$out/settings-reset.txt"
-if [ -z "${SCENARIO_LEAVE_OUT_AWAY:-}" ]; then
-  bash "$here/drive.sh" "$out" app sleep:1 $settings_pane $ask_for_a_reset alert:left away:301 sleep:1 \
-    alert:away everylabel:away shot:away "soft:jam" sleep:1 dump:away >/dev/null
-fi
+bash "$here/drive.sh" "$out" app sleep:1 $settings_pane $ask_for_a_reset alert:left awayfor:301 sleep:1 \
+  alert:away everylabel:away shot:away "soft:jam" sleep:1 dump:away >/dev/null
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 "$swipe_a_row" sleep:1.5 \
   chord:return sleep:1.5 alert:returned shot:returned maybe:Cancel sleep:1 away:2 >/dev/null
 notes_saved returned
@@ -86,6 +83,7 @@ def sheet_shows(name):
 def asks(confirm):
     return [("Cancel", "cancel", True), (confirm, "destructive", True)]
 delete_title, delete_message = words("delete")
+typed = json.loads(read("app-away.json"))["text"]
 checks = [
     ("a swipe asks to delete in an alert, in today's words", delete_title.startswith("Delete “") and delete_title.endswith("”?") and delete_message == "You can restore it from Recently Deleted.", words("delete")),
     ("with Cancel and a red Delete", buttons("delete") == asks("Delete"), buttons("delete")),
@@ -105,13 +103,9 @@ checks = [
     ("Cancel leaves the sheet open and the settings", alert("kept") is None and sheet_shows("kept") and read("settings-kept.txt").lower() == "dark", read("settings-kept.txt")),
     ("Reset leaves the sheet open and takes the settings back", alert("reset-taken") is None and sheet_shows("reset-taken") and read("settings-reset.txt") == "", read("settings-reset.txt")),
     ("Return on a hardware keyboard cancels and deletes nothing", alert("returned") is None and read("notes-returned.txt") == "20|0", (alert("returned"), read("notes-returned.txt"))),
+    ("five minutes away close the alert and the sheet under it", alert("left") is not None and alert("away") is None and not sheet_shows("away"), alert("away")),
+    ("and a new note takes typing", typed.lower().endswith("jam"), typed[-20:]),
 ]
-if os.path.exists(os.path.join(out, "app-alert-away.json")):
-    typed = json.loads(read("app-away.json"))
-    checks += [
-        ("five minutes away close the alert and the sheet under it", alert("left") is not None and alert("away") is None and not sheet_shows("away"), alert("away")),
-        ("and a new note takes typing", typed["text"].lower().endswith("jam"), typed["text"][-20:]),
-    ]
 for name, passed, seen in checks:
     print(f"{'pass' if passed else 'FAIL'}: {name} ({seen})")
 print("ALL AS EXPECTED" if all(passed for _, passed, _ in checks) else "NOT AS EXPECTED")

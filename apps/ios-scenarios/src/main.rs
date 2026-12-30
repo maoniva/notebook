@@ -6,8 +6,9 @@
 //! `NOTEBOOK_TEXT_VIEW_REFERENCE` naming a text file as well, it shows that text in the platform's own `UITextView`
 //! in place of the notebook, for the scenario to compare with; with `NOTEBOOK_TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD` set
 //! too, that text view ends at the top of the keyboard. With `NOTEBOOK_SCENARIO_SHEET` set, a platform sheet with a
-//! button and a slider shows over the notebook. With `NOTEBOOK_SYNC_SERVER` naming a sync server's address,
-//! in any build, it syncs its library with that server on a sync thread of its own through the test key stores
+//! button and a slider shows over the notebook. With `NOTEBOOK_SCENARIO_CLOCK_MOVED_ON` naming a file, the app's clock
+//! runs ahead by the seconds in it, so that a scenario checks a long time away without waiting. With
+//! `NOTEBOOK_SYNC_SERVER` naming a sync server's address, in any build, it syncs its library with that server on a sync thread of its own through the test key stores
 //! `com.maoniva.notebook.test-library-key` and `…test-device-key`, never the app's, so that the iPhone can be
 //! checked syncing beside the app. With `NOTEBOOK_MEASURE_SLICE_WRITING` set, it opens no window: it times writing
 //! remote changes of 4, 8, 16 and 32 blocks to `slice-writing.sqlite` in its data folder, as `measure-slice-writing`
@@ -16,6 +17,7 @@
 //! it stops at once with an error.
 
 use std::error::Error;
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
 
@@ -23,10 +25,12 @@ use host_ios::{
     FirstUse, FirstUseArrangement, IosOptions, NotIos, bundle_folder, data_folder, emoji_font, run,
     system_font_files,
 };
-use host_ios_scenarios::{AppBehindSheet, Scenario, scene_watcher};
+use host_ios_scenarios::{AppBehindSheet, Scenario, clock_moved_on, scene_watcher};
 use notebook_app::{
-    APP_IDENTIFIER, KeyStoreServices, ProgramApp, ProgramPlaces, STARTER_LIBRARY_FILE_NAME,
+    APP_IDENTIFIER, KeyStoreServices, NotebookApp, ProgramApp, ProgramPlaces,
+    STARTER_LIBRARY_FILE_NAME, wall_clock,
 };
+use notebook_model::Time;
 use notebook_store::PartWorkSender;
 use notebook_store_sqlite::start_storage_thread_with_file_parts;
 use notebook_sync_contract::SyncEngine;
@@ -41,6 +45,7 @@ const TEXT_VIEW_REFERENCE_VARIABLE: &str = "NOTEBOOK_TEXT_VIEW_REFERENCE";
 const TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD_VARIABLE: &str =
     "NOTEBOOK_TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD";
 const MEASURE_SLICE_WRITING_VARIABLE: &str = "NOTEBOOK_MEASURE_SLICE_WRITING";
+const CLOCK_MOVED_ON_VARIABLE: &str = "NOTEBOOK_SCENARIO_CLOCK_MOVED_ON";
 const SHEET_VARIABLE: &str = "NOTEBOOK_SCENARIO_SHEET";
 const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
 
@@ -81,6 +86,7 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     if let Some(refused) = sync_refused {
         eprintln!("notebook-ios-scenarios: {refused}");
     }
+    let app = with_a_clock_the_scenario_moves_on(opened.app);
     let first_use =
         match std::env::var(FIRST_USE_VARIABLE) {
             Ok(name) => FirstUse::arranged(FirstUseArrangement::named(&name).ok_or_else(|| {
@@ -94,9 +100,19 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
         first_use,
     };
     if std::env::var_os(SHEET_VARIABLE).is_some() {
-        return Ok(run(AppBehindSheet::new(opened.app), options));
+        return Ok(run(AppBehindSheet::new(app), options));
     }
-    Ok(run(opened.app, options))
+    Ok(run(app, options))
+}
+
+fn with_a_clock_the_scenario_moves_on(app: NotebookApp) -> NotebookApp {
+    match std::env::var_os(CLOCK_MOVED_ON_VARIABLE).map(PathBuf::from) {
+        Some(file) if !app.clock_stands_still() => app.with_wall_clock(move |_| {
+            let moved_on = i64::try_from(clock_moved_on(&file).as_millis()).unwrap_or(0);
+            Time::from_unix_millis(wall_clock().unix_millis().saturating_add(moved_on))
+        }),
+        _ => app,
+    }
 }
 
 fn start_sync_with_the_address_in_the_environment(
