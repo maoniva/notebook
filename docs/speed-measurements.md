@@ -2732,6 +2732,26 @@ surfaces' pixels, and the times are the frame log's.
 - The footprint falls less than the surfaces do, as other memory of the app grows and shrinks between runs.
 - A simulator is not a phone: it draws on the Mac's graphics card, and no run on the iPhone measured this.
 
+### A segmented control of iOS's passing under the settings' tick
+
+Measured on 30 December 2026 by #1166 on the same M1 Mac and simulator, with the settings pane's sheet over a notebook
+of twenty notes: the app at `1034ba17a`, which draws its segmented controls itself, and the app with iOS's own. Three
+times a finger drags the settings up by 160 points and back, twice each time in 3 seconds, so that Mode, Font and
+Weight pass under the tick. The times are the frame log's `draw_ms`, which the app before was given too.
+
+| What | Before | After |
+|---|---|---|
+| Surfaces a frame is drawn onto | 1 | 2, or 1 in 6 frames of 172 |
+| Drawing a frame, median | 1.62 to 1.64 ms | 1.45 to 1.63 ms |
+| Drawing a frame, 95 in 100 within | 2.14 to 2.38 ms | 1.77 to 2.19 ms |
+| Drawing a frame, longest | 3.04 to 5.39 ms | 3.16 to 5.47 ms |
+| Refreshes without a frame | 4, 4 and 5 of 176 | 4, 4 and 4 of 176 |
+
+- **The second surface costs nothing that shows.** The app no longer draws the controls, and the surface over them is
+  no larger than the tick.
+- An earlier run of the app before gave 4, 15 and 4 refreshes without a frame, and a median of 1.51 to 1.62 ms.
+- With every fourth frame taken out of the first drag's log after the change the count rose from 4 to 47 of 176.
+
 ## Frame layers
 
 ADR 0023 keeps frame layers, parts of a frame kept as images and composed into later frames, out of the app. These are

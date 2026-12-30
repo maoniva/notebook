@@ -4,8 +4,7 @@ How a component shows the platform's version of itself where there is one and ou
 platform's views lie among our drawing. Settled with the owner on #1074, for the spec #1158. **Built so far**:
 
 - Picking a version, and `segmented_control` over its drawn version (#1161).
-- The platform version of `segmented_control`, on the test host alone (#1165). The iPhone's host has none yet, so ours
-  shows there until #1166.
+- The platform version of `segmented_control` (#1165), which is iOS's own in the iPhone's settings (#1166).
 - The menu, the first with a platform version, on the helper for what the platform shows over everything (#1168), and
   dialogs on the same helper (#1169).
 - A view in place follows what is around it (#1162), the paste control in the display list and on the iPhone, and the
@@ -123,8 +122,9 @@ keeps the last size meanwhile, so that layout never waits on the platform. Until
 with the drawn version's size.
 
 As built (#1165), the platform version asks with `ServiceRequest::MeasureSegmentedControl` once it is set up, which for
-the settings is as they open, and again when the appearance or the text size changes. So the first frame of the
-settings, each time they open, is laid out at the drawn version's size (`docs/not-yet.md`). The appearance is the one
+the settings is as they open, and again when the appearance or the text size changes. In the iPhone's sheet no size is
+seen to jump: the settings are set up as the sheet is asked for, so the host's answers come before the sheet first
+draws (#1166, seen in the simulator, where the first frame has iOS's sizes). The appearance is the one
 the app shows in: the app puts the mode the person chose in the state its views follow.
 
 ## Surfaces
@@ -153,7 +153,8 @@ the area. Drawing that lies over a platform view needs an **upper surface**, in 
   `s49-selecting-in-the-sheet.sh`. So drawing within 32 points of the
   slot's whole rectangle counts as meeting them.
 - **On the iPhone** each upper surface is a `CAMetalLayer` (`AreaSurfaces` in `host-apple`). One that lies over the
-  selection views alone goes in the view over them, and one over a paste control in a view right over that control. A
+  selection views alone goes in the view over them, and one over paste controls or segmented controls in a view right
+  over the frontmost of those (`UpperSurfaceHolders`). A
   surface a frame does not need is hidden and kept. A later one takes a kept one of its own size first, and then any
   other, so there are never more than the most a frame needed.
 - **A group that fades across surfaces** is faded in parts, one on each. Where the parts overlap, the one behind shows
@@ -183,7 +184,9 @@ In the iPhone's simulator, with `docs/research/ios-native-views-and-gestures.md`
   sized to their ink as above, and need not be as large as the area.
 - **A native control fades and scales in step** with the drawing around it, so it may lie in a group that does.
 - **iOS's segmented control keeps a drag up or down** that starts on it, unless the host's subclass of it lets a scroll
-  view's pan begin. The host's control does that from its first version.
+  view's pan begin. The host's control does that (`HostSegmentedControl`), and lets no other pan begin, so that a slanted
+  drag across moves the choice and not the sheet. The sheet's scroller pans for the whole sheet, since the control does
+  not lie in its scroll view.
 
 ## The order it is built in
 

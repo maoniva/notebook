@@ -1,4 +1,6 @@
-use host_contract::{App, Frame, LaidPlatformView};
+use host_contract::{
+    App, EventOutcome, Frame, HostEventKind, HostTime, LaidPlatformView, PlatformView, SlotKey,
+};
 
 use super::ScrollerHost;
 
@@ -63,11 +65,26 @@ impl<A: App> ScrollerHost<A> {
             .collect()
     }
 
-    /// The platform's paste controls in `area`, among [`Self::slots`], from back to front.
-    pub fn paste_controls(&self, area: SlotArea) -> Vec<LaidPlatformView> {
+    /// The platform's views the host lays by their slots in `area`, among [`Self::slots`], from back to front: all but the
+    /// selection views, which the platform places itself.
+    pub fn views_in_place(&self, area: SlotArea) -> Vec<LaidPlatformView> {
         (self.slots.in_area(area).iter())
-            .filter(|laid| laid.paste_control_colours().is_some())
+            .filter(|laid| laid.view != PlatformView::SelectionViews)
             .cloned()
             .collect()
+    }
+
+    /// Tells the app that the person chose a segment, by its place from 0, in the platform's segmented control at the slot
+    /// `control`.
+    pub fn choose_platform_segment(
+        &mut self,
+        control: SlotKey,
+        segment: usize,
+        now: HostTime,
+    ) -> EventOutcome {
+        self.deliver(
+            now,
+            HostEventKind::PlatformSegmentChosen { control, segment },
+        )
     }
 }

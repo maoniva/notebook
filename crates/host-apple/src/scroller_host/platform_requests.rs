@@ -13,9 +13,9 @@ use super::shown_in_turn::ShownInTurn;
 use host_contract::{AlertAnswer, PlatformDayPicker, PlatformMenu, ServiceResult};
 
 use host_shared::{
-    PlatformClipboard, PlatformHaptics, PlatformKeyStore, PlatformServices, PlatformSpellChecker,
-    PlatformSpellingSuggester, PressesUnderShownByPlatform, ReplacementsAskedFor,
-    capital_at_sentence_start, service_result,
+    PlatformClipboard, PlatformHaptics, PlatformKeyStore, PlatformSegmentedControls,
+    PlatformServices, PlatformSpellChecker, PlatformSpellingSuggester, PressesUnderShownByPlatform,
+    ReplacementsAskedFor, capital_at_sentence_start, service_result,
 };
 
 #[derive(Debug, Default)]
@@ -24,6 +24,7 @@ pub(super) struct PlatformRequests {
     clipboard: Option<Box<dyn PlatformClipboard>>,
     haptics: Option<Box<dyn PlatformHaptics>>,
     key_store: Option<Box<dyn PlatformKeyStore>>,
+    segmented_controls: Option<Box<dyn PlatformSegmentedControls>>,
     spelling: PlatformSpelling,
     late_answers: LateAnswers,
     pub(super) menus: ShownInTurn<PlatformMenu>,
@@ -163,6 +164,15 @@ impl<A: App> ScrollerHost<A> {
     /// Answers the app's key store requests from `key_store` from now on, in place of answering them unavailable.
     pub fn use_key_store(&mut self, key_store: Box<dyn PlatformKeyStore>) {
         self.platform.key_store = Some(key_store);
+    }
+
+    /// Answers how large a segmented control of the platform's is from `segmented_controls` from now on, in place of
+    /// answering that there is none.
+    pub fn use_segmented_controls(
+        &mut self,
+        segmented_controls: Box<dyn PlatformSegmentedControls>,
+    ) {
+        self.platform.segmented_controls = Some(segmented_controls);
     }
 
     /// Has the app's requests about spelling carried out by `spell_checker` from now on, in place of answering that
@@ -356,6 +366,7 @@ impl<A: App> ScrollerHost<A> {
                     PlatformServices {
                         clipboard: self.platform.clipboard.as_deref_mut(),
                         key_store: self.platform.key_store.as_deref_mut(),
+                        segmented_controls: self.platform.segmented_controls.as_deref_mut(),
                     },
                     service,
                 ),

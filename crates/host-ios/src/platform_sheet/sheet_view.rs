@@ -9,15 +9,15 @@ use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_foundation::{NSObject, NSSet};
 use objc2_ui_kit::{
-    UIColor, UIEvent, UIGestureRecognizer, UIPanGestureRecognizer, UIResponder, UITouch, UIView,
-    UIViewAutoresizing, UIViewController, UIViewControllerTransitionCoordinator,
+    UIColor, UIEvent, UIGestureRecognizer, UIPanGestureRecognizer, UIResponder, UIScrollView,
+    UITouch, UIView, UIViewAutoresizing, UIViewController, UIViewControllerTransitionCoordinator,
     UIViewControllerTransitionCoordinatorContext,
 };
 
 use crate::frame_drawing::UpperSurfaceHolders;
 use crate::keyboard_following::KeyboardGuideView;
-use crate::paste_control::PasteControls;
-use crate::scroll_view::{HostScrollView, insets, pan_is_across};
+use crate::platform_views_in_place::PlatformViewsInPlace;
+use crate::scroll_view::{HostScrollView, insets, is_pan_of_a_scroll_view, pan_is_across};
 use crate::sheet_fingers::SheetFingers;
 use crate::text_input_view::{TextInputView, finger_event, tell_watcher_of_touch, touch_id};
 
@@ -27,7 +27,7 @@ pub struct SheetViewIvars {
     leaving: Cell<bool>,
     text_input_view: OnceCell<Retained<TextInputView>>,
     over_selection_view: Retained<UIView>,
-    paste_controls: OnceCell<PasteControls>,
+    views_in_place: OnceCell<PlatformViewsInPlace>,
     keyboard_guide: OnceCell<KeyboardGuideView>,
     height_under_keyboard_as_told: Cell<f64>,
 }
@@ -58,7 +58,7 @@ define_class!(
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
             // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on UIView as
             // here, and is called with the argument UIKit passed.
-            self.lets_pan_begin(recognizer)
+            (is_pan_of_a_scroll_view(recognizer) || self.lets_pan_begin(recognizer))
                 && unsafe { msg_send![super(self), gestureRecognizerShouldBegin: recognizer] }
         }
 
@@ -97,7 +97,7 @@ impl SheetView {
     /// how large the sheet area is and how much of it the keyboard covers, and every finger on it is the app's. A text
     /// input view covers it, for the text in the sheet. The scroll views of the sheet's scrollers lie over both, and
     /// pass it their fingers. Over them lies a view for what the app draws over the platform's selection views, which
-    /// takes no finger, and then the platform's paste controls.
+    /// takes no finger, and then the platform's paste controls and segmented controls.
     pub fn new(mtm: MainThreadMarker, scroll_view: &HostScrollView) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(SheetViewIvars {
             scroll_view: Weak::from(scroll_view),
@@ -105,7 +105,7 @@ impl SheetView {
             leaving: Cell::new(false),
             text_input_view: OnceCell::new(),
             over_selection_view: UIView::new(mtm),
-            paste_controls: OnceCell::new(),
+            views_in_place: OnceCell::new(),
             keyboard_guide: OnceCell::new(),
             height_under_keyboard_as_told: Cell::new(0.0),
         });
@@ -120,8 +120,8 @@ impl SheetView {
         let over_selection_view = &view.ivars().over_selection_view;
         over_selection_view.setUserInteractionEnabled(false);
         add_filling(&view, over_selection_view);
-        let paste_controls = PasteControls::on(&view, &text_input_view, mtm);
-        let _ = view.ivars().paste_controls.set(paste_controls);
+        let views_in_place = PlatformViewsInPlace::on(&view, &text_input_view, mtm);
+        let _ = view.ivars().views_in_place.set(views_in_place);
         let _ = view.ivars().text_input_view.set(text_input_view);
         let _ = (view.ivars().keyboard_guide).set(KeyboardGuideView::install(&view));
         view
@@ -137,20 +137,21 @@ impl SheetView {
         let ivars = self.ivars();
         UpperSurfaceHolders {
             over_selection: &ivars.over_selection_view,
-            paste_controls: ivars.paste_controls.get(),
+            in_place: ivars.views_in_place.get(),
         }
     }
 
     /// Puts `scroll_view`, of a scroller of the sheet's, over the text input view and under what goes over the
-    /// selection views.
-    pub fn hold_scroll_view(&self, scroll_view: &UIView) {
+    /// selection views. This view has its pan, which so hears of a finger on a segmented control over it too.
+    pub fn hold_scroll_view(&self, scroll_view: &UIScrollView) {
         self.insertSubview_belowSubview(scroll_view, &self.ivars().over_selection_view);
+        self.addGestureRecognizer(&scroll_view.panGestureRecognizer());
     }
 
-    /// Lays the platform's paste controls in the sheet as `laid` says, from back to front.
-    pub fn place_paste_controls(&self, laid: &[LaidPlatformView]) {
-        if let Some(paste_controls) = self.ivars().paste_controls.get() {
-            paste_controls.place(laid);
+    /// Lays the platform's paste controls and segmented controls in the sheet as `laid` says, from back to front.
+    pub fn place_views_in_place(&self, laid: &[LaidPlatformView]) {
+        if let Some(in_place) = self.ivars().views_in_place.get() {
+            in_place.place(laid);
         }
     }
 

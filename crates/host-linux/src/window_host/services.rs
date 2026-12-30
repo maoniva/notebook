@@ -19,6 +19,7 @@ impl<A: App> WindowHost<A> {
             let services = PlatformServices {
                 clipboard: self.clipboard.as_deref_mut(),
                 key_store: self.key_store.as_deref_mut(),
+                segmented_controls: None,
             };
             let result = service_result(services, service);
             self.deliver(now, HostEventKind::ServiceReply { id, result });

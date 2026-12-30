@@ -1,8 +1,8 @@
 //! What every host shares: the frame log, what a host does for a first use, the rules for where an app's data
 //! folder and the platform's emoji font are, the files of the platform's own font, the preferences a host reports
 //! while it reads none from its platform, the offsets from UTC from 1970 to 2100 of a compiled zone file (`TZif`)
-//! and of a zone the platform answers one time at a time, the traits a host's clipboard, haptics, key store and
-//! spell checker stand behind, the input method's events and the wheel's deltas, the presses a menu, an alert or a
+//! and of a zone the platform answers one time at a time, the traits a host's clipboard, haptics, key store,
+//! segmented controls and spell checker stand behind, the input method's events and the wheel's deltas, the presses a menu, an alert or a
 //! day picker of the platform's takes from the app, the rules for wakes from another thread, what a host puts in
 //! place of text just typed, and the time a thread itself has worked, with the one offer of it to the time limit on a
 //! derived value that every host makes.
@@ -49,7 +49,7 @@ pub use key_store_check::{
     KEY_STORE_CHECK_ACCOUNT, KeyStoreCheck, UnavailableKeyStore, check_key_store,
 };
 pub use platform_clipboard::{
-    PlatformClipboard, PlatformHaptics, PlatformServices, service_result,
+    PlatformClipboard, PlatformHaptics, PlatformSegmentedControls, PlatformServices, service_result,
 };
 pub use platform_input::{InputMethodEvent, WheelDelta};
 pub use platform_key_store::{PlatformKeyStore, SecretWrite};

@@ -141,7 +141,7 @@ impl HostScrollView {
         }
         self.cover_content_with_text_input_view();
         if !running.drawing.frame_owed() {
-            self.place_paste_controls(host);
+            self.place_views_in_place(host);
         }
         self.hold_upper_surfaces(&running.drawing);
         Some(AfterLayout {
@@ -158,14 +158,14 @@ impl HostScrollView {
         })
     }
 
-    fn place_paste_controls(&self, host: &ScrollerHost<Box<dyn App>>) {
-        if let Some(paste_controls) = self.ivars().paste_controls.get() {
-            paste_controls.place(&host.paste_controls(SlotArea::App));
+    fn place_views_in_place(&self, host: &ScrollerHost<Box<dyn App>>) {
+        if let Some(in_place) = self.ivars().views_in_place.get() {
+            in_place.place(&host.views_in_place(SlotArea::App));
         }
         if host.state().sheet.is_some()
             && let Some(sheet) = self.sheet_view()
         {
-            sheet.place_paste_controls(&host.paste_controls(SlotArea::Sheet));
+            sheet.place_views_in_place(&host.views_in_place(SlotArea::Sheet));
         }
     }
 
@@ -173,7 +173,7 @@ impl HostScrollView {
         let ivars = self.ivars();
         drawing.hold_upper_surfaces(&UpperSurfaceHolders {
             over_selection: &ivars.over_selection_view,
-            paste_controls: ivars.paste_controls.get(),
+            in_place: ivars.views_in_place.get(),
         });
         if let Some(sheet) = self.sheet_view() {
             drawing.hold_upper_surfaces_in_sheet(&sheet.upper_surface_holders());
