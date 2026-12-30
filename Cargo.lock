@@ -1571,6 +1571,7 @@ dependencies = [
  "host-ios",
  "host-ios-scenarios",
  "notebook-app",
+ "notebook-model",
  "notebook-store",
  "notebook-store-sqlite",
  "notebook-sync-contract",
