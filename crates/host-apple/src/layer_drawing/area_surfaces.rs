@@ -44,7 +44,6 @@ pub struct UpperSurfaceShown<'surfaces> {
     pub views_under: &'surfaces [LaidPlatformView],
 }
 
-/// What is drawn in an area, and how large the area is.
 pub(super) struct AreaDrawing<'frame> {
     pub display_list: &'frame DisplayList,
     pub size: Size,
@@ -102,8 +101,6 @@ impl AreaSurfaces {
         })
     }
 
-    /// Draws `area` onto the surfaces it needs, and presents them all with one commit. Nothing changes on any of them
-    /// unless every one was drawn.
     pub(super) fn draw(
         &mut self,
         renderer: &mut GraphicsCardRenderer,
@@ -222,7 +219,6 @@ impl AreaSurfaces {
     }
 }
 
-/// How many device pixels wide and tall `size` is at `scale`.
 pub(super) fn device_pixels_of(size: Size, scale: Scale) -> FrameSize {
     let device_pixels = |points: f32| device_pixels_nearest(f64::from(points), f64::from(scale.0));
     FrameSize {
@@ -231,7 +227,6 @@ pub(super) fn device_pixels_of(size: Size, scale: Scale) -> FrameSize {
     }
 }
 
-/// Draws `display_list` at `scale` onto `texture`.
 pub(super) fn draw_onto(
     renderer: &mut GraphicsCardRenderer,
     display_list: &DisplayList,

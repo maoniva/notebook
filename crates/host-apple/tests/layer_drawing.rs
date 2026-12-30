@@ -13,6 +13,8 @@ use host_apple::{
 };
 use host_contract::{Frame, SheetFrame};
 use host_shared::FrameLog;
+use objc2::Message;
+use objc2::rc::Retained;
 use objc2_metal::MTLPixelFormat;
 use objc2_quartz_core::CAMetalLayer;
 use text_layout::{EmojiSizing, FontFamily, Fonts, Paragraph, ParagraphStyle, TextColours};
@@ -148,9 +150,9 @@ fn shown(surfaces: &AreaSurfaces) -> Vec<Shown> {
         .collect()
 }
 
-fn layers(surfaces: &AreaSurfaces) -> Vec<*const CAMetalLayer> {
+fn layers(surfaces: &AreaSurfaces) -> Vec<Retained<CAMetalLayer>> {
     (surfaces.upper())
-        .map(|upper| std::ptr::from_ref(upper.layer))
+        .map(|upper| upper.layer.retain())
         .collect()
 }
 
@@ -203,8 +205,7 @@ fn a_surface_no_longer_needed_is_hidden_and_used_again_by_a_later_frame() {
     let toolbar_layer = layers(drawing.app_area());
     let away = draw_large(&mut drawing, std::slice::from_ref(&note));
     let layers_away = layers(drawing.app_area());
-    // SAFETY: the drawing keeps the layer of the first frame for as long as it lives.
-    let hidden_while_away = unsafe { &*toolbar_layer[0] }.isHidden();
+    let hidden_while_away = toolbar_layer[0].isHidden();
     let _ = draw_large(&mut drawing, &[note, toolbar]);
 
     assert_eq!(
