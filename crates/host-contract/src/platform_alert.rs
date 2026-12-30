@@ -13,8 +13,8 @@ pub struct PlatformAlert {
 }
 
 impl PlatformAlert {
-    /// Whether `button`, one of its own, cannot be pressed: a [`Default`](AlertButtonKind::Default) button while the app
-    /// refuses the text in the field.
+    /// Whether `button`, one of its own, cannot be pressed: a [`Default`](AlertButtonKind::Default) button while the
+    /// app refuses the text in the field.
     #[must_use]
     pub fn disables(&self, button: &AlertButton) -> bool {
         button.kind == AlertButtonKind::Default

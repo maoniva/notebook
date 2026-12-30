@@ -53,11 +53,11 @@ impl<A> Copy for ToolbarProps<A> {}
 
 /// The toolbar as views (`docs/design/toolbar.md`, "The toolbar's views").
 ///
-/// Its bar, named `toolbar`, is the kit's bar of controls, set up while the toolbar is placed or drawn, so that it shows
-/// afresh at its leading end, and its open menu, named `more menu`, the kit's bar of one button, each at its place in
-/// the app area, inside an animation view that fades and grows them as one by its group's opacity and scaling, with a
-/// layer of the kind "animation" while it runs. While the toolbar is not placed both are out of the person's reach. Its
-/// visits in each pass of the layout and in drawing are timed ([`View::timed`]), with part timing on.
+/// Its bar, named `toolbar`, is the kit's bar of controls, set up while the toolbar is placed or drawn, so that it
+/// shows afresh at its leading end, and its open menu, named `more menu`, the kit's bar of one button, each at its
+/// place in the app area, inside an animation view that fades and grows them as one by its group's opacity and scaling,
+/// with a layer of the kind "animation" while it runs. While the toolbar is not placed both are out of the person's
+/// reach. Its visits in each pass of the layout and in drawing are timed ([`View::timed`]), with part timing on.
 #[must_use]
 pub fn toolbar_views<A: Clone + 'static>(props: ToolbarProps<A>) -> View<A> {
     let bars = column((

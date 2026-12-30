@@ -20,8 +20,8 @@ pub struct Theme {
     pub separator: Colour,
     /// The fill behind selected text.
     pub selection: Colour,
-    /// The fill behind the found word of the search hit opened last, under the selection: the system's yellow at 0.35 over
-    /// the paper, as the Swift app filled it on the iPhone.
+    /// The fill behind the found word of the search hit opened last, under the selection: the system's yellow at 0.35
+    /// over the paper, as the Swift app filled it on the iPhone.
     pub found_word: Colour,
     /// The dots under a misspelled word: in the light appearance the red `UITextView` draws them in.
     pub misspelled_word: Colour,

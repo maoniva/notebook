@@ -157,8 +157,8 @@ impl HeldRowLifting {
             .map(|picture| picture.id)
     }
 
-    /// Moves the picture of the row, and with it what UIKit shows of the row on its way back, to where the row lies now, or
-    /// puts it out of sight when the row has left its list.
+    /// Moves the picture of the row, and with it what UIKit shows of the row on its way back, to where the row lies
+    /// now, or puts it out of sight when the row has left its list.
     pub fn carry_row_to(&self, place: Option<Rect>) {
         let Some(picture) = self.ivars().picture.borrow().clone() else {
             return;

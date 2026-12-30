@@ -40,7 +40,8 @@ impl TextInputView {
         self.setPasteConfiguration(Some(&configuration));
     }
 
-    /// Has the platform's paste take what it takes in `other`, as a view made after the app said which formats it pastes.
+    /// Has the platform's paste take what it takes in `other`, as a view made after the app said which formats it
+    /// pastes.
     pub fn accept_the_formats_of(&self, other: &Self) {
         self.setPasteConfiguration(other.pasteConfiguration().as_deref());
     }

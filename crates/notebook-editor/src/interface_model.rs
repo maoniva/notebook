@@ -114,17 +114,17 @@ pub enum Action {
     /// Hides the toolbar.
     HideToolbar,
     /// A press of the pointer on text, with the selection it makes: a caret, or a word or a block for a double or a
-    /// triple click, or the selection extended from its anchor with Shift. A press of the primary button that leaves a caret hides the
-    /// toolbar, and one that selects characters leaves it as it was; a press of the secondary button, a right-click,
-    /// hides it whatever it selects, since the context menu opens over it.
+    /// triple click, or the selection extended from its anchor with Shift. A press of the primary button that leaves a
+    /// caret hides the toolbar, and one that selects characters leaves it as it was; a press of the secondary button, a
+    /// right-click, hides it whatever it selects, since the context menu opens over it.
     Press {
         /// The selection the press makes.
         selection: Selection,
         /// The button pressed.
         button: PointerButton,
     },
-    /// A right-click on an underlined misspelled word, over which the app opens the context menu, or a finger's tap on a
-    /// misspelled word, beside which it opens the spelling bar: selects the word and hides the toolbar. Also a remote
+    /// A right-click on an underlined misspelled word, over which the app opens the context menu, or a finger's tap on
+    /// a misspelled word, beside which it opens the spelling bar: selects the word and hides the toolbar. Also a remote
     /// change that carries the word along under its menu or bar, with the selection as it lay, which can run backward.
     SelectMisspelledWord(TextSelection),
     /// The press that began selecting is released. It shows the toolbar when the selection holds characters, and is

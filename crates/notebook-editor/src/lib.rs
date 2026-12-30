@@ -24,8 +24,8 @@
 //! triple clicks that select by word and by block. [`DragScrolling`] scrolls while a selection is dragged past the
 //! viewport, [`NoteDateHold`] selects a note date a finger holds, and [`ListDragging`] drags a list item with its child
 //! blocks to another place in its list. [`NewNotePull`] follows a finger's pull of the notebook view past its end, from
-//! the moves of the scroller a host owns, which arms the new note action and runs it when the finger lets go. [`EasingText`]
-//! eases the text into place as an on-screen keyboard goes down.
+//! the moves of the scroller a host owns, which arms the new note action and runs it when the finger lets go.
+//! [`EasingText`] eases the text into place as an on-screen keyboard goes down.
 //!
 //! [`TypedText`] follows the text just typed, for the platform to replace, and [`MisspelledWords`] the misspelled words
 //! of a block as its text changes; [`carried_over`] says which of them still stand.

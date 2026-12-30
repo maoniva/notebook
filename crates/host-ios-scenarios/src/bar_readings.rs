@@ -5,7 +5,8 @@ use objc2_ui_kit::{UIScrollView, UIView};
 /// The scroll bar of the notebook and that of each child scroll view that scrolls up and down, joined by a space, as
 /// `bar=left..right@alpha`, where its left and right edges lie in the window and how much of it shows, from 0 to 1. One
 /// that `UIKit` has not made yet is left out. `UIKit` names a bar's class nowhere public, so it is found by the
-/// `ScrollIndicator` in its name: a recording with no `bar=` at all, though something scrolled, means that name changed.
+/// `ScrollIndicator` in its name: a recording with no `bar=` at all, though something scrolled, means that name
+/// changed.
 pub fn bars_across(scene: &AppScene) -> String {
     let notebook = scene.scroll_view();
     let children = scene.vertical_child_scroll_views();

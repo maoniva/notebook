@@ -108,8 +108,8 @@ impl AlertOnWindow {
         *self.checked_text.borrow_mut() = text;
     }
 
-    /// Shows what the app says of `text`, which the field holds: its problem in place of the alert's message, and the button the
-    /// text keeps from being pressed as disabled.
+    /// Shows what the app says of `text`, which the field holds: its problem in place of the alert's message, and the
+    /// button the text keeps from being pressed as disabled.
     pub fn show_check(&self, text: String, check: AlertFieldCheck) {
         self.keep_as_checked(text);
         if let Some(field) = &mut self.described.borrow_mut().field {

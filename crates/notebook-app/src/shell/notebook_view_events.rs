@@ -62,11 +62,12 @@ impl PlatformEdit {
 }
 
 impl NotebookShell {
-    /// Follows each of the pointer's events that no open menu or dialog takes, with the new note control's and the chrome's
-    /// fading, the keyboard's focus and what the sidebars do for it: the kit sends the news before any view takes the event, and the shell
-    /// applies it after the views and the leaf have taken it. A finger's press on a sidebar, except on the
-    /// toolbar, hides the toolbar, one on the toolbar's bar closes its more menu, a mouse's enter or move over the toolbar, the
-    /// new note control or a sidebar pane of the strip with no mouse button held shapes the pointer and shows the toolbar, and a mouse's cancel with no mouse button held, or its primary
+    /// Follows each of the pointer's events that no open menu or dialog takes, with the new note control's and the
+    /// chrome's fading, the keyboard's focus and what the sidebars do for it: the kit sends the news before any view
+    /// takes the event, and the shell applies it after the views and the leaf have taken it. A finger's press on a
+    /// sidebar, except on the toolbar, hides the toolbar, one on the toolbar's bar closes its more menu, a mouse's
+    /// enter or move over the toolbar, the new note control or a sidebar pane of the strip with no mouse button held
+    /// shapes the pointer and shows the toolbar, and a mouse's cancel with no mouse button held, or its primary
     /// button's release, ends a selection still going; after a release the held leaf took, the selection is already
     /// ended and that does nothing. The mouse's primary press or release, or its cancel, lets the toolbar show on a
     /// move again after a remote change ended a drag.

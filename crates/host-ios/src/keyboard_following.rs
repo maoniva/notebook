@@ -118,11 +118,11 @@ impl KeyboardGuideView {
 /// Where the on-screen keyboard will be once the frame drawn now is shown, worked out at each screen refresh while it
 /// moves, before each frame drawn meanwhile, and from the notification of a move with no duration.
 ///
-/// One hidden view in the root view follows the keyboard's layout guide ([`KeyboardGuideView`]). Another animates to the
-/// end of each move UIKit announces, for the move after an interactive dismissal is let go, which the guide jumps over
-/// ([`KeyboardTops`]). A display link reads them at each refresh from the moment the keyboard is about to move, or a drag
-/// of the scroll view begins, until the keyboard has stayed still for two refreshes. The keyboard over the sheet is read
-/// at the same refreshes.
+/// One hidden view in the root view follows the keyboard's layout guide ([`KeyboardGuideView`]). Another animates to
+/// the end of each move UIKit announces, for the move after an interactive dismissal is let go, which the guide jumps
+/// over ([`KeyboardTops`]). A display link reads them at each refresh from the moment the keyboard is about to move, or
+/// a drag of the scroll view begins, until the keyboard has stayed still for two refreshes. The keyboard over the sheet
+/// is read at the same refreshes.
 pub struct KeyboardFollowing {
     root: Retained<UIView>,
     guide: KeyboardGuideView,

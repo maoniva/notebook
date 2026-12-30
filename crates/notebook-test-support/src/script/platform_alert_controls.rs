@@ -13,9 +13,9 @@ const FIELD_PART: u64 = 2;
 const FIRST_BUTTON_PART: u64 = 16;
 const NOWHERE: Rect = Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0));
 
-/// The controls `described`, with the open alert of the platform's described after them as the kit describes a dialog of
-/// its own, so that a script reads and names either in the same words. None of its parts has a place on the screen, and
-/// no button has the focus, since only the platform knows them.
+/// The controls `described`, with the open alert of the platform's described after them as the kit describes a dialog
+/// of its own, so that a script reads and names either in the same words. None of its parts has a place on the screen,
+/// and no button has the focus, since only the platform knows them.
 pub fn with_platform_alert(
     mut described: ControlDescriptions,
     alert: Option<&PlatformAlert>,

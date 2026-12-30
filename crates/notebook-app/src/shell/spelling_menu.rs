@@ -148,9 +148,9 @@ impl NotebookShell {
     }
 
     /// Leaves the context menu and the choices for a misspelled word at `event`, before it is handled: closes the open
-    /// spelling bar at Tab, and drops the menu or the bar waited for when `event` presses a key or a button, scrolls, runs a
-    /// command or takes the keyboard's focus from the window, so that it does not open over what the person has gone on
-    /// to.
+    /// spelling bar at Tab, and drops the menu or the bar waited for when `event` presses a key or a button, scrolls,
+    /// runs a command or takes the keyboard's focus from the window, so that it does not open over what the person has
+    /// gone on to.
     pub fn leave_menus_over_text_at(&mut self, event: &HostEvent) {
         if leaves_spelling_choices_waited_for(&event.kind) {
             self.drop_menu_awaited();

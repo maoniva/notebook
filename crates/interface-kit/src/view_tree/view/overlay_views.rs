@@ -72,10 +72,10 @@ impl<A> View<A> {
     ///
     /// The component is set up in a scope inside the one this view was built in, the opener's, so it reads the
     /// opener's handles, and it goes with the opener's scope. The kit lays it out over the whole app area, on top of
-    /// everything, as a [`crate::LayerKind::Overlay`] layer, and offers it every event first. When the value turns false each
-    /// of its leaves is told to [`crate::Leaf::close`], and it is dropped once it is still; when the opener goes it is dropped
-    /// at once. A view may open several overlays, such as a menu and the dialog one of its items asks for; of those
-    /// open, the last in the order they are declared lies on top and is offered events.
+    /// everything, as a [`crate::LayerKind::Overlay`] layer, and offers it every event first. When the value turns
+    /// false each of its leaves is told to [`crate::Leaf::close`], and it is dropped once it is still; when the opener
+    /// goes it is dropped at once. A view may open several overlays, such as a menu and the dialog one of its items
+    /// asks for; of those open, the last in the order they are declared lies on top and is offered events.
     #[must_use]
     pub fn overlay<P: Copy + 'static>(
         mut self,

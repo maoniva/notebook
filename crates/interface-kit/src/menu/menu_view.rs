@@ -80,9 +80,9 @@ struct MenuLeaf<K, A> {
 /// sends `events.chosen` with the key of an item chosen and `events.closed` when it closes, after which its opener's
 /// value turns false and it fades as a bar of controls does.
 ///
-/// On a host whose menus are the platform's ([`host_contract::Menus`]) it draws nothing: it hands the host what it shows, and
-/// sends the same actions when the host says what was chosen or that it closed. A menu from text is the kit's there too
-/// ([`MenuFrom::Text`]).
+/// On a host whose menus are the platform's ([`host_contract::Menus`]) it draws nothing: it hands the host what it
+/// shows, and sends the same actions when the host says what was chosen or that it closed. A menu from text is the
+/// kit's there too ([`MenuFrom::Text`]).
 #[must_use]
 pub fn menu<A: 'static, K: MenuItemKey + 'static>(
     shown: impl Property<MenuShown<K>>,

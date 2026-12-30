@@ -25,8 +25,8 @@ impl PlatformAlerts {
 pub struct AlertsToFollow {
     /// Whether to close the open alert, which the app closed, and then to call [`ScrollerHost::alert_closed`].
     pub closes_open: bool,
-    /// Whether to open the next one with [`ScrollerHost::take_alert_to_open`], from a turn of the main loop in which the
-    /// caller holds nothing of the app's.
+    /// Whether to open the next one with [`ScrollerHost::take_alert_to_open`], from a turn of the main loop in which
+    /// the caller holds nothing of the app's.
     pub opens_next: bool,
 }
 
@@ -49,10 +49,10 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// Takes the next alert, which the caller opens at once, and calls [`Self::alert_closed`] once it closed. It is
-    /// `None` when none waits, when a menu, a day picker or another alert is open, and when a menu waits, which opens before an alert
-    /// whichever the app asked for first. It is `None` too until the caller has taken the requests of text input, so
-    /// that the platform keeps no focus of the app's text to give back after the alert, and the change of the sheet, so
-    /// that no alert opens over a sheet that is about to close and goes with it unanswered.
+    /// `None` when none waits, when a menu, a day picker or another alert is open, and when a menu waits, which opens
+    /// before an alert whichever the app asked for first. It is `None` too until the caller has taken the requests of
+    /// text input, so that the platform keeps no focus of the app's text to give back after the alert, and the change
+    /// of the sheet, so that no alert opens over a sheet that is about to close and goes with it unanswered.
     ///
     /// The presses that are down are cancelled. When the app closes the alert as they end, it is answered and `None`
     /// given, and one that waits behind it is left for another turn, which [`Self::take_alerts_to_follow`] asks for.

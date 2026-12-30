@@ -63,8 +63,8 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// Tells the app the area of the sheet that shows, with no keyboard over it, if that changed and the app wants a
-    /// sheet. The area of one it closed is kept while the close is yet to be handed over, and told once the app asks for
-    /// a sheet again.
+    /// sheet. The area of one it closed is kept while the close is yet to be handed over, and told once the app asks
+    /// for a sheet again.
     pub fn set_sheet(&mut self, sheet: SheetArea, now: HostTime) {
         self.set_sheet_under_keyboard(sheet, 0.0, now);
     }

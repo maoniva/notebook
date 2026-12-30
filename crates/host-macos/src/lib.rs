@@ -280,8 +280,8 @@ pub fn system_font_files() -> Option<host_contract::SystemFontFiles> {
         .flatten()
 }
 
-/// The cache folder of the app named `identifier` on macOS, as [`host_shared::data_folder::apple_cache_folder`] finds it
-/// in this process's environment.
+/// The cache folder of the app named `identifier` on macOS, as [`host_shared::data_folder::apple_cache_folder`] finds
+/// it in this process's environment.
 #[cfg(target_os = "macos")]
 #[must_use]
 pub fn cache_folder(identifier: &str) -> Option<PathBuf> {

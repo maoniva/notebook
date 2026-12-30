@@ -165,7 +165,8 @@ impl NoteActionsOverlay {
         }
     }
 
-    /// The platform's day picker of the note `opening` names, labelled "Written Date", on the day its calendar opens at.
+    /// The platform's day picker of the note `opening` names, labelled "Written Date", on the day its calendar opens
+    /// at.
     #[must_use]
     pub fn day_picker(opening: &NoteActionsOpening, dates: NoteDates) -> Self {
         Self {

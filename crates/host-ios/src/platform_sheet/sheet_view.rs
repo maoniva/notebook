@@ -95,9 +95,9 @@ fn add_filling(sheet: &SheetView, view: &UIView) {
 impl SheetView {
     /// The view inside the platform sheet that `scroll_view`'s app draws in. Each of its layout passes tells the app
     /// how large the sheet area is and how much of it the keyboard covers, and every finger on it is the app's. A text
-    /// input view covers it, for the text in the sheet. The scroll views of the sheet's scrollers lie over both, and pass
-    /// it their fingers. Over them lies a view for what the app draws over the platform's selection views, which takes
-    /// no finger, and then the platform's paste control.
+    /// input view covers it, for the text in the sheet. The scroll views of the sheet's scrollers lie over both, and
+    /// pass it their fingers. Over them lies a view for what the app draws over the platform's selection views, which
+    /// takes no finger, and then the platform's paste control.
     pub fn new(mtm: MainThreadMarker, scroll_view: &HostScrollView) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(SheetViewIvars {
             scroll_view: Weak::from(scroll_view),

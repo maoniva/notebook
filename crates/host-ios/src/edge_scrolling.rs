@@ -4,7 +4,8 @@ use host_contract::SheetArea;
 /// How far below the top of what the scroll view shows a finger dragging a selection handle scrolls it up, in
 /// points.
 ///
-/// `UITextView` scrolled up with the finger 2 points below the status bar and not at 4 (`docs/research/edge-scrolling.md`).
+/// `UITextView` scrolled up with the finger 2 points below the status bar and not at 4
+/// (`docs/research/edge-scrolling.md`).
 pub const HANDLE_TOP_BAND: f64 = 3.0;
 
 /// How far past the bottom of what the scroll view shows a finger dragging a selection handle must be to scroll it

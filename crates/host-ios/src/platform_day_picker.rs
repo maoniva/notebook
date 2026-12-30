@@ -65,8 +65,8 @@ pub struct DayPickerOnScreen {
 }
 
 impl DayPickerOnScreen {
-    /// The day picker for `scroll_view`'s app, which [`Self::present`] shows. It is `None` where `UIKit` gives no page or no
-    /// sheet.
+    /// The day picker for `scroll_view`'s app, which [`Self::present`] shows. It is `None` where `UIKit` gives no page
+    /// or no sheet.
     pub fn new(scroll_view: &HostScrollView, described: &PlatformDayPicker) -> Option<Self> {
         let mtm = scroll_view.mtm();
         let label = NSString::from_str(&described.label);

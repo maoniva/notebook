@@ -120,7 +120,8 @@ pub struct DrawnViewport {
     /// The top left corner in the area of every block drawn, in notebook order.
     pub places: Vec<(BlockId, Point)>,
     /// The blocks whose drawing ran, in the order they are drawn: those whose layout, selection, found word,
-    /// misspelled words or theme is not what they were last drawn with. The others' drawing is the one their layout kept.
+    /// misspelled words or theme is not what they were last drawn with. The others' drawing is the one their layout
+    /// kept.
     pub drawn_again: Vec<BlockId>,
 }
 
