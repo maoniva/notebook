@@ -12,12 +12,13 @@ use crate::frame_watcher::tell_frame_watcher;
 use crate::menu_button::MenuButton;
 use crate::menu_shape::{MenuButtonPlace, menu_button_place};
 
-/// The button whose menu is open, if any, how the last menu ended until the app was told, and the wake whose turn of
-/// the main loop tells the app of that and opens the next one.
+/// The button whose menu is open, if any, how the last menu ended and that a lifted row is back until the app was told,
+/// and the wake whose turn of the main loop tells the app of those and opens the next one.
 #[derive(Default)]
 pub struct MenuShowing {
     button_of_open: RefCell<Option<Retained<MenuButton>>>,
     untold_end: Cell<Option<MenuEnd>>,
+    row_back_is_untold: Cell<bool>,
     wake: OnceCell<MainThreadWake>,
 }
 
@@ -103,7 +104,7 @@ impl HostScrollView {
     }
 
     fn open_next_menu(&self) {
-        self.tell_of_ended_menu();
+        self.tell_of_untold_menu_end_and_row_back();
         let turned_to_menu = Instant::now();
         let button = MenuButton::new(self, self.mtm());
         let menu = if self.place_button_and_say_if_same_menu_is_next(&button) {
@@ -160,6 +161,22 @@ impl HostScrollView {
     fn menu_ended(&self, end: MenuEnd) {
         self.ivars().menu.untold_end.set(Some(end));
         self.tell_of_ended_menu();
+    }
+
+    /// Tells the app nothing of the platform's shows the lifted row any more, from a later turn when the host is busy.
+    pub fn lifted_row_is_back(&self) {
+        self.ivars().menu.row_back_is_untold.set(true);
+        self.tell_of_untold_menu_end_and_row_back();
+    }
+
+    /// Tells the app how the last menu ended and then that its row is back, where it was not told of them yet.
+    pub fn tell_of_untold_menu_end_and_row_back(&self) {
+        self.tell_of_ended_menu();
+        let row_back_is_untold = &self.ivars().menu.row_back_is_untold;
+        if row_back_is_untold.take() && self.with_host(ScrollerHost::lifted_row_back).is_none() {
+            row_back_is_untold.set(true);
+            self.wake_for_menus();
+        }
     }
 
     fn tell_of_ended_menu(&self) {

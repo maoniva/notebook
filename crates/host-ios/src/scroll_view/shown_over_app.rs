@@ -3,13 +3,16 @@ use std::cell::OnceCell;
 use block2::RcBlock;
 use host_apple::{MainThreadWake, ShownByPlatformToFollow};
 use objc2::rc::{Retained, Weak};
-use objc2::{DefinedClass, MainThreadOnly};
+use objc2::runtime::AnyObject;
+use objc2::{DefinedClass, MainThreadOnly, msg_send, sel};
 use objc2_quartz_core::CATransaction;
 use objc2_ui_kit::{UIViewController, UIViewControllerTransitionCoordinator as _};
 
 use super::HostScrollView;
 use super::platform_alerts::AlertShowing;
 use super::platform_day_pickers::DayPickerShowing;
+
+const LOOK_AGAIN_AT_A_MOVE_SECONDS: f64 = 0.05;
 
 /// The alert and the day picker shown over the app, and the wake whose turn of the main loop tells the app what it was
 /// not told of them yet and opens the next one.
@@ -54,6 +57,19 @@ impl HostScrollView {
         }
     }
 
+    fn wake_for_shown_over_app_after_a_pause(&self) {
+        let target: &AnyObject = self.as_ref();
+        // SAFETY: `wakeForShownOverApp:` is a method of this class that takes one ignored object argument.
+        unsafe {
+            let () = msg_send![
+                target,
+                performSelector: sel!(wakeForShownOverApp:),
+                withObject: Option::<&AnyObject>::None,
+                afterDelay: LOOK_AGAIN_AT_A_MOVE_SECONDS
+            ];
+        }
+    }
+
     fn tell_of_closed_and_open_next(&self) {
         self.tell_of_untold_alert_text();
         self.tell_of_closed_alert();
@@ -64,13 +80,13 @@ impl HostScrollView {
             && is_moving(top)
         {
             let scroll_view = Weak::new(self);
-            let settled = move || {
+            let wakes_once_settled = once_settled(top, move || {
                 if let Some(scroll_view) = scroll_view.load() {
                     scroll_view.wake_for_shown_over_app();
                 }
-            };
-            if !once_settled(top, settled.clone()) {
-                settled();
+            });
+            if !wakes_once_settled {
+                self.wake_for_shown_over_app_after_a_pause();
             }
             return;
         }
