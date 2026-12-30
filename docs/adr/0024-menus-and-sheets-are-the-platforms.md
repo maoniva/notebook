@@ -64,6 +64,8 @@ settings pane lies in it on the iPhone (#973). The prototypes both were built fr
 
 ## Changes
 
+- **28 December 2026: the menus' speed is settled** (#1078). It was to be measured further and put to the owner, who
+  decided on the first figures ("Consequences", above).
 - **29 December 2026: the controls inside a sheet may be the platform's** (#1074, ADR 0026). This record keeps them the
   kit's, so as not to build the settings twice. An adaptive component builds them once, and iOS's own segmented control
   will be the first. Nor does the kit draw every other control for good: any component may gain a platform version.

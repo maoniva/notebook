@@ -1010,20 +1010,21 @@ HostRequest::CloseMenu(RequestId)
   as closed with nothing chosen.
 - **`anchor`** lies in the app area. The platform places the menu beside a control's rectangle or at the point, and may
   let it leave the window. `gap` is how far the kit's theme keeps a menu from its control, so that the host holds no
-  size of its own. On iOS the same rectangle is where an empty `UIButton` goes whose `performPrimaryAction`
-  opens the menu, a new one for each opening, which leaves its view once its menu has gone from the screen: one button
-  moved to the next place while its last menu still closes takes that menu along, and the next flies in from there (#1086), and a point gets a button 2 points wide around it (`docs/research/ios-native-menus.md`). There the
-  close is heard from `willEndForConfiguration`, after a chosen item's own handler, so the host knows then what to
-  answer. UIKit puts the menu over its button or beside it, so iOS leaves `gap` out, and the entries keep the app's
-  order also where the menu opens upwards, in place of iOS's own, which puts the first nearest the finger. A row of
-  buttons is the exception: iOS shows it at the menu's top wherever the app lists it and whichever way the menu opens,
-  with a line under it, as the menus of iOS's own apps do. UIKit opens the
-  menu from the button's place as Core Animation last committed it, so the host commits the new place before it opens one.
-  The commit may lay out, and the app may close the menu in that pass, so the host takes the menu only after it
-  (`ScrollerHost::next_menu_to_open`). When the app closes a menu just as the host takes it, one that waits behind it
-  opens in a turn of its own, after a button is placed for it. The button is an accessibility element, with the menu's
-  label, only while its menu shows. UIKit says that a menu displays before `performPrimaryAction` returns, on iOS 26.5
-  in the simulator, and the host relies on it: a menu not said to display by then is answered as not shown.
+  size of its own. On iOS the same rectangle is where an empty `UIButton` goes whose `performPrimaryAction` opens the
+  menu, a new one for each opening, which leaves its view once its menu has gone from the screen: one button moved to
+  the next place while its last menu still closes takes that menu along, and the next flies in from there (#1086), and a
+  point gets a button 2 points wide around it (`docs/research/ios-native-menus.md`). There the close is heard from
+  `willEndForConfiguration`, after a chosen item's own handler, so the host knows then what to answer. UIKit puts the
+  menu over its button or beside it, so iOS leaves `gap` out, and the entries keep the app's order also where the menu
+  opens upwards, in place of iOS's own, which puts the first nearest the finger. A row of buttons is the exception: iOS
+  shows it at the menu's top wherever the app lists it and whichever way the menu opens, with a line under it, as the
+  menus of iOS's own apps do. UIKit opens the menu from the button's place as Core Animation last committed it, so the
+  host commits the new place before it opens one. The commit may lay out, and the app may close the menu in that pass,
+  so the host takes the menu only after it (`ScrollerHost::next_menu_to_open`). When the app closes a menu just as the
+  host takes it, one that waits behind it opens in a turn of its own, after a button is placed for it. The button is an
+  accessibility element, with the menu's label, only while its menu shows. UIKit says that a menu displays before
+  `performPrimaryAction` returns, on iOS 26.5 in the simulator, and the host relies on it: a menu not said to display by
+  then is answered as not shown.
 - **`PointOverText`** is a point over the text the menu acts on, which is what the text input document has selected. The
   Mac opens such a menu with `popUpContextMenu`, so that `AppKit` adds what it adds to a text view's: AutoFill, and
   Services while text is selected. The content view gives a service the selected text as plain text
