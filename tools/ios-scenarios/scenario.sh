@@ -17,6 +17,8 @@ case "$step" in
     ;;
   keyboards)
     xcrun simctl spawn "$SCENARIO_UDID" defaults write -g AppleKeyboards -array "$@"
+    # A simulator just made lacks this, and iOS then goes by its own keyboards and not by those written above.
+    xcrun simctl spawn "$SCENARIO_UDID" defaults write -g AppleKeyboardsExpanded -int 1
     ;;
   launch)
     mode="$1"
