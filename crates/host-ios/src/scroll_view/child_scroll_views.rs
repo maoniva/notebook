@@ -120,7 +120,7 @@ impl HostChildScrollView {
         *self.ivars().area.borrow_mut() = Some(area);
     }
 
-    fn is_frontmost_at(&self, touch: &UITouch) -> bool {
+    fn is_frontmost_of_its_axis_at(&self, touch: &UITouch) -> bool {
         let Some(content) = self.superview() else {
             return false;
         };
@@ -139,7 +139,7 @@ impl HostChildScrollView {
         let within = view.pointInside_withEvent(touch.locationInView(Some(view)), None);
         let on_own_or_covering_view = touch.view().is_some_and(|touched| {
             touched.isDescendantOfView(view)
-                || (is_in_segmented_control(&touched) && self.is_frontmost_at(touch))
+                || (is_in_segmented_control(&touched) && self.is_frontmost_of_its_axis_at(touch))
                 || (self.ivars().axis == ScrollAxis::Horizontal
                     && (view.superview())
                         .is_some_and(|parent| !touched.isDescendantOfView(&parent)))
@@ -156,8 +156,9 @@ impl HostChildScrollView {
 /// text over one, as the search field over the note list, the touch goes to the area's text input view, whose text gestures
 /// see only its own touches, and no pan of the child's begins there.
 ///
-/// Its pan lies on the view that holds the area's views of the platform's, so it follows a finger that goes down on a
-/// segmented control over it, and begins on a `UIControl` as on any other view. The pan of one of the app area that scrolls
+/// Its pan lies on the view that holds the area's views of the platform's, and begins on a `UIControl` as on any other
+/// view. So it hears of a finger that goes down on a segmented control over it, and follows that one only where it is the
+/// frontmost there of the area's scrollers along its axis, those made later lying in front. The pan of one of the app area that scrolls
 /// sideways follows one on any view laid over every scroll view, as the platform's paste control is over the toolbar's row.
 ///
 /// `UIKit` scrolls one in the platform sheet, and drags the sheet with a finger that goes down from its top.

@@ -125,7 +125,7 @@ impl NotebookShell {
         self.settings.in_settings_pane.as_ref()
     }
 
-    pub(super) fn settings_pane_lies_in_a_sheet(&self) -> bool {
+    pub(super) fn settings_pane_lies_in_the_platforms_sheet(&self) -> bool {
         let versions = self.versions_of_settings_pane_sheet();
         self.model.settings_pane_open()
             && self.host_state_is(|host| {

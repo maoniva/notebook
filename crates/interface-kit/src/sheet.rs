@@ -100,13 +100,14 @@ impl<A: Clone + 'static> View<A> {
             })
         };
         let opening = |version, view: fn(PanelContent<A>) -> Self, in_sheet| {
-            let closes_content = close.clone();
+            let close_from_content = close.clone();
             OverlayOpening {
                 shown_when: ShownWhen {
                     shown: open_as(version),
                     set_up: Box::new(move || {
-                        let close = closes_content.clone();
-                        component_set_up_by(name, || view(content(props, close)))
+                        component_set_up_by(name, || {
+                            view(content(props, close_from_content.clone()))
+                        })
                     }),
                 },
                 close: Some(Sent::Action(close.clone())),

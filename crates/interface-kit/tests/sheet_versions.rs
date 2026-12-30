@@ -59,10 +59,15 @@ fn root(values: &Values) -> View<Action> {
         )
 }
 
-fn opened_on(mut host: HostState, sheets: Sheets, wanted: VersionOnEachPlatform) -> FruitApp {
-    set_time_limit_clock(stopped_clock);
+const fn with_sheets(mut host: HostState, sheets: Sheets) -> HostState {
     host.area.size = AREA;
     host.abilities.sheets = sheets;
+    host
+}
+
+fn opened_on(host: HostState, sheets: Sheets, wanted: VersionOnEachPlatform) -> FruitApp {
+    set_time_limit_clock(stopped_clock);
+    let mut host = with_sheets(host, sheets);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: (true, wanted),
         make_values: |(open, wanted): &(bool, VersionOnEachPlatform)| Values {
@@ -149,9 +154,7 @@ fn our_panel_shows_where_the_host_has_no_sheet_or_the_platform_wants_ours() {
 #[test]
 fn the_version_is_picked_again_when_the_host_comes_to_show_sheets() {
     let mut app = opened_on(able_ios_host(), Sheets::NotShown, SHEET_VERSIONS);
-    let mut host = able_ios_host();
-    host.area.size = AREA;
-    host.abilities.sheets = Sheets::Shown;
+    let host = with_sheets(able_ios_host(), Sheets::Shown);
     app.handle_event(at(5000, HostEventKind::StateChanged(host)));
     app.draw_frame(frame_at(5001));
 

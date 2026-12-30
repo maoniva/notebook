@@ -63,8 +63,9 @@ Two adaptive components pick between things of different shapes, and the screens
 - **The sheet**: the platform's sheet, or the kit's panel. `View::sheet` picks by `SHEET_VERSIONS` and the host's
   `sheets` ability, and `sheet_wanting` takes other versions (#1171). A screen gives one `Sheet`: its content, its height
   in the platform's sheet, what the page behind can do there, and the action that closes it. The kit puts the title and
-  Done where each version has them. What an app does because the platform's sheet
-  shows goes by the version picked, which `sheet_version_on` gives.
+  Done where each version has them. What an app does because its sheet is the platform's
+  goes by the version picked, which `sheet_version_on` gives. The room the platform's sheet takes is
+  `HostState::sheet`'s to say.
 - **The day picker**: the platform's, or the kit's calendar beside the note. Opting out on iOS shows
   the calendar beside the note, since the kit has no calendar in a dialog (#1152). Both take the same `DayPickerShown`
   and `DayPickerEvents` (#1170).
