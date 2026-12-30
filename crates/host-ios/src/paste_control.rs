@@ -1,4 +1,4 @@
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 
 use drawing::Colour;
 use geometry::{Point, Rect, Scaling};
@@ -105,9 +105,9 @@ pub struct PasteControls {
 }
 
 impl PasteControls {
-    /// None yet, to lie on `root`, the window's root view or the platform sheet's, over everything on it, and to paste
-    /// into `target`. The first has its place on the root from now on, and each later one goes right over the one before,
-    /// so that what is put on the root afterwards, such as a lifted row, lies over them all.
+    /// None shown yet, to lie on `root`, the window's root view or the platform sheet's, and to paste into `target`. The
+    /// first one's hidden view goes on the root now, over what is there already, and each later one's right over the one
+    /// before, so that what is put on the root afterwards, such as a lifted row, lies over them all.
     pub fn on(root: &UIView, target: &TextInputView, mtm: MainThreadMarker) -> Self {
         let first = PasteControlView::new(target, mtm);
         root.addSubview(&first.shown_part);
@@ -127,8 +127,11 @@ impl PasteControls {
             .collect();
         while controls.len() < laid.len() {
             let control = PasteControlView::new(&self.target, self.mtm);
-            if let Some(before) = controls.last() {
-                (self.root).insertSubview_aboveSubview(&control.shown_part, &before.shown_part);
+            match controls.last() {
+                Some(before) => {
+                    (self.root).insertSubview_aboveSubview(&control.shown_part, &before.shown_part);
+                }
+                None => self.root.addSubview(&control.shown_part),
             }
             controls.push(control);
         }
@@ -138,11 +141,15 @@ impl PasteControls {
     }
 }
 
+struct ColouredPasteControl {
+    control: Retained<UIPasteControl>,
+    colours: PasteControlColours,
+}
+
 struct PasteControlView {
     shown_part: Retained<ShownPart>,
     clips: RefCell<Vec<Retained<UIView>>>,
-    control: RefCell<Option<Retained<UIPasteControl>>>,
-    colours: Cell<Option<PasteControlColours>>,
+    control: RefCell<Option<ColouredPasteControl>>,
     target: Retained<TextInputView>,
     mtm: MainThreadMarker,
 }
@@ -156,7 +163,6 @@ impl PasteControlView {
             shown_part,
             clips: RefCell::new(Vec::new()),
             control: RefCell::new(None),
-            colours: Cell::new(None),
             target: target.retain(),
             mtm,
         }
@@ -174,7 +180,7 @@ impl PasteControlView {
         self.shown_part.setTransform(IDENTITY);
         set_frame(&self.shown_part, shown);
         let innermost = self.frame_clips(&laid.place.clips, shown);
-        if let Some(control) = self.control.borrow().as_deref() {
+        if let Some(ColouredPasteControl { control, .. }) = &*self.control.borrow() {
             set_frame(control, moved_into(laid.place.rect, innermost));
         }
         self.shown_part
@@ -192,7 +198,7 @@ impl PasteControlView {
             return;
         }
         let control = self.control.borrow();
-        if let Some(control) = control.as_deref() {
+        if let Some(ColouredPasteControl { control, .. }) = &*control {
             control.removeFromSuperview();
         }
         if let Some(outermost) = clips.first() {
@@ -205,7 +211,7 @@ impl PasteControlView {
             around.addSubview(clip);
             around = clip;
         }
-        if let Some(control) = control.as_deref() {
+        if let Some(ColouredPasteControl { control, .. }) = &*control {
             around.addSubview(control);
         }
     }
@@ -222,17 +228,18 @@ impl PasteControlView {
     }
 
     fn colour(&self, colours: PasteControlColours) {
-        if self.colours.replace(Some(colours)) == Some(colours) {
+        let mut shown = self.control.borrow_mut();
+        if shown.as_ref().is_some_and(|shown| shown.colours == colours) {
             return;
         }
-        let replacement = paste_control(colours, &self.target, self.mtm);
-        let before = self.control.replace(Some(replacement.clone()));
-        if let Some(before) = before {
-            before.removeFromSuperview();
+        if let Some(before) = shown.take() {
+            before.control.removeFromSuperview();
         }
+        let control = paste_control(colours, &self.target, self.mtm);
         let clips = self.clips.borrow();
         let around: &UIView = clips.last().map_or(&*self.shown_part, |clip| &**clip);
-        around.addSubview(&replacement);
+        around.addSubview(&control);
+        *shown = Some(ColouredPasteControl { control, colours });
     }
 }
 

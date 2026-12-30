@@ -105,5 +105,7 @@ control = state("control", "pasted")
 check("the paste control puts it in the selected word's place", control["text"] == "pasted" and control["selection"] == [6, 6], control)
 covered = state("covered", "after")
 check("a tap on the view over the paste control pastes nothing", covered["text"].lower() == "lorem", covered)
+presses = {moment: sum("sheet page did" in line and "FirstPressed" in line for line in log(moment)) for moment in ("control", "covered")}
+check("that tap is the view's own press, and the paste control's own tap is none", presses == {"control": 0, "covered": 1}, presses)
 print("ALL AS EXPECTED" if all(checks) else "NOT AS EXPECTED")
 PY

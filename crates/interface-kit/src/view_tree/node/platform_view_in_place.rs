@@ -33,8 +33,8 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Whether a finger at `point` is for a view of the platform's that takes presses there, rather than for a view of
     /// ours over it that takes one, or `None` when neither is there. What only draws is passed by. The views are taken at
-    /// their laid-out size, without the scaling of a group around them, so a view that is scaled up while it takes presses
-    /// would be missed at its edges.
+    /// their laid-out size, without the scaling of a group around them, so a view that takes presses while it is scaled up
+    /// would be missed at its edges, and one scaled down would claim fingers beside it.
     pub fn leaves_finger_to_platform_view_at(&self, point: Point) -> Option<bool> {
         if !self.rect.contains(point) || self.reach.is_out_of_reach() {
             return None;

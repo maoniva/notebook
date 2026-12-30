@@ -354,9 +354,9 @@ ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f
 - **A slot is moved, clipped, scaled and faded by the groups and clips it lies in**, as what they draw is.
   `DisplayList::slots` works out what they add up to for the host, in the coordinates of the list's top level: the app
   area's, or for the sheet's list those of the sheet from its own corner (`docs/design/platform-sheet.md`). `place` is
-  the whole rectangle at its whole size, with the clips around it, the outermost first, but for one that
-  another keeps the view inside of; `opacity`, from 0
-  to 255, is what the fades leave; and `scaling` is the scalings made one, about a point, which moves the place and the
+  the whole rectangle at its whole size, with the clips around it, the outermost first: one that another
+  keeps the view inside of is left out, and two with square corners are made one where they overlap. `opacity`, from 0
+  to 255, is what the fades leave, and `scaling` is the scalings made one, about a point, which moves the place and the
   clips.
 - **Where a slot may sit.** Anywhere but inside a group that is turned, since a host lays its view unturned, or inside a
   layer group below the top level, the root's, which a renderer that keeps layers keeps per stretch. The display list

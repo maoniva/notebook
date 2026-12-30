@@ -115,7 +115,9 @@ pub enum ControlsPage {
     /// [`crate::SHEET_CLOSE_BUTTON`], named `close button`, which closes it, a slider "Amount" at
     /// [`crate::SHEET_SLIDER_ORIGIN`], [`crate::SHEET_SLIDER_WIDTH`] wide, from 0 to 100 and at 60 at first, and a
     /// rounded text field "Word" at [`crate::SHEET_FIELD_ORIGIN`], [`crate::SHEET_FIELD_WIDTH`] wide, named `sheet
-    /// field`, and scrolls them, [`crate::SHEET_CONTENT_HEIGHT`] tall, down to the words "The End", named `sheet end
+    /// field`, beside it a view 80 by 36, named `sheet paste place`, which the platform's paste control lies over on a
+    /// host that lays one, and over that one's trailing 24 points a view named `sheet place over paste`, whose press
+    /// counts as one of "First", and scrolls them, [`crate::SHEET_CONTENT_HEIGHT`] tall, down to the words "The End", named `sheet end
     /// words`. Words beside the button that opens it say how many times "First" was pressed and the slider's amount, as
     /// "First 0, Amount 60". A text field of the page's own, labelled "Page Word", as wide and named `sheet page
     /// field`, lies at [`crate::SHEET_PAGE_FIELD_ORIGIN`]. From [`crate::SHEET_PAGE_LIST_TOP`] down, a list labelled

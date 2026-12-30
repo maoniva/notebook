@@ -55,10 +55,8 @@ pub const POINT_IN_SHEET_FIELD: Point = SheetArea::in_app_area_coordinates(Point
 ));
 
 /// A point in the sheet's button "Close", in app area coordinates.
-pub const POINT_IN_SHEET_CLOSE_BUTTON: Point = SheetArea::in_app_area_coordinates(Point::new(
-    SHEET_CLOSE_BUTTON.origin.x + SHEET_CLOSE_BUTTON.size.width / 2.0,
-    SHEET_CLOSE_BUTTON.origin.y + SHEET_CLOSE_BUTTON.size.height / 2.0,
-));
+pub const POINT_IN_SHEET_CLOSE_BUTTON: Point =
+    SheetArea::in_app_area_coordinates(SHEET_CLOSE_BUTTON.middle());
 
 const END_WORDS: Point = Point::new(20.0, 382.0);
 const SHEET_WHEEL_LINE: f32 = 20.0;
@@ -269,9 +267,8 @@ fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
 
 /// The sheet page: a button "Open Sheet" that opens a sheet of the platform's, over a list of `rows`, marked as
 /// `marked` says, across the app area. The sheet scrolls a button "First", a button "Close", a slider "Amount", a text
-/// field "Word", beside it the platform's paste control on a host that lays one, whose trailing 24 points a view that counts as
-/// "First" when pressed lies over, and, out of sight at its end, the
-/// words "The End"; a line beside the button that opens it says how many times "First" was pressed and the slider's
+/// field "Word", beside it the platform's paste control on a host that lays one, over whose trailing 24 points lies a
+/// view whose press counts as one of "First", and, out of sight at its end, the words "The End"; a line beside the button that opens it says how many times "First" was pressed and the slider's
 /// amount, and above them the page has a text field "Page Word" of its own.
 pub fn sheet_page(
     values: SheetPageValues,
