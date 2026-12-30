@@ -300,6 +300,8 @@ none of which is on an `ssh` command's `PATH`.
   owner's apps run. Its lease ends 20 minutes after the last `livetree simulator` action, whatever `simctl` and `idb`
   do meanwhile, and stops the command: a command of your own that runs longer calls `livetree simulator keepalive`
   every few minutes.
+- The Mac's `python3`, which the scenarios' scripts run on, is 3.9.6: `zip(..., strict=True)`, `match`, and `X | None` in
+  a class or a function without `from __future__ import annotations` pass on Linux and fail there (30 December 2026).
 - `simctl launch --stderr=<path>` cannot write under `/var/tmp`; write under `~/Library/Caches/` instead.
 - `simctl launch --stderr=<path>` adds to a file already at `<path>` rather than starting it again: remove it before a
   launch whose frame log is read alone, or the lines of earlier launches come first.

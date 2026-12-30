@@ -9,6 +9,8 @@ and a half apart. The next touch had come in time for it when the simulator made
 too. Such a refresh was missed by the app, or by what hands it the touch: where the app was told late, a busy main thread
 and a slow simulator look alike. In the others the played finger itself was late, and there was nothing new to draw.
 The frame of the drag's last move counts too, however late it came."""
+from __future__ import annotations
+
 import os
 import statistics
 import sys
