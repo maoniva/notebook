@@ -8,6 +8,9 @@
 #   `livetree display check`, that its window is on the leased display; it stops the command and fails when it is
 #   not, and fails a command that succeeded before its window was seen there. Otherwise its exit status is the
 #   command's, so a command that ends with another status, such as a script not run on this host, keeps it.
+# - `wait_until_the_mac_is_unused [minutes]` is for a step that takes the keyboard (docs/machines.md, "What an agent
+#   cannot do there"): it returns once nobody has touched the Mac for 10 minutes, and fails when that has not come
+#   within the minutes given, 30 unless told, so that the step is left out.
 
 on_agent_display() {
     exclusive=
@@ -59,4 +62,17 @@ run_on_agent_display() {
         return 1
     fi
     return "$command_status"
+}
+
+wait_until_the_mac_is_unused() {
+    waits_left=$((${1:-30} * 2))
+    while :; do
+        idle_nanoseconds=$(ioreg -c IOHIDSystem | sed -n 's/.*"HIDIdleTime" = \([0-9][0-9]*\).*/\1/p' | head -n 1)
+        [ "${idle_nanoseconds:-0}" -le 600000000000 ] || return 0
+        [ "$waits_left" -gt 0 ] || break
+        waits_left=$((waits_left - 1))
+        sleep 30
+    done
+    echo "the Mac is in use: leave out the step that takes the keyboard, and say it was not tried" >&2
+    return 1
 }
