@@ -303,13 +303,10 @@ impl NotebookShell {
         if self.sidebars.laid_out_column == Some(column) {
             return;
         }
-        let type_settings = self.type_settings();
         let before = self.sidebars.laid_out_column.replace(column);
-        if before.is_some_and(|before| {
-            before.width != column.width
-                || before.text_layout_environment(type_settings)
-                    != column.text_layout_environment(type_settings)
-        }) {
+        if before
+            .is_some_and(|before| before.width != column.width || !before.lays_text_out_as(column))
+        {
             let kept: Option<ViewportAnchor> = self
                 .view
                 .as_ref()

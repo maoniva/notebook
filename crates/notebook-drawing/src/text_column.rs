@@ -66,10 +66,7 @@ impl TextColumn {
             .clamp(1, self.widest_text)
     }
 
-    /// The room beside the text that can be seen where it is narrower than the default side margin, as a text layout
-    /// environment holds it.
-    #[must_use]
-    pub fn narrow_room_beside_text(self) -> Option<u16> {
+    fn narrow_room_beside_text(self) -> Option<u16> {
         let room =
             (self.width.saturating_sub(self.text_width()) / 2).saturating_sub(self.sides.covered);
         (room < DEFAULT_SIDE_MARGIN).then_some(room)
@@ -83,6 +80,14 @@ impl TextColumn {
             narrow_room_beside_text: self.narrow_room_beside_text(),
             type_settings,
         }
+    }
+
+    /// Whether text laid out in this column needs no laying out again in `other`: the text is as wide in both, and the
+    /// room beside it as narrow.
+    #[must_use]
+    pub fn lays_text_out_as(self, other: Self) -> bool {
+        self.text_width() == other.text_width()
+            && self.narrow_room_beside_text() == other.narrow_room_beside_text()
     }
 
     /// The left edge of the text in the app area, in whole pixels.
