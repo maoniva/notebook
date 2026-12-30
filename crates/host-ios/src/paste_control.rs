@@ -1,44 +1,63 @@
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 
 use drawing::Colour;
 use geometry::{Point, Rect, Scaling};
-use host_contract::{ClippedPlace, PlatformPasteControl, ScrollAxis};
-use objc2::rc::Retained;
+use host_contract::{LaidPlatformView, PasteControlColours, RoundedClip, ScrollAxis};
+use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
 use objc2_core_foundation::{CGAffineTransform, CGFloat, CGPoint, CGRect};
 use objc2_foundation::{NSObject, NSObjectProtocol};
 use objc2_ui_kit::{
-    UIButtonConfigurationCornerStyle, UIColor, UIGestureRecognizer, UIGestureRecognizerDelegate,
-    UIPanGestureRecognizer, UIPasteControl, UIPasteControlConfiguration, UIPasteControlDisplayMode,
-    UIResponder, UIView,
+    UIButtonConfigurationCornerStyle, UIColor, UIEvent, UIGestureRecognizer,
+    UIGestureRecognizerDelegate, UIPanGestureRecognizer, UIPasteControl,
+    UIPasteControlConfiguration, UIPasteControlDisplayMode, UIResponder, UIView,
 };
 
 use super::scroll_view::{moved_rect, pan_is_across};
 use super::text_input_place::TextInputPlace;
 use super::text_input_view::TextInputView;
 
+struct ShownPartIvars {
+    place: TextInputPlace,
+    target: Weak<TextInputView>,
+}
+
 define_class!(
     #[unsafe(super(UIView, UIResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "HostPasteControlShownPart"]
-    #[ivars = TextInputPlace]
+    #[ivars = ShownPartIvars]
     struct ShownPart;
+
+    impl ShownPart {
+        #[unsafe(method_id(hitTest:withEvent:))]
+        fn hit_test(&self, point: CGPoint, event: Option<&UIEvent>) -> Option<Retained<UIView>> {
+            // SAFETY: `hitTest:withEvent:` takes a point and an optional event and returns an optional view, on
+            // UIView as here, and is called with the arguments UIKit passed.
+            let hit: Option<Retained<UIView>> =
+                unsafe { msg_send![super(self), hitTest: point, withEvent: event] };
+            hit.filter(|_| !self.app_takes_finger(point))
+        }
+    }
 
     unsafe impl NSObjectProtocol for ShownPart {}
 
     unsafe impl UIGestureRecognizerDelegate for ShownPart {
         #[unsafe(method(gestureRecognizerShouldBegin:))]
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
-            *self.ivars() == TextInputPlace::SheetArea
+            self.ivars().place == TextInputPlace::SheetArea
                 || pan_is_across(recognizer, self, ScrollAxis::Horizontal)
         }
     }
 );
 
 impl ShownPart {
-    fn new(mtm: MainThreadMarker, place: TextInputPlace) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(place);
+    fn new(mtm: MainThreadMarker, target: &TextInputView) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(ShownPartIvars {
+            place: target.place(),
+            target: Weak::from(target),
+        });
         // SAFETY: `initWithFrame:` is UIView's designated initialiser, and takes a rectangle.
         let view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: CGRect::ZERO] };
         // SAFETY: a gesture recognizer may be made with no target and no action.
@@ -53,85 +72,117 @@ impl ShownPart {
         view.addGestureRecognizer(&pan);
         view
     }
+
+    fn app_takes_finger(&self, point: CGPoint) -> bool {
+        self.ivars().target.load().is_some_and(|target| {
+            let in_target = target.convertPoint_fromView(point, Some(self));
+            target.takes_finger_from_platform_view(in_target)
+        })
+    }
 }
 
-/// UIKit's own paste control, laid over the toolbar's Paste control, or in the platform sheet, where the app's frame
-/// names it, so that a paste from there is the platform's own and iOS does not ask the person to allow it.
+/// The platform's paste controls of one area, the app's or the platform sheet's, as many as its last frame laid, each
+/// over a view of the app's, such as the toolbar's Paste control, so that a paste from there is the platform's own and
+/// iOS does not ask the person to allow it. A tap on the part that shows of a partly clipped control is the platform's
+/// paste too.
 ///
-/// The control sits in a view framed to the frame's clip, with its rounded corners, which clips it as the toolbar
-/// clips its own controls, so that a control scrolled partly out of the bar shows its part inside. That view sits in
-/// one framed to the part of the control that shows, so that the clip takes no touch beside the control.
+/// A control sits in a view for each clip around it, one inside another, each framed to its clip with its rounded
+/// corners. They sit in one view framed to the part of the control that shows, so that the clips take no touch beside
+/// it. That view has the control's scaling as its transform and its opacity as its alpha, so it moves and fades with
+/// what the app draws around it, and while it takes no touches one goes to the view under it.
+///
+/// UIKit draws the control in a process of its own from colours fixed when it is made, and does not follow a dynamic
+/// colour into another appearance, so new colours make a new control.
 ///
 /// The control pastes as a finger lifts, however far it moved, so a pan is taken from it: a sideways one by the
 /// toolbar's row under it, and an up-and-down one by a pan of the shown part's own, which does nothing with it. In the
 /// platform sheet, where no row lies under it, the shown part's own takes both.
-pub struct PasteControlView {
+pub struct PasteControls {
+    root: Retained<UIView>,
+    target: Retained<TextInputView>,
+    controls: RefCell<Vec<PasteControlView>>,
+    mtm: MainThreadMarker,
+}
+
+impl PasteControls {
+    /// None shown yet, to lie on `root`, the window's root view or the platform sheet's, and to paste into `target`. The
+    /// first one's hidden view goes on the root now, over what is there already, and each later one's right over the one
+    /// before, so that what is put on the root afterwards, such as a lifted row, lies over them all.
+    pub fn on(root: &UIView, target: &TextInputView, mtm: MainThreadMarker) -> Self {
+        let first = PasteControlView::new(target, mtm);
+        root.addSubview(&first.shown_part);
+        Self {
+            root: root.retain(),
+            target: target.retain(),
+            controls: RefCell::new(vec![first]),
+            mtm,
+        }
+    }
+
+    /// Lays a control for each of `laid`, from back to front, in the root view's coordinates, and hides the others.
+    pub fn place(&self, laid: &[LaidPlatformView]) {
+        let mut controls = self.controls.borrow_mut();
+        let laid: Vec<_> = (laid.iter())
+            .filter_map(|laid| Some((laid, laid.paste_control_colours()?)))
+            .collect();
+        while controls.len() < laid.len() {
+            let control = PasteControlView::new(&self.target, self.mtm);
+            match controls.last() {
+                Some(before) => {
+                    (self.root).insertSubview_aboveSubview(&control.shown_part, &before.shown_part);
+                }
+                None => self.root.addSubview(&control.shown_part),
+            }
+            controls.push(control);
+        }
+        for (number, control) in controls.iter().enumerate() {
+            control.place(laid.get(number).copied());
+        }
+    }
+}
+
+struct ColouredPasteControl {
+    control: Retained<UIPasteControl>,
+    colours: PasteControlColours,
+}
+
+struct PasteControlView {
     shown_part: Retained<ShownPart>,
-    clip: Retained<UIView>,
-    control: RefCell<Retained<UIPasteControl>>,
-    colours: Cell<(Colour, Colour)>,
+    clips: RefCell<Vec<Retained<UIView>>>,
+    control: RefCell<Option<ColouredPasteControl>>,
     target: Retained<TextInputView>,
     mtm: MainThreadMarker,
 }
 
 impl PasteControlView {
-    /// A paste control on `root`, the window's root view or the platform sheet's, over everything on it, hidden until a
-    /// frame names its place, that pastes into `target`. It shows the word Paste in a capsule, black on white until a
-    /// frame names its colours.
-    pub fn on(root: &UIView, target: &TextInputView, mtm: MainThreadMarker) -> Self {
-        let shown_part = ShownPart::new(mtm, target.place());
+    fn new(target: &TextInputView, mtm: MainThreadMarker) -> Self {
+        let shown_part = ShownPart::new(mtm, target);
         clip_and_clear(&shown_part);
         shown_part.setHidden(true);
-        let clip = UIView::new(mtm);
-        clip_and_clear(&clip);
-        let colours = (Colour::BLACK, Colour::WHITE);
-        let control = paste_control(colours, target, mtm);
-        clip.addSubview(&control);
-        shown_part.addSubview(&clip);
-        root.addSubview(&shown_part);
         Self {
             shown_part,
-            clip,
-            control: RefCell::new(control),
-            colours: Cell::new(colours),
+            clips: RefCell::new(Vec::new()),
+            control: RefCell::new(None),
             target: target.retain(),
             mtm,
         }
     }
 
-    /// Lays the control over the place `laid` names, in the root view's coordinates, in its
-    /// colours, at its opacity and scaled as it says, taking touches only when it takes presses, or hides it when
-    /// none of it would show.
-    ///
-    /// Its scaling is the whole view's transform, so it grows and shrinks with the toolbar drawn under it: the view is
-    /// framed at its whole size first, with no transform, and then scaled about the point the frame names.
-    ///
-    /// Its opacity is the whole view's alpha, so it fades with the toolbar drawn under it. A view that takes no touches
-    /// passes a touch on to the view under it, as a press on the fading toolbar goes where it would without it.
-    ///
-    /// UIKit draws the control in a process of its own from colours fixed when it is made, and does not follow a
-    /// dynamic colour into another appearance, so new colours make a new control. A tap on the part that shows of a
-    /// partly clipped control is the platform's paste as on a whole one, without iOS asking the person.
-    pub fn place(&self, laid: Option<PlatformPasteControl>) {
-        let Some((laid, shown)) =
-            laid.and_then(|laid| Some((laid, laid.place.clip.overlap(laid.place.rect)?)))
+    fn place(&self, laid: Option<(&LaidPlatformView, PasteControlColours)>) {
+        let Some((laid, colours, shown)) =
+            laid.and_then(|(laid, colours)| Some((laid, colours, laid.place.shown()?)))
         else {
             self.shown_part.setHidden(true);
             return;
         };
-        self.colour(laid.ink, laid.fill);
-        let ClippedPlace {
-            rect,
-            clip,
-            clip_corner_radius,
-        } = laid.place;
+        self.nest_in(laid.place.clips.len());
+        self.colour(colours);
         self.shown_part.setTransform(IDENTITY);
         set_frame(&self.shown_part, shown);
-        set_frame(&self.clip, moved_into(clip, shown));
-        self.clip
-            .layer()
-            .setCornerRadius(CGFloat::from(clip_corner_radius));
-        set_frame(&self.control.borrow(), moved_into(rect, clip));
+        let innermost = self.frame_clips(&laid.place.clips, shown);
+        if let Some(ColouredPasteControl { control, .. }) = &*self.control.borrow() {
+            set_frame(control, moved_into(laid.place.rect, innermost));
+        }
         self.shown_part
             .setTransform(view_transform_scaling_about(laid.scaling, shown));
         self.shown_part
@@ -141,22 +192,59 @@ impl PasteControlView {
         self.shown_part.setHidden(false);
     }
 
-    fn colour(&self, ink: Colour, fill: Colour) {
-        if self.colours.get() == (ink, fill) {
+    fn nest_in(&self, count: usize) {
+        let mut clips = self.clips.borrow_mut();
+        if clips.len() == count {
             return;
         }
-        self.colours.set((ink, fill));
-        let replacement = paste_control((ink, fill), &self.target, self.mtm);
-        let mut control = self.control.borrow_mut();
-        replacement.setFrame(control.frame());
-        control.removeFromSuperview();
-        self.clip.addSubview(&replacement);
-        *control = replacement;
+        let control = self.control.borrow();
+        if let Some(ColouredPasteControl { control, .. }) = &*control {
+            control.removeFromSuperview();
+        }
+        if let Some(outermost) = clips.first() {
+            outermost.removeFromSuperview();
+        }
+        *clips = (0..count).map(|_| UIView::new(self.mtm)).collect();
+        let mut around: &UIView = &self.shown_part;
+        for clip in clips.iter() {
+            clip_and_clear(clip);
+            around.addSubview(clip);
+            around = clip;
+        }
+        if let Some(ColouredPasteControl { control, .. }) = &*control {
+            around.addSubview(control);
+        }
+    }
+
+    fn frame_clips(&self, clips: &[RoundedClip], shown: Rect) -> Rect {
+        let mut around = shown;
+        for (view, clip) in self.clips.borrow().iter().zip(clips) {
+            set_frame(view, moved_into(clip.rect, around));
+            view.layer()
+                .setCornerRadius(CGFloat::from(clip.corner_radius));
+            around = clip.rect;
+        }
+        around
+    }
+
+    fn colour(&self, colours: PasteControlColours) {
+        let mut shown = self.control.borrow_mut();
+        if shown.as_ref().is_some_and(|shown| shown.colours == colours) {
+            return;
+        }
+        if let Some(before) = shown.take() {
+            before.control.removeFromSuperview();
+        }
+        let control = paste_control(colours, &self.target, self.mtm);
+        let clips = self.clips.borrow();
+        let around: &UIView = clips.last().map_or(&*self.shown_part, |clip| &**clip);
+        around.addSubview(&control);
+        *shown = Some(ColouredPasteControl { control, colours });
     }
 }
 
 fn paste_control(
-    (ink, fill): (Colour, Colour),
+    PasteControlColours { ink, fill }: PasteControlColours,
     target: &TextInputView,
     mtm: MainThreadMarker,
 ) -> Retained<UIPasteControl> {

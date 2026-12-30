@@ -1,7 +1,7 @@
 use std::ops::Range;
 
-use drawing::{DisplayList, PlatformViewSlot};
-use geometry::{Insets, Point, Rect, Size, Vector};
+use drawing::DisplayList;
+use geometry::{Insets, Point, Rect, Size};
 
 /// Whether a host shows a sheet of the platform's that holds views of the app's own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -54,13 +54,6 @@ impl SheetArea {
     #[must_use]
     pub const fn from_app_area_coordinates(point: Point) -> Point {
         Point::new(point.x - Self::CORNER.x, point.y - Self::CORNER.y)
-    }
-
-    /// `slot`, placed in the sheet area in the app area's coordinates, in those of a sheet's display list, whose 0 0 is
-    /// the sheet area's top left corner.
-    #[must_use]
-    pub const fn slot_from_app_area_coordinates(slot: PlatformViewSlot) -> PlatformViewSlot {
-        slot.moved_by(Vector::new(-Self::CORNER.x, -Self::CORNER.y))
     }
 
     /// Whether `point`, in app area coordinates, is one of the sheet area and not of the app area. The sheet area is

@@ -102,7 +102,7 @@ impl<'list> Walk<'list> {
             (Some(_), Some(_)) => alone.clone(),
             _ => DisplayList::new(),
         };
-        let mut middle = bounds.map(middle_of);
+        let mut middle = bounds.map(|bounds| bounds.middle());
         for (index, around) in self.around.iter().enumerate().rev() {
             alone = put_inside(around, alone);
             cut = put_inside(around, cut);
@@ -193,13 +193,6 @@ fn on_whole_pixels(rect: Rect, scale: Scale) -> bool {
     ]
     .into_iter()
     .all(|length| (length * scale.0).fract() == 0.0)
-}
-
-fn middle_of(bounds: Rect) -> Point {
-    Point::new(
-        bounds.origin.x + bounds.size.width / 2.0,
-        bounds.origin.y + bounds.size.height / 2.0,
-    )
 }
 
 fn in_the_coordinates_around(around: &DisplayItem, point: Point) -> Point {

@@ -68,9 +68,10 @@ pub enum OverlayButton {
 pub enum OverlayPanelContents {
     /// Its buttons, its scroll view and its handle.
     WithoutField,
-    /// The same, and the text field "Word" beside its Close button.
+    /// The same, the text field "Word" beside its Close button, and the platform's paste control on a host that lays
+    /// one, which the handle drags over.
     WithField,
-    /// The same with the field, and in place of the handle a menu button "Fruit" and a button "Rename…" that opens a
+    /// The same with the field, and in place of the handle and the paste control a menu button "Fruit" and a button "Rename…" that opens a
     /// dialog.
     WithFieldMenuAndDialog,
 }

@@ -17,9 +17,9 @@ use notebook_app::NotebookApp;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
 use crate::script::mouse_phase::MousePhase;
-use crate::script::platform_steps::{
-    change_appearance, change_time_zone, press_platform_paste_control,
-};
+use crate::script::paste_control_steps::press_platform_paste_control;
+use crate::script::platform_steps::{change_appearance, change_time_zone};
+use crate::script::slot_steps::{SlotsIn, laid_by};
 use crate::script::text_input_checks::selection_rects_answered_on;
 use crate::script::touch_steps::finger_event;
 
@@ -309,21 +309,11 @@ impl ScriptHost for TestHost<NotebookApp> {
     }
 
     fn slots_laid(&self) -> Result<crate::script::LaidSlots, String> {
-        if self.last_frame().is_none() {
-            return Err("no frame has been drawn".to_owned());
-        }
-        Ok(crate::script::LaidSlots {
-            slots: self.last_slots().to_vec(),
-            surfaces: self.last_surfaces_drawn(),
-        })
+        laid_by(self)
     }
 
-    fn last_paste_control(&self) -> Result<Option<host_contract::PlatformPasteControl>, String> {
-        Ok(self.last_paste_control_slot())
-    }
-
-    fn press_platform_paste_control(&mut self) -> Result<EventOutcome, String> {
-        press_platform_paste_control(self)
+    fn press_platform_paste_control(&mut self, slots_in: SlotsIn) -> Result<EventOutcome, String> {
+        press_platform_paste_control(self, slots_in)
     }
 
     fn launch_again(&mut self, app: NotebookApp) -> Result<(), String> {

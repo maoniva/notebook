@@ -93,3 +93,18 @@ fn a_rectangle_moved_by_a_vector_keeps_its_size() {
         rect(0.0, 286.5, 358.0, 50.0)
     );
 }
+
+#[test]
+fn a_rectangle_s_middle_is_halfway_across_and_down() {
+    assert_eq!(BAR.middle(), Point::new(195.0, 311.0));
+}
+
+#[test]
+fn a_rectangle_scaled_about_a_point_keeps_its_distances_from_it_in_proportion() {
+    use geometry::Scaling;
+
+    assert_eq!(
+        rect(30.0, 10.0, 20.0, 8.0).scaled(Scaling::new(Point::new(10.0, 0.0), 0.5)),
+        rect(20.0, 5.0, 10.0, 4.0)
+    );
+}

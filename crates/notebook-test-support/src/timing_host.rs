@@ -108,13 +108,7 @@ pub fn click_at(host: &mut TestHost<NotebookApp>, position: Point) {
 }
 
 pub fn click(host: &mut TestHost<NotebookApp>, rect: Rect) {
-    click_at(
-        host,
-        Point::new(
-            rect.origin.x + rect.size.width / 2.0,
-            rect.origin.y + rect.size.height / 2.0,
-        ),
-    );
+    click_at(host, rect.middle());
 }
 
 pub fn settle(host: &mut TestHost<NotebookApp>) {

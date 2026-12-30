@@ -184,12 +184,13 @@ fn a_paste_goes_into_the_pages_field_and_not_into_the_app() {
 fn the_sheet_gives_its_paste_control_a_slot_beside_its_field() {
     let host = note_behind_the_sheet();
 
-    let laid = host.paste_control(SlotArea::Sheet);
+    let places: Vec<Rect> = (host.paste_controls(SlotArea::Sheet).iter())
+        .map(|laid| laid.place.rect)
+        .collect();
 
-    let place = laid.map(|laid| laid.place.rect);
     assert_eq!(
-        place,
-        Some(Rect::new(Point::new(280.0, 156.0), Size::new(80.0, 36.0)))
+        places,
+        [Rect::new(Point::new(280.0, 156.0), Size::new(80.0, 36.0))]
     );
-    assert_eq!(host.paste_control(SlotArea::App), None);
+    assert_eq!(host.paste_controls(SlotArea::App), []);
 }

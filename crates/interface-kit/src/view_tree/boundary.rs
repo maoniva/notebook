@@ -5,8 +5,8 @@ use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostRequest, HostState, HostTime, InputChanges,
-    InputContentType, KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent,
-    ServiceRequest, ServiceResult, TextCommand, TextInputDocument,
+    InputContentType, KeyEvent, PointerEvent, RequestId, ScrollEvent, ServiceRequest,
+    ServiceResult, TextCommand, TextInputDocument,
 };
 
 use crate::describing::ControlDescriptions;
@@ -162,10 +162,6 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
             .platform_event(event, &mut context.mapped(&self.map))
     }
 
-    fn paste_control(&self) -> Option<PlatformPasteControl> {
-        self.inner.paste_control()
-    }
-
     fn holds_own_text_input(&self) -> bool {
         self.inner.holds_own_text_input()
     }
@@ -291,7 +287,7 @@ impl<B: 'static> View<B> {
             description: self.description,
             hit: self.hit,
             out_of_reach: self.out_of_reach,
-            paste_control_look: self.paste_control_look,
+            laid_in_place: self.laid_in_place,
             shown_when: self
                 .shown_when
                 .map(|shown_when| shown_when_across(shown_when, map)),

@@ -39,7 +39,7 @@ use super::frame_drawing::FrameDrawing;
 use super::frame_watcher::{FrameCause, tell_frame_watcher};
 use super::held_row_lifting::HeldRowLifting;
 use super::keyboard_following::KeyboardFollowing;
-use super::paste_control::PasteControlView;
+use super::paste_control::PasteControls;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::system_text_checker::SystemTextChecker;
 use super::text_input_place::TextInputAnswering;
@@ -85,7 +85,7 @@ pub struct ScrollViewIvars {
     over_selection_view: Retained<UIView>,
     text_input_view: OnceCell<Retained<TextInputView>>,
     text_input_answering: Cell<TextInputAnswering>,
-    paste_control: OnceCell<PasteControlView>,
+    paste_controls: OnceCell<PasteControls>,
     menu: MenuShowing,
     held_row_lifting: OnceCell<Retained<HeldRowLifting>>,
     shown_over_app: ShownOverApp,
@@ -226,7 +226,7 @@ impl HostScrollView {
             over_selection_view,
             text_input_view: OnceCell::new(),
             text_input_answering: Cell::new(TextInputAnswering::default()),
-            paste_control: OnceCell::new(),
+            paste_controls: OnceCell::new(),
             menu: MenuShowing::default(),
             held_row_lifting: OnceCell::new(),
             shown_over_app: ShownOverApp::default(),
@@ -258,7 +258,7 @@ impl HostScrollView {
         root.insertSubview_atIndex(&scroll_view, 1);
         root.lay_out_with(&scroll_view);
         let ivars = scroll_view.ivars();
-        let _ = (ivars.paste_control).set(PasteControlView::on(&root, &text_input_view, mtm));
+        let _ = (ivars.paste_controls).set(PasteControls::on(&root, &text_input_view, mtm));
         let _ = (ivars.held_row_lifting).set(HeldRowLifting::on(&root, &scroll_view, mtm));
         scroll_view.install_wakes_for_shown_by_platform();
         let _ = ivars.text_input_view.set(text_input_view);

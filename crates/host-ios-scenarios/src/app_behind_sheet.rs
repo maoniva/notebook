@@ -46,7 +46,7 @@ impl<A: App> AppBehindSheet<A> {
     }
 
     fn open_sheet(&mut self, time: HostTime) {
-        for press in finger_tap(middle(OPEN_SHEET_BUTTON)) {
+        for press in finger_tap(OPEN_SHEET_BUTTON.middle()) {
             self.page.handle_event(HostEvent {
                 time,
                 kind: HostEventKind::Pointer(press),
@@ -164,13 +164,6 @@ const fn is_of_text_input(kind: &HostEventKind) -> bool {
     )
 }
 
-const fn middle(rect: Rect) -> Point {
-    Point::new(
-        rect.origin.x + rect.size.width / 2.0,
-        rect.origin.y + rect.size.height / 2.0,
-    )
-}
-
 impl<A: App> App for AppBehindSheet<A> {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
         let time = event.time;
@@ -238,6 +231,14 @@ impl<A: App> App for AppBehindSheet<A> {
             self.page.takes_keys_before_text_input()
         } else {
             self.behind.takes_keys_before_text_input()
+        }
+    }
+
+    fn leaves_finger_to_platform_view(&self, point: Point) -> bool {
+        if SheetArea::is_place_of(point) {
+            self.page.leaves_finger_to_platform_view(point)
+        } else {
+            self.behind.leaves_finger_to_platform_view(point)
         }
     }
 

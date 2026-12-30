@@ -1,3 +1,4 @@
+use geometry::Point;
 use host_contract::{
     HostEvent, HostEventKind, Key, KeyEvent, KeyState, NamedKey, PointerButton, PointerPhase,
 };
@@ -70,13 +71,18 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         let pressed = pointer.phase == PointerPhase::Down
             && pointer.button == Some(PointerButton::Primary)
-            && !self.topmost_overlay_of_views_holds(pointer.position)
-            && !(self.overlays_mounted.has_overlay_of_views() && self.tree.sheet_is_topmost());
+            && self.closes_overlay_of_views_by_a_press_at(pointer.position);
         if !pressed || !self.close_overlay_of_views() {
             return false;
         }
         self.focus.pointer_pressed();
         true
+    }
+
+    pub(super) fn closes_overlay_of_views_by_a_press_at(&self, point: Point) -> bool {
+        self.closing_action_of_overlay_of_views().is_some()
+            && !self.topmost_overlay_of_views_holds(point)
+            && !self.tree.sheet_is_topmost()
     }
 
     fn close_overlay_of_views(&mut self) -> bool {

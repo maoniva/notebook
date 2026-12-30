@@ -115,6 +115,10 @@ impl<W: FrameWatch> App for WatchedApp<W> {
         self.running().hit_kind(point)
     }
 
+    fn leaves_finger_to_platform_view(&self, point: Point) -> bool {
+        self.running().leaves_finger_to_platform_view(point)
+    }
+
     fn is_bare_paper(&self, point: Point) -> bool {
         self.running().is_bare_paper(point)
     }

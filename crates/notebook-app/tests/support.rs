@@ -50,11 +50,7 @@ pub const fn sidebars_open(notes: bool, info: bool) -> OpenSidebars {
 
 /// The middle of the first control named `control`.
 pub fn middle_of_control(host: &TestHost<NotebookApp>, control: &str) -> Point {
-    let rect = described_control(host, control).rect;
-    Point::new(
-        rect.origin.x + rect.size.width / 2.0,
-        rect.origin.y + rect.size.height / 2.0,
-    )
+    described_control(host, control).rect.middle()
 }
 
 /// Presses and releases the key for `character` with `modifiers` held, and draws the frame after it.

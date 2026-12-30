@@ -293,6 +293,16 @@ impl TextInputView {
             .is_some_and(HitKind::lets_text_gestures_begin)
     }
 
+    /// Whether the app has a finger that goes down at `place`, in this view's points, for a view of its own over the
+    /// platform's view there. The finger is the platform view's when the app cannot be asked.
+    pub fn takes_finger_from_platform_view(&self, place: CGPoint) -> bool {
+        let leaves_it = self.app_point_of(place).and_then(|point| {
+            let scroll_view = self.ivars().scroll_view.load()?;
+            scroll_view.with_host(|host, _| host.leaves_finger_to_platform_view(point))
+        });
+        leaves_it == Some(false)
+    }
+
     fn hit_kind_in_view(&self, place: CGPoint) -> Option<HitKind> {
         self.hit_kind_at(self.app_point_of(place)?)
     }

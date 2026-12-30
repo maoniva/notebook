@@ -1,5 +1,5 @@
-use drawing::Colour;
-use geometry::{Insets, Point, Rect, Scaling, Size};
+use drawing::{Colour, PasteControlColours};
+use geometry::{Insets, Point, Rect, Size};
 use host_contract::{ScrollAxis, ScrollBar, ScrollerName, SheetArea};
 use interface_kit::{
     Length, PageBehindSheet, PasteControlLook, Placing, PlatformSheet, Role, ScrollViewOptions,
@@ -40,6 +40,7 @@ pub const SHEET_FIELD_ORIGIN: Point = Point::new(20.0, 156.0);
 pub const SHEET_FIELD_WIDTH: f32 = 240.0;
 
 const SHEET_PASTE_PLACE: Rect = Rect::new(Point::new(280.0, 156.0), Size::new(80.0, 36.0));
+const PLACE_OVER_PASTE_WITHIN_IT: Rect = Rect::new(Point::new(56.0, 0.0), Size::new(24.0, 36.0));
 
 /// Where the page's own text field "Page Word" begins, behind the sheet.
 pub const SHEET_PAGE_FIELD_ORIGIN: Point = Point::new(20.0, 20.0);
@@ -54,10 +55,8 @@ pub const POINT_IN_SHEET_FIELD: Point = SheetArea::in_app_area_coordinates(Point
 ));
 
 /// A point in the sheet's button "Close", in app area coordinates.
-pub const POINT_IN_SHEET_CLOSE_BUTTON: Point = SheetArea::in_app_area_coordinates(Point::new(
-    SHEET_CLOSE_BUTTON.origin.x + SHEET_CLOSE_BUTTON.size.width / 2.0,
-    SHEET_CLOSE_BUTTON.origin.y + SHEET_CLOSE_BUTTON.size.height / 2.0,
-));
+pub const POINT_IN_SHEET_CLOSE_BUTTON: Point =
+    SheetArea::in_app_area_coordinates(SHEET_CLOSE_BUTTON.middle());
 
 const END_WORDS: Point = Point::new(20.0, 382.0);
 const SHEET_WHEEL_LINE: f32 = 20.0;
@@ -174,21 +173,39 @@ fn word_field(name: &'static str, label: &'static str, origin: Point) -> View<Co
 
 fn paste_place() -> View<ControlsAction> {
     let look = PasteControlLook {
-        ink: Colour::WHITE,
-        fill: Colour::opaque(0, 90, 200),
-        opacity: 255,
-        scaling: Scaling::NONE,
+        colours: PasteControlColours {
+            ink: Colour::WHITE,
+            fill: Colour::opaque(0, 90, 200),
+        },
         takes_presses: true,
     };
     column(())
         .named("sheet paste place")
         .style(Style {
-            placing: Placing::At(SHEET_PASTE_PLACE.origin),
             width: Length::Fixed(SHEET_PASTE_PLACE.size.width),
             height: Length::Fixed(SHEET_PASTE_PLACE.size.height),
             ..Style::COLUMN
         })
         .platform_paste_control_over(Reactive::new("sheet paste look", Some(look)))
+}
+
+fn press_place_over_paste() -> View<ControlsAction> {
+    column(())
+        .named("sheet place over paste")
+        .style(Style {
+            placing: Placing::At(PLACE_OVER_PASTE_WITHIN_IT.origin),
+            width: Length::Fixed(PLACE_OVER_PASTE_WITHIN_IT.size.width),
+            height: Length::Fixed(PLACE_OVER_PASTE_WITHIN_IT.size.height),
+            ..Style::COLUMN
+        })
+        .on_press_or_finger_release(ControlsAction::Sheet(SheetAction::FirstPressed))
+}
+
+fn paste_place_with_a_press_place_over_it() -> View<ControlsAction> {
+    column((paste_place(), press_place_over_paste())).style(Style {
+        placing: Placing::At(SHEET_PASTE_PLACE.origin),
+        ..Style::COLUMN
+    })
 }
 
 fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
@@ -226,7 +243,7 @@ fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
             ..Style::COLUMN
         }),
         word_field("sheet field", "Word", SHEET_FIELD_ORIGIN),
-        paste_place(),
+        paste_place_with_a_press_place_over_it(),
         page_line("sheet end words", "The End", END_WORDS, SHEET_SLIDER_WIDTH),
     ))
     .style(Style {
@@ -250,8 +267,8 @@ fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
 
 /// The sheet page: a button "Open Sheet" that opens a sheet of the platform's, over a list of `rows`, marked as
 /// `marked` says, across the app area. The sheet scrolls a button "First", a button "Close", a slider "Amount", a text
-/// field "Word", beside it the platform's paste control on a host that lays one, and, out of sight at its end, the
-/// words "The End"; a line beside the button that opens it says how many times "First" was pressed and the slider's
+/// field "Word", beside it the platform's paste control on a host that lays one, over whose trailing 24 points lies a
+/// view whose press counts as one of "First", and, out of sight at its end, the words "The End"; a line beside the button that opens it says how many times "First" was pressed and the slider's
 /// amount, and above them the page has a text field "Page Word" of its own.
 pub fn sheet_page(
     values: SheetPageValues,

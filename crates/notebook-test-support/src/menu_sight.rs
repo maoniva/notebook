@@ -46,7 +46,7 @@ impl MenuSight {
             button_middle: described
                 .iter()
                 .find(|control| control.id.control == self.button)
-                .map(|button| middle_of(button.rect)),
+                .map(|button| button.rect.middle()),
             shows,
         }
     }
@@ -59,11 +59,4 @@ fn casts_shadow(list: &DisplayList, panel: Rect) -> bool {
         DisplayItem::Group(group) => casts_shadow(&group.items, panel),
         _ => false,
     })
-}
-
-fn middle_of(rect: Rect) -> Point {
-    Point::new(
-        rect.origin.x + rect.size.width / 2.0,
-        rect.origin.y + rect.size.height / 2.0,
-    )
 }

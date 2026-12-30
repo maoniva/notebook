@@ -30,7 +30,7 @@ pub use overlay_views::{
     OnSecondaryPress, OverlayOfViews, OverlayOpening, PageBehindSheet, PlatformSheet, SheetOpening,
     ShownWhen,
 };
-mod paste_control_views;
+mod platform_views_in_place;
 mod press_views;
 mod reach_views;
 
@@ -43,7 +43,7 @@ mod timed_views;
 pub use timed_views::VisitTiming;
 
 pub use motion_views::{Drag, DragStart, ViewMotion, animation, animation_with};
-pub use paste_control_views::{PasteControlLook, paste_control_slot};
+pub use platform_views_in_place::{PasteControlLook, PlatformViewInPlace};
 
 pub type Look = Box<dyn Fn(&DrawContext, &mut DisplayList)>;
 
@@ -124,7 +124,7 @@ pub struct View<A> {
     pub(crate) description: Option<ViewDescription>,
     pub(crate) hit: HitAnswers,
     pub(crate) out_of_reach: Option<Derived<bool>>,
-    pub(crate) paste_control_look: Option<Derived<Option<PasteControlLook>>>,
+    pub(crate) laid_in_place: Option<Derived<Option<PlatformViewInPlace>>>,
     pub(crate) shown_when: Option<ShownWhen<A>>,
     pub(crate) overlays: Vec<OverlayOpening<A>>,
     pub(crate) layer: Option<LayerKind>,
@@ -177,7 +177,7 @@ impl<A> View<A> {
             description: None,
             hit: HitAnswers::NONE,
             out_of_reach: None,
-            paste_control_look: None,
+            laid_in_place: None,
             shown_when: None,
             overlays: Vec::new(),
             layer: None,

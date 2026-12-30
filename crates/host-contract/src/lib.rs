@@ -27,7 +27,10 @@ mod window_place;
 
 pub use app::{App, EventOutcome, Frame, FrameRequest, HitKind};
 pub use clipboard_content::{ClipboardContent, ClipboardRepresentation, PLAIN_TEXT_FORMAT};
-pub use drawing::{ClippedPlace, PlatformPasteControl, PlatformViewSlot};
+pub use drawing::{
+    ClippedPlace, LaidPlatformView, PasteControlColours, PlatformView, PlatformViewSlot,
+    RoundedClip,
+};
 pub use emoji_font::{EmojiFont, EmojiFontSizing};
 pub use event::{HostEvent, HostEventKind, HostTime, Lifecycle, ScrollerMotion};
 pub use held_row::{HeldRow, HeldRowId};
