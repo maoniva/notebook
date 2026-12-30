@@ -19,7 +19,7 @@ use host_shared::FrameLog;
 mod sheet_drawing;
 mod upper_surfaces;
 
-use sheet_drawing::{SheetDrawing, sizes_of_segmented_controls};
+use sheet_drawing::SheetDrawing;
 pub use upper_surfaces::UpperSurfaceHolders;
 
 /// The app's frames drawn on the graphics card onto a main surface that lies over the drawing view, and onto an upper
@@ -318,6 +318,17 @@ impl FrameDrawing {
             tell_frame_watcher(|watcher| watcher.frames_finished(&drawing_times, reported.lost));
         }
     }
+}
+
+fn sizes_of_segmented_controls(display_list: &DisplayList) -> String {
+    let sizes: Vec<String> = (display_list.slots().iter())
+        .filter_map(|laid| {
+            let content = laid.segmented_control_content()?;
+            let size = laid.place.rect.size;
+            Some(format!("{}:{}x{}", content.label, size.width, size.height))
+        })
+        .collect();
+    sizes.join(",")
 }
 
 fn note_segmented_controls(app_area: &DisplayList, frame_log: &FrameLog) {

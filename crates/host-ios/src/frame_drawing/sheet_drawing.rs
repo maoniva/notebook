@@ -1,11 +1,10 @@
 use std::time::Instant;
 
-use drawing::DisplayList;
 use host_apple::{AreaSurfaces, LayerDrawing};
 use host_contract::{Frame, SheetFrame};
 use host_shared::FrameLog;
 
-use super::FrameDrawing;
+use super::{FrameDrawing, sizes_of_segmented_controls};
 use crate::one_present_per_commit::OnePresentPerCommit;
 use crate::platform_sheet::SheetView;
 
@@ -71,18 +70,6 @@ impl SheetDrawing {
     pub fn forget_last_presented(&mut self) {
         self.last_presented = None;
     }
-}
-
-/// Each of the platform's segmented controls that `display_list` lays, by its label, with its size, for the frame log.
-pub fn sizes_of_segmented_controls(display_list: &DisplayList) -> String {
-    let sizes: Vec<String> = (display_list.slots().iter())
-        .filter_map(|laid| {
-            let content = laid.segmented_control_content()?;
-            let size = laid.place.rect.size;
-            Some(format!("{}:{}x{}", content.label, size.width, size.height))
-        })
-        .collect();
-    sizes.join(",")
 }
 
 impl FrameDrawing {

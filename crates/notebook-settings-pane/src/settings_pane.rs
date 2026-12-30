@@ -82,13 +82,14 @@ pub fn settings_pane<A: Clone + From<SettingsPaneAction> + 'static>() -> Sheet<S
 
 fn settings_pane_content<A: Clone + From<SettingsPaneAction> + 'static>(
     props: SettingsPaneProps,
+    close: A,
 ) -> PanelContent<A> {
     PanelContent {
         name: SETTINGS_PANE,
         title: SETTINGS_PANE_TITLE,
         scroller: SETTINGS_PANE_SCROLLER,
         line_length: f32::from(ControlSizes::MOUSE.form_row_height),
-        close: SettingsPaneAction::Close.into(),
+        close,
         body: appearance_page(props),
     }
 }

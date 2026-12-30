@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use host_contract::{Appearance, AppearanceAsked, HostRequest, HostState, HostTime, PointerKind};
-use interface_kit::{SHEET_VERSIONS, VersionOnEachPlatform};
+use interface_kit::{SHEET_VERSIONS, Version, VersionOnEachPlatform, sheet_version_on};
 use notebook_drawing::{
     DEFAULT_SIDE_MARGIN, DEFAULT_TEXT_SIZE, DEFAULT_TEXT_WIDTH, NOTE_VIEW_MARGINS,
     NoteDateTypeSettings, NoteSeparatorLook, TextColumnSides, TypeSettings, Typography,
@@ -29,7 +29,7 @@ pub(super) struct ShellSettings {
     chosen_body_text_size: Option<u16>,
     platform_appearance: Option<Appearance>,
     appearance_asked: Option<AppearanceAsked>,
-    lies_in_our_panel_on_ios: bool,
+    pane_lies_in_our_panel_on_ios: bool,
 }
 
 impl ShellSettings {
@@ -126,11 +126,15 @@ impl NotebookShell {
     }
 
     pub(super) fn settings_pane_lies_in_a_sheet(&self) -> bool {
-        self.model.settings_pane_open() && self.host_state_is(|host| host.sheet.is_some())
+        let versions = self.versions_of_settings_pane_sheet();
+        self.model.settings_pane_open()
+            && self.host_state_is(|host| {
+                sheet_version_on(versions, &host.abilities) == Version::Platform
+            })
     }
 
     pub(crate) const fn versions_of_settings_pane_sheet(&self) -> VersionOnEachPlatform {
-        if self.settings.lies_in_our_panel_on_ios {
+        if self.settings.pane_lies_in_our_panel_on_ios {
             SHEET_VERSIONS.with_ours_on_ios()
         } else {
             SHEET_VERSIONS
@@ -139,7 +143,7 @@ impl NotebookShell {
 
     /// Shows the settings pane in the kit's panel on an iPhone too, where the platform's sheet shows otherwise.
     pub const fn with_settings_in_our_panel_on_ios(&mut self) {
-        self.settings.lies_in_our_panel_on_ios = true;
+        self.settings.pane_lies_in_our_panel_on_ios = true;
     }
 
     /// Does what a control of the settings pane asks for.

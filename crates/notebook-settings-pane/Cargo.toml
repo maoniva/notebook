@@ -1,6 +1,6 @@
 [package]
 name = "notebook-settings-pane"
-description = "What the settings pane shows: the page of theme settings, in the kit's panel."
+description = "What the settings pane shows: the page of theme settings, as one of the kit's sheets."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

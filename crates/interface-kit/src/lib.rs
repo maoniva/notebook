@@ -137,7 +137,7 @@ pub use segmented_control::{
     FormSegment, SEGMENTED_CONTROL_VERSIONS, segmented_control, segmented_control_wanting,
 };
 pub use selection_handles::selection_handle_lies_at;
-pub use sheet::{SHEET_VERSIONS, Sheet};
+pub use sheet::{SHEET_VERSIONS, Sheet, sheet_version_on};
 pub use side_panels::{
     OpenSidebars, SidePanelsEdgePointer, SidePanelsMoment, SidePanelsPlace, SidePanelsRoom,
     SidePanelsSizes, SidePanelsStart, SidePanelsSwipe, SidebarButtonDrawing, SidebarPlace,

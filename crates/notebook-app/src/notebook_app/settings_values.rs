@@ -45,7 +45,7 @@ impl SettingsValues {
             ),
             today: Reactive::new("today", shell.today_at(current_event_time())),
             sheet_versions: Reactive::new(
-                "settings sheet versions",
+                "settings pane sheet versions",
                 shell.versions_of_settings_pane_sheet(),
             ),
         }

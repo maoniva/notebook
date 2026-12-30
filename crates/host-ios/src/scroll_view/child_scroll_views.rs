@@ -102,7 +102,8 @@ define_class!(
 
 impl HostChildScrollView {
     fn with_area<R>(&self, call: impl FnOnce(&ScrollerArea) -> R) -> Option<R> {
-        self.ivars().area.borrow().as_ref().map(call)
+        let area = self.ivars().area.borrow().clone();
+        area.as_ref().map(call)
     }
 
     fn hand_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>, phase: PointerPhase) {
@@ -119,12 +120,26 @@ impl HostChildScrollView {
         *self.ivars().area.borrow_mut() = Some(area);
     }
 
+    fn is_frontmost_at(&self, touch: &UITouch) -> bool {
+        let Some(content) = self.superview() else {
+            return false;
+        };
+        (content.subviews().iter())
+            .filter_map(|view| view.downcast::<Self>().ok())
+            .filter(|child| {
+                child.ivars().axis == self.ivars().axis
+                    && child.pointInside_withEvent(touch.locationInView(Some(child)), None)
+            })
+            .last()
+            .is_some_and(|front| std::ptr::eq(&raw const *front, self))
+    }
+
     fn pan_may_follow(&self, touch: &UITouch) -> bool {
         let view: &UIView = self.as_ref();
         let within = view.pointInside_withEvent(touch.locationInView(Some(view)), None);
         let on_own_or_covering_view = touch.view().is_some_and(|touched| {
             touched.isDescendantOfView(view)
-                || is_in_segmented_control(&touched)
+                || (is_in_segmented_control(&touched) && self.is_frontmost_at(touch))
                 || (self.ivars().axis == ScrollAxis::Horizontal
                     && (view.superview())
                         .is_some_and(|parent| !touched.isDescendantOfView(&parent)))

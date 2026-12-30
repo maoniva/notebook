@@ -57,6 +57,7 @@ pub struct Scene {
     pub sync_engine_scripted: bool,
     /// Whether the host's preferences ask for less motion.
     pub reduced_motion: bool,
+    /// What the app shows its settings in on an iPhone: its own choice, unless the scene says `settings in our panel`.
     pub settings_on_ios: SettingsOnIos,
     /// The time zone the host's preferences give, UTC unless the scene names another.
     pub time_zone: TimeZoneOffsets,

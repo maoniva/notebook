@@ -19,6 +19,7 @@ use crate::text_input_view::TextInputView;
 /// Every scroll view has the same from its area, whichever it is: a place under what the area draws over the platform's
 /// selection views, someone to pass its touches to, and a say in which pans begin. The view that the platform's segmented
 /// controls of the area lie on has its pan, which so hears of a finger on one of them over it.
+#[derive(Clone)]
 pub enum ScrollerArea {
     App(Weak<HostScrollView>),
     Sheet(Weak<SheetView>),

@@ -1,4 +1,4 @@
-use host_contract::Sheets;
+use host_contract::{HostAbilities, Sheets};
 use reactive_values::{Reactive, Readable, derived_for_kit};
 
 use crate::panel::{PanelContent, panel};
@@ -20,19 +20,29 @@ pub const SHEET_VERSIONS: VersionOnEachPlatform = VersionOnEachPlatform {
     linux: Version::Drawn,
 };
 
+/// The version of a sheet that shows on a host with these `abilities`, where its use wants the versions `wanted`.
+#[must_use]
+pub fn sheet_version_on(wanted: VersionOnEachPlatform, abilities: &HostAbilities) -> Version {
+    VersionChoice {
+        wanted,
+        host_can_show: |abilities| abilities.sheets == Sheets::Shown,
+    }
+    .picked_on(abilities)
+}
+
 /// What a sheet holds, and the action that closes it.
 #[derive(Debug)]
 pub struct Sheet<P, A> {
     /// The name of the component its content is, for the kit's reports.
     pub name: &'static str,
-    /// Makes what it holds and is called, each time it opens, in a scope inside its opener's.
-    pub content: fn(P) -> PanelContent<A>,
+    /// Makes what it holds and is called, each time it opens, in a scope inside its opener's, from its props and the
+    /// sheet's `close`, which the content closes with too.
+    pub content: fn(P, A) -> PanelContent<A>,
     /// The height its content wants inside the platform's sheet, in pixels, without what the platform adds.
     pub platform_sheet_height: f32,
     /// What the person can do on the page behind the platform's sheet. The panel leaves the page behind it in reach.
     pub page_behind: PageBehindSheet,
-    /// The action the kit sends when the person closes it, which turns the value that shows it false: the one its
-    /// content gives as `close`.
+    /// The action the kit sends when the person closes it, which turns the value that shows it false.
     pub close: A,
 }
 
@@ -81,25 +91,28 @@ impl<A: Clone + 'static> View<A> {
             derived_for_kit("sheet version shows", move || {
                 shown.read_with(|shown| *shown)
                     && wanted.read_with(|wanted| {
-                        let choice = VersionChoice {
-                            wanted: *wanted,
-                            host_can_show: |abilities| abilities.sheets == Sheets::Shown,
-                        };
                         host_abilities.with(|abilities| {
-                            (abilities.as_ref())
-                                .is_some_and(|abilities| choice.picked_on(abilities) == version)
+                            (abilities.as_ref()).is_some_and(|abilities| {
+                                sheet_version_on(*wanted, abilities) == version
+                            })
                         })
                     })
             })
         };
-        let opening = |version, view: fn(PanelContent<A>) -> Self, in_sheet| OverlayOpening {
-            shown_when: ShownWhen {
-                shown: open_as(version),
-                set_up: Box::new(move || component_set_up_by(name, || view(content(props)))),
-            },
-            close: Some(Sent::Action(close.clone())),
-            sheet: in_sheet,
-            host_abilities: Some(host_abilities),
+        let opening = |version, view: fn(PanelContent<A>) -> Self, in_sheet| {
+            let closes_content = close.clone();
+            OverlayOpening {
+                shown_when: ShownWhen {
+                    shown: open_as(version),
+                    set_up: Box::new(move || {
+                        let close = closes_content.clone();
+                        component_set_up_by(name, || view(content(props, close)))
+                    }),
+                },
+                close: Some(Sent::Action(close.clone())),
+                sheet: in_sheet,
+                host_abilities: Some(host_abilities),
+            }
         };
         self.overlays.extend([
             opening(Version::Drawn, panel, None),

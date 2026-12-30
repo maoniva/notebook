@@ -27,13 +27,13 @@ struct Values {
 
 type FruitApp = KitApp<(bool, VersionOnEachPlatform), Values, Action>;
 
-fn fruit(_: Values) -> PanelContent<Action> {
+fn fruit(_: Values, close: Action) -> PanelContent<Action> {
     PanelContent {
         name: "fruit",
         title: "Fruit",
         scroller: ScrollerName("fruit"),
         line_length: 20.0,
-        close: Action::Closed,
+        close,
         body: column(())
             .named("apple")
             .describe(Role::Group, "Apple")
@@ -128,7 +128,7 @@ fn our_panel_shows_in_the_app_area_where_a_use_wants_it_on_the_iphone() {
         SHEET_VERSIONS.with_ours_on_ios(),
     );
 
-    assert!(dialog_top(&app).is_some_and(|top| top < 600.0));
+    assert_eq!(dialog_top(&app), Some(46.0));
     assert!(labels(&app).contains(&"Apple".to_owned()));
     key(&mut app, 3, NamedKey::Escape);
     app.draw_frame(frame_at(4));
@@ -142,8 +142,23 @@ fn our_panel_shows_where_the_host_has_no_sheet_or_the_platform_wants_ours() {
     let without = opened_on(able_ios_host(), Sheets::NotShown, SHEET_VERSIONS);
     let on_linux = opened_on(able_linux_host(), Sheets::Shown, SHEET_VERSIONS);
 
-    assert!(dialog_top(&without).is_some_and(|top| top < 600.0));
-    assert!(dialog_top(&on_linux).is_some_and(|top| top < 600.0));
+    assert_eq!(dialog_top(&without), Some(46.0));
+    assert_eq!(dialog_top(&on_linux), Some(46.0));
+}
+
+#[test]
+fn the_version_is_picked_again_when_the_host_comes_to_show_sheets() {
+    let mut app = opened_on(able_ios_host(), Sheets::NotShown, SHEET_VERSIONS);
+    let mut host = able_ios_host();
+    host.area.size = AREA;
+    host.abilities.sheets = Sheets::Shown;
+    app.handle_event(at(5000, HostEventKind::StateChanged(host)));
+    app.draw_frame(frame_at(5001));
+
+    assert_eq!(
+        sheet_requests(&mut app),
+        [HostRequest::ShowSheet { height: 200.0 }]
+    );
 }
 
 #[test]

@@ -658,9 +658,9 @@ The stepper, the switch and the swatch of the November note are not built; the p
 ## The settings pane
 
 `notebook-settings-pane`, a screen crate under rule 27, on screen code, and rule 28, on blocking work, of
-`docs/architecture.md`: a set-up function that returns the kit's panel titled "Appearance", holding one form, and
-another that returns the same form for the iPhone's sheet. `notebook-app` sets it up in the root's scope, hands it the
-settings in effect, and applies the actions it names.
+`docs/architecture.md`: one function that returns a `Sheet` of the kit's titled "Appearance", holding one form, which
+the kit shows in its panel or in the iPhone's sheet (`docs/design/native-views.md`). `notebook-app` opens it with
+`View::sheet_wanting` from the root, hands it the settings in effect, and applies the actions it names.
 
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
   Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height
