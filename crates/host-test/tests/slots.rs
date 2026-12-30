@@ -1,4 +1,5 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList, Group};
+use drawing_skia::SplitOntoSurfaces;
 use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
     App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
@@ -39,6 +40,7 @@ struct SlotGiver {
     state: Option<HostState>,
     requests: Vec<HostRequest>,
     asks_for_sheet: bool,
+    drawn_last: Vec<DisplayItem>,
 }
 
 impl App for SlotGiver {
@@ -60,7 +62,7 @@ impl App for SlotGiver {
     fn draw_frame(&mut self, _: FrameRequest) -> Frame {
         let state = self.state.as_ref().unwrap();
         let fill = DisplayItem::FillRect {
-            rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 10.0)),
+            rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 50.0)),
             colour: Colour::WHITE,
         };
         let mut display_list = DisplayList::new();
@@ -72,6 +74,9 @@ impl App for SlotGiver {
         if state.abilities.paste_control == PasteControl::Platform {
             display_list.push(slot(PASTE_CONTROL));
             display_list.push(fill);
+        }
+        for item in &self.drawn_last {
+            display_list.push(item.clone());
         }
         Frame {
             size: state.area.size,
@@ -101,17 +106,23 @@ impl App for SlotGiver {
     }
 }
 
+fn surfaces_over_views(split: &SplitOntoSurfaces) -> Vec<(usize, Rect)> {
+    (split.upper.iter())
+        .map(|surface| (surface.views_under, surface.rect))
+        .collect()
+}
+
 const fn giver() -> SlotGiver {
     SlotGiver {
         state: None,
         requests: Vec::new(),
         asks_for_sheet: false,
+        drawn_last: Vec::new(),
     }
 }
 
 #[test]
-fn the_test_host_records_each_slot_of_the_last_frame_and_the_surfaces_under_and_over_the_selection_views()
- {
+fn the_test_host_records_each_slot_of_the_last_frame_and_the_surfaces_it_is_split_onto() {
     let mut host = TestHost::new(giver(), ios_state(Size::new(390.0, 600.0)));
     host.refresh();
 
@@ -119,7 +130,13 @@ fn the_test_host_records_each_slot_of_the_last_frame_and_the_surfaces_under_and_
         host.last_slots(),
         [laid(PlatformView::SelectionViews), laid(PASTE_CONTROL)]
     );
-    assert_eq!(host.last_surfaces_drawn(), 2);
+    assert_eq!(
+        surfaces_over_views(host.last_surfaces()),
+        [
+            (1, Rect::new(Point::new(0.0, 0.0), Size::new(64.0, 64.0))),
+            (2, Rect::new(Point::new(0.0, 0.0), Size::new(64.0, 64.0)))
+        ]
+    );
 }
 
 #[test]
@@ -128,7 +145,7 @@ fn a_host_without_the_platform_s_views_records_no_slot_and_one_surface() {
     host.refresh();
 
     assert_eq!(host.last_slots(), []);
-    assert_eq!(host.last_surfaces_drawn(), 1);
+    assert_eq!(surfaces_over_views(host.last_surfaces()), []);
 }
 
 #[test]
@@ -143,6 +160,51 @@ fn a_slot_in_the_sheet_for_a_view_the_host_does_not_lay_fails_the_test() {
     let mut host = TestHost::new(asking_for_a_sheet, without_paste_control);
 
     host.force_frame();
+}
+
+fn draw_last(drawn_last: Vec<DisplayItem>) {
+    let giver = SlotGiver {
+        drawn_last,
+        ..giver()
+    };
+    TestHost::new(giver, ios_state(Size::new(390.0, 600.0))).force_frame();
+}
+
+const fn small_fill_at_top(top: f32) -> DisplayItem {
+    DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, top), Size::new(10.0, 10.0)),
+        colour: Colour::WHITE,
+    }
+}
+
+#[test]
+#[should_panic(expected = "[GroupFadedInParts]")]
+fn a_group_that_fades_in_parts_fails_the_test() {
+    let mut items = DisplayList::new();
+    for item in [
+        small_fill_at_top(200.0),
+        slot(PASTE_CONTROL),
+        small_fill_at_top(50.0),
+    ] {
+        items.push(item);
+    }
+
+    draw_last(vec![DisplayItem::Group(Group::new(items).faded(100))]);
+}
+
+#[test]
+#[should_panic(expected = "[MoreSurfacesThanAllowed]")]
+fn more_surfaces_than_a_frame_may_have_fail_the_test() {
+    let slot_and_fill_over_it = [slot(PASTE_CONTROL), small_fill_at_top(50.0)];
+
+    draw_last(
+        [
+            slot_and_fill_over_it.clone(),
+            slot_and_fill_over_it.clone(),
+            slot_and_fill_over_it,
+        ]
+        .concat(),
+    );
 }
 
 #[test]

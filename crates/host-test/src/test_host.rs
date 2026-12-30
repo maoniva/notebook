@@ -346,7 +346,7 @@ impl<A: App> TestHost<A> {
             self.state.area.scale
         );
         check_sheet_drawn(&frame, &self.state);
-        self.slots_laid = SlotsLaid::of(&frame, &self.state);
+        self.slots_laid.follow(&frame, &self.state);
         self.last_frame.insert(frame)
     }
 

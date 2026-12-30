@@ -10,9 +10,9 @@ launched at 2026-11-19 09:00:00
 
 refresh
 expect no slot
-expect surfaces 1
+expect surfaces main alone
 
 press keys for select all
 refresh
 expect no slot
-expect surfaces 1
+expect surfaces main alone

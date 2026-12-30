@@ -1,6 +1,7 @@
 # The platform's paste control over a view in an overlay lies where the view does, unfaded and at its whole size, and is
 # gone with the overlay. A handle of the overlay's own, drawn after it, takes the finger where it lies over the control,
-# and the rest of the control keeps the platform's.
+# and the rest of the control keeps the platform's. The handle is drawn onto the main surface until it lies over the
+# control, and then onto one of its own over it.
 controls overlay
 host ios
 app area 400 by 300
@@ -10,6 +11,7 @@ expect no slot
 click button "Open With Field"
 refresh
 expect slots paste control at 290 218 60 by 28
+expect surfaces main alone
 expect paste control at 290 218 60 by 28 unclipped
 expect paste control opacity 255 taking presses
 expect paste control scale 1 about 0 0
@@ -29,6 +31,7 @@ finger up at 280 232
 repeat until no frame, wait 16 ms, refresh
 expect text "Handle at 80" is plain
 expect slots paste control at 290 218 60 by 28
+expect surfaces main, upper at 270 218 64 by 64 over paste control
 expect finger at 295 232 taken by app
 expect finger at 345 232 left to platform view
 

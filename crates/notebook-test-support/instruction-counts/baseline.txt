@@ -23,6 +23,7 @@ scrolling-the-note-list | 36907887 | the note list reaches the window's top besi
 scrolling-the-notebook-view | 49511559 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 scrolling-the-notebook-view-with-a-spell-checker | 49186840 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job
 searching | 36753068 | a note's row has no × (#1095), so its words get the 24 pixels it held, and a line too long for them is cut from longer texts, each laid out to find where it is cut, counted by the job
+showing-the-iphones-toolbar-over-a-selection | 2200268 | the first count: four frames of the toolbar coming up over the iPhone's selection views, 1341138 before the surfaces of a frame were worked out (#1163), counted in the checks' image
 splitting-a-block | 3441427 | a note's row has no × (#1095), so its words get the 24 pixels it held, and a line too long for them is cut from longer texts, each laid out to find where it is cut, counted by the job
 switching-notebooks | 13943440 | a note's row has no × (#1095), so its words get the 24 pixels it held, and a line too long for them is cut from longer texts, each laid out to find where it is cut, counted by the job
 typing-a-key | 3311501 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job

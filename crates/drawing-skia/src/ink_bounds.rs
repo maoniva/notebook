@@ -54,6 +54,14 @@ impl<'gathering> InkGathering<'gathering> {
         self.canvas
     }
 
+    /// The device pixels that `item` may draw on where the canvas places it now, or `None` when it draws nothing. It is
+    /// not added to the gathering.
+    pub fn ink_of_alone(&mut self, item: &DisplayItem) -> Option<IRect> {
+        let gathered = self.bounds.take();
+        self.add_item(item);
+        std::mem::replace(&mut self.bounds, gathered)
+    }
+
     /// Adds every item of `display_list`.
     pub fn add_items(&mut self, display_list: &DisplayList) {
         for item in display_list.items() {
@@ -74,6 +82,7 @@ impl<'gathering> InkGathering<'gathering> {
                 self.add_items(items);
                 self.canvas.restore();
             }
+            DisplayItem::Group(group) if group.opacity == 0 => {}
             DisplayItem::Group(group) => {
                 self.canvas.save();
                 enter_coordinates_of(self.canvas, group);
@@ -102,13 +111,20 @@ fn device_pixels_of(canvas: &Canvas, ink: &Ink) -> Option<IRect> {
         Margin::DevicePixels(margin) | Margin::DevicePixelsUnlessOnWholePixels(margin) => margin,
     };
     let device_rect = mapped.with_outset((margin, margin));
-    let whole_pixels = IRect::new(
-        whole_pixels_at_most(device_rect.left),
-        whole_pixels_at_most(device_rect.top),
-        whole_pixels_at_least(device_rect.right),
-        whole_pixels_at_least(device_rect.bottom),
-    );
-    IRect::intersect(&whole_pixels, &canvas.device_clip_bounds()?)
+    IRect::intersect(
+        &whole_pixels_around(device_rect),
+        &canvas.device_clip_bounds()?,
+    )
+}
+
+/// The smallest rectangle of whole pixels that holds `rect`.
+pub fn whole_pixels_around(rect: Rect) -> IRect {
+    IRect::new(
+        whole_pixels_at_most(rect.left),
+        whole_pixels_at_most(rect.top),
+        whole_pixels_at_least(rect.right),
+        whole_pixels_at_least(rect.bottom),
+    )
 }
 
 fn ink_of(drawn: &DisplayItem, typefaces: &mut Typefaces) -> Option<Ink> {
