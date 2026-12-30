@@ -64,10 +64,10 @@ def grey(moment, name):
                           capture_output=True, check=True).stdout
 
 
-def differing(one, other, area):
-    """How many of the points of `area` differ by more than 24 of 255 between two pictures."""
+def differing(one, other, area, by=24):
+    """How many of the points of `area` differ by more than `by` of 255 between two pictures."""
     left, top, right, bottom = area
-    return sum(abs(one[y * WIDTH + x] - other[y * WIDTH + x]) > 24 for y in range(top, bottom) for x in range(left, right))
+    return sum(abs(one[y * WIDTH + x] - other[y * WIDTH + x]) > by for y in range(top, bottom) for x in range(left, right))
 
 
 def settings(moment):
@@ -102,7 +102,7 @@ check("Reset Appearance puts it back", places("reset", "reset") == opened and di
       (places("reset", "reset"), differing(at_first, reset, MODE)))
 under = places("under", "under")
 check("Mode scrolls to under the tick", "Mode" in under and abs(under["Mode"] + 15 - 573) <= 12, under)
-over = differing(grey("under", "opened"), grey("under", "under"), TICK)
+over = differing(grey("under", "opened"), grey("under", "under"), TICK, by=10)
 check("the tick shows over it as before", over < 20, over)
 check("a tap there closes the sheet", not sheet_shows("under", "closed"), labelled("under", "closed"))
 check("and chooses nothing", "appearance_mode" not in settings("under"), settings("under"))
