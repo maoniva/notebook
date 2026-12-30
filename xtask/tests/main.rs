@@ -1,4 +1,4 @@
-//! Tests of `cargo xtask check`, `speed`, `drawing-scenarios` and `touches-sync`, each run on a small fixture workspace, and of `tools/run-ios-scenarios.py`, `tools/sync-library-key.py`, `tools/sync-mac.sh`, `tools/warm-worktree.sh`, `tools/precheck.sh`,
+//! Tests of `cargo xtask check`, `speed`, `drawing-scenarios` and `touches-sync`, each run on a small fixture workspace, and of `tools/run-ios-scenarios.py`, `tools/sync-library-key.py`, `tools/sync-mac.sh`, `tools/mac-agent-display.sh`, `tools/warm-worktree.sh`, `tools/precheck.sh`,
 //! `tools/check-finding-commits.py` and `tools/check-commit-message.py`, run on folders under `/var/tmp`.
 
 mod app_identifiers;
@@ -27,6 +27,7 @@ mod layer_picture;
 mod layers_file;
 mod library_versions;
 mod lint_markers;
+mod mac_idle_wait;
 mod named_dependencies;
 mod no_settings;
 mod not_yet_rows;
