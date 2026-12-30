@@ -33,6 +33,8 @@ the scenario it is in, and `clean` removes the name's checkout and results from 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -64,6 +66,7 @@ SECONDS_FOR_A_SCENARIO_TO_END = 3
 SECONDS_FOR_A_LEASE_TO_END = LONGEST_UNINSTALL_SECONDS + 4 * SECONDS_FOR_A_SCENARIO_TO_END
 THE_RUNS_OWN_VARIABLES = ("SCENARIO_UDID", "SCENARIO_RESULTS", "SCENARIO_LIBRARY", "SCENARIO_SCRIPTS")
 SSH_FAILED = 255
+CONNECTION_LOST = (SSH_FAILED, 12, 30)
 SECONDS_BETWEEN_RENEWALS = float(os.environ.get("NOTEBOOK_SCENARIO_LEASE_RENEWAL_SECONDS", "240"))
 PASSED_LINES = ("ALL AS EXPECTED", "ALL SAME")
 FAILED_LINES = ("NOT AS EXPECTED", "DIFFERENCES FOUND")
@@ -97,14 +100,18 @@ def on_mac(command, text=True, **options):
     """The finished `command` on the Mac; raises `MacAway` when the Mac did not answer or the connection broke."""
     ran = subprocess.run(["ssh", *SSH_OPTIONS, MAC_HOST, command], text=text, capture_output=True, **options)
     if ran.returncode == SSH_FAILED:
-        raise MacAway(ran.stderr.strip() if text else "")
+        raise MacAway(words(ran.stderr).strip())
     return ran
+
+
+def words(output):
+    return output if isinstance(output, str) else output.decode(errors="replace")
 
 
 def checked_on_mac(command, **options):
     ran = on_mac(command, **options)
     if ran.returncode != 0:
-        raise Stopped(f"The Mac failed at: {command}\n{ran.stderr}".rstrip())
+        raise Stopped(f"The Mac failed at: {command}\n{words(ran.stderr)}".rstrip())
     return ran.stdout
 
 
@@ -199,7 +206,9 @@ def finish(job):
     archive = checked_on_mac(f"COPYFILE_DISABLE=1 tar -cf - -C {shlex.quote(str(job.folder))}/results .", text=False)
     shutil.rmtree(job.results_here, ignore_errors=True)
     job.results_here.mkdir(parents=True)
-    subprocess.run(["tar", "-xf", "-", "-C", str(job.results_here)], input=archive, check=True)
+    unpacked = subprocess.run(["tar", "-xf", "-", "-C", str(job.results_here)], input=archive, capture_output=True)
+    if unpacked.returncode != 0:
+        raise Stopped(f"The results were not unpacked here: {words(unpacked.stderr)}".rstrip())
     print(f"The results are in {job.results_here}")
     summary_file = job.results_here / "summary.json"
     if not summary_file.exists():
@@ -248,22 +257,40 @@ def check_out_on_the_mac(job, deadline):
     try:
         said, _ = sync.communicate(timeout=max(deadline - time.monotonic(), SHORTEST_CHECKOUT_SECONDS))
     except subprocess.TimeoutExpired:
-        os.killpg(sync.pid, signal.SIGKILL)
-        sync.communicate()
+        os.killpg(sync.pid, signal.SIGTERM)
+        try:
+            sync.communicate(timeout=SECONDS_FOR_A_SCENARIO_TO_END)
+        except subprocess.TimeoutExpired:
+            os.killpg(sync.pid, signal.SIGKILL)
+            sync.communicate()
         raise MacAway("The checkout there took too long") from None
+    if sync.returncode in CONNECTION_LOST:
+        raise MacAway("The connection dropped during the checkout there")
     if sync.returncode != 0:
         on_mac("true")
         raise Stopped(f"tools/sync-mac.sh failed\n{said}".rstrip())
     untracked = [path for path in git("ls-files", "-z", "--others", "--exclude-standard").split("\0") if path]
     changed = changed_files("--diff-filter=d") + untracked
     deleted = changed_files("--diff-filter=D")
-    if changed:
-        unpack_on_mac(packed(REPOSITORY, changed), job.checkout)
     if deleted:
         checked_on_mac(f"cd {shlex.quote(str(job.checkout))} && xargs -0 rm -f --", input="\0".join(deleted))
+    if changed:
+        unpack_on_mac(packed(REPOSITORY, changed), job.checkout)
     print(f"The Mac has {git('rev-parse', '--short', 'HEAD').strip()}"
           + (f" with {len(changed)} files changed and {len(deleted)} deleted, not committed" if changed or deleted
              else ""), flush=True)
+
+
+@contextlib.contextmanager
+def starting_alone(job):
+    """Keeps a second `run` of the name from starting beside this one."""
+    RESULTS_ON_LINUX.mkdir(parents=True, exist_ok=True)
+    with open(RESULTS_ON_LINUX / f".{job.name}.lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Stopped(f"Another run named {job.name} is starting: give this one another --name") from None
+        yield
 
 
 def run(arguments, job, deadline):
@@ -282,6 +309,12 @@ def run(arguments, job, deadline):
              else f"{job.checkout}/tools/ios-scenarios/{script.name}"} for script in scripts
         ],
     }
+    with starting_alone(job):
+        start(job, plan, library, own_scripts, deadline)
+    return follow(job, deadline)
+
+
+def start(job, plan, library, own_scripts, deadline):
     wait_for_the_mac(deadline)
     if job_state(job)[2] == "running":
         raise Stopped(f"A run named {job.name} is not over: wait for it, stop it, or give this one another --name")
@@ -301,7 +334,6 @@ def run(arguments, job, deadline):
         f"{{ nohup python3 -I tools/run-ios-scenarios.py on-the-mac {folder} "
         f">{folder}/results/job.txt 2>&1 </dev/null & echo $! >{folder}/pid; }}"
     )
-    return follow(job, deadline)
 
 
 def stop(job):
@@ -337,12 +369,15 @@ class RunningCommand:
     """The one command this process is in, in a process group of its own, which ends when this process is told to."""
 
     current = None
+    out_of_time = False
     seconds_to_end = SECONDS_FOR_A_SCENARIO_TO_END
 
     @classmethod
     def run(cls, command, **options):
         cls.current = subprocess.Popen(command, start_new_session=True, **options)
         try:
+            if cls.out_of_time:
+                cls.end()
             return cls.current.wait()
         except BaseException:
             cls.end()
@@ -445,10 +480,9 @@ def in_the_simulator(folder, name):
     step = ["bash", str(scripts / "scenario.sh")]
     RunningCommand.ends_with_this_process()
     threading.Thread(target=renew_the_lease, args=(folder, name), daemon=True).start()
-    out_of_time = threading.Event()
 
     def end_it():
-        out_of_time.set()
+        RunningCommand.out_of_time = True
         RunningCommand.end()
 
     limit = threading.Timer(plan["minutes"] * 60, end_it)
@@ -460,14 +494,14 @@ def in_the_simulator(folder, name):
             to_output = {"cwd": plan["checkout"], "env": environment, "stdout": output, "stderr": subprocess.STDOUT}
             limit.start()
             status = RunningCommand.run([*step, "install", str(folder / "scenarios.app")], **to_output)
-            if status == 0 and not out_of_time.is_set():
+            if status == 0 and not RunningCommand.out_of_time:
                 status = RunningCommand.run(["bash", script], **to_output)
     finally:
         limit.cancel()
         uninstall(folder, name, [*step, "uninstall"], cwd=plan["checkout"], env=environment)
     lines = output_file.read_text(errors="replace").splitlines()
     last_line = lines[-1] if lines else "no output"
-    if out_of_time.is_set():
+    if RunningCommand.out_of_time:
         status, last_line = 1, f"stopped after {plan['minutes']:g} minutes, at: {last_line}"
     (folder / "outcomes" / f"{name}.json").write_text(json.dumps({
         "name": name, "verdict": verdict(status, last_line), "seconds": round(time.monotonic() - began),

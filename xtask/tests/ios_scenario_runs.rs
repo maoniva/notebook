@@ -82,6 +82,7 @@ impl StandInMac {
         write_program(
             &tools.join("sync-mac.sh"),
             "[ ! -e \"$MAC/drops-at-checkout\" ] || { touch \"$MAC/away\"; exit 255; }\n\
+             [ ! -e \"$MAC/slow-checkout\" ] || { touch \"$MAC/checking-out\"; sleep 2; }\n\
              rm -rf \"$1\" && git clone --quiet . \"$1\" 2>/dev/null\n",
         );
         for (file, text) in SCENARIO_FILES {
@@ -188,6 +189,10 @@ impl Drop for StandInMac {
         ] {
             let _gone = fs::remove_dir_all(folder);
         }
+        let _gone = fs::remove_file(
+            self.results()
+                .with_file_name(format!(".{}.lock", self.name)),
+        );
         let _gone = fs::remove_file(
             self.results()
                 .with_file_name(format!(".{}.json", self.name)),
@@ -345,7 +350,11 @@ fn a_run_cut_off_before_it_started_never_reports_the_one_before_it() {
     let after = mac.tool(&["wait"]);
 
     assert_ended(&before, 0, &["passed: s1-passes"]);
-    assert_ended(&cut_off, 75, &["The Mac does not answer: run this again"]);
+    assert_ended(
+        &cut_off,
+        75,
+        &["The Mac does not answer: run this again. The connection dropped"],
+    );
     assert_ended(
         &after,
         75,
@@ -374,6 +383,24 @@ fn the_mac_gets_the_work_tree_with_what_is_not_committed_and_without_what_is_del
             "passed: s6-new: ALL SAME (",
         ],
     );
+}
+
+#[test]
+fn a_second_run_of_a_name_is_refused_while_the_first_checks_out() {
+    let mac = StandInMac::new("both-start").marked("slow-checkout");
+    let library = mac.folder.join("library.sqlite").display().to_string();
+    let first = mac
+        .command(&["run", "--library", &library, "s1-passes"])
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("the tool starts");
+    until_there(&mac.folder.join("checking-out"));
+
+    let second = mac.run(&[], &["s2-fails"]);
+
+    assert_ended(&second, 1, &["is starting: give this one another --name"]);
+    let first = first.wait_with_output().expect("the first run");
+    assert_ended(&first, 0, &["passed: s1-passes"]);
 }
 
 #[test]
