@@ -14,11 +14,11 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 use super::{
-    Action, Asked, FIRST, FingerHeard, MIDDLE, Run, Values, fill_pane, pane_content, panes_with,
-    started, started_with,
+    Action, Asked, FIRST, FingerHeard, LAST, MIDDLE, Run, Values, fill_pane, pane_content,
+    panes_with, started, started_with,
 };
 use crate::support::{finger_event_of, pointer};
-use crate::view_tree::at;
+use crate::view_tree::{at, frame_at};
 
 fn toolbar_content(_: ()) -> View<Action> {
     column((column(())
@@ -232,6 +232,69 @@ fn a_finger_that_leans_into_a_row_s_swipe_is_left_to_the_row_and_never_pans_the_
         .expect("the first row is described")
         .rect;
     assert_eq!(first_row.origin.x, 36.0);
+}
+
+fn drag_the_first_row_right_mid_settle(run: &mut Run) -> bool {
+    run.finger_at(PointerPhase::Down, Point::new(350.0, 20.0), 50);
+    run.finger_at(PointerPhase::Move, Point::new(356.0, 20.0), 60);
+    let further = run.finger_at(PointerPhase::Move, Point::new(390.0, 20.0), 70);
+    further.pan_started()
+}
+
+fn left_edges_of_the_rows(run: &mut Run, millis: u64) -> Vec<f32> {
+    run.app.draw_frame(frame_at(millis));
+    let rows = run.app.control_descriptions();
+    rows.as_slice()
+        .iter()
+        .filter(|row| row.role == Role::ListRow)
+        .map(|row| row.rect.origin.x)
+        .collect()
+}
+
+#[test]
+fn a_finger_on_a_row_of_the_pane_the_panes_are_leaving_pans_them_and_never_swipes_the_row() {
+    let mut run = started_with(panes_with_swiped_rows);
+    run.ask(Asked::Show(FIRST), 0);
+    assert_eq!(run.middle_at(50), 80.32);
+    assert!(drag_the_first_row_right_mid_settle(&mut run));
+    assert_eq!(left_edges_of_the_rows(&mut run, 70), [88.0, 88.0]);
+}
+
+#[test]
+fn a_finger_that_goes_diagonally_from_a_row_of_the_pane_the_panes_are_leaving_never_swipes_the_row()
+{
+    let mut run = started_with(panes_with_swiped_rows);
+    run.ask(Asked::Show(FIRST), 0);
+    assert_eq!(run.middle_at(50), 80.32);
+    run.finger_at(PointerPhase::Down, Point::new(250.0, 20.0), 50);
+    run.finger_at(PointerPhase::Move, Point::new(259.0, 30.0), 60);
+    run.finger_at(PointerPhase::Move, Point::new(290.0, 32.0), 70);
+    run.finger_at(PointerPhase::Move, Point::new(380.0, 32.0), 80);
+    assert_eq!(left_edges_of_the_rows(&mut run, 80), [88.0, 88.0]);
+    run.finger_at(PointerPhase::Up, Point::new(380.0, 32.0), 90);
+    assert_eq!(run.model.borrow().row_swipes, 0);
+}
+
+#[test]
+fn a_row_beside_the_narrower_pane_the_panes_rest_on_still_swipes() {
+    let mut run = started_with(panes_with_swiped_rows);
+    run.ask(Asked::JumpTo(LAST), 0);
+    assert_eq!(run.middle_at(0), -240.0);
+    run.finger_at(PointerPhase::Down, Point::new(50.0, 20.0), 50);
+    run.finger_at(PointerPhase::Move, Point::new(56.0, 20.0), 60);
+    run.finger_at(PointerPhase::Move, Point::new(90.0, 20.0), 70);
+    let edges = left_edges_of_the_rows(&mut run, 70);
+    assert_eq!(edges[0] - edges[1], 28.0);
+}
+
+#[test]
+fn a_finger_on_a_row_of_the_pane_the_panes_are_coming_to_swipes_the_row_and_never_pans() {
+    let mut run = started_with(panes_with_swiped_rows);
+    run.ask(Asked::JumpTo(FIRST), 0);
+    run.ask(Asked::Show(MIDDLE), 0);
+    assert_eq!(run.middle_at(50), 319.68);
+    assert!(!drag_the_first_row_right_mid_settle(&mut run));
+    assert_eq!(left_edges_of_the_rows(&mut run, 70), [352.0, 324.0]);
 }
 
 fn pressed_view(height: Length) -> View<Action> {

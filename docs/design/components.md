@@ -1147,18 +1147,20 @@ by the ticket that builds it.
     touch before a view laid over them that holds no panes, where the app's `may_pan`, the toolbar's hit kind and a
     view's press that takes the touch are what refuse a pan.
   - A touch going down on it may become a pan where the property `may_pan`, a value the app writes, says so and the
-    hit kind at the point is neither `Toolbar` nor `SelectionHandle`, unless the views give the touch to a view's press,
-    which sends its action as the touch goes down and stays held until the finger lifts: the panes then let go of the
-    touch (#567). A row of a list, or a view that sends its action on the release, is held, not pressed, as the touch
-    goes down, so a pan may start from it. A touch while the panes settle holds them, and a touch a press takes holds
-    them only until the panes let go of it. A pan starts once the finger has gone 12 from where it went down, further
-    sideways than up or down. A finger that leans into a list row's swipe before the pan starts is the row's: the panes
-    let go of its touch. So is a finger held still on a row, or on a button that opens a menu, until the menu opens: the panes let go of its touch as
-    the menu's action is sent, and its later moves pan nothing (#564, #1086). Where the platform lifts a held row it takes the touch, which comes to the
-    panes as a cancel. Panes that were settling when the touch went down
-    settle on under the menu, as after a lift without a pan. Once the host says the platform drags the selection
-    (`PlatformSelectionDragStarted`), the panes let go of the finger, whichever way it has moved: panes it had panned go
-    back to the pane they showed, sending `on_settled` of it, and its later moves pan nothing (#947).
+    hit kind at the point is neither `Toolbar` nor `SelectionHandle`, unless the views give the touch to a view's
+    press, which sends its action as the touch goes down and stays held until the finger lifts: the panes then let go
+    of the touch (#567). A row of a list, or a view that sends its action on the release, is held, not pressed, as
+    the touch goes down, so a pan may start from it. A touch while the panes settle holds them, and a touch a press
+    takes holds them only until the panes let go of it. A pan starts once the finger has gone 12 from where it went
+    down, further sideways than up or down. A finger that leans into a list row's swipe before the pan starts is the
+    row's: the panes let go of its touch. A row on a pane the panes are leaving never swipes, so there the finger may
+    pan (#1201). A finger is the row's too when it is held still on a row, or on a button that opens a menu, until
+    the menu opens: the panes let go of its touch as the menu's action is sent, and its later moves pan nothing
+    (#564, #1086). Where the platform lifts a held row it takes the touch, which comes to the panes as a cancel.
+    Panes that were settling when the touch went down settle on under the menu, as after a lift without a pan. Once
+    the host says the platform drags the selection (`PlatformSelectionDragStarted`), the panes let go of the finger,
+    whichever way it has moved: panes it had panned go back to the pane they showed, sending `on_settled` of it, and
+    its later moves pan nothing (#947).
   - From a pan's start the view takes the finger's events, and the kit cancels the finger for everything under it: a
     pointer a view holds or follows, a row held or swiped, and the finger of every scroll view in
     the tree, under the panes or not. Since the panes move under every finger on them, a leaf holding
@@ -1402,7 +1404,9 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
   row swipes at a time, and the list does not scroll while one does: a press on any list's row while a finger swipes
   one is taken and does nothing, and a second finger pans no panes, so the swipe stays with its finger. Before the
   first finger has moved far enough to swipe, a second finger's press on a row takes the hold from it. A finger that
-  leans into a swipe keeps a pan under the list, such as the strip's, from starting (`docs/design/sidebars.md`).
+  leans into a swipe keeps a pan under the list, such as the strip's, from starting (`docs/design/sidebars.md`). No row
+  swipes for a finger that goes down on a list the panes are leaving (#1201): the panes are away from the pane they
+  rest on or head for, and the list is on another. While a finger pans them, that is the pane the pan began on.
 - **Keys**, while the list has the focus. The row the keys are on is the list's own, apart from the marked row, and
   ringed.
 

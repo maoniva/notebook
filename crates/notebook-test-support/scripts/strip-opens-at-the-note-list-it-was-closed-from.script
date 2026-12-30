@@ -64,8 +64,8 @@ wait 100 ms
 refresh
 expect strip offset 400
 
-# The iPhone tells what it covers only after the app started, after the first frame or before it. The marked row, the
-# last, is kept clear of the controls over the list's foot, at once.
+# A host may tell what it covers only after the app started, after the first frame or before it. The marked row, the
+# last, is then kept clear of the controls over the list's foot, at once.
 covered insets 62 0 34 0
 refresh
 expect list row "Note 20" at 12 618, 376 by 64

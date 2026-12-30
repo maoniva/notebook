@@ -707,8 +707,9 @@ moved sideways, and so are the rectangles the text input document gives the plat
   or at w when the app was closed from the note list (#1085): the first frame shows the note list there, with no
   slide and the keyboard down. The device keeps this as it keeps an open notes sidebar beside the notebook view, in
   `saved_sidebars`. Closed from the info sidebar it starts at 0. A search and Recently Deleted are not kept.
-  iOS tells what it covers only after the first layout, so a list opened there brings the marked row back into view,
-  at once, when the first covered parts come, unless the person dragged it before then, and never for later ones.
+  The iPhone tells what it covers from the first frame on (#1201). Under a host that tells it only later, of which none
+  is left (#1213), a list opened there brings the marked row back into view, at once, when the first covered parts come,
+  unless the person dragged it before then, and never for later ones.
 - **The spring** is not the desktop's, because it must carry on from the finger's speed and never pass its goal. It is
   the kit's `Motion::Settle(SettleSpring::new(16, 88))`, which the panes' animated value moves on: a spring with a
   frequency of 16 a second, damped 0.88 of critically, that stops as it first reaches the goal, and that starts from
@@ -761,13 +762,15 @@ moved sideways, and so are the rectangles the text input document gives the plat
   As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fifth. For the fourth, the
   strip's panes view lets go of the finger before it becomes a pan once the list's `finger_leans_into_swipe` says the
   finger holds a row and has moved to the right more than up or down, so a pan to the left from a row still moves the
-  strip (#567). A row is held, not pressed, as the touch goes down, and sends its press on the lift, so it does not
-  refuse a pan as the seventh does. A finger held on a row until the row's menu opens is the menu's: the kit's panes
-  let go of its touch as the menu opens, so its later moves pan nothing, as the sixth says (#564). On the iPhone, iOS
-  lifts the row and takes the touch itself, so the app gets a cancel (#1092). A menu and a dialog take every press first
-  while they show (#129, #130). A pan that starts also hides the toolbar, and on the strip a sidebar that opens hides it
-  in the model, since the toolbar belongs to the notebook view sliding aside. Text input starts again with the action
-  that settles the pan, without raising the keyboard.
+  strip (#567). A row does not swipe for a finger that goes down while the strip is leaving the note list, whichever
+  way the finger moves, so opening the list again as it slides away pans the strip and asks to delete no note
+  (#1201). A row is held, not pressed, as the touch goes down, and sends its press on the lift, so it does not refuse
+  a pan as the seventh does. A finger held on a row until the row's menu opens is the menu's: the kit's panes let go
+  of its touch as the menu opens, so its later moves pan nothing, as the sixth says (#564). On the iPhone, iOS lifts
+  the row and takes the touch itself, so the app gets a cancel (#1092). A menu and a dialog take every press first
+  while they show (#129, #130). A pan that starts also hides the toolbar, and on the strip a sidebar that opens hides
+  it in the model, since the toolbar belongs to the notebook view sliding aside. Text input starts again with the
+  action that settles the pan, without raising the keyboard.
 - **A touch while the strip settles holds it** where it is. A finger lifted without a pan lets it settle on to
   where it was going, and so does a finger held on a note row until the row's menu opens: the strip settles on under
   the menu with the finger still down (#564). It does so too when iOS lifts the row (#1092).
