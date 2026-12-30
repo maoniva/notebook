@@ -60,3 +60,9 @@ prototypes the iOS half waited on are done: iOS opens its own menus from our dra
 - Later parts of the app, such as transcription's dialog and viewer, can use the sheet.
 - The menus' speed is measured against the kit's, and goes to the owner if it is noticeably worse. The prototype's menus
   were slower than the kit's in the simulator, so the owner is asked once they are built.
+
+## Changes
+
+- **29 December 2026: the controls inside a sheet may be the platform's** (#1074, ADR 0026). This record keeps them the
+  kit's, so as not to build the settings twice. An adaptive component builds them once, and iOS's own segmented control
+  will be the first.

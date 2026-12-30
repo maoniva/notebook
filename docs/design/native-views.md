@@ -1,0 +1,107 @@
+# Native views and ours behind one component
+
+How a component shows the platform's version of itself where there is one and ours elsewhere (ADR 0026), and how the
+platform's views lie among our drawing. Settled with the owner on #1074. **Nothing here is built**, and the parts under
+"What the prototype shows first" may change with it. `docs/architecture.md` defines the words.
+
+## The three parts
+
+| Part | Name | Who uses it |
+|---|---|---|
+| Adaptive component | `segmented_control` | Screens |
+| Drawn version | `drawn_segmented_control` | The adaptive component, and a place that always wants ours |
+| Platform version | `platform_segmented_control` | The adaptive component alone |
+
+All three take the same props and send the same actions, so a screen cannot tell which it has. `choice` is renamed to
+`segmented_control`, and the control under it, which the toolbar's headings use, is the drawn version.
+
+### Which version shows
+
+The platform's shows when both hold, and the drawn one otherwise:
+
+1. **The host can show it**, which a host ability says, as `menus` and `alerts` do now.
+2. **The app wants it on this platform.** The adaptive component has a default for each platform. A use may override it
+   for one platform and leave the others.
+
+Wanting a version the host cannot show is no fault: the drawn one shows. One function of the kit does the picking for
+every component. It alone reads the name of the platform, and a check fails any other reader. `settings_platform` stays
+what it is, a name to store settings under, and is not read for this.
+
+### Where the platform has no lookalike
+
+Two adaptive components pick between things of different shapes, and the screens stop choosing:
+
+- **The sheet**: the platform's sheet, or the kit's panel.
+- **The day picker**: the platform's, or the kit's calendar beside the note. #1152 takes away the calendar in a dialog,
+  so opting out on iOS shows the calendar beside the note.
+
+## Two kinds of platform view
+
+Each platform version is written with one of two helpers. A screen never says which.
+
+- **Over everything**, as a menu, an alert or a day picker is. The app hands the host a description, the platform
+  places it, and one answer comes back. It never enters the display list. The steps from asked, through shown, to closed
+  are written once, in place of a copy for each.
+- **In place**, as the paste control and a segmented control are. It has a slot in the display list, where it lies in
+  the view tree.
+
+An in-place view takes its position, clip, opacity and scaling from the views around it. The paste control's own opacity
+and scaling, and its place at the end of the list, go. A view that turns still may not hold one.
+
+## Size
+
+The host measures the platform's control and says its natural size. The kit lays out with it and says the size and
+place the control gets. The host measures again when the words, the text size or the appearance change, and the kit
+keeps the last size meanwhile, so that layout never waits on the platform.
+
+## Surfaces
+
+A **surface** is something of the platform's that the renderer draws onto. There is one **main surface**, as large as
+the area. Drawing that lies over a platform view needs an **upper surface**, in front of that view.
+
+- **Worked out for each frame.** What is drawn after a slot stays on the main surface unless its ink meets a platform
+  view behind it, or meets drawing that is already on an upper surface. Then it goes on the lowest upper surface that
+  keeps the order. No screen says how many there are, and a frame where nothing overlaps has the main surface alone.
+- **No larger than needed.** An upper surface covers the ink on it, which `ink_bounds.rs` in `drawing-skia` works out
+  today for a part that fades. Its size is rounded up in steps, and surfaces are used again, so that an animation seldom
+  asks for memory.
+- **All presented together**, with the commit that moves the platform's views, as the two of today are.
+- **The selection views** follow the same rule, so the surface over them is no longer as large as the screen.
+- **A group that fades across surfaces** is faded in parts, one on each. Where the parts overlap, the one behind shows
+  through. Debug builds report such a group.
+
+For scale: with three pictures to a surface, four bytes a pixel, one of 1320 by 2868 pixels takes about 45 MB, and one
+of 1206 by 180, about the toolbar's, under 3 MB. These are worked out, not measured.
+
+## Focus and VoiceOver
+
+A native control is one stop in the kit's Tab order, at its place in the tree, and hands the focus back at its ends. It
+keeps the VoiceOver behaviour the platform gives it. Our own controls have none yet (#1104), which is separate work.
+
+## Testing
+
+The test host has a stand-in for each platform view, with a fixed size. A script can expect which version was picked,
+where it lies, with what clip, opacity and scaling, and which surfaces the frame has and how large, and can press it.
+The look and feel are checked in the simulator, and pictures go to the owner before the first merge.
+
+## What the prototype shows first
+
+In the iPhone's simulator, with `UISegmentedControl` in the settings' scrolling sheet. The first two tests are in
+`docs/design/gestures.md`.
+
+| Test | If it fails |
+|---|---|
+| Surfaces change size in an animation with no flicker and no late frame | A surface as large as the area that shows only a part, as Flutter's do |
+| A native control fades and scales in step with the drawing around it | A native view stays out of groups that fade or scale, and debug builds refuse one there |
+
+## The order it is built in
+
+After #940, the prototype and its report. Then:
+
+1. Picking a version, and surfaces from overlap.
+2. The segmented control: iOS's own for Mode, Font, Weight and the note date's Show, following only light and dark, and
+   ours in the toolbar's headings and on the Mac and Linux. Until the gestures move, today's touch rules serve it.
+3. The components that have platform versions now, one at a time: the paste control, menus, dialogs, the day picker and
+   the sheet.
+
+macOS's own segmented control is not planned.
