@@ -331,6 +331,75 @@ fn a_count_grown_past_the_allowance_of_a_change_on_its_bases_count_fails_and_nam
     assert!(!outcome.succeeded);
 }
 
+fn compared_after_a_merge(name: &str, measured: &str) -> CheckOutcome {
+    Fixture::new(name)
+        .file(BASELINE_FILE, BASELINE)
+        .file(
+            "base.txt",
+            "launch-to-first-frame 60000000\ntyping-a-key 900000\n",
+        )
+        .file("measured.txt", measured)
+        .instruction_counts(&[
+            "--measured",
+            "measured.txt",
+            "--against",
+            "base.txt",
+            "--after-merge",
+        ])
+}
+
+#[test]
+fn a_count_grown_past_the_allowance_of_a_change_but_within_that_of_a_merge_passes_after_a_merge() {
+    let outcome = compared_after_a_merge(
+        "instruction_counts_after_a_merge_within",
+        "launch-to-first-frame 60000000\ntyping-a-key 909000\n",
+    );
+
+    assert_eq!(
+        outcome.output,
+        "launch-to-first-frame: 60000000 instructions, +0.00% on its base's 60000000, +0.00% on its baseline of 60000000\n\
+         typing-a-key: 909000 instructions, +1.00% on its base's 900000, -9.10% on its baseline of 1000000\n"
+    );
+    assert!(outcome.succeeded);
+}
+
+#[test]
+fn a_count_grown_past_the_allowance_of_a_merge_fails_after_a_merge_though_it_is_under_its_baseline()
+{
+    let outcome = compared_after_a_merge(
+        "instruction_counts_after_a_merge_grown",
+        "launch-to-first-frame 60000000\ntyping-a-key 909001\n",
+    );
+
+    assert!(
+        outcome.output.ends_with(
+            "typing-a-key grew to 909001 instructions, 1.00% over its base's 900000, past the 1.00% a merge may add: \
+             make it do less, or set its baseline in crates/notebook-test-support/instruction-counts/baseline.txt \
+             to the count, with the reason it grew\n"
+        ),
+        "{}",
+        outcome.output
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn the_allowance_after_a_merge_is_refused_without_the_counts_of_a_base() {
+    let outcome = Fixture::new("instruction_counts_after_a_merge_without_a_base")
+        .file(BASELINE_FILE, BASELINE)
+        .file(
+            "measured.txt",
+            "launch-to-first-frame 60000000\ntyping-a-key 1000000\n",
+        )
+        .instruction_counts(&["--measured", "measured.txt", "--after-merge"]);
+
+    assert_eq!(
+        outcome.output,
+        "--after-merge says how far a count may grow past its base's, so it needs --against\n"
+    );
+    assert!(!outcome.succeeded);
+}
+
 #[test]
 fn a_baseline_raised_above_the_bases_count_lets_a_change_grow_up_to_it() {
     let outcome = compared_against_base(

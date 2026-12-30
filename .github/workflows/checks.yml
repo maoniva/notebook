@@ -219,7 +219,8 @@ jobs:
           BRANCH: ${{ github.base_ref || github.ref_name }}
           BASE: ${{ steps.base.outputs.commit }}
           RESTORED: ${{ steps.restore.outputs.cache-hit == 'true' }}
-        run: tools/instruction-counts-ci.sh "$BRANCH" "$BASE" "$RESTORED"
+          EVENT: ${{ github.event_name }}
+        run: tools/instruction-counts-ci.sh "$BRANCH" "$BASE" "$RESTORED" "$EVENT"
       - name: Save the counts for the changes built on this commit
         if: always() && github.event_name != 'pull_request' && hashFiles('instruction-counts-ci/saved-counts.txt') != ''
         uses: actions/cache/save@v4
