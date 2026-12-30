@@ -95,7 +95,7 @@ fn closed_from_outside(_: &Model, event: &HostEvent) -> Option<Action> {
     matches!(event.kind, HostEventKind::WindowFocus(false)).then_some(Action::ClosedFromOutside)
 }
 
-fn showing_day_pickers(mut state: HostState) -> HostState {
+const fn showing_day_pickers(mut state: HostState) -> HostState {
     state.area.size = Size::new(500.0, 400.0);
     state.abilities.day_pickers = DayPickers::Platform;
     state

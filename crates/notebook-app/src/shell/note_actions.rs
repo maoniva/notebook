@@ -10,6 +10,17 @@ use notebook_notes_sidebar::{NoteDialogAsks, note_dialog_content};
 use super::NotebookShell;
 use super::following_focus::NOTEBOOK_VIEW;
 
+/// Where the day picker of a note's written day lies, which the shell learns from what the kit says of the text input
+/// under it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DayPickerLies {
+    /// Beside the Note Actions button, leaving the text input as it is, or no day picker is open.
+    #[default]
+    BesideTheButton,
+    /// Over everything, with no text input going on under it.
+    OverEverything,
+}
+
 impl NotebookShell {
     pub(super) fn open_note_actions_menu(&mut self, note: NoteId, by_key: bool) {
         self.open_note_actions(note, by_key, OpenedActions::Menu);
@@ -60,7 +71,9 @@ impl NotebookShell {
     pub(super) fn note_actions_are_over_everything(&self) -> bool {
         (self.sidebars.note_actions.as_ref()).is_some_and(|open| match open.shows {
             NoteActionsShows::Menu(_) => false,
-            NoteActionsShows::DayPicker(_) => self.sidebars.day_picker_stopped_text_input,
+            NoteActionsShows::DayPicker(_) => {
+                self.sidebars.day_picker_lies == DayPickerLies::OverEverything
+            }
             NoteActionsShows::Dialog(_) => true,
         })
     }
@@ -71,9 +84,11 @@ impl NotebookShell {
     ) {
         let day_picker_open = (self.sidebars.note_actions.as_ref())
             .is_some_and(|open| matches!(open.shows, NoteActionsShows::DayPicker(_)));
-        self.sidebars.day_picker_stopped_text_input = day_picker_open
-            && (self.sidebars.day_picker_stopped_text_input
-                || under_overlay == TextInputUnderOverlay::Stopped);
+        if !day_picker_open {
+            self.sidebars.day_picker_lies = DayPickerLies::BesideTheButton;
+        } else if under_overlay == TextInputUnderOverlay::Stopped {
+            self.sidebars.day_picker_lies = DayPickerLies::OverEverything;
+        }
     }
 
     fn close_note_actions_showing(&mut self, closes: impl Fn(&NoteActionsShows) -> bool) {
