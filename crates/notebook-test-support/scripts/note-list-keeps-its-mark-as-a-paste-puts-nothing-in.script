@@ -1,0 +1,62 @@
+# A paste with nothing to put in, whether by its key or by its name in the menu bar, goes to no note: the row a scroll
+# marked stays marked while the caret's note is in view. A paste that puts text in marks the caret's note.
+note
+  body "Alpha"
+note
+  body "Bravo"
+note
+  body "Charlie"
+note
+  body "Delta"
+note
+  body "Echo"
+host macos desktop
+app area 1200 by 800
+launched at 2026-04-01 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+
+refresh
+window gains focus
+refresh
+wait 400 ms
+refresh
+click list row "Delta"
+refresh
+wait 400 ms
+refresh
+expect list row "Delta" is marked
+scroll 9000 pixels down at 700 200
+refresh
+expect list row "Echo" is marked
+press keys for paste
+refresh
+expect list row "Echo" is marked
+clipboard answers
+refresh
+expect list row "Echo" is marked
+clipboard holds plain text ""
+choose menu bar item "Paste"
+refresh
+expect list row "Echo" is marked
+clipboard answers
+refresh
+expect note 4 blocks body "Delta"
+expect list row "Echo" is marked
+choose menu bar item "Paste and Match Style"
+refresh
+expect list row "Echo" is marked
+clipboard answers
+refresh
+expect note 4 blocks body "Delta"
+expect list row "Echo" is marked
+clipboard holds plain text "New "
+press keys for paste
+refresh
+expect list row "Echo" is marked
+clipboard answers
+refresh
+expect note 4 blocks body "New Delta"
+expect list row "New Delta" is marked
+wait 1000 ms
+refresh

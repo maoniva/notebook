@@ -13,7 +13,7 @@ use crate::describing::{ControlId, moved_from_place, moved_to_place};
 use crate::keyboard_focus::FocusCause;
 use crate::view_tree::kit_app::held_presses::{FingerHeldStill, HeldPress, HeldView, ReleasePress};
 use crate::view_tree::kit_app::raising_the_keyboard_again::TakersKeyboard;
-use crate::view_tree::kit_app::routing::cancelled;
+use crate::view_tree::kit_app::routing::{cancelled, ends_press};
 use crate::view_tree::kit_app::timed_parts::{TEXT_INPUT_CHANGES, WRITTEN_TEXT_INPUT};
 use crate::view_tree::kit_app::{KitApp, LeafHold};
 use crate::view_tree::leaf::{Leaf, LeafIdentity, holds_text_input, is_same_leaf, leaf_identity};
@@ -185,7 +185,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn let_go_when_the_pressing_pointer_lifts(&mut self, event: &HostEvent) {
         if let HostEventKind::Pointer(pointer) = &event.kind
-            && matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
+            && ends_press(pointer)
             && self
                 .held_press
                 .is_some_and(|press| press.holds(pointer.pointer))

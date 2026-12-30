@@ -9,14 +9,13 @@ use notebook_editor::{
     NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, TextInputChange, ToolbarShowing,
 };
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, ListNumbering, NoteId, TextSelection, Time};
+use notebook_model::{BlockId, ListNumbering, NewIds, NoteId, TextSelection, Time};
 use notebook_settings::Settings;
 use notebook_store::NotePart;
 use notebook_view::ViewportAnchor;
 
 use super::NotebookShell;
 use super::note_dates::NoteDateWording;
-use notebook_model::NewIds;
 
 struct AppNotebook<'a> {
     library: &'a OpenLibrary,
@@ -299,7 +298,7 @@ impl NotebookShell {
             .collect();
         self.let_go_of_found_word_edited(&put);
         let did_something = applied.did_something(&before.model, &self.model);
-        let asked_anything = !applied.changes.is_empty() || !applied.asks.is_empty();
+        let changed_or_asked_anything = !applied.changes.is_empty() || !applied.asks.is_empty();
         let reveals = applied.asks.iter().any(|ask| matches!(ask, Ask::Reveal(_)));
         for change in applied.changes {
             self.make_change(change, before, time);
@@ -313,7 +312,7 @@ impl NotebookShell {
         self.follow_model(before, time);
         if before.action.comes_from_text_input() {
             self.follow_text_input(before, reveals, time);
-            if asked_anything || self.model != before.model {
+            if changed_or_asked_anything || self.model != before.model {
                 self.requests.push(HostRequest::Frame);
             }
         }

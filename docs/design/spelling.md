@@ -518,7 +518,8 @@ whatever the platform says. No notebook holds a value of it.
     UIKit gives letters, Return and Space to the text (`docs/not-yet.md`).
   - **Every button of a mouse** does what its primary one does: beside the bar its press closes it, and on a choice it
     chooses when it is let go on the choice it was pressed on. A button pressed while the bar is open is let go as the
-    primary one too, also where the bar has closed meanwhile.
+    primary one too, also where the bar has closed meanwhile. A mouse holds one press at a time: a second button that
+    goes down or up during the primary button's press leaves that press going.
   - **For VoiceOver** it is described as a menu labelled with the word, each choice an item of it, "No Suggestions" as
     one that is disabled. No host gives the platform's screen reader the kit's descriptions yet (`docs/not-yet.md`).
   - **To the host** all of the bar is `HitKind::Toolbar`.

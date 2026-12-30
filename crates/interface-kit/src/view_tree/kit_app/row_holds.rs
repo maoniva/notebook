@@ -9,7 +9,7 @@ use reactive_values::Reactive;
 
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::held_presses::{FingerHeldStill, show_held};
-use crate::view_tree::kit_app::routing::cancelled;
+use crate::view_tree::kit_app::routing::{cancelled, ends_press};
 use crate::view_tree::row_swipe::RowSwiping;
 
 const FINGER_HELD_FOR_MENU: Duration = Duration::from_millis(500);
@@ -138,6 +138,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 self.row_hold = Some(hold);
                 true
             }
+            PointerPhase::Up if !ends_press(pointer) => false,
             PointerPhase::Up | PointerPhase::Cancel => {
                 self.end_row_hold(&hold, pointer, time);
                 true
@@ -183,7 +184,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn cancel_row_hold_whose_pointer_lifts(&mut self, event: &HostEvent) {
         if let HostEventKind::Pointer(pointer) = &event.kind
-            && matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
+            && ends_press(pointer)
         {
             self.follow_row_hold(&cancelled(pointer), event.time);
         }

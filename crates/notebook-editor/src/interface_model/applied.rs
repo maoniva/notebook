@@ -20,12 +20,14 @@ pub struct Applied {
 impl Applied {
     /// Whether anything came of the action for the person, which took the model from `before` to `after`: a change to
     /// the content, something asked for, another selection or composing text, or a format set for what is typed next.
-    /// Telling the platform's text input that typing was refused is nothing.
+    /// Telling the platform's text input that typing was refused is nothing, and so is reading the clipboard, since the
+    /// paste that arrives says whether there was anything to put in.
     #[must_use]
     pub fn did_something(&self, before: &InterfaceModel, after: &InterfaceModel) -> bool {
-        let tells_more_than_a_refusal = |ask: &Ask| !matches!(ask, Ask::TellTextInputAfterTyping);
+        let counts_as_something_done =
+            |ask: &Ask| !matches!(ask, Ask::TellTextInputAfterTyping | Ask::ReadClipboard(_));
         !self.changes.is_empty()
-            || self.asks.iter().any(tells_more_than_a_refusal)
+            || self.asks.iter().any(counts_as_something_done)
             || after.selection() != before.selection()
             || after.composition != before.composition
             || (after.typing_format.is_some() && after.typing_format != before.typing_format)
