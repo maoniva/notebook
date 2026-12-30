@@ -509,10 +509,11 @@ fn until_there(path: &Path) {
 
 fn runs(pid_file: &Path) -> bool {
     let pid = fs::read_to_string(pid_file).expect("a process id");
-    Command::new("kill")
-        .args(["-0", pid.trim()])
+    let shown = Command::new("ps")
+        .args(["-o", "stat=", "-p", pid.trim()])
         .output()
-        .expect("kill runs")
-        .status
-        .success()
+        .expect("ps runs");
+    let state = String::from_utf8_lossy(&shown.stdout).trim().to_owned();
+    let killed_and_not_yet_reaped = state.starts_with('Z');
+    !state.is_empty() && !killed_and_not_yet_reaped
 }
