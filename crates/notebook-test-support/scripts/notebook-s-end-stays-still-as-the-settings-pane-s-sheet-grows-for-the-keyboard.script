@@ -1,5 +1,5 @@
-# With the notebook scrolled to its end over the iPhone's sheet, the text above the sheet stays where it is as the sheet grows
-# for the custom date format's keyboard and as it shrinks again.
+# With the notebook scrolled to its end over the iPhone's sheet, the text above the sheet stays where it
+# is as the sheet grows for the custom date format's keyboard and as it shrinks again.
 note
   body "Line 1"
   body "Line 2"
@@ -62,8 +62,16 @@ refresh
 tap text field "Custom format"
 refresh
 keyboard covers 300 pixels of sheet and makes it 100 pixels taller
+refresh
+expect scroller "notebook" at 1068 of 2012
+expect blocks drawn at 0 34 68 102 136 170 204 238 272 306 340 374 408 442 476 510
+wait 100 ms
+refresh
+expect scroller "notebook" at 1068 of 2012
+expect blocks drawn at 0 34 68 102 136 170 204 238 272 306 340 374 408 442 476 510
 wait 1000 ms
 refresh
+expect scroller "notebook" at 1068 of 2012
 expect blocks drawn at 0 34 68 102 136 170 204 238 272 306 340 374 408 442 476 510
 platform ends text input
 keyboard uncovers sheet

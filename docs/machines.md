@@ -134,10 +134,10 @@ when written; check it still holds before relying on it, and fix this file when 
   `tools/setup-apple-linux.sh ios` (`docs/installing.md`). Apple's SDK and the owner's signing key are on this
   machine with the owner's permission; keep both, and the link, out of the repository, commits, issues and logs.
 - `cc-rs` refuses an `SDKROOT` with `..` in it and then fails looking for `xcrun`: give it a plain absolute path.
-- Built without `-platform_version`, `rust-lld` records an SDK version of its own in the binary in place of the SDK's, and
-  iOS and AppKit then give the app older behaviours. It was 17.0 for iOS and 13.0 for macOS when it was measured, while
-  the least iOS version was 17.0. `tools/build-apple-linux.sh` passes it, with the lowest system version a build on the
-  Mac records: 17.4 for iOS, and Rust's default, 11.0, for macOS.
+- Built without `-platform_version`, `rust-lld` records an SDK version of its own in the binary in place of the SDK's,
+  and iOS and AppKit then give the app older behaviours. It was 17.0 for iOS and 13.0 for macOS when it was measured,
+  while the least iOS version was 17.0. `tools/build-apple-linux.sh` passes `-platform_version`, with the lowest system
+  version a build on the Mac records: 17.4 for iOS, and Rust's default, 11.0, for macOS.
 - `rcodesign verify` reports a CMS error on every ad hoc signature, also a valid one: only the Mac's `codesign`
   checks the Mac app's signature in full.
 - The Mac's `tar` writes `SCHILY.fflags` headers, and GNU `tar` warns once for each unless given
