@@ -36,8 +36,9 @@ draws or only lays out, such as the fade under the status bar. It gathers that v
 around it, from the innermost out. A view that merely lies behind takes no part, so a menu, a dialog or the toolbar
 keeps a finger from the rows and the notebook under it.
 
-A **scroller** takes part wherever its region holds the point, around the topmost view or not, unless an overlay or the
-toolbar keeps the finger. The info sidebar lies beside the notebook view in the tree and scrolls it all the same.
+A **scroller** takes part wherever its region holds the point, around the topmost view or not. An overlay or the
+toolbar keeps the finger from the scrollers under it, and not from its own. The info sidebar lies beside the notebook
+view in the tree and scrolls it all the same.
 
 1. A drag beats a tap or a hold once the finger has gone far enough.
 2. A hold wins if its time passes first.
