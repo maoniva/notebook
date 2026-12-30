@@ -75,7 +75,14 @@ put_the_upright_app_back() {
   fi
   rm -rf "$upright" "$on_its_side"
 }
-trap put_the_upright_app_back EXIT
+region_was_set=
+put_the_region_back() {
+  if [ -n "$region_was_set" ]; then
+    xcrun simctl spawn "$SCENARIO_UDID" defaults delete "$SCENARIO_BUNDLE" AppleLocale
+    region_was_set=
+  fi
+}
+trap 'put_the_region_back || true; put_the_upright_app_back' EXIT
 cp -R "$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" app)" "$upright"
 cp -R "$upright" "$on_its_side"
 plutil -replace UISupportedInterfaceOrientations -json '["UIInterfaceOrientationLandscapeRight"]' "$on_its_side/Info.plist"
@@ -97,9 +104,10 @@ export SIMCTL_CHILD_TZ=America/Santiago
 picker_on 2026-09-06 clocks-change-kept "$done" sleep:1.5
 picker_on 2026-09-10 clocks-change-tapped "$(day 1 0)" sleep:0.5 "$done" sleep:1.5
 unset SIMCTL_CHILD_TZ
+region_was_set=yes
 xcrun simctl spawn "$SCENARIO_UDID" defaults write "$SCENARIO_BUNDLE" AppleLocale de_DE
 picker_on 2026-01-15 german-region shot:german-region "$(day 1 0)" sleep:0.5 "$done" sleep:1.5
-xcrun simctl spawn "$SCENARIO_UDID" defaults delete "$SCENARIO_BUNDLE" AppleLocale
+put_the_region_back
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "tap:315,803" sleep:2 "tap:335,660" sleep:1 "tap:366,573" sleep:1.5 \
   "$to_info_sidebar" sleep:1.5 "${open_picker[@]}" shot:dark "$cancel" sleep:1.5 away:1 >/dev/null
 before_away="$(date '+%Y-%m-%d %H:%M:%S')"

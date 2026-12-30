@@ -36,7 +36,7 @@ Two adaptive components pick between things of different shapes, and the screens
 
 - **The sheet**: the platform's sheet, or the kit's panel.
 - **The day picker**: the platform's, or the kit's calendar beside the note. Opting out on iOS shows
-  the calendar beside the note, and the calendar in a dialog goes, if #1152 has not taken it away by then.
+  the calendar beside the note, since the kit has no calendar in a dialog (#1152).
 
 ## Three kinds of platform view
 
