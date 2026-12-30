@@ -20,16 +20,16 @@ fn reading_the_host_s_platform_outside_the_kit_s_picking_function_fails_naming_t
 
     assert_eq!(
         outcome.output,
-        "host-platform-readers | crates/drawing/src/lib.rs | rule 31: crates/drawing/src/lib.rs:2 \
+        "host-platform-readers | crates/drawing/src/lib.rs | rule 32: crates/drawing/src/lib.rs:2 \
          uses the host's platform; only the interface kit's picking function reads it, and a host names it as \
          `host_platform: HostPlatform::Ios` and the like\n\
-         host-platform-readers | crates/notebook-app/src/lib.rs | rule 31: crates/notebook-app/src/lib.rs:2 \
+         host-platform-readers | crates/notebook-app/src/lib.rs | rule 32: crates/notebook-app/src/lib.rs:2 \
          uses the host's platform; only the interface kit's picking function reads it, and a host names it as \
          `host_platform: HostPlatform::Ios` and the like\n\
-         host-platform-readers | crates/notebook-app/src/lib.rs | rule 31: crates/notebook-app/src/lib.rs:5 \
+         host-platform-readers | crates/notebook-app/src/lib.rs | rule 32: crates/notebook-app/src/lib.rs:5 \
          uses the host's platform; only the interface kit's picking function reads it, and a host names it as \
          `host_platform: HostPlatform::Ios` and the like\n\
-         host-platform-readers | crates/notebook-app/src/lib.rs | rule 31: crates/notebook-app/src/lib.rs:6 \
+         host-platform-readers | crates/notebook-app/src/lib.rs | rule 32: crates/notebook-app/src/lib.rs:6 \
          uses the host's platform; only the interface kit's picking function reads it, and a host names it as \
          `host_platform: HostPlatform::Ios` and the like\n\
          host-platform-readers: 4 failures\n  not checked: a pattern that names every field of HostAbilities, the platform told from settings_platform or from \
@@ -88,10 +88,10 @@ fn another_function_beside_the_picking_one_or_the_declaration_fails() {
 
     assert_eq!(
         outcome.output,
-        "host-platform-readers | crates/host-contract/src/state.rs | rule 31: crates/host-contract/src/state.rs:6 \
+        "host-platform-readers | crates/host-contract/src/state.rs | rule 32: crates/host-contract/src/state.rs:6 \
          uses the host's platform; only the interface kit's picking function reads it, and a host names it as \
          `host_platform: HostPlatform::Ios` and the like\n\
-         host-platform-readers | crates/interface-kit/src/picked_version.rs | rule 31: crates/interface-kit/src/picked_version.rs:5 \
+         host-platform-readers | crates/interface-kit/src/picked_version.rs | rule 32: crates/interface-kit/src/picked_version.rs:5 \
          uses the host's platform; only the interface kit's picking function reads it, and a host names it as \
          `host_platform: HostPlatform::Ios` and the like\n\
          host-platform-readers: 2 failures\n  not checked: a pattern that names every field of HostAbilities, the platform told from settings_platform or from \

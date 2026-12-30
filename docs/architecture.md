@@ -30,7 +30,7 @@ These are words for how the code is built. They are defined here and kept out of
 - **Host service**: one thing a host does for the app on request, such as the clipboard or opening a link.
 - **Host ability**: one fact about what a host does itself, such as "draws the caret", "scrolls with its own momentum"
   or "the pointer is a finger". Shared code asks about abilities and never about platforms, but for one function of the
-  interface kit (rule 31).
+  interface kit (rule 32).
 - **Test host**: a host with no window. A test feeds it input and reads back what the app drew and asked for.
 - **Scroller**: a region of the app area that scrolls along one axis, named by the app. A host that has its own
   momentum scrolling keeps a platform scroller for it, such as a `UIScrollView`.
@@ -402,7 +402,7 @@ the sync engine.
     depends on `notebook-settings`, directly or through another crate, in its tests too, though the layers would allow it. `notebook-app` turns the
     settings in effect into the values those crates are given (`docs/design/settings.md`, "How the settings reach
     the views").
-31. Only the interface kit's picking function, in its `picked_version.rs`, reads the platform a host names,
+32. Only the interface kit's picking function, in its `picked_version.rs`, reads the platform a host names,
     `HostAbilities::host_platform`: it picks between the platform's version of an adaptive component and the drawn one
     (ADR 0026). Everything else asks what the host provides (ADR 0006). A host, or a test's, names its platform as
     `host_platform: HostPlatform::Ios` and the like; that literal is the one way to name it, and any other use of the

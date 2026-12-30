@@ -8,7 +8,7 @@ use crate::workspace::Workspace;
 
 pub const CHECK: Check = Check {
     name: "host-platform-readers",
-    rule: 31,
+    rule: 32,
     summary: "only the interface kit's picking function reads the host's platform",
     limits: Some(
         "a pattern that names every field of HostAbilities, the platform told from settings_platform or from a \
@@ -42,7 +42,7 @@ fn run(workspace: &Workspace) -> Result<Vec<Violation>, String> {
                 && !(file.path == DECLARED_IN && declares_the_field(file, &tokens[index + 1..]))
                 && !names_the_platform(file, &tokens[index + 1..])
             {
-                violations.push(line_violation(31, &file.path, token.line, PROBLEM));
+                violations.push(line_violation(32, &file.path, token.line, PROBLEM));
             }
         }
     }
