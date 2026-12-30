@@ -11,6 +11,7 @@ use reactive_values::revision;
 
 use crate::describing::{ControlId, moved_from_place, moved_to_place};
 use crate::keyboard_focus::FocusCause;
+use crate::picked_version::{Version, VersionChoice};
 use crate::view_tree::kit_app::held_presses::{FingerHeldStill, HeldPress, HeldView, ReleasePress};
 use crate::view_tree::kit_app::raising_the_keyboard_again::TakersKeyboard;
 use crate::view_tree::kit_app::routing::{cancelled, ends_press};
@@ -146,7 +147,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let (action, haptic, held) = (press.action.clone(), press.haptic, press.held);
         let (sends_when, path, enabled) = (press.sends_when, press.path, press.enabled);
         let press_shows_held = press.shows_held;
-        let rest = (press.finger_rest_for_menu).filter(|_| self.the_platform_shows_menus());
+        let rest = (press.menu_under_a_finger)
+            .filter(|menu| self.the_platforms_version_shows(&menu.choice))
+            .map(|menu| menu.rest);
         self.let_go_of_held_press();
         self.let_go_of_release_press();
         if !enabled {
@@ -179,8 +182,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         true
     }
 
-    fn the_platform_shows_menus(&self) -> bool {
-        (self.host_state.state()).is_some_and(|state| state.abilities.menus.are_the_platforms())
+    fn the_platforms_version_shows(&self, choice: &VersionChoice) -> bool {
+        (self.host_state.state())
+            .is_some_and(|state| choice.picked_on(&state.abilities) == Version::Platform)
     }
 
     pub(super) fn let_go_when_the_pressing_pointer_lifts(&mut self, event: &HostEvent) {

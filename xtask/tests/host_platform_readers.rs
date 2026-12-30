@@ -33,7 +33,7 @@ fn reading_the_host_s_platform_outside_the_kit_s_picking_function_fails_naming_t
          uses the host's platform; only the interface kit's picking function reads it, and a host names it as \
          `host_platform: HostPlatform::Ios` and the like\n\
          host-platform-readers: 4 failures\n  not checked: a pattern that names every field of HostAbilities, the platform told from settings_platform or from \
-         a whole HostAbilities compared with another or printed, and an adaptive component or a call of picked_version used to tell it \
+         a whole HostAbilities compared with another or printed, and an adaptive component or a call of VersionChoice::picked_on used to tell it \
          (docs/not-yet.md)\n"
             .to_owned()
             + ALLOW_HINT
@@ -95,7 +95,7 @@ fn another_function_beside_the_picking_one_or_the_declaration_fails() {
          uses the host's platform; only the interface kit's picking function reads it, and a host names it as \
          `host_platform: HostPlatform::Ios` and the like\n\
          host-platform-readers: 2 failures\n  not checked: a pattern that names every field of HostAbilities, the platform told from settings_platform or from \
-         a whole HostAbilities compared with another or printed, and an adaptive component or a call of picked_version used to tell it \
+         a whole HostAbilities compared with another or printed, and an adaptive component or a call of VersionChoice::picked_on used to tell it \
          (docs/not-yet.md)\n"
             .to_owned()
             + ALLOW_HINT

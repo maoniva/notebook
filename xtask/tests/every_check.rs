@@ -52,7 +52,7 @@ fn check_with_no_names_runs_every_check_in_order() {
          through a method of Path or PathBuf, and the file system or the network reached through another library \
          (docs/not-yet.md)\n\
          no-settings: ok\nhost-platform-readers: ok\n  not checked: a pattern that names every field of HostAbilities, the platform told from settings_platform or from \
-         a whole HostAbilities compared with another or printed, and an adaptive component or a call of picked_version used to tell it \
+         a whole HostAbilities compared with another or printed, and an adaptive component or a call of VersionChoice::picked_on used to tell it \
          (docs/not-yet.md)\n"
     );
     assert!(outcome.succeeded);

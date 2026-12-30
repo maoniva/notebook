@@ -4,10 +4,16 @@ use host_contract::{
     Menus, PlatformMenu, PlatformMenuButton, PlatformMenuEntry, PlatformMenuItem, PointerPhase,
     RequestId, ServiceFailure, ServiceRequest, ServiceResult,
 };
-use interface_kit::{MenuButton, MenuFrom, MenuItem, Role};
+use interface_kit::{
+    MENU_VERSIONS, MenuButton, MenuFrom, MenuItem, Role, Version, VersionOnEachPlatform,
+};
 
-use crate::menu::{MenuApp, chosen, closed_from_outside, described, open_holding, open_on};
-use crate::support::{draws_nothing, mouse_at, showing_platform_menus};
+use crate::menu::{
+    MenuApp, chosen, closed_from_outside, described, open_holding, open_on, open_wanting,
+};
+use crate::support::{
+    able_ios_host, able_macos_host, draws_nothing, mouse_at, showing_platform_menus,
+};
 use crate::view_tree::{at, frame_at, state};
 
 const APP_AREA: Size = Size::new(400.0, 300.0);
@@ -139,16 +145,49 @@ fn a_context_menu_over_selected_text_says_so_to_the_platform() {
 }
 
 #[test]
-fn a_menu_from_text_is_the_kits_below_the_text_on_a_host_that_shows_menus_too() {
-    let mut app = open_on(
-        MenuFrom::Text(BUTTON),
-        showing_platform_menus(APP_AREA),
-        false,
+fn a_context_menu_over_a_word_is_the_platforms_at_the_point_and_the_kits_below_the_word() {
+    let over_a_word = MenuFrom::PointOverWord {
+        point: Point::new(70.0, 30.0),
+        word: BUTTON,
+    };
+
+    let mut the_platforms = open_on(over_a_word, showing_platform_menus(APP_AREA), false);
+    assert_eq!(
+        menu_asked_for(&mut the_platforms).1.anchor,
+        MenuAnchor::PointOverText(Point::new(70.0, 30.0))
     );
 
-    assert_eq!(menu_requests(&mut app), []);
-    assert_eq!(app.hit_kind(Point::new(60.0, 30.0)), HitKind::Background);
-    assert_eq!(app.hit_kind(Point::new(60.0, 70.0)), HitKind::Control);
+    let mut the_kits = open_on(over_a_word, state(APP_AREA, 1.0), false);
+    assert_eq!(menu_requests(&mut the_kits), []);
+    assert_eq!(
+        the_kits.hit_kind(Point::new(60.0, 30.0)),
+        HitKind::Background
+    );
+    assert_eq!(the_kits.hit_kind(Point::new(60.0, 70.0)), HitKind::Control);
+}
+
+#[test]
+fn a_use_that_wants_our_menu_on_ios_draws_it_there_and_leaves_the_mac_the_platforms() {
+    let ours_on_ios = VersionOnEachPlatform {
+        ios: Version::Drawn,
+        ..MENU_VERSIONS
+    };
+    let opened_on = |host_state| {
+        open_wanting(
+            ours_on_ios,
+            vec![MenuItem::item(1, "Apples")],
+            MenuFrom::Control(BUTTON),
+            host_state,
+            false,
+        )
+    };
+
+    let mut on_ios = opened_on(able_ios_host());
+    assert_eq!(menu_requests(&mut on_ios), []);
+    assert_eq!(on_ios.hit_kind(Point::new(60.0, 60.0)), HitKind::Control);
+
+    let mut on_macos = opened_on(able_macos_host());
+    assert_eq!(menu_asked_for(&mut on_macos).1.label, "Fruit");
 }
 
 #[test]

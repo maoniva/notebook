@@ -1,0 +1,14 @@
+# A button that asks for the kit's menu on the iPhone alone opens the platform's on the Mac, which has no size.
+controls menu
+host macos desktop showing the platform's menus
+app area 400 by 500
+
+refresh
+click menu button "Our Fruit"
+refresh
+expect menu button "Our Fruit" is expanded
+expect menu "Our Fruit" at 260 20, 0 by 0
+click menu item "Apricots"
+refresh
+expect no menu "Our Fruit"
+expect text "Chose Apricots" is plain
