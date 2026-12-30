@@ -1,5 +1,5 @@
 #!/bin/bash
-# One step of a scenario against the app in the simulator: install, launch, notify, dump or shot. With SCENARIO_LANGUAGES
+# One step of a scenario against the app in the simulator: install, launch, notify, move-clock-on, dump or shot. With SCENARIO_LANGUAGES
 # set, such as "en-US de-DE", the app is launched as for a person who prefers those languages, in that order.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
@@ -42,7 +42,7 @@ case "$step" in
     # holds no text size of the person's, so the copy holds 13. The scenario library must be of version 16 or later,
     # which holds device_settings: generate it with the current build.
     sqlite3 "$documents/scenario.sqlite" "DELETE FROM device_settings WHERE notebook_row IS NULL AND setting = 'text_size'; INSERT INTO device_settings (notebook_row, setting, value) VALUES (NULL, 'text_size', 13)"
-    environment=(SIMCTL_CHILD_NOTEBOOK_SCENARIO=1)
+    environment=(SIMCTL_CHILD_NOTEBOOK_SCENARIO=1 "SIMCTL_CHILD_NOTEBOOK_SCENARIO_CLOCK_MOVED_ON=$documents/clock-moved-on.txt")
     [ "$mode" = ref ] && environment+=("SIMCTL_CHILD_NOTEBOOK_TEXT_VIEW_REFERENCE=$documents/note.txt")
     [ "$mode" = ref ] && [ -n "${SCENARIO_REFERENCE_ABOVE_KEYBOARD:-}" ] &&
       environment+=(SIMCTL_CHILD_NOTEBOOK_TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD=1)
@@ -52,6 +52,9 @@ case "$step" in
   notify)
     printf '%s' "${2:-}" > "$(data)/Documents/scenario-argument.txt"
     xcrun simctl spawn "$SCENARIO_UDID" notifyutil -p "com.maoniva.notebook.scenario.$1"
+    ;;
+  move-clock-on)
+    printf '%s' "$1" > "$(data)/Documents/clock-moved-on.txt"
     ;;
   dump)
     rm -f "$(data)/Documents/state.json"
