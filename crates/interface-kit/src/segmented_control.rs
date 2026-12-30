@@ -35,8 +35,7 @@ pub const SEGMENTED_CONTROL_VERSIONS: VersionOnEachPlatform = VersionOnEachPlatf
 /// chosen, or none of them.
 ///
 /// It is an adaptive component, which shows the version of [`SEGMENTED_CONTROL_VERSIONS`] where the host can show it,
-/// and the drawn one elsewhere. The iPhone's host has none of the platform's, so the drawn one shows there
-/// (`docs/not-yet.md`). Both send a segment's action as it is chosen, are one Tab stop and take the same keys.
+/// and the drawn one elsewhere. Both send a segment's action as it is chosen, are one Tab stop and take the same keys.
 ///
 /// The platform's own is as large as the host says it is by itself. It keeps the last size while the host measures it
 /// again, and is as large as the drawn one until the host first said. It is described as the drawn one is, with segments

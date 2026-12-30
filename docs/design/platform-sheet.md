@@ -188,10 +188,10 @@ but these:
   told that text input ended, the field keeps the focus, and the next tap on it asks for the keyboard again, also a tap
   beside its text, which the platform's text gestures leave to the app.
 - From back to front, `SheetView` holds the main surface, the text input view that shows the platform's selection views,
-  the sheet's scroll views, a view with the upper surfaces over the selection views, and each paste control of the
-  platform's with a view for the surfaces over it. So the sheet is drawn onto surfaces as the app area is
-  (`LayerDrawing::draw_sheet`, `docs/design/native-views.md`, "Surfaces").
-- A paste control lies where each slot of `SlotArea::Sheet` says (`ScrollerHost::paste_controls`). A press on it is
+  the sheet's scroll views, a view with the upper surfaces over the selection views, and each paste control and
+  segmented control of the platform's with a view for the surfaces over it. So the sheet is drawn onto surfaces as the
+  app area is (`LayerDrawing::draw_sheet`, `docs/design/native-views.md`, "Surfaces").
+- A paste control lies where each slot of `SlotArea::Sheet` says (`ScrollerHost::views_in_place`). A press on it is
   `PlatformPasteControlPressed`, which a focused field of the kit's takes as Paste. A pan from it, either way, pastes
   nothing and scrolls nothing. Both text input views take from the platform's paste the formats the app last asked the
   clipboard for, and the sheet's starts with those of the notebook's.
@@ -247,6 +247,7 @@ but these:
   and the paste control. `s52-settings-pane-in-the-sheet.sh` checks the settings pane in it.
   `s64-line-height-dragged-in-the-sheet.sh` counts the refreshes without a frame while a finger drags the line height
   there (`docs/speed-measurements.md`, "A slider dragged in the settings pane's sheet in the simulator").
+  `s65-segmented-controls-in-the-settings.sh` checks iOS's own segmented controls in it.
 
 ## On the test host
 

@@ -41,8 +41,6 @@ mod menu_shape;
 mod misspelled_in_every_language;
 mod one_present_per_commit;
 #[cfg(target_os = "ios")]
-mod paste_control;
-#[cfg(target_os = "ios")]
 mod platform_alert;
 #[cfg(target_os = "ios")]
 mod platform_day_picker;
@@ -52,6 +50,8 @@ mod platform_menu;
 mod platform_services;
 #[cfg(target_os = "ios")]
 mod platform_sheet;
+#[cfg(target_os = "ios")]
+mod platform_views_in_place;
 mod refresh_rate;
 mod scene_watcher;
 #[cfg(target_os = "ios")]
@@ -72,6 +72,7 @@ pub const IOS_BODY_TEXT_SIZE: u16 = 17;
 #[cfg(target_os = "ios")]
 mod text_positions;
 mod typing_turn;
+mod views_by_slot;
 
 pub use caret_tap::{
     CARET_TAP_ABOVE_AND_BELOW, CARET_TAP_MOVEMENT, CARET_TAP_SIDEWAYS, CaretPlace, CaretTap,
@@ -113,6 +114,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 pub use text_input_place::{TextInputAnswering, TextInputHandover, TextInputPlace, ViewOffset};
 pub use typing_turn::TypingTurn;
+pub use views_by_slot::ViewsBySlot;
 
 use host_contract::{
     App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, Sheets,
@@ -134,7 +136,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     alerts: host_contract::Alerts::Platform,
     day_pickers: host_contract::DayPickers::Platform,
     paste_control: host_contract::PasteControl::Platform,
-    segmented_controls: host_contract::SegmentedControls::Drawn,
+    segmented_controls: host_contract::SegmentedControls::Platform,
     covered_top: host_contract::CoveredTop::TextOnly,
     secrets: host_contract::Secrets::Shared,
     window_growth: host_contract::WindowGrowth::Never,

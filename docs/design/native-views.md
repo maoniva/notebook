@@ -4,8 +4,7 @@ How a component shows the platform's version of itself where there is one and ou
 platform's views lie among our drawing. Settled with the owner on #1074, for the spec #1158. **Built so far**:
 
 - Picking a version, and `segmented_control` over its drawn version (#1161).
-- The platform version of `segmented_control`, on the test host alone (#1165). The iPhone's host has none yet, so ours
-  shows there until #1166.
+- The platform version of `segmented_control` (#1165), which is iOS's own in the iPhone's settings (#1166).
 - The menu, the first with a platform version, on the helper for what the platform shows over everything (#1168), and
   dialogs (#1169) and the day picker (#1170) on the same helper.
 - A view in place follows what is around it (#1162), the paste control in the display list and on the iPhone, and the
@@ -126,9 +125,17 @@ keeps the last size meanwhile, so that layout never waits on the platform. Until
 with the drawn version's size.
 
 As built (#1165), the platform version asks with `ServiceRequest::MeasureSegmentedControl` once it is set up, which for
-the settings is as they open, and again when the appearance or the text size changes. So the first frame of the
-settings, each time they open, is laid out at the drawn version's size (`docs/not-yet.md`). The appearance is the one
-the app shows in: the app puts the mode the person chose in the state its views follow.
+the settings is as they open, and again when the appearance or the text size changes. In the iPhone's sheet no size is
+seen to jump (#1166): the settings are set up once the host has said how large the sheet's area is, and the frame that
+would show them is held for the next refresh, since one was already presented in the same commit
+(`waits_for_next_refresh`). The layout pass that holds it still answers what the app asked (`end_layout_pass`), so the
+first frame has iOS's sizes, which `s65` checks. This depends on the hold: a pass that holds nothing draws before it
+answers, and its frame would have the drawn version's sizes. The appearance is the one the app shows in: the app puts
+the mode the person chose in the state its views follow.
+
+On the narrowest iPhone, 375 wide, iOS's Font control fits beside its label. It is 206 by 32, as the frame log's
+"sheet drawn" said in the simulator of an iPhone 17 Pro, and in the test host's layout at that width it would
+start at 149, where the label ends at 56. This is worked out: no simulator of that width was run.
 
 ## Surfaces
 
@@ -156,7 +163,8 @@ the area. Drawing that lies over a platform view needs an **upper surface**, in 
   `s49-selecting-in-the-sheet.sh`. So drawing within 32 points of the
   slot's whole rectangle counts as meeting them.
 - **On the iPhone** each upper surface is a `CAMetalLayer` (`AreaSurfaces` in `host-apple`). One that lies over the
-  selection views alone goes in the view over them, and one over a paste control in a view right over that control. A
+  selection views alone goes in the view over them, and one over paste controls or segmented controls in a view right
+  over the frontmost of those (`UpperSurfaceHolders`). A
   surface a frame does not need is hidden and kept. A later one takes a kept one of its own size first, and then any
   other, so there are never more than the most a frame needed.
 - **A group that fades across surfaces** is faded in parts, one on each. Where the parts overlap, the one behind shows
@@ -186,7 +194,9 @@ In the iPhone's simulator, with `docs/research/ios-native-views-and-gestures.md`
   sized to their ink as above, and need not be as large as the area.
 - **A native control fades and scales in step** with the drawing around it, so it may lie in a group that does.
 - **iOS's segmented control keeps a drag up or down** that starts on it, unless the host's subclass of it lets a scroll
-  view's pan begin. The host's control does that from its first version.
+  view's pan begin. The host's control does that (`HostSegmentedControl`), and lets no other pan begin, so that a slanted
+  drag across moves the choice and not the sheet. The sheet's scroller pans for the whole sheet, since the control does
+  not lie in its scroll view.
 
 ## The order it is built in
 

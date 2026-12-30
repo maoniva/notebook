@@ -1,3 +1,5 @@
+use std::time::Instant;
+
 use host_apple::{AreaSurfaces, LayerDrawing};
 use host_contract::{Frame, SheetFrame};
 use host_shared::FrameLog;
@@ -28,6 +30,7 @@ impl SheetDrawing {
         if self.last_presented.as_ref() == Some(sheet) {
             return true;
         }
+        let started = Instant::now();
         let presented = layer_drawing.draw_sheet(sheet, frame.scale, &mut self.surfaces);
         if let Ok(drawn) = &presented {
             drawn.report_faults(frame_log.as_deref());
@@ -35,7 +38,15 @@ impl SheetDrawing {
         if let Some(frame_log) = frame_log {
             match &presented {
                 Ok(drawn) => {
-                    frame_log.happening("sheet drawn", &format!("surfaces={}", drawn.surfaces));
+                    let draw_ms = started.elapsed().as_secs_f64() * 1000.0;
+                    frame_log.happening(
+                        "sheet drawn",
+                        &format!(
+                            "surfaces={} draw_ms={draw_ms:.3} segmented_controls={}",
+                            drawn.surfaces,
+                            sizes_of_segmented_controls(sheet)
+                        ),
+                    );
                 }
                 Err(not_presented) => {
                     frame_log.happening("sheet not drawn", &not_presented.reason());
@@ -59,6 +70,17 @@ impl SheetDrawing {
     pub fn forget_last_presented(&mut self) {
         self.last_presented = None;
     }
+}
+
+fn sizes_of_segmented_controls(sheet: &SheetFrame) -> String {
+    let sizes: Vec<String> = (sheet.display_list.slots().iter())
+        .filter_map(|laid| {
+            let content = laid.segmented_control_content()?;
+            let size = laid.place.rect.size;
+            Some(format!("{}:{}x{}", content.label, size.width, size.height))
+        })
+        .collect();
+    sizes.join(",")
 }
 
 impl FrameDrawing {

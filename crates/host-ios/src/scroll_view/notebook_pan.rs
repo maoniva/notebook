@@ -1,7 +1,7 @@
 use host_contract::ScrollAxis;
 use objc2::msg_send;
 use objc2::runtime::AnyObject;
-use objc2_ui_kit::{UIGestureRecognizer, UIPanGestureRecognizer, UIView, UIWindow};
+use objc2_ui_kit::{UIGestureRecognizer, UIPanGestureRecognizer, UIScrollView, UIView, UIWindow};
 
 use super::HostScrollView;
 use crate::gesture_ending::end_gesture;
@@ -71,4 +71,17 @@ pub fn pan_is_across(recognizer: &UIGestureRecognizer, view: &UIView, axis: Scro
         ScrollAxis::Horizontal => (travel.x, travel.y),
     };
     across.abs() > along.abs()
+}
+
+/// Whether `recognizer` is the pan with which a scroll view scrolls, whichever view has it.
+pub fn is_pan_of_a_scroll_view(recognizer: &UIGestureRecognizer) -> bool {
+    recognizer.delegate().is_some_and(|delegate| {
+        let delegate: &AnyObject = (*delegate).as_ref();
+        delegate
+            .downcast_ref::<UIScrollView>()
+            .is_some_and(|scroll_view| {
+                let pan: &UIGestureRecognizer = &scroll_view.panGestureRecognizer();
+                std::ptr::eq(pan, recognizer)
+            })
+    })
 }

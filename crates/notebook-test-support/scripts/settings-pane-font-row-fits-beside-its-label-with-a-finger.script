@@ -1,5 +1,6 @@
 # On the narrowest iPhone the platform's segmented control of the two fonts lies beside the row's label, at the trailing
-# side and as large as the platform says it is.
+# side and as large as the platform says it is. For iOS's own, which is wider than the
+# stand-in, see `docs/design/native-views.md`, "Size".
 note
   body "Milk"
 host ios

@@ -43,6 +43,17 @@ pub enum PlatformView {
     SegmentedControl(Arc<SegmentedControlContent>),
 }
 
+impl PlatformView {
+    /// Whether a host lays the view itself, at its slot. The platform places its selection views on its own.
+    #[must_use]
+    pub const fn is_laid_by_host(&self) -> bool {
+        match self {
+            Self::SelectionViews => false,
+            Self::PasteControl(_) | Self::SegmentedControl(_) => true,
+        }
+    }
+}
+
 /// What the platform's own segmented control shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SegmentedControlContent {

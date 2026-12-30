@@ -18,6 +18,7 @@ use super::notebook_pan::{is_pan_of_the_window, pan_is_across};
 use super::platform_following::moved_rect;
 use super::scroller_applying::set_content_size_keeping_offset;
 use crate::platform_sheet::SheetView;
+use crate::platform_views_in_place::HostSegmentedControl;
 use crate::text_input_view::TextInputView;
 use host_apple::ChildScrollView;
 
@@ -154,6 +155,7 @@ impl HostChildScrollView {
         let within = view.pointInside_withEvent(touch.locationInView(Some(view)), None);
         let on_own_or_covering_view = touch.view().is_some_and(|touched| {
             touched.isDescendantOfView(view)
+                || is_in_segmented_control(&touched)
                 || (view.superview()).is_some_and(|parent| !touched.isDescendantOfView(&parent))
         });
         within && on_own_or_covering_view
@@ -171,7 +173,8 @@ impl HostChildScrollView {
 ///
 /// The scroll view of a scroller in the sheet area lies in the platform sheet's view instead, which takes its touches
 /// and says which pans may begin. A touch on text there goes to the sheet's own text input view. `UIKit` scrolls it,
-/// and drags the sheet with a finger that goes down from its top.
+/// and drags the sheet with a finger that goes down from its top. The sheet's view has its pan, which follows a finger that
+/// goes down on a segmented control of the platform's over it too.
 pub type ChildScrollViews = host_apple::ChildScrollViews<UiKitChild>;
 
 /// The `UIScrollView` of one child scroller, with the axis it scrolls along.
@@ -282,6 +285,11 @@ impl UiKitChildScrollViews for ChildScrollViews {
         self.scroll_view(name)
             .map(|child| Retained::into_super(child.view.clone()))
     }
+}
+
+fn is_in_segmented_control(touched: &UIView) -> bool {
+    touched.downcast_ref::<HostSegmentedControl>().is_some()
+        || (touched.superview()).is_some_and(|around| is_in_segmented_control(&around))
 }
 
 fn put_in_sheet(child: &HostChildScrollView, sheet: &SheetView) {

@@ -152,8 +152,8 @@ fn the_slots_of_a_frame_are_given_each_with_the_area_it_lies_in() {
     );
     assert_eq!(
         (
-            host.paste_controls(SlotArea::App),
-            host.paste_controls(SlotArea::Sheet)
+            host.views_in_place(SlotArea::App),
+            host.views_in_place(SlotArea::Sheet)
         ),
         (vec![laid(paste(700.0))], vec![laid(paste(60.0))])
     );

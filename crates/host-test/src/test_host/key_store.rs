@@ -35,6 +35,7 @@ impl<A: App> TestHost<A> {
                     .key_store
                     .as_mut()
                     .map(|key_store| key_store as &mut dyn PlatformKeyStore),
+                segmented_controls: None,
             };
             let result = service_result(services, service);
             self.answer_service(id, result);
