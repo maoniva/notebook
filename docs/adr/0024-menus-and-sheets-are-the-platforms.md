@@ -55,8 +55,9 @@ settings pane lies in it on the iPhone (#973). The prototypes both were built fr
 - In an alert of the platform's Return never deletes, while in the kit's dialog it presses a focused deletion.
 - What a native menu or alert looks like cannot be checked in a script, only what it offers and what
   choosing does.
-- The least iOS version is 17.4, the first with `performPrimaryAction`. The prototype ran on iOS 26.5 alone, so 17.4
-  itself is still to be tried.
+- The least iOS version is 17.4, the first with `performPrimaryAction`. The prototype ran on iOS 26.5. The app
+  was tried once on iOS 18.6 in the simulator, on 30 December 2026 (#1202): its menus open from their buttons, a held
+  note row lifts, and an alert, the day picker and the settings pane's sheet show. 17.4 itself is still to be tried.
 - Later parts of the app, such as transcription's dialog and viewer, can use the sheet.
 - The menus open slower than the kit's, on the Mac (`docs/speed-measurements.md`, "The platform's menus beside the
   kit's") and in the simulator (`docs/research/ios-native-menus.md`). The owner saw the Mac's first figures, and decided

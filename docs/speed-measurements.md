@@ -2594,6 +2594,36 @@ open the menu.
   The time from the glass to the app and from the frame to the glass was not measured on one, nor how soon iOS shows
   the menu it is asked for.
 
+### A slider dragged in the settings pane's sheet in the simulator
+
+On 30 December 2026 (#1202), on the M1 Mac in the iOS 26.5 simulator's iPhone 17 Pro, 60 refreshes a second,
+`s64-line-height-dragged-in-the-sheet` of `tools/ios-scenarios/` at `bcf4a65f0`: a finger drags the line height back and
+forth for four seconds in the settings pane's sheet, with the notebook laid out anew behind it. Each move is further
+than a step of the slider, so each refresh wants a frame. Every drag is a launch of its own. The known bad case is the
+same drag with the whole app stopped for 50 ms at a time, 15 times in the drag.
+
+| Refreshes without a frame | Three drags | The app stopped now and then |
+|---|---|---|
+| Over the large generated library | 7, 1 and 0 of 228 | 48 of 232 |
+| Over the small one | 0 of 229, 0 of 228 and 6 of 229 | 44 of 224 |
+
+- From the app being told of a move to its frame it took 5.0 to 5.2 ms at the median over the large library, 5.9 to
+  6.2 ms for 95 in 100, and 13.5 ms at most. Over the small one the medians were 5.4 to
+  5.8 ms, and 95 in 100 came within 6.1 to 6.5 ms.
+- In each of the eight gaps over the large library iOS told the app of the finger about 28 ms after the last frame, a
+  refresh late, and the app's frame came within 6 ms of that. So it was not the laying out that missed the refresh.
+  What held iOS up is not known.
+- No two of those refreshes came in a row, so there is nothing here a person would be expected to see.
+- The 6 over the small library were one stall in one drag, two gaps in a row of 83.1 and 53.7 ms. In the first the
+  app was told of the finger in time and its frame took 60.8 ms; in the second it was told late. It came once in six
+  drags, not over the large library, so the size of the notebook did not make it. Its cause was not looked for.
+- The Mac was in use and other agents worked on it: its load average over a minute went from 7.7 to 19.0 in the runs
+  over the large library, and from 24.0 to 20.1 in those over the small one.
+- An earlier path of the drag turned round at the line height's default, where the slider holds its value for a few
+  points. Each of its three drags counted 3 refreshes, 2 of them there, where no frame was wanted.
+- A simulator is not a phone. It draws with the Mac's processor and graphics card, its refreshes are the Mac's 60 a
+  second and not an iPhone's 120, and a frame counts once the app has handed it over, whenever it reached the glass.
+
 ### The first Close Search as the keyboard sinks
 
 On 29 December 2026 (#1121), on the M1 Mac in the iOS 26.5 simulator's iPhone 17 Pro, `scenarios.app` in release on 40
