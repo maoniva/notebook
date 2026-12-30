@@ -158,7 +158,7 @@ impl NotebookShell {
     }
 
     pub(super) fn put_note_in_view(&mut self, note: NoteId, time: HostTime) -> bool {
-        let placed = (self.library.place_of_note(note)).zip(self.library.note_summary(note));
+        let placed = self.library.note_with_its_place(note);
         let (Some((index, summary)), Some(state)) = (placed, self.host_state.as_ref()) else {
             return false;
         };

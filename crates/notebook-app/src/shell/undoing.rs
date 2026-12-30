@@ -203,10 +203,7 @@ impl NotebookShell {
     }
 
     fn read_note_held(&mut self, note: NoteId, part: NotePart) -> Option<()> {
-        let notes = &self.library.notebook()?.notes;
-        if !notes.iter().any(|held| held.id == note) {
-            return None;
-        }
+        self.library.note_summary(note)?;
         self.take_in_note(note, part);
         self.bring_view_up_to_date();
         Some(())

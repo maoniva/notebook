@@ -67,11 +67,7 @@ impl OpenLibrary {
             let Some(note) = edge.map(|note_block| note_block.note) else {
                 return asked;
             };
-            let block_count = self
-                .notebook
-                .as_ref()
-                .and_then(|notebook| notebook.notes.iter().find(|summary| summary.id == note))
-                .map(|summary| summary.block_count);
+            let block_count = self.note_summary(note).map(|summary| summary.block_count);
             let (true, Some(block_count)) = (notes.contains(&note), block_count) else {
                 continue;
             };
@@ -126,8 +122,7 @@ impl OpenLibrary {
         let Some(notes) = self.notebook.as_ref().map(|notebook| &notebook.notes) else {
             return;
         };
-        let place_of = |note| notes.iter().position(|held| held.id == note);
-        let (Some(from), Some(to)) = (place_of(from), place_of(to)) else {
+        let (Some(from), Some(to)) = (self.place_of_note(from), self.place_of_note(to)) else {
             return;
         };
         let (direction, between) = match to.cmp(&from) {
