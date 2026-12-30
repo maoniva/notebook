@@ -138,10 +138,12 @@ In the iPhone's simulator, with `docs/research/ios-native-views-and-gestures.md`
 
 After #940:
 
-1. Picking a version, and surfaces from overlap. 2. The segmented control: iOS's own for Mode, Font, Weight and the note
-date's Show, following only light and dark, and ours in the toolbar's headings and on the Mac and Linux. Until the
-gestures move, today's touch rules serve it, with the host's subclass above. 3. The components that have platform
-versions now, one at a time: the paste control, menus, dialogs, the day picker and the sheet.
+1. Picking a version, and surfaces from overlap.
+2. The segmented control: iOS's own for Mode, Font, Weight and the note date's Show, following only light and dark, and
+   ours in the toolbar's headings and on the Mac and Linux. Until the gestures move, today's touch rules serve it, with
+   the host's subclass above.
+3. The components that have platform versions now, one at a time: the paste control, menus, dialogs, the day picker and
+   the sheet.
 
 More than one container at a time, and any container but the sheet, are not part of this work.
 
