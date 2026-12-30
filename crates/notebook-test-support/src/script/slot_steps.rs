@@ -1,3 +1,4 @@
+use drawing_skia::SplitOntoSurfaces;
 use geometry::{Point, Rect};
 use host_contract::{App, LaidPlatformView, PlatformView};
 use host_test::TestHost;
@@ -39,7 +40,22 @@ pub enum SlotView {
     PasteControl,
 }
 
+/// An upper surface as a script expects it: where it lies in its area, and the view of the platform's it lies right
+/// over.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ExpectedSurface {
+    pub rect: Rect,
+    pub over: SlotView,
+}
+
 impl SlotView {
+    const fn of(view: PlatformView) -> Self {
+        match view {
+            PlatformView::SelectionViews => Self::SelectionViews,
+            PlatformView::PasteControl(_) => Self::PasteControl,
+        }
+    }
+
     const fn words(self) -> &'static str {
         match self {
             Self::SelectionViews => "selection views",
@@ -54,26 +70,53 @@ pub enum PlatformViewsExpectation {
     Slots(SlotsIn, Vec<ExpectedSlot>),
     PasteControl(ExpectedPasteControl),
     Finger(ExpectedFinger),
-    Surfaces(usize),
+    Surfaces(SlotsIn, Vec<ExpectedSurface>),
 }
 
-/// The platform's views at the slots of a frame as a host laid them, and how many surfaces it drew the app area onto.
-#[derive(Clone, Debug, PartialEq)]
+/// The platform's views at the slots of a frame as a host laid them, and the surfaces it draws the frame onto.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct LaidSlots {
-    /// The views in the app area, from back to front.
-    pub slots: Vec<LaidPlatformView>,
-    /// The views in the platform sheet, from back to front, each from the sheet's own top left corner.
-    pub in_sheet: Vec<LaidPlatformView>,
-    /// How many surfaces the frame is drawn onto, one under the platform's selection views and perhaps one over them.
-    pub surfaces: usize,
+    /// Those of the app area.
+    pub in_app_area: LaidArea,
+    /// Those of the platform sheet, each from the sheet's own top left corner.
+    pub in_sheet: LaidArea,
+}
+
+/// The platform's views at the slots of one area, and the surfaces the area's drawing goes onto beside the main one.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LaidArea {
+    /// The views, from back to front.
+    pub views: Vec<LaidPlatformView>,
+    /// The upper surfaces, from back to front, each with its rectangle and how many of the views lie under it.
+    pub upper_surfaces: Vec<(Rect, usize)>,
+}
+
+impl LaidArea {
+    /// The area of a host that lays `views` and draws onto one surface.
+    #[must_use]
+    pub const fn on_the_main_surface_alone(views: Vec<LaidPlatformView>) -> Self {
+        Self {
+            views,
+            upper_surfaces: Vec::new(),
+        }
+    }
+
+    fn split_onto(split: &SplitOntoSurfaces) -> Self {
+        Self {
+            views: split.views.clone(),
+            upper_surfaces: (split.upper.iter())
+                .map(|surface| (surface.rect, surface.views_under))
+                .collect(),
+        }
+    }
 }
 
 impl LaidSlots {
-    /// The views in one area, from back to front.
+    /// The views and surfaces of one area.
     #[must_use]
-    pub fn of(&self, slots_in: SlotsIn) -> &[LaidPlatformView] {
+    pub const fn of(&self, slots_in: SlotsIn) -> &LaidArea {
         match slots_in {
-            SlotsIn::AppArea => &self.slots,
+            SlotsIn::AppArea => &self.in_app_area,
             SlotsIn::Sheet => &self.in_sheet,
         }
     }
@@ -89,9 +132,8 @@ pub fn laid_by<A: App>(host: &TestHost<A>) -> Result<LaidSlots, String> {
         return Err("no frame has been drawn".to_owned());
     }
     Ok(LaidSlots {
-        slots: host.last_slots().to_vec(),
-        in_sheet: host.last_slots_in_sheet().to_vec(),
-        surfaces: host.last_surfaces_drawn(),
+        in_app_area: LaidArea::split_onto(host.last_surfaces()),
+        in_sheet: LaidArea::split_onto(host.last_surfaces_in_sheet()),
     })
 }
 
@@ -152,7 +194,7 @@ const fn expecting(expected: PlatformViewsExpectation) -> Step {
     Step::Expect(Expectation::PlatformViews(expected))
 }
 
-/// The steps that say where the last frame's platform view slots sit, and how many surfaces it is drawn onto.
+/// The steps that say where the last frame's platform view slots sit, and the surfaces it is drawn onto.
 pub const SLOT_STEPS: &[(&str, ReadStep)] = &[
     ("expect slots", read_slots),
     ("expect no slot", |values| {
@@ -163,26 +205,63 @@ pub const SLOT_STEPS: &[(&str, ReadStep)] = &[
         )))
     }),
     ("expect finger at", read_finger),
-    ("expect surfaces", |values| {
-        Ok(expecting(PlatformViewsExpectation::Surfaces(
-            values.number("a count of surfaces")?,
-        )))
-    }),
+    ("expect surfaces", read_surfaces),
 ];
+
+fn read_view(values: &mut Values<'_>) -> Result<SlotView, String> {
+    if values.next_is("selection") {
+        values.exactly("selection")?;
+        values.exactly("views")?;
+        return Ok(SlotView::SelectionViews);
+    }
+    values.exactly("paste")?;
+    values.exactly("control")?;
+    Ok(SlotView::PasteControl)
+}
+
+fn read_surfaces(values: &mut Values<'_>) -> Result<Step, String> {
+    let slots_in = read_slots_in(values)?;
+    values.exactly("main")?;
+    let upper = if values.next_is("alone") {
+        values.exactly("alone")?;
+        Vec::new()
+    } else {
+        values.exactly(",")?;
+        values.list(read_upper_surface)?
+    };
+    Ok(expecting(PlatformViewsExpectation::Surfaces(
+        slots_in, upper,
+    )))
+}
+
+fn read_upper_surface(values: &mut Values<'_>) -> Result<ExpectedSurface, String> {
+    values.exactly("upper")?;
+    values.exactly("at")?;
+    let rect = read_rect(values)?;
+    values.exactly("over")?;
+    let over = read_view(values)?;
+    Ok(ExpectedSurface { rect, over })
+}
+
+fn said_surfaces(upper: &[ExpectedSurface]) -> String {
+    if upper.is_empty() {
+        return "main alone".to_owned();
+    }
+    let said = upper.iter().map(|surface| {
+        format!(
+            ", upper at {} over {}",
+            written_rect(surface.rect),
+            surface.over.words()
+        )
+    });
+    format!("main{}", said.collect::<String>())
+}
 
 fn read_slots(values: &mut Values<'_>) -> Result<Step, String> {
     let slots_in = read_slots_in(values)?;
     let mut slots = Vec::new();
     loop {
-        let view = if values.next_is("selection") {
-            values.exactly("selection")?;
-            values.exactly("views")?;
-            SlotView::SelectionViews
-        } else {
-            values.exactly("paste")?;
-            values.exactly("control")?;
-            SlotView::PasteControl
-        };
+        let view = read_view(values)?;
         values.exactly("at")?;
         slots.push(ExpectedSlot {
             view,
@@ -219,26 +298,38 @@ pub fn check_platform_views(
 ) -> Result<(), String> {
     match expected {
         PlatformViewsExpectation::Slots(slots_in, expected) => {
-            check_slots(laid.of(*slots_in), expected)
+            check_slots(&laid.of(*slots_in).views, expected)
         }
         PlatformViewsExpectation::PasteControl(expected) => check_paste_control(laid, expected),
         PlatformViewsExpectation::Finger(expected) => check_finger(app, expected),
-        PlatformViewsExpectation::Surfaces(expected) if laid.surfaces != *expected => Err(format!(
-            "expected {expected} surfaces drawn, but the last frame is drawn onto {}",
-            laid.surfaces
-        )),
-        PlatformViewsExpectation::Surfaces(_) => Ok(()),
+        PlatformViewsExpectation::Surfaces(slots_in, expected) => {
+            check_surfaces(laid.of(*slots_in), expected)
+        }
     }
+}
+
+fn check_surfaces(laid: &LaidArea, expected: &[ExpectedSurface]) -> Result<(), String> {
+    let found: Vec<ExpectedSurface> = (laid.upper_surfaces.iter())
+        .map(|(rect, views_under)| ExpectedSurface {
+            rect: *rect,
+            over: SlotView::of(laid.views[views_under - 1].view),
+        })
+        .collect();
+    if found == expected {
+        return Ok(());
+    }
+    Err(format!(
+        "expected surfaces {}, but the last frame is drawn onto {}",
+        said_surfaces(expected),
+        said_surfaces(&found)
+    ))
 }
 
 fn check_slots(laid: &[LaidPlatformView], expected: &[ExpectedSlot]) -> Result<(), String> {
     let found: Vec<ExpectedSlot> = laid
         .iter()
         .map(|slot| ExpectedSlot {
-            view: match slot.view {
-                PlatformView::SelectionViews => SlotView::SelectionViews,
-                PlatformView::PasteControl(_) => SlotView::PasteControl,
-            },
+            view: SlotView::of(slot.view),
             rect: slot.place.rect,
         })
         .collect();

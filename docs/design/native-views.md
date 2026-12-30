@@ -3,7 +3,9 @@
 How a component shows the platform's version of itself where there is one and ours elsewhere (ADR 0026), and how the
 platform's views lie among our drawing. Settled with the owner on #1074, for the spec #1158. **Built so far**: a view in
 place follows what is around it (#1162), the paste control in the display list and on the iPhone, and the selection views
-in the display list alone, since the iPhone's host takes only their depth. A prototype has tried its riskiest parts (`docs/research/ios-native-views-and-gestures.md`).
+in the display list alone, since the iPhone's host takes only their depth, and the surfaces of a frame are worked out
+(#1163), though no platform draws by them yet (#1164). A prototype has tried its riskiest parts
+(`docs/research/ios-native-views-and-gestures.md`).
 `docs/architecture.md` defines the words.
 
 ## The three parts
@@ -99,19 +101,22 @@ the area. Drawing that lies over a platform view needs an **upper surface**, in 
 - **Worked out for each frame.** What is drawn after a slot stays on the main surface unless its ink meets a platform
   view behind it, or meets drawing that is already on an upper surface. Then it goes on the lowest upper surface that
   keeps the order. No screen says how many there are, and a frame where nothing overlaps has the main surface alone.
+  `SurfaceSplitter` in `drawing-skia` works them out from the display list, and the test host reports them.
 - **Drawing far apart gets a surface each.** Two parts at the same depth whose ink does not meet, such as the toolbar
   near the foot and the fade under the status bar, are not joined into one surface that spans the screen. A frame has at
   most four upper surfaces, by the prototype's times in the simulator at 60 refreshes a second. An iPhone with 120 may
   allow fewer. Past that, the two at the same depth that grow least by it are joined. Parts at different depths are
   never joined, since that would change what lies over what: a frame past the limit with none to join keeps them all,
-  and debug builds report it.
+  and debug builds report it. Two at the same depth that take no more room as one surface than as two are always
+  joined, such as the strips a fade is drawn in, each of which alone would be rounded up to 64 points.
 - **No larger than needed.** An upper surface covers the ink on it, which `ink_bounds.rs` in `drawing-skia` works out
   today for a part that fades. Its size is rounded up to steps of 64 points, and surfaces are used again, so that an
   animation seldom asks for memory.
 - **All presented together**, with the commit that moves the platform's views, as the two of today are.
 - **The selection views** follow the same rule, so what lies over them no longer takes a surface as large as the screen.
 - **A group that fades across surfaces** is faded in parts, one on each. Where the parts overlap, the one behind shows
-  through. Debug builds report such a group.
+  through. Debug builds report such a group. One that holds no slot is never faded in parts: it goes on one surface
+  whole. The test host fails a frame with either report.
 
 For scale: with three pictures to a surface, four bytes a pixel, one of 1320 by 2868 pixels takes about 45 MB, and one
 of 1206 by 180, about the toolbar's, under 3 MB. These are worked out, not measured.

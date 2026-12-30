@@ -1,4 +1,5 @@
 use drawing::{Colour, DisplayItem, DisplayList};
+use drawing_skia::SplitOntoSurfaces;
 use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
     App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
@@ -60,7 +61,7 @@ impl App for SlotGiver {
     fn draw_frame(&mut self, _: FrameRequest) -> Frame {
         let state = self.state.as_ref().unwrap();
         let fill = DisplayItem::FillRect {
-            rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 10.0)),
+            rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 50.0)),
             colour: Colour::WHITE,
         };
         let mut display_list = DisplayList::new();
@@ -101,6 +102,12 @@ impl App for SlotGiver {
     }
 }
 
+fn surfaces_over_views(split: &SplitOntoSurfaces) -> Vec<(usize, Rect)> {
+    (split.upper.iter())
+        .map(|surface| (surface.views_under, surface.rect))
+        .collect()
+}
+
 const fn giver() -> SlotGiver {
     SlotGiver {
         state: None,
@@ -110,8 +117,7 @@ const fn giver() -> SlotGiver {
 }
 
 #[test]
-fn the_test_host_records_each_slot_of_the_last_frame_and_the_surfaces_under_and_over_the_selection_views()
- {
+fn the_test_host_records_each_slot_of_the_last_frame_and_the_surfaces_it_is_split_onto() {
     let mut host = TestHost::new(giver(), ios_state(Size::new(390.0, 600.0)));
     host.refresh();
 
@@ -119,7 +125,13 @@ fn the_test_host_records_each_slot_of_the_last_frame_and_the_surfaces_under_and_
         host.last_slots(),
         [laid(PlatformView::SelectionViews), laid(PASTE_CONTROL)]
     );
-    assert_eq!(host.last_surfaces_drawn(), 2);
+    assert_eq!(
+        surfaces_over_views(host.last_surfaces()),
+        [
+            (1, Rect::new(Point::new(0.0, 0.0), Size::new(64.0, 64.0))),
+            (2, Rect::new(Point::new(0.0, 0.0), Size::new(64.0, 64.0)))
+        ]
+    );
 }
 
 #[test]
@@ -128,7 +140,7 @@ fn a_host_without_the_platform_s_views_records_no_slot_and_one_surface() {
     host.refresh();
 
     assert_eq!(host.last_slots(), []);
-    assert_eq!(host.last_surfaces_drawn(), 1);
+    assert_eq!(surfaces_over_views(host.last_surfaces()), []);
 }
 
 #[test]

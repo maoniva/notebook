@@ -22,6 +22,19 @@ fn a_script_whose_expectations_hold_passes() {
 }
 
 #[test]
+fn wrong_surfaces_are_told_beside_those_the_frame_is_drawn_onto() {
+    let expected = "expect surfaces main, upper at 0 10 64 by 128 over selection views, \
+                    upper at 70.5 10 64 by 64 over paste control";
+    let text = format!("{SCENE}\nrefresh\n{expected}\n");
+
+    assert_eq!(
+        failure_of("wrong-surfaces", &text),
+        "7: expected surfaces main, upper at 0 10 64 by 128 over selection views, \
+         upper at 70.5 10 64 by 64 over paste control, but the last frame is drawn onto main alone"
+    );
+}
+
+#[test]
 fn a_wrong_expectation_names_the_file_the_line_and_what_differed() {
     let text = format!("{SCENE}\nrefresh\nexpect viewport offset 4180\n");
 

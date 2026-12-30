@@ -54,6 +54,14 @@ impl<'gathering> InkGathering<'gathering> {
         self.canvas
     }
 
+    /// The device pixels that `item` may draw on where the canvas places it now, or `None` when it draws nothing. It is
+    /// not added to the gathering.
+    pub fn ink_of_alone(&mut self, item: &DisplayItem) -> Option<IRect> {
+        let gathered = self.bounds.take();
+        self.add_item(item);
+        std::mem::replace(&mut self.bounds, gathered)
+    }
+
     /// Adds every item of `display_list`.
     pub fn add_items(&mut self, display_list: &DisplayList) {
         for item in display_list.items() {
@@ -74,6 +82,7 @@ impl<'gathering> InkGathering<'gathering> {
                 self.add_items(items);
                 self.canvas.restore();
             }
+            DisplayItem::Group(group) if group.opacity == 0 => {}
             DisplayItem::Group(group) => {
                 self.canvas.save();
                 enter_coordinates_of(self.canvas, group);

@@ -1,0 +1,28 @@
+# The toolbar comes up over the iPhone's own selection views, with the platform's paste control over its Paste, so each
+# frame holds two platform view slots, and what is drawn over the selection is worked out onto a surface of its own.
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-12-30 09:00:00
+
+refresh
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+clipboard answers
+click control for copy
+clipboard answers
+platform selects 11 to 14
+platform asks for edit menu
+refresh
+clipboard answers
+count instructions from here
+refresh
+wait 100 ms
+refresh
+wait 100 ms
+refresh
+wait 66 ms
+refresh
+expect slots selection views at 0 0 390 by 844, paste control at 148 305 60 by 38

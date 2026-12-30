@@ -6,6 +6,8 @@
 //! ([`drawing::DisplayList::split_at_slots`]) one by one, and one that lays none draws the whole list. A graphics card renderer warms up
 //! (`FrameRenderer::warm_up`) by drawing a display list off the screen onto a texture made as its target is.
 //!
+//! [`SurfaceSplitter`] works out from the ink of each item which surfaces a list needs around the platform's views.
+//!
 //! With the feature `vulkan`, [`GraphicsCardRenderer`] draws with Skia's Ganesh engine on Vulkan, through `ash`, onto
 //! a swapchain of our own on a window or onto a surface off the screen, on a graphics card or on the software driver
 //! with the same code. With the feature `metal`, [`GraphicsCardRenderer`] draws with Ganesh on Metal onto Metal
@@ -34,6 +36,7 @@ mod not_presented;
 mod off_screen;
 mod processor;
 mod shadow_images;
+mod surfaces;
 mod typefaces;
 #[cfg(feature = "vulkan-device")]
 mod vulkan;
@@ -61,6 +64,7 @@ pub use metal::{
 ))]
 pub use off_screen::{OffScreenDrawing, OffScreenFrameTimes};
 pub use processor::{ImageNotDrawable, ProcessorRenderer};
+pub use surfaces::{SplitOntoSurfaces, SurfaceFault, SurfaceSplitter, UpperSurface};
 #[cfg(feature = "graphite-vulkan")]
 pub use vulkan::CardChoice;
 #[cfg(feature = "vulkan")]
