@@ -5,7 +5,7 @@ use notebook_info_sidebar::{
     NoteActionsItem, NoteActionsOpening, NoteActionsOverlay, NoteActionsShows, NoteDates,
 };
 use notebook_model::NoteId;
-use notebook_notes_sidebar::{NoteDialogAsks, NotesSidebarDialog, NotesSidebarDialogAnswer};
+use notebook_notes_sidebar::{NoteDialogAsks, note_dialog_content};
 
 use super::NotebookShell;
 use super::following_focus::NOTEBOOK_VIEW;
@@ -99,11 +99,9 @@ impl NotebookShell {
             return;
         }
         let time = self.last_event_time;
-        if let Some(asks) = self.sidebars.note_actions_asks.take() {
-            let dialog = NotesSidebarDialog::note(asks);
-            if let Some(NotesSidebarDialogAnswer::Note(Some(asks))) = dialog.answer_of(answer) {
-                self.carry_out_note_dialog(&asks, time);
-            }
+        let asked = self.sidebars.note_actions_asks.take();
+        if let Some(confirmed) = asked.and_then(|asks| asks.confirmed_by(answer)) {
+            self.carry_out_note_dialog(&confirmed, time);
         }
         self.take_typing_back();
         self.requests.push(HostRequest::Frame);
@@ -142,7 +140,7 @@ impl NotebookShell {
                 self.end_composition_and_stop_text_input();
                 self.sidebars.note_actions = Some(NoteActionsOverlay {
                     note,
-                    shows: NoteActionsShows::Dialog(NotesSidebarDialog::note(asks.clone()).content),
+                    shows: NoteActionsShows::Dialog(note_dialog_content(&asks)),
                 });
                 self.sidebars.note_actions_asks = Some(asks);
                 self.requests.push(HostRequest::Frame);

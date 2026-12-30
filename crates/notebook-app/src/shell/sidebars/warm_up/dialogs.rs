@@ -1,6 +1,6 @@
 use host_contract::HostTime;
 use interface_kit::DialogContent;
-use notebook_notes_sidebar::{NoteDialogAsks, NotesSidebarDialog};
+use notebook_notes_sidebar::{NoteDialogAsks, note_dialog_content};
 
 use super::{SAMPLE_PREVIEWS, sample_notes};
 use crate::shell::NotebookShell;
@@ -18,6 +18,6 @@ impl NotebookShell {
             note: sample_notes(self.wall_time(time))[0].id,
             preview: Some(SAMPLE_PREVIEWS[0].to_owned()),
         };
-        self.sidebars.warm_up_dialog = Some(NotesSidebarDialog::note(asks).content);
+        self.sidebars.warm_up_dialog = Some(note_dialog_content(&asks));
     }
 }

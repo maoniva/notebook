@@ -159,7 +159,7 @@ impl NotesSidebarDialog {
         let confirmed = answer.button == CONFIRM;
         Some(match &self.asks {
             NotesSidebarDialogAsks::Note(asks) => {
-                NotesSidebarDialogAnswer::Note(confirmed.then(|| asks.clone()))
+                NotesSidebarDialogAnswer::Note(asks.clone().confirmed_by(answer))
             }
             NotesSidebarDialogAsks::Notebook { .. } if !confirmed => {
                 NotesSidebarDialogAnswer::Notebook(NotebookDialogAnswer::Cancel)
