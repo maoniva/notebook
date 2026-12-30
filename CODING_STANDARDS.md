@@ -53,6 +53,17 @@ The rules in `AGENTS.md` and `docs/architecture.md` bind too; this file does not
   check `commit-messages` asks for the line when a stored image, a script's `expect` line or an assertion in a test
   changes; a reviewer judges whether the reason is good. A test that fails is fixed in the code it tests, or shown to have expected the wrong thing.
 
+## Measurements and pictures
+
+- A new measurement, such as a scenario that reads places off a film, is shown to fail on a known bad case before its
+  result is reported or a decision rests on it: the fault put in by hand, or the build from before the fix. The ticket
+  or the pull request gives both readings, bad and good. A reviewer looks for the bad one, and asks what the
+  measurement reads when the thing it measures is hidden or missing. On #1090 the search field's foot was read off the
+  button beside it, so the owner was told that the keyboard never covered the field, where it covered up to 27 of its
+  46 points.
+- A question to the owner that rests on a measurement says how that measurement was shown to fail.
+- Every picture handed to the owner is opened first, and shows what its name says.
+
 ## Style
 
 - The Rust API Guidelines and Microsoft's Pragmatic Rust Guidelines, beyond what clippy enforces.
