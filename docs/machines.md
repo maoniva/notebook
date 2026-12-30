@@ -214,7 +214,8 @@ none of which is on an `ssh` command's `PATH`.
     say it was not tried.
   - During such a step watch for real input: `CGEventSourceSecondsSinceLastEventType` with
     `kCGEventSourceStateHIDSystemState`, which events posted inside your own program leave alone. At the first, close
-    the menu and quit. Keep the step to a few seconds, and end the program between two.
+    the menu and quit. Keep the step to a few seconds, and end the program between two. The one exception is
+    `tools/menu-openings-mac.sh`, which does not watch yet (`docs/not-yet.md`).
   - Use a private pasteboard (`pasteboardWithUniqueName`), never the general one. Tell the owner if a step
     overwrote theirs.
 

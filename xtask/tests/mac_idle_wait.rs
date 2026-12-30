@@ -14,7 +14,7 @@ struct Waited {
     errors: String,
 }
 
-fn waited(name: &str, minutes: &str, readings: &[&str]) -> Waited {
+fn wait_for_an_unused_mac(name: &str, minutes: &str, readings: &[&str]) -> Waited {
     let folder = test_folder(name);
     let _gone = fs::remove_dir_all(&folder);
     let programs = folder.join("programs");
@@ -38,7 +38,6 @@ fn waited(name: &str, minutes: &str, readings: &[&str]) -> Waited {
         .expect("sh runs");
     let taken = fs::read_to_string(folder.join("taken")).unwrap_or_default();
     let slept = fs::read_to_string(folder.join("slept")).unwrap_or_default();
-    fs::remove_dir_all(&folder).expect("the folder is removed");
     Waited {
         may_take_the_keyboard: output.status.success(),
         readings_taken: taken.lines().count(),
@@ -52,7 +51,7 @@ fn waited(name: &str, minutes: &str, readings: &[&str]) -> Waited {
 
 #[test]
 fn a_step_that_takes_the_keyboard_starts_once_nobody_used_the_mac_for_ten_minutes() {
-    let waited = waited(
+    let waited = wait_for_an_unused_mac(
         "mac_idle_at_last",
         "1",
         &[NINE_MINUTES, TEN_MINUTES_AND_A_SECOND],
@@ -65,7 +64,7 @@ fn a_step_that_takes_the_keyboard_starts_once_nobody_used_the_mac_for_ten_minute
 
 #[test]
 fn a_step_that_takes_the_keyboard_is_left_out_when_the_wait_runs_out() {
-    let waited = waited("mac_in_use", "1", &[NINE_MINUTES; 10]);
+    let waited = wait_for_an_unused_mac("mac_in_use", "1", &[NINE_MINUTES; 10]);
 
     assert!(!waited.may_take_the_keyboard);
     assert_eq!(waited.seconds_slept, 60);
@@ -77,15 +76,15 @@ fn a_step_that_takes_the_keyboard_is_left_out_when_the_wait_runs_out() {
 
 #[test]
 fn the_wait_for_an_unused_mac_lasts_half_an_hour_unless_told() {
-    let waited = waited("mac_in_use_for_long", "", &[NINE_MINUTES; 100]);
+    let waited = wait_for_an_unused_mac("mac_in_use_for_long", "", &[NINE_MINUTES; 100]);
 
     assert!(!waited.may_take_the_keyboard);
-    assert_eq!(waited.seconds_slept, 30 * 60);
+    assert_eq!(waited.seconds_slept, 1800);
 }
 
 #[test]
 fn a_mac_whose_last_input_cannot_be_read_counts_as_in_use() {
-    let waited = waited("mac_idle_unread", "1", &["", "", "", ""]);
+    let waited = wait_for_an_unused_mac("mac_idle_unread", "1", &["", "", "", ""]);
 
     assert!(!waited.may_take_the_keyboard);
 }

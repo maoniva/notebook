@@ -11,8 +11,10 @@
 # millisecond, and a menu of the kit's when Core Animation has committed the first frame that draws it. A click that
 # opens no menu of the platform's is still followed by Escape, which the app then takes.
 #
-# A menu of the platform's takes the keyboard of the whole Mac while it is open, so each launch with them first waits
-# until nobody has used the Mac for 10 minutes, and the run stops when that has not come within 30. Once a launch has
+# A menu of the platform's takes the keyboard of the whole Mac while it is open, so the run starts only once nobody
+# has used the Mac for 10 minutes, and gives up when that has not come within 30. Each launch with the platform's menus
+# waits for it again, up to 15 minutes with the display held. When one of these waits runs out, the platform's launches
+# left are left out, the kit's still run, what was measured is printed and the exit status is 1. Once a launch has
 # begun, nothing stops it when the owner comes back.
 #
 # The windows open on the display marked for agents, leased alone, as tools/mac-agent-display.sh does. The traces stay
@@ -39,6 +41,7 @@ cd "$repository_root"
 if [ -z "${NOTEBOOK_AGENT_DISPLAY_ASKED:-}" ]; then
     livetree task --medium -- cargo build --locked --release -j 2 -p notebook-script-driver \
         --bin notebook-script-driver -p notebook-test-support --bin generate-library
+    wait_until_the_mac_is_unused
 fi
 on_agent_display --exclusive "$0" "$@"
 
@@ -55,10 +58,17 @@ print_other_work() {
     pgrep -fl 'cargo|nextest|rustc|xcodebuild|launchd_sim|simctl|idb' | cut -c 1-150 || true
 }
 print_other_work
+platform_menus_may_open=yes
 launch=1
 while [ "$launch" -le "$launches" ]; do
     for menus in platform kit; do
-        [ "$menus" = kit ] || wait_until_the_mac_is_unused
+        if [ "$menus" = platform ]; then
+            [ "$platform_menus_may_open" = yes ] || continue
+            wait_until_the_mac_is_unused 15 || {
+                platform_menus_may_open=no
+                continue
+            }
+        fi
         library=$output_root/$menus-$launch.sqlite
         cp "$large_library" "$library"
         sleep 1.5
@@ -71,5 +81,10 @@ done
 print_other_work
 for menus in platform kit; do
     echo "== the $menus's menus"
+    [ -e "$output_root/$menus-1.txt" ] || {
+        echo "not tried"
+        continue
+    }
     target/release/notebook-script-driver menus "$output_root/$menus"-*.txt
 done
+[ "$platform_menus_may_open" = yes ]
