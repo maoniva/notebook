@@ -27,6 +27,8 @@ mod gesture_ending;
 #[cfg(target_os = "ios")]
 mod held_row_lifting;
 #[cfg(target_os = "ios")]
+mod host_window;
+#[cfg(target_os = "ios")]
 mod key_presses;
 mod key_store_check;
 #[cfg(target_os = "ios")]

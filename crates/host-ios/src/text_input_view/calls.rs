@@ -13,6 +13,7 @@ use super::edge_scrolling::HandleDrag;
 use super::floating::FloatingCaretState;
 use super::ivars::TextInputIvars;
 use super::tap_watch::TapWatch;
+use crate::key_presses::KeysAppTook;
 use crate::line_tokenizer::LineTokenizer;
 use crate::platform_sheet::SheetView;
 use crate::scroll_view::HostScrollView;
@@ -62,7 +63,7 @@ impl TextInputView {
             app_touches: RefCell::new(Vec::new()),
             toolbar_touches: RefCell::new(Vec::new()),
             watched_touches: RefCell::new(Vec::new()),
-            app_keys: RefCell::new(Vec::new()),
+            app_keys: KeysAppTook::default(),
             edit_menu: OnceCell::new(),
             tap_watch: OnceCell::new(),
             handle_drag: HandleDrag::default(),

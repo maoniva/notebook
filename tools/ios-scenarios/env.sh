@@ -50,3 +50,10 @@ show_note_dates_in_a_copy_at() {
     VALUES (NULL, 'note_date_shown', '', 'written', 1)"
   export SCENARIO_LIBRARY="$1"
 }
+
+# Restarts the simulator's input server, which passes on Shift, Control, Option and Command only to the first launch of
+# the app after it started, whatever holds the text input then. The keys themselves always arrive.
+hear_modifiers_again() {
+  xcrun simctl spawn "$SCENARIO_UDID" launchctl kill KILL user/foreground/com.apple.backboardd
+  sleep 12
+}
