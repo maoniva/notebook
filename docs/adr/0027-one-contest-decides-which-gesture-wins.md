@@ -24,7 +24,9 @@ and native controls take part in the same contest. The owner decided this on 29 
 
 ## Consequences
 
-- `HitKind`, the order in `KitApp::route` and `SheetFingers` go once every gesture has moved.
+- `HitKind`, the order in `KitApp::route` and `SheetFingers` go once every gesture has moved. Whether a point is bare
+  paper, which the Mac asks to move the window, stays a question of its own.
 - How our contest meets UIKit's is to be shown by a prototype first. The plan is one recognizer of ours that the
-  platform's wait for. If that delays scrolling or breaks text selection, the host goes on asking the kit whether a
-  gesture of the platform's may begin. The rest of the decision holds either way.
+  platform's scrollers wait for, and that its holds, selection and native controls compete with. If that delays
+  scrolling or breaks text selection, the host goes on asking the kit whether a gesture of the platform's may begin.
+  The rest of the decision holds either way.

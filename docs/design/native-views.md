@@ -1,19 +1,22 @@
 # Native views and ours behind one component
 
 How a component shows the platform's version of itself where there is one and ours elsewhere (ADR 0026), and how the
-platform's views lie among our drawing. Settled with the owner on #1074. **Nothing here is built**, and the parts under
-"What the prototype shows first" may change with it. `docs/architecture.md` defines the words.
+platform's views lie among our drawing. Settled with the owner on #1074, for the spec #1158. **Nothing here is
+built**, and the parts under "What the prototype shows first" may change with it. `docs/architecture.md` defines the
+words.
 
 ## The three parts
 
 | Part | Name | Who uses it |
 |---|---|---|
 | Adaptive component | `segmented_control` | Screens |
-| Drawn version | `drawn_segmented_control` | The adaptive component, and a place that always wants ours |
+| Drawn version | `drawn_segmented_control` | The adaptive component |
 | Platform version | `platform_segmented_control` | The adaptive component alone |
 
-All three take the same props and send the same actions, so a screen cannot tell which it has. `choice` is renamed to
-`segmented_control`, and the control under it, which the toolbar's headings use, is the drawn version.
+All three take the same props and send the same actions, so a screen cannot tell which it has. What `choice` is now
+becomes the drawn version, and screens use the adaptive component in its place. The toolbar's headings keep
+`bar_segmented_control`, whose props are a bar's. It is always ours, and shares its drawing with the drawn version as it
+does with `choice` now.
 
 ### Which version shows
 
@@ -32,8 +35,8 @@ what it is, a name to store settings under, and is not read for this.
 Two adaptive components pick between things of different shapes, and the screens stop choosing:
 
 - **The sheet**: the platform's sheet, or the kit's panel.
-- **The day picker**: the platform's, or the kit's calendar beside the note. #1152 takes away the calendar in a dialog,
-  so opting out on iOS shows the calendar beside the note.
+- **The day picker**: the platform's, or the kit's calendar beside the note. Opting out on iOS shows
+  the calendar beside the note, and the calendar in a dialog goes, if #1152 has not taken it away by then.
 
 ## Three kinds of platform view
 
@@ -49,6 +52,10 @@ every component of the kind is written with. The third has only the sheet so far
 
 An in-place view takes its position, clip, opacity and scaling from the views around it. The paste control's own opacity
 and scaling, and its place at the end of the list, go. A view that turns still may not hold one.
+
+**Touch.** A slot says whether its view takes presses, as the paste control's does now, so that one that is coming,
+going or out of reach takes none. Where drawing of ours lies over a native view, the finger is ours and never the
+view's.
 
 ## Containers
 
@@ -78,7 +85,8 @@ What a second kind would need, to be designed when one is wanted:
 
 The host measures the platform's control and says its natural size. The kit lays out with it and says the size and
 place the control gets. The host measures again when the words, the text size or the appearance change, and the kit
-keeps the last size meanwhile, so that layout never waits on the platform.
+keeps the last size meanwhile, so that layout never waits on the platform. Until the host has said one, the kit lays out
+with the drawn version's size. The host measures while the app is made ready, so a person should not see that.
 
 ## Surfaces
 
@@ -88,11 +96,14 @@ the area. Drawing that lies over a platform view needs an **upper surface**, in 
 - **Worked out for each frame.** What is drawn after a slot stays on the main surface unless its ink meets a platform
   view behind it, or meets drawing that is already on an upper surface. Then it goes on the lowest upper surface that
   keeps the order. No screen says how many there are, and a frame where nothing overlaps has the main surface alone.
+- **Drawing far apart gets a surface each.** Two parts at the same depth whose ink does not meet, such as the toolbar
+  near the foot and the fade under the status bar, are not joined into one surface that spans the screen. There is a
+  limit to how many a frame has, which the prototype's times set. Past it, the two that grow least by it are joined.
 - **No larger than needed.** An upper surface covers the ink on it, which `ink_bounds.rs` in `drawing-skia` works out
   today for a part that fades. Its size is rounded up in steps, and surfaces are used again, so that an animation seldom
   asks for memory.
 - **All presented together**, with the commit that moves the platform's views, as the two of today are.
-- **The selection views** follow the same rule, so the surface over them is no longer as large as the screen.
+- **The selection views** follow the same rule, so what lies over them no longer takes a surface as large as the screen.
 - **A group that fades across surfaces** is faded in parts, one on each. Where the parts overlap, the one behind shows
   through. Debug builds report such a group.
 

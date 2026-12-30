@@ -1,8 +1,9 @@
 # Gestures: one contest for every touch
 
-How a view says which gestures it takes and how one of them wins (ADR 0027). Settled with the owner on #1074. **Nothing
-here is built**: `docs/design/host-contract.md`, "What lies under a point", and `docs/design/components.md`, "Events and
-the focus", say what the code does now. `docs/architecture.md` defines the words.
+How a view says which gestures it takes and how one of them wins (ADR 0027). Settled with the owner on #1074, for the
+spec #1159. **Nothing here is built**: `docs/design/host-contract.md`, "What lies under a point", and
+`docs/design/components.md`, "Events and the focus", say what the code does now. `docs/architecture.md` defines the
+words.
 
 ## A recognizer
 
@@ -10,14 +11,15 @@ Every gesture is a recognizer behind one small interface. It is given the raw to
 as time passes, and answers one of three:
 
 - **Still deciding.**
-- **Mine**, which is its claim.
+- **Mine**, which is its gesture claim.
 - **Not mine**, after which it hears no more of this touch.
 
 The kit supplies those below. A view may bring its own, written against the same interface, for what they cannot say.
 
 | Recognizer | Claims when |
 |---|---|
-| Tap, double tap | The finger lifts, near enough and soon enough |
+| Tap | The finger lifts, near enough and soon enough |
+| Double tap | A second tap follows on the same view, near enough and soon enough |
 | Hold | The finger rests for the hold's time |
 | Drag, in the directions it names | The finger has gone the drag distance in one of them |
 | Hold, then drag | The hold's time has passed, and the drag follows |
@@ -29,13 +31,18 @@ The kit supplies those below. A view may bring its own, written against the same
 
 ## The contest
 
-When a finger goes down, the kit gathers the recognizers of every view under it, from the innermost out.
+When a finger goes down, the kit takes the topmost view at that point and gathers its recognizers and those of the views
+around it, from the innermost out. A view that merely lies behind takes no part, so a menu, a dialog or the toolbar
+keeps a finger from the rows and the notebook under it.
 
 1. A drag beats a tap or a hold once the finger has gone far enough.
 2. A hold wins if its time passes first.
 3. Between two drags that claim at once, the innermost view's wins.
 4. The winner keeps the finger until it lifts, unless the platform takes the touch away. Every other recognizer is
    cancelled when it wins.
+5. A contest is one touch. A double tap is a second contest, in which the recognizer is told that the touch before it
+   was a tap on the same view. So a single tap acts at once and never waits to see whether another follows, as a
+   slider's does now.
 
 Two exceptions can be declared, each with its reason: **this one goes first**, and **these two run together**, as a
 pinch and a pan do.
@@ -50,8 +57,15 @@ whatever a native control does with a finger. Each is in the contest as a recogn
 segmented control claims taps and drags sideways, and leaves up and down to the scroller.
 
 **On iOS** the kit's contest is one `UIGestureRecognizer` of the host's. It is possible while the kit decides, begins
-when a recognizer of ours claims, and fails when none is left. The platform's recognizers wait for it to fail. Where
-nothing of ours lies under the finger it fails as the finger goes down, so plain scrolling waits for nothing.
+when a recognizer of ours claims, and fails when none is left. How each of the platform's gestures stands to it:
+
+- **A scroller's pan waits for it to fail**, and so does the sheet's drag. Where nothing of ours wants the finger it
+  fails as the finger goes down. Under the notebook view and the sidebars lies the panes' sideways drag, so there a
+  scroll waits until the finger's direction rules that drag out, which must be no later than the pan would have begun
+  anyway.
+- **Holds, text selection, the lift of a held row and native controls do not wait.** Most of the screen has the panes'
+  drag under it, which decides nothing while a finger rests, so a hold that waited would never begin. The first to begin
+  wins: when one of the platform's does, ours is cancelled, and when ours claims, theirs are.
 
 If the prototype shows that this does not hold, the host goes on answering `gestureRecognizerShouldBegin:` by asking the
 kit, which answers from the same contest. UIKit asks once, so the kit must have decided by then.
@@ -64,7 +78,8 @@ The host provides them, since they are part of how a platform feels. The kit has
 |---|---|
 | Drag distance | Not published by Apple. The prototype measures when a scroll view's pan begins, and ours is no greater |
 | Hold's time, and how far the finger may move | 0.5 seconds and 10 points, the defaults of `UILongPressGestureRecognizer` |
-| Double tap's time and distance | Measured with the prototype |
+| Double tap's time | `Preferences::double_click_interval`, which the host gives already and which stays where it is |
+| Double tap's distance | The kit's 40 points, until the prototype has measured iOS's |
 
 A view that needs another value says why. The distances of 6, 8, 10 and 12 points that the code has for a finger become
 the one, and the hold on a list item goes from 0.4 seconds to the platform's.
@@ -85,7 +100,8 @@ Only UIKit's side of the contest needs the simulator.
 | Test, in the iPhone's simulator | If it fails |
 |---|---|
 | A drag sideways on the native segmented control moves it, and one up or down that starts on it scrolls the settings | The host asks the kit whether a gesture may begin |
-| Scrolling and text selection start with no delay a person notices | The same |
+| Scrolling starts with no delay a person notices, over the panes too, where the sideways drag has to be ruled out first | The same |
+| Over the panes, a hold on text selects and a held note row lifts | The same |
 
 ## How the gestures move
 
@@ -97,5 +113,6 @@ at a time, with the old routing beside it:
 3. The platform sheet.
 4. Text.
 
-Last, `HitKind`, the fixed order in `KitApp::route` and `SheetFingers` are deleted. Behaviour changes only where this
-note says so: #1041, the shared distances and the list item's hold.
+Last, `HitKind`, the fixed order in `KitApp::route` and `SheetFingers` are deleted. `App::is_bare_paper`, by which the
+Mac tells whether a press may move the window, is no gesture's question: it stays, with an answer that needs no
+`HitKind`. Behaviour changes only where this note says so: #1041, the shared distances and the list item's hold.

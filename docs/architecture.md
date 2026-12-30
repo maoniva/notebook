@@ -99,7 +99,7 @@ These are words for how the code is built. They are defined here and kept out of
   part of the display list.
 - **Recognizer**: what watches a touch for one gesture and answers "still deciding", "mine" or "not mine"
   (`docs/design/gestures.md`).
-- **Claim**: a recognizer's "mine".
+- **Gesture claim**: a recognizer's "mine". It is no generation run's claim, which the glossary has.
 - **Gesture contest**: how one recognizer wins among all those under a finger (ADR 0027).
 - **Gesture values**: the distances and times by which gestures are told apart, which a host provides.
 - **Style**: how a view asks to be laid out, in the kit's own type.
