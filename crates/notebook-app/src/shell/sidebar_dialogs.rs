@@ -1,5 +1,5 @@
-use host_contract::{Alerts, HostRequest, HostTime};
-use interface_kit::{DialogAnswer, DialogBody, FocusCause};
+use host_contract::{HostRequest, HostTime};
+use interface_kit::{DialogAnswer, DialogBody, FocusCause, TextInputUnderOverlay};
 use notebook_editor::Action;
 use notebook_model::NotebookId;
 use notebook_notes_sidebar::{
@@ -53,14 +53,26 @@ impl NotebookShell {
     }
 
     pub(super) fn show_notes_sidebar_dialog(&mut self, dialog: NotesSidebarDialog) {
-        let kit_draws_it = self.host_state_is(|host| host.abilities.alerts == Alerts::Drawn);
-        if kit_draws_it && matches!(dialog.content.body, DialogBody::TextField { .. }) {
-            self.end_composition_and_hand_text_input_to_a_kit_field();
+        if matches!(dialog.content.body, DialogBody::TextField { .. }) {
+            self.end_composition_and_leave_text_input_to_the_dialog_as_it_opens();
         } else {
             self.end_composition_and_stop_text_input();
         }
         self.sidebars.notes_sidebar_dialog = Some(dialog);
         self.requests.push(HostRequest::Frame);
+    }
+
+    pub(super) fn give_text_input_to_dialog(&mut self, under_overlay: TextInputUnderOverlay) {
+        if !self.sidebar_dialog_shows() {
+            return;
+        }
+        match under_overlay {
+            TextInputUnderOverlay::Left => {}
+            TextInputUnderOverlay::HeldByItsField => {
+                self.end_composition_and_hand_text_input_to_a_kit_field();
+            }
+            TextInputUnderOverlay::Stopped => self.end_composition_and_stop_text_input(),
+        }
     }
 
     /// Carries out the answer of the dialog open on one of the notes sidebar's controls, which its views sent.

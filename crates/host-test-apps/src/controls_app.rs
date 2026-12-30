@@ -14,7 +14,7 @@ use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, an
 use crate::bar_page::{BarPageButton, BarPageModel, BarPageValues, bar_page};
 use crate::calendar_page::{CalendarPageValues, FIRST_CHOSEN, calendar_page};
 use crate::controls_page::ControlsPage;
-use crate::dialog_page::{Asking, DialogPageValues, dialog_page};
+use crate::dialog_page::{Asking, DialogAsked, DialogPageValues, dialog_page};
 use crate::field_page::{field_page, finish_words_for};
 use crate::form_page::{FormPageModel, FormPageValues, form_page};
 use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
@@ -90,7 +90,7 @@ pub enum ControlsAction {
     /// The menu page's menu closed.
     MenuClosed,
     /// A button of the dialog page asks this.
-    DialogAsked(Asking),
+    DialogAsked(DialogAsked),
     /// The dialog page's dialog answered what it asked.
     DialogAnswered(Asking, DialogAnswer),
     /// The calendar page's calendar opens, by a key or not.
@@ -136,7 +136,7 @@ struct ControlsModel {
     chosen: Option<&'static str>,
     area_height: f32,
     fruit_name: Option<String>,
-    asking: Option<Asking>,
+    asking: Option<DialogAsked>,
     day: CalendarDay,
     calendar_open: Option<bool>,
     bar: BarPageModel,

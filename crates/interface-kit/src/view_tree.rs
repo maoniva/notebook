@@ -49,4 +49,4 @@ pub use view::{
     PasteControlLook, PlatformLeaf, PlatformSheet, View, animation, animation_with, button, column,
     component, component_set_up_by, cut_text, leaf, row, shown_when, shown_when_set_up_by, text,
 };
-pub use views_seen::{FocusRequest, FocusSeen, ViewsSeen};
+pub use views_seen::{FocusRequest, FocusSeen, TextInputUnderOverlay, ViewsSeen};

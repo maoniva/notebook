@@ -30,7 +30,7 @@ pub use controls_app::{
     ControlsAction, ControlsApp, LIST_PAGE_ROOM, LIST_PAGE_ROWS, LIST_PAGE_WIDTH,
 };
 pub use controls_page::ControlsPage;
-pub use dialog_page::{RENAME_BUTTON, THROW_AWAY_BUTTON};
+pub use dialog_page::{OUR_RENAME_BUTTON, OUR_THROW_AWAY_BUTTON, RENAME_BUTTON, THROW_AWAY_BUTTON};
 pub use document_app::DocumentApp;
 pub use field_page::{FIELD_ORIGIN, FIELD_WIDTH};
 pub use finger_tap::finger_tap;

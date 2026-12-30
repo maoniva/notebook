@@ -68,6 +68,12 @@ impl NotebookShell {
         self.text_input_started = false;
     }
 
+    pub(super) fn end_composition_and_leave_text_input_to_the_dialog_as_it_opens(&mut self) {
+        if self.text_input_started {
+            self.end_composition_for_own_change();
+        }
+    }
+
     pub(super) fn raise_keyboard(&mut self) {
         if self.text_input_started {
             self.requests
