@@ -6,7 +6,7 @@ use host_apple::{ScrollerHost, SlotArea, SlotInArea};
 use host_contract::{
     App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
     HostRequest, LaidPlatformView, Lifecycle, PasteControlColours, PlatformView, PlatformViewSlot,
-    SheetFrame, TextInputDocument,
+    SheetFrame, SlotKey, TextInputDocument,
 };
 
 use crate::support::{AT_START, LATER, SHEET, set_sheet, starting_on_a_phone};
@@ -49,8 +49,9 @@ impl App for FrameGiver {
     }
 }
 
-const fn slot(view: PlatformView, y: f32) -> PlatformViewSlot {
+const fn slot(key: u64, view: PlatformView, y: f32) -> PlatformViewSlot {
     PlatformViewSlot {
+        key: SlotKey(key),
         view,
         rect: Rect::new(Point::new(20.0, y), Size::new(60.0, 30.0)),
         takes_presses: true,
@@ -58,7 +59,7 @@ const fn slot(view: PlatformView, y: f32) -> PlatformViewSlot {
 }
 
 const fn selection(y: f32) -> PlatformViewSlot {
-    slot(PlatformView::SelectionViews, y)
+    slot(1, PlatformView::SelectionViews, y)
 }
 
 const fn paste(y: f32) -> PlatformViewSlot {
@@ -66,11 +67,12 @@ const fn paste(y: f32) -> PlatformViewSlot {
         ink: Colour::opaque(0, 0, 0),
         fill: Colour::opaque(255, 255, 255),
     };
-    slot(PlatformView::PasteControl(colours), y)
+    slot(2, PlatformView::PasteControl(colours), y)
 }
 
-const fn laid(slot: PlatformViewSlot) -> LaidPlatformView {
+fn laid(slot: PlatformViewSlot) -> LaidPlatformView {
     LaidPlatformView {
+        key: slot.key,
         view: slot.view,
         place: ClippedPlace {
             rect: slot.rect,
@@ -82,14 +84,14 @@ const fn laid(slot: PlatformViewSlot) -> LaidPlatformView {
     }
 }
 
-const fn in_app_area(slot: PlatformViewSlot) -> SlotInArea {
+fn in_app_area(slot: PlatformViewSlot) -> SlotInArea {
     SlotInArea {
         area: SlotArea::App,
         slot: laid(slot),
     }
 }
 
-const fn in_sheet(slot: PlatformViewSlot) -> SlotInArea {
+fn in_sheet(slot: PlatformViewSlot) -> SlotInArea {
     SlotInArea {
         area: SlotArea::Sheet,
         slot: laid(slot),
@@ -99,7 +101,7 @@ const fn in_sheet(slot: PlatformViewSlot) -> SlotInArea {
 fn list(slots: &[PlatformViewSlot]) -> DisplayList {
     let mut list = DisplayList::new();
     for slot in slots {
-        list.push(DisplayItem::PlatformViewSlot(*slot));
+        list.push(DisplayItem::PlatformViewSlot(slot.clone()));
     }
     list
 }

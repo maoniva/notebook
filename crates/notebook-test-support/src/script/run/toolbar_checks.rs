@@ -39,6 +39,9 @@ impl ScriptRun {
             ToolbarStep::PressPlatformPasteControl(slots_in) => {
                 self.host.press_platform_paste_control(slots_in)?
             }
+            ToolbarStep::ChoosePlatformSegment(ref choice) => {
+                self.host.choose_platform_segment(choice)?
+            }
             ToolbarStep::ExpectEditMenusShown(expected) => {
                 return match self.host.edit_menus_shown() {
                     Some(shown) if shown == expected => Ok(()),

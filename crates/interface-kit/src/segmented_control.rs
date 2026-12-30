@@ -3,12 +3,13 @@ use host_contract::{Key, KeyEvent, KeyState, Modifiers, NamedKey};
 use reactive_values::{Derived, Readable, derived_for_kit};
 
 use crate::BarButtonContent;
-use crate::adaptive::adaptive;
+use crate::adaptive::{PlatformVersion, adaptive};
 use crate::bar_segments::sliding_segments;
 use crate::bar_views::bar_button;
 use crate::describing::Role;
 use crate::form::host_theme_at_form_row_sizes;
 use crate::picked_version::{Version, VersionOnEachPlatform};
+use crate::platform_segmented_control::platform_segmented_control;
 use crate::theme::Theme;
 use crate::view_tree::{Property, View, column, lay_out_line, with_kit_fonts};
 
@@ -33,8 +34,13 @@ pub const SEGMENTED_CONTROL_VERSIONS: VersionOnEachPlatform = VersionOnEachPlatf
 /// A segmented control of a form's row, for a value with two to four `segments` side by side, the one `chosen` names
 /// chosen, or none of them.
 ///
-/// It is an adaptive component, which shows the version of [`SEGMENTED_CONTROL_VERSIONS`] where the host can show it.
-/// No host has a version of the platform's yet, so it is the drawn one everywhere.
+/// It is an adaptive component, which shows the version of [`SEGMENTED_CONTROL_VERSIONS`] where the host can show it,
+/// and the drawn one elsewhere. The iPhone's host has none of the platform's, so the drawn one shows there
+/// (`docs/not-yet.md`). Both send a segment's action as it is chosen, are one Tab stop and take the same keys.
+///
+/// The platform's own is as large as the host says it is by itself. It keeps the last size while the host measures it
+/// again, and is as large as the drawn one until the host first said. It is described as the drawn one is, with segments
+/// of one width, since the host does not say how wide the platform's are.
 ///
 /// The drawn one is [`crate::bar_segmented_control`] at the form's sizes: [`crate::ControlSizes::form_control_height`]
 /// tall, each segment [`crate::ControlSizes::form_segment_width`] wide, or as wide as its own words need, and showing
@@ -64,8 +70,45 @@ pub fn segmented_control_wanting<A: Clone + 'static>(
     chosen: impl Property<Option<usize>> + Copy,
     segments: Vec<FormSegment<A>>,
 ) -> View<A> {
-    let drawn = move || drawn_segmented_control(name, label, chosen, segments.clone());
-    adaptive(wanted, drawn, None)
+    let platform_segments = segments.clone();
+    adaptive(
+        wanted,
+        move || drawn_segmented_control(name, label, chosen, segments.clone()),
+        PlatformVersion {
+            host_can_show: |abilities| abilities.segmented_controls.are_the_platforms(),
+            view: Box::new(move || {
+                platform_segmented_control(name, label, chosen, platform_segments.clone())
+            }),
+        },
+    )
+}
+
+/// The one described Tab stop that a version of a segmented control is, with the keys that choose the segment beside the
+/// chosen one.
+pub fn one_tab_stop<A: Clone + 'static>(
+    view: View<A>,
+    name: &'static str,
+    label: &'static str,
+    chosen: impl Property<Option<usize>> + Copy,
+    actions: Vec<A>,
+) -> View<A> {
+    view.named(name)
+        .describe(Role::Group, label)
+        .on_key_for_kit(move |key| {
+            let next = next_chosen(key, chosen.read_with(|chosen| *chosen)?)?;
+            actions.get(next).cloned()
+        })
+}
+
+/// How wide each of a drawn segmented control's segments is, with these `words`.
+pub fn segment_widths(theme: Derived<Theme>, words: Vec<&'static str>) -> Derived<Vec<u16>> {
+    derived_for_kit("segmented control segment widths", move || {
+        theme.with(|theme| {
+            (words.iter())
+                .map(|words| segment_width(theme, words))
+                .collect()
+        })
+    })
 }
 
 fn drawn_segmented_control<A: Clone + 'static>(
@@ -75,19 +118,8 @@ fn drawn_segmented_control<A: Clone + 'static>(
     segments: Vec<FormSegment<A>>,
 ) -> View<A> {
     let (theme, follower) = host_theme_at_form_row_sizes("segmented control theme");
-    let words: Vec<&'static str> = segments.iter().map(|segment| segment.words).collect();
-    let widths = derived_for_kit("segmented control segment widths", move || {
-        theme.with(|theme| {
-            words
-                .iter()
-                .map(|words| segment_width(theme, words))
-                .collect::<Vec<u16>>()
-        })
-    });
-    let actions: Vec<A> = segments
-        .iter()
-        .map(|segment| segment.action.clone())
-        .collect();
+    let widths = segment_widths(theme, words_of(&segments));
+    let actions = actions_of(&segments);
     let control = sliding_segments(theme, chosen, 0_u32, widths, move |chosen| {
         segments
             .into_iter()
@@ -95,13 +127,19 @@ fn drawn_segmented_control<A: Clone + 'static>(
             .map(|(index, segment)| form_segment(theme, chosen, index, segment))
             .collect()
     });
-    column((follower, control))
-        .named(name)
-        .describe(Role::Group, label)
-        .on_key_for_kit(move |key| {
-            let next = next_chosen(key, chosen.read_with(|chosen| *chosen)?)?;
-            actions.get(next).cloned()
-        })
+    one_tab_stop(column((follower, control)), name, label, chosen, actions)
+}
+
+/// The words of `segments`, in order.
+pub fn words_of<A>(segments: &[FormSegment<A>]) -> Vec<&'static str> {
+    segments.iter().map(|segment| segment.words).collect()
+}
+
+/// The actions that choose `segments`, in order.
+pub fn actions_of<A: Clone>(segments: &[FormSegment<A>]) -> Vec<A> {
+    (segments.iter())
+        .map(|segment| segment.action.clone())
+        .collect()
 }
 
 fn segment_width(theme: &Theme, words: &str) -> u16 {

@@ -249,6 +249,7 @@ impl<A: Clone + 'static> Node<A> {
         let offset = self.layering.group_numbers_now.offset;
         let from_parent = Vector::new(-offset.x - parent.drawn.x, -offset.y - parent.drawn.y);
         items.push(DisplayItem::PlatformViewSlot(PlatformViewSlot {
+            key: self.slot_key(),
             view: PlatformView::SelectionViews,
             rect: self.rect.moved_by(from_parent),
             takes_presses: !self.is_out_of_reach_in(frame),

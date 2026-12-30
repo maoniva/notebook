@@ -8,6 +8,7 @@ use crate::script::paste_control_steps::press_platform_paste_control;
 use crate::script::scroller_steps::{
     ScrollerStep, check_host_owns_scrollers, check_scroller_at, live_scroller,
 };
+use crate::script::segmented_control_steps::choose_platform_segment;
 use crate::script::toolbar_steps::ToolbarStep;
 
 impl ControlsRun {
@@ -25,6 +26,8 @@ impl ControlsRun {
             self.host.send_text_input_ended()
         } else if let ToolbarStep::PressPlatformPasteControl(slots_in) = *step {
             press_platform_paste_control(&mut self.host, slots_in)?
+        } else if let ToolbarStep::ChoosePlatformSegment(choice) = step {
+            choose_platform_segment(&mut self.host, choice)?
         } else {
             return Err(not_on_a_page());
         };

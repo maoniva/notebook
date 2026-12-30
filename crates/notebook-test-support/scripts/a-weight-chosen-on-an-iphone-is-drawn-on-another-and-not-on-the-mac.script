@@ -18,7 +18,7 @@ on Phone: refresh
 on Phone: press keys for appearance
 on Phone: wait 1000 ms
 on Phone: refresh
-on Phone: tap segment "Light" in group "Weight"
+on Phone: platform segmented control in sheet "Weight" chooses "Light"
 on Phone: refresh
 on Phone: expect setting font_weight 300
 on Phone: wait 1000 ms

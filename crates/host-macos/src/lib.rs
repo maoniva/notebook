@@ -130,6 +130,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     alerts: host_contract::Alerts::Platform,
     day_pickers: host_contract::DayPickers::Drawn,
     paste_control: host_contract::PasteControl::Drawn,
+    segmented_controls: host_contract::SegmentedControls::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::Unavailable,
     window_growth: host_contract::WindowGrowth::EitherSide,

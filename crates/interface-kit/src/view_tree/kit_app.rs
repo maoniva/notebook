@@ -55,6 +55,7 @@ mod row_holds;
 mod scroller_pulls;
 mod scrolling_to_focus;
 mod sheet;
+mod slot_events;
 mod timed_parts;
 mod views_followers;
 mod warming_up;
@@ -267,6 +268,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 let views = self.overlays_mounted.views_at(&self.tree, scroll.position);
                 views.scroll_at(scroll, &mut self.requests)
             }
+            HostEventKind::PlatformSegmentChosen { control, .. } => {
+                self.route_segment_chosen_to_its_control(*control, event)
+            }
             HostEventKind::SheetDismissed => self.close_dismissed_sheet(),
             HostEventKind::HeldRowLifted { id, at } => self.lift_held_row(*id, *at),
             HostEventKind::LiftedRowBack => self.put_lifted_row_back(),
@@ -301,6 +305,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.follow_host_state(state);
         }
         self.follow_takers_keyboard(event);
+        if matches!(event.kind, HostEventKind::PlatformSegmentChosen { .. }) {
+            self.want_frame();
+        }
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();
         }

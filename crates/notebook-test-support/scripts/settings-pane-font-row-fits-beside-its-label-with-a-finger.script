@@ -1,5 +1,5 @@
-# With a finger the two fonts fit beside the row's label too, on the narrowest iPhone: EB Garamond's segment is as wide
-# as its words need and System keeps the width of a segment.
+# On the narrowest iPhone the platform's segmented control of the two fonts lies beside the row's label, at the trailing
+# side and as large as the platform says it is.
 note
   body "Milk"
 host ios
@@ -12,5 +12,4 @@ wait 400 ms
 refresh
 expect text "Font" at 20 157, 36 by 22 in sheet
 expect group "Font" holds segment "System" on, segment "EB Garamond"
-expect segment "System" in group "Font" at 161 150, 84 by 36 in sheet
-expect segment "EB Garamond" at 245 150, 110 by 36 in sheet
+expect platform segmented control in sheet "Font" at 155 152 200 by 32 showing "System" chosen, "EB Garamond"

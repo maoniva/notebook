@@ -11,7 +11,7 @@ launched at 2026-12-24 09:00:00
 refresh
 press keys for appearance
 refresh
-tap segment "Dark"
+platform segmented control in sheet "Mode" chooses "Dark"
 expect setting appearance_mode "dark"
 finger pans 2000 pixels up at 20 200 in sheet
 refresh

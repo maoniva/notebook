@@ -1,7 +1,9 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use drawing::{Colour, DisplayItem, DisplayList, FrameSize, PlatformView, PlatformViewSlot};
+use drawing::{
+    Colour, DisplayItem, DisplayList, FrameSize, PlatformView, PlatformViewSlot, SlotKey,
+};
 use drawing_skia::{Image, RendererPreparation, TextureLike};
 use geometry::{Point, Rect, Scale, Size};
 use host_apple::{FinishedFrames, LayerDrawing, NotPresented, WarmUpStep, WarmUpViewDrawn};
@@ -68,6 +70,7 @@ fn with_selection_views_under(over: &[DisplayItem]) -> DisplayList {
     let rect = Rect::new(Point::new(0.0, 0.0), Size::new(20.0, 10.0));
     let mut display_list = filled(Colour::opaque(0, 0, 200));
     display_list.push(DisplayItem::PlatformViewSlot(PlatformViewSlot {
+        key: SlotKey(1),
         view: PlatformView::SelectionViews,
         rect,
         takes_presses: true,

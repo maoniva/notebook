@@ -32,7 +32,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 };
                 leaf.scroll(&own, &mut context)
             }
-            HostEventKind::EditMenuWanted { .. } | HostEventKind::PlatformPasteControlPressed => {
+            HostEventKind::EditMenuWanted { .. }
+            | HostEventKind::PlatformPasteControlPressed
+            | HostEventKind::PlatformSegmentChosen { .. } => {
                 leaf.platform_event(event, &mut context)
             }
             _ => return None,

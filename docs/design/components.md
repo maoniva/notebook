@@ -722,7 +722,7 @@ and which compares by the pointer. So:
   around it cut it. Only that one leaf emits it, so any text holder can: the notebook view's leaf, or a focused text field.
 - On a host whose paste control is the platform's, a view that the control lies over, by
   `View::platform_paste_control_over`, is followed in its own group by the control's slot, in the page and in an overlay
-  alike.
+  alike. So is the platform version of a segmented control on a host that has one.
 - An event `other_events` turns into an action is reported `Handled`, whatever applying it does
   (`docs/not-yet.md`).
 - Stamping the values draws the notebook view once a frame has moved the shell on, which keeps the last frame's
@@ -1821,8 +1821,9 @@ release of a press and on Return or Space, and while `enabled` is false it is dr
 ### The segmented control
 
 `segmented_control(name, label, chosen, segments)` in `segmented_control.rs` is an adaptive component
-(`docs/design/native-views.md`), which shows its drawn version everywhere so far (#1161). As built (#754), the drawn
-version is the bar's segmented control at the form's sizes, for two to four values, one chosen by its index. Each
+(`docs/design/native-views.md`): the platform's own where the host has one and the use wants it, by default on iOS, and
+the drawn version elsewhere (#1161, #1165). `segmented_control_wanting` takes the versions a use wants. As built (#754),
+the drawn version is the bar's segmented control at the form's sizes, for two to four values, one chosen by its index. Each
 `FormSegment` gives its view's name, its words, which also label it, and the action that chooses it.
 
 - **Built on the bar's.** `bar_segmented_control` and the drawn version share `sliding_segments` in `bar_segments.rs`:
@@ -1841,9 +1842,15 @@ version is the bar's segmented control at the form's sizes, for two to four valu
   as `None`, Left and Right send nothing.
 - **Described** as a `Group` labelled by the row's label and named by the control's name, holding its segments as
   `Segment`, the chosen one `On`.
+- **The platform version** (`platform_segmented_control.rs`) is a leaf that draws nothing and has the slot of the
+  platform's control. It is as large as the host last said the control is, and as the drawn version until it first did.
+  A segment chosen in the control goes to the leaf of the view with the slot's key, which sends the segment's action. Its
+  keys and descriptions are the drawn version's, but that its segments are described as of one width.
 
 The page `form` holds it in a group "Choice", a row "Size" of "Small", "Medium" and "Large", with words below the form
-that read back the value chosen. The scripts `form-segmented-control-chosen-by-a-press`,
+that read back the value chosen. It wants the drawn version on every platform, so that the phone's test host draws one
+too, which `segmented-control-that-wants-ours-is-ours-on-the-iphone` checks. The settings' are the platform's there
+(`settings-pane-on-the-iphone-shows-the-platform-s-segmented-controls`). The scripts `form-segmented-control-chosen-by-a-press`,
 `form-segmented-control-chosen-by-left-and-right` and `form-segmented-control-is-one-tab-stop` check it, and
 `form-rows-at-a-finger-s-sizes` its finger's sizes.
 

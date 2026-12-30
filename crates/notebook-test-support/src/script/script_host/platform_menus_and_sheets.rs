@@ -4,9 +4,12 @@ use host_contract::{
 use host_test::{KeyboardOverSheet, TestHost};
 use notebook_app::NotebookApp;
 
+use crate::script::segmented_control_steps::{PlatformSegmentChoice, choose_platform_segment};
+
 const NO_DAY_PICKER: &str = "this host shows no day picker of the platform's";
 
-/// The part of a [`ScriptHost`](super::ScriptHost) that shows menus, alerts, day pickers and sheets of the platform's.
+/// The part of a [`ScriptHost`](super::ScriptHost) that shows menus, alerts, day pickers, segmented controls and
+/// sheets of the platform's.
 ///
 /// A host that shows none, such as a driven window, whose menus and dialogs the kit draws, keeps every answer as it is
 /// here.
@@ -24,6 +27,21 @@ pub trait PlatformMenusAndSheetsHost {
     fn choose_platform_menu_item(&mut self, place: usize) -> Result<EventOutcome, String> {
         Err(format!(
             "this host shows no menu of the platform's to choose item {place} of"
+        ))
+    }
+
+    /// Chooses a segment in one of the platform's segmented controls the last frame lays.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the host cannot, such as one that lays no segmented controls of the platform's.
+    fn choose_platform_segment(
+        &mut self,
+        choice: &PlatformSegmentChoice,
+    ) -> Result<EventOutcome, String> {
+        Err(format!(
+            "this host lays no segmented control of the platform's to choose \"{}\" in",
+            choice.segment
         ))
     }
 
@@ -105,6 +123,13 @@ pub trait PlatformMenusAndSheetsHost {
 }
 
 impl PlatformMenusAndSheetsHost for TestHost<NotebookApp> {
+    fn choose_platform_segment(
+        &mut self,
+        choice: &PlatformSegmentChoice,
+    ) -> Result<EventOutcome, String> {
+        choose_platform_segment(self, choice)
+    }
+
     fn platform_menu(&self) -> Option<&PlatformMenu> {
         Self::platform_menu(self)
     }

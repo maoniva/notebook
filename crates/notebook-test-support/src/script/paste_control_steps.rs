@@ -7,7 +7,7 @@ use host_test::TestHost;
 
 use crate::script::drawn_in_steps::read_rect;
 use crate::script::slot_steps::{
-    LaidSlots, PlatformViewsExpectation, SlotsIn, laid_by, read_slots_in,
+    LaidSlots, PlatformViewsExpectation, SlotsIn, check_finger_reaches, laid_by, read_slots_in,
 };
 use crate::script::steps::{Expectation, ReadStep, Step};
 use crate::script::toolbar_steps::{ToolbarStep, read_scaling, said_scaling, scalings_match};
@@ -176,7 +176,9 @@ fn is_as_expected(control: &LaidPlatformView, expected: &PasteControlExpectation
 }
 
 fn topmost_paste_control(laid: &LaidSlots, slots_in: SlotsIn) -> Option<&LaidPlatformView> {
-    (laid.of(slots_in).views.iter()).rfind(|laid| laid.paste_control_colours().is_some())
+    (laid.of(slots_in).slots.iter())
+        .map(|slot| &slot.laid)
+        .rfind(|laid| laid.paste_control_colours().is_some())
 }
 
 /// Presses the topmost of the platform's paste controls the last frame lays, in the middle of what shows of it, which
@@ -199,23 +201,7 @@ pub fn press_platform_paste_control<A: App>(
                 .to_owned(),
         );
     };
-    if !control.takes_presses {
-        return Err(
-            "the last frame's slot for the platform's paste control takes no presses, as while the toolbar fades out"
-                .to_owned(),
-        );
-    }
-    let shown = (control.place.shown())
-        .ok_or("nothing of the platform's paste control shows, outside what clips it")?;
-    if !host
-        .app()
-        .leaves_finger_to_platform_view(slots_in.in_app_area_coordinates(shown.middle()))
-    {
-        return Err(
-            "a view of the app's over the platform's paste control takes the finger there"
-                .to_owned(),
-        );
-    }
+    check_finger_reaches(host.app(), control, slots_in)?;
     Ok(host.send_platform_paste_control_press())
 }
 

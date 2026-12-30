@@ -12,7 +12,7 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 use crate::scrolled_views::wheel_lines_at;
-use crate::support::click;
+use crate::support::{SOME_KEY, click, slots_but_for_their_keys};
 use crate::view_tree::logged_app::{
     BUTTON, Logged, Model, Values, described_button, log_view, press_key, rounded_field,
     slow_to_go, started,
@@ -51,6 +51,7 @@ fn paste_button(name: &'static str) -> View<Logged> {
 
 const fn laid(view: PlatformView, place: ClippedPlace) -> LaidPlatformView {
     LaidPlatformView {
+        key: SOME_KEY,
         view,
         place,
         opacity: 255,
@@ -144,12 +145,8 @@ fn with_the_sheet_open(root: fn(&Values) -> View<Logged>) -> TestApp {
 }
 
 fn slots_in_sheet(frame: &Frame) -> Vec<LaidPlatformView> {
-    frame
-        .sheet
-        .as_ref()
-        .expect("the frame draws the sheet")
-        .display_list
-        .slots()
+    let sheet = (frame.sheet.as_ref()).expect("the frame draws the sheet");
+    slots_but_for_their_keys(&sheet.display_list)
 }
 
 const SHEET_PASTE_PLACE: Rect = rect(0.0, 60.0, 60.0, 30.0);
@@ -171,7 +168,7 @@ fn a_focused_field_of_the_sheet_has_its_selection_views_slot_in_the_sheet_s_list
             paste_control_at(clipped_to_the_sheet(SHEET_PASTE_PLACE)),
         ]
     );
-    assert_eq!(frame.display_list.slots(), []);
+    assert_eq!(slots_but_for_their_keys(&frame.display_list), []);
 }
 
 #[test]
@@ -206,7 +203,7 @@ fn a_paste_control_in_the_sheet_and_one_in_the_page_have_a_slot_each_in_their_ow
         [paste_control_at(clipped_to_the_sheet(SHEET_PASTE_PLACE))]
     );
     assert_eq!(
-        frame.display_list.slots(),
+        slots_but_for_their_keys(&frame.display_list),
         [paste_control_at(ClippedPlace {
             rect: rect(0.0, 20.0, 60.0, 30.0),
             clips: Vec::new(),
@@ -271,7 +268,7 @@ fn a_paste_control_in_an_overlay_has_a_slot_over_the_page_s_whose_finger_closes_
         })
     };
     assert_eq!(
-        frame.display_list.slots(),
+        slots_but_for_their_keys(&frame.display_list),
         [
             unclipped(rect(0.0, 20.0, 60.0, 30.0)),
             unclipped(rect(200.0, 100.0, 60.0, 30.0)),
@@ -308,7 +305,7 @@ fn a_paste_control_in_an_overlay_that_is_going_takes_no_presses() {
     app.draw_frame(frame_at(2));
     click(&mut app, 10, 5.0, 5.0);
     let takes_presses = |frame: Frame| -> Vec<bool> {
-        (frame.display_list.slots().iter())
+        (slots_but_for_their_keys(&frame.display_list).iter())
             .map(|laid| laid.takes_presses)
             .collect()
     };

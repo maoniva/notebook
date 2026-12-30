@@ -15,7 +15,7 @@ refresh
 finger pans 2000 pixels up at 20 200 in sheet
 finger pans 240 pixels down at 20 200 in sheet
 refresh
-expect text field "Custom format" at 20 110, 350 by 36 in sheet
+expect text field "Custom format" at 20 154, 350 by 36 in sheet
 expect text input requests start, changed geometry, stop
 tap text field "Custom format"
 refresh
