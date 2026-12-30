@@ -17,15 +17,15 @@ use host_apple::{LayerDrawing, ScrollerHost, WarmUpStep, note_graphics_card_read
 use host_shared::FrameLog;
 
 mod sheet_drawing;
+mod upper_surfaces;
 
 use sheet_drawing::SheetDrawing;
+pub use upper_surfaces::UpperSurfaceHolders;
 
-/// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
-/// the commit that also moves the scroll view, and the stretches of each frame after its slot for the selection views
-/// onto a second one in a view that lies in the scroll view's content, over UIKit's selection views and under the
-/// notebook's scroll bar, and stays where the screen shows it as the scroll view moves. While a platform sheet shows,
-/// what the frame draws in it goes onto a layer in the sheet, with the same commit. Of the app area and the sheet, only
-/// what changed is drawn.
+/// The app's frames drawn on the graphics card onto a main surface that lies over the drawing view, and onto an upper
+/// surface for each part that lies over a view of the platform's, all presented with the commit that also moves the
+/// scroll view (`docs/design/native-views.md`, "Surfaces"). While a platform sheet shows, what the frame draws in it goes
+/// onto surfaces in the sheet, with the same commit. Of the app area and the sheet, only what changed is drawn.
 ///
 /// A frame is drawn only while the scene can be seen. One the app asks for while it cannot, or one the graphics card
 /// gives no drawable for, is owed, and drawn at the next layout pass once the scene can be seen again. At most one
@@ -33,7 +33,6 @@ use sheet_drawing::SheetDrawing;
 /// builds none ([`LayoutPassWork`]), and the frame is owed to a layout pass at the next refresh.
 pub struct FrameDrawing {
     drawing_view: Retained<UIView>,
-    over_selection_view: Retained<UIView>,
     layer_drawing: Option<LayerDrawing>,
     last_presented: Option<Frame>,
     in_place_of_app: Option<Frame>,
@@ -44,15 +43,10 @@ pub struct FrameDrawing {
 }
 
 impl FrameDrawing {
-    /// Draws into `drawing_view`, and what goes over the selection into `over_selection_view`, neither of which has a
-    /// layer of the graphics card's until [`Self::use_renderer`].
-    pub const fn new(
-        drawing_view: Retained<UIView>,
-        over_selection_view: Retained<UIView>,
-    ) -> Self {
+    /// Draws into `drawing_view`, which has no layer of the graphics card's until [`Self::use_renderer`].
+    pub const fn new(drawing_view: Retained<UIView>) -> Self {
         Self {
             drawing_view,
-            over_selection_view,
             layer_drawing: None,
             last_presented: None,
             in_place_of_app: None,
@@ -63,15 +57,12 @@ impl FrameDrawing {
         }
     }
 
-    /// Draws with `renderer` from now on, onto a layer added over the drawing view, and the stretches after the
-    /// selection views' slot onto a second layer added over the view above the platform's selection views.
+    /// Draws with `renderer` from now on, onto a main surface added over the drawing view.
     pub fn use_renderer(&mut self, renderer: GraphicsCardRenderer, frame_log: Option<&FrameLog>) {
         if let Some(frame_log) = frame_log {
             note_graphics_card_ready(frame_log, &renderer);
         }
-        let mut layer_drawing = LayerDrawing::new(renderer);
-        let over_selection = layer_drawing.add_layer_over_selection();
-        self.over_selection_view.layer().addSublayer(over_selection);
+        let layer_drawing = LayerDrawing::new(renderer);
         self.drawing_view.layer().addSublayer(layer_drawing.layer());
         self.layer_drawing = Some(layer_drawing);
         self.frame_owed = true;
@@ -165,10 +156,24 @@ impl FrameDrawing {
         work
     }
 
-    /// Draws and presents the app's frame if the app asked for one or one is owed, the scene can be seen and the
-    /// graphics card is ready, keeping the layer's frame equal to the drawing view's bounds. Of a frame, neither the
-    /// app area nor the sheet is drawn again when it equals the last one presented.
-    pub fn draw_if_wanted<A: App>(
+    /// Draws and presents the frame the watcher gave in place of the app's if it gave one. Once that is
+    /// presented the app's is owed, and with no renderer the watcher is told that it was drawn and not presented.
+    ///
+    /// Otherwise draws and presents the app's if the app asked for one or one is owed, the scene can be seen and
+    /// the graphics card is ready. Neither the app area nor the sheet is drawn again when it equals the last one
+    /// presented.
+    pub fn draw_next_frame<A: App>(
+        &mut self,
+        host: &mut ScrollerHost<A>,
+        frame_log: Option<&mut FrameLog>,
+        now: HostTime,
+    ) {
+        if !self.draw_in_place_of_app(host.frame_size(), frame_log.as_deref()) {
+            self.draw_if_wanted(host, frame_log, now);
+        }
+    }
+
+    fn draw_if_wanted<A: App>(
         &mut self,
         host: &mut ScrollerHost<A>,
         frame_log: Option<&mut FrameLog>,
@@ -222,11 +227,14 @@ impl FrameDrawing {
         let frame_drawn = Instant::now();
         fit_layer(layer_drawing, bounds);
         let presented = layer_drawing.draw(&frame, host.frame_size());
+        if let Ok(drawn) = &presented {
+            drawn.report_faults(frame_log.as_deref());
+        }
         if let Some(frame_log) = frame_log {
             match &presented {
                 Ok(drawn) => {
                     frame_log.frame_presented(frame_started, frame_drawn);
-                    frame_log.frame_stretches(drawn.stretches, drawn.splitting);
+                    frame_log.frame_surfaces(drawn.surfaces, drawn.splitting);
                     frame_log.frame_drawing_parts(drawn.parts);
                 }
                 Err(not_presented) => {
@@ -251,10 +259,7 @@ impl FrameDrawing {
 }
 
 impl FrameDrawing {
-    /// Draws and presents the frame the watcher gave in place of the app's, at `size` device pixels, if it gave one,
-    /// and says whether it did. The app's frame is then owed, so that the next frame the app wants is drawn whole.
-    /// With no renderer, the watcher is told the frame was drawn and not presented.
-    pub fn draw_in_place_of_app(&mut self, size: FrameSize) -> bool {
+    fn draw_in_place_of_app(&mut self, size: FrameSize, frame_log: Option<&FrameLog>) -> bool {
         let Some(frame) = self.in_place_of_app.take() else {
             return false;
         };
@@ -266,7 +271,11 @@ impl FrameDrawing {
         };
         fit_layer(layer_drawing, bounds);
         let started = Instant::now();
-        let presented = layer_drawing.draw(&frame, size).is_ok();
+        let presented = layer_drawing.draw(&frame, size);
+        if let Ok(drawn) = &presented {
+            drawn.report_faults(frame_log);
+        }
+        let presented = presented.is_ok();
         self.tell_watcher_of_frame(
             FrameTimes {
                 app_part: std::time::Duration::ZERO,
@@ -311,18 +320,13 @@ impl FrameDrawing {
 }
 
 fn fit_layer(layer_drawing: &LayerDrawing, bounds: CGRect) {
-    let layers = [
-        Some(layer_drawing.layer()),
-        layer_drawing.layer_over_selection(),
-    ];
-    if layers.iter().flatten().all(|layer| layer.frame() == bounds) {
+    let layer = layer_drawing.layer();
+    if layer.frame() == bounds {
         return;
     }
     CATransaction::begin();
     CATransaction::setDisableActions(true);
-    for layer in layers.into_iter().flatten() {
-        layer.setFrame(bounds);
-    }
+    layer.setFrame(bounds);
     CATransaction::commit();
 }
 

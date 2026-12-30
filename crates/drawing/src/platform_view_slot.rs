@@ -4,7 +4,7 @@ use geometry::{Point, Rect, Scaling, Size, Vector};
 
 use crate::{Colour, DisplayItem, DisplayList, Group};
 
-/// Where a view of the platform's goes in a display list, which a host lays between the list's stretches.
+/// Where a view of the platform's goes in a display list, which a host lays between what the list draws before it and after it.
 ///
 /// What the list draws before the slot lies under the view, and what it draws after it over the view. The view is
 /// moved, clipped, scaled and faded by the groups and clips the slot lies in, as what they draw is:
@@ -325,7 +325,7 @@ impl DisplayList {
     }
 
     /// The list split around the slot for the platform's selection views, if it has one: the list drawn under the views
-    /// and the list drawn over them, as a host that lays only the selection views between its surfaces draws them. A
+    /// and the list drawn after them, for a test to look at each alone. A
     /// slot for another view stays in the list it is in, so that what fades around it fades as one picture.
     #[must_use]
     pub fn around_selection_views(&self) -> Option<(Self, Self)> {

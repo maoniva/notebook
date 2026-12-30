@@ -6,7 +6,7 @@ use objc2::DefinedClass;
 use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
 use super::text_input_answering::place_of_text_input;
-use crate::frame_drawing::FrameDrawing;
+use crate::frame_drawing::{FrameDrawing, UpperSurfaceHolders};
 use crate::frame_watcher::tell_frame_watcher;
 use crate::layout_pass_work::LayoutPassWork;
 use crate::platform_sheet::SheetView;
@@ -128,11 +128,7 @@ impl HostScrollView {
                 now,
             ));
         }
-        if !running.drawing.draw_in_place_of_app(host.frame_size()) {
-            running
-                .drawing
-                .draw_if_wanted(host, running.timing.frame_log.as_mut(), now);
-        }
+        (running.drawing).draw_next_frame(host, running.timing.frame_log.as_mut(), now);
         let notebook_scroller_set =
             self.apply_scroller_changes(host, running.timing.frame_log.as_ref());
         host.end_layout_pass(now);
@@ -147,6 +143,7 @@ impl HostScrollView {
         if !running.drawing.frame_owed() {
             self.place_paste_controls(host);
         }
+        self.hold_upper_surfaces(&running.drawing);
         Some(AfterLayout {
             text_input,
             text_input_place: place_of_text_input(host),
@@ -169,6 +166,17 @@ impl HostScrollView {
             && let Some(sheet) = self.sheet_view()
         {
             sheet.place_paste_controls(&host.paste_controls(SlotArea::Sheet));
+        }
+    }
+
+    fn hold_upper_surfaces(&self, drawing: &FrameDrawing) {
+        let ivars = self.ivars();
+        drawing.hold_upper_surfaces(&UpperSurfaceHolders {
+            over_selection: &ivars.over_selection_view,
+            paste_controls: ivars.paste_controls.get(),
+        });
+        if let Some(sheet) = self.sheet_view() {
+            drawing.hold_upper_surfaces_in_sheet(&sheet.upper_surface_holders());
         }
     }
 

@@ -288,6 +288,75 @@ fn a_view_that_shows_nothing_is_met_by_no_drawing() {
     assert_eq!(split.upper, []);
 }
 
+const fn selection_views(rect: Rect) -> DisplayItem {
+    DisplayItem::PlatformViewSlot(PlatformViewSlot {
+        key: SlotKey(1),
+        view: PlatformView::SelectionViews,
+        rect,
+        takes_presses: true,
+    })
+}
+
+#[test]
+fn drawing_beside_the_selection_views_that_a_handle_can_reach_lies_over_them() {
+    let split = split([
+        selection_views(rect(100.0, 100.0, 200.0, 40.0)),
+        ink(100.0, 70.0, 200.0, 20.0),
+        ink(100.0, 150.0, 200.0, 20.0),
+        ink(100.0, 200.0, 200.0, 20.0),
+    ]);
+
+    assert_eq!(split.main, list([ink(100.0, 200.0, 200.0, 20.0)]));
+    assert_eq!(places(&split), [(1, rect(100.0, 70.0, 256.0, 128.0))]);
+}
+
+#[test]
+fn a_handle_reaches_32_points_past_the_text() {
+    let drawn_past_the_text = |distance: f32| {
+        split([
+            selection_views(rect(100.0, 100.0, 200.0, 40.0)),
+            ink(100.0, 140.0 + distance, 200.0, 20.0),
+        ])
+    };
+
+    assert_eq!(
+        places(&drawn_past_the_text(31.0)),
+        [(1, rect(100.0, 171.0, 256.0, 64.0))]
+    );
+    assert_eq!(places(&drawn_past_the_text(32.0)), []);
+}
+
+#[test]
+fn the_top_of_a_sheet_lies_over_the_selection_views_of_a_field_scrolled_under_it() {
+    let field_scrolled_to = |y: f32| {
+        split([
+            DisplayItem::Clip {
+                rect: rect(0.0, 60.0, 400.0, 700.0),
+                corner_radius: 0.0,
+                items: list([selection_views(rect(20.0, y, 300.0, 40.0))]),
+            },
+            ink(0.0, 0.0, 400.0, 50.0),
+        ])
+    };
+
+    assert_eq!(places(&field_scrolled_to(120.0)), []);
+    for y in [40.0, 5.0] {
+        assert_eq!(
+            places(&field_scrolled_to(y)),
+            [(1, rect(0.0, 0.0, 448.0, 64.0))]
+        );
+    }
+}
+
+#[test]
+fn selection_views_that_are_faded_away_are_still_met_since_the_platform_shows_them_whole() {
+    let clear = Group::new(list([selection_views(rect(0.0, 0.0, 400.0, 800.0))])).faded(0);
+
+    let split = split([DisplayItem::Group(clear), ink(0.0, 0.0, 50.0, 50.0)]);
+
+    assert_eq!(places(&split), [(1, rect(0.0, 0.0, 64.0, 64.0))]);
+}
+
 #[test]
 fn a_view_is_met_where_the_groups_around_it_scale_it_to() {
     let scaled = Group::new(list([slot(rect(100.0, 100.0, 60.0, 60.0))]))

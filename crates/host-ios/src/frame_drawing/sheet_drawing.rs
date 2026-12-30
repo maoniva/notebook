@@ -1,4 +1,4 @@
-use host_apple::{LayerDrawing, SheetLayers};
+use host_apple::{AreaSurfaces, LayerDrawing};
 use host_contract::{Frame, SheetFrame};
 use host_shared::FrameLog;
 
@@ -6,9 +6,9 @@ use super::FrameDrawing;
 use crate::one_present_per_commit::OnePresentPerCommit;
 use crate::platform_sheet::SheetView;
 
-/// The layers inside the platform sheet that shows, and what the app last drew there.
+/// The surfaces inside the platform sheet that shows, and what the app last drew there.
 pub struct SheetDrawing {
-    layers: SheetLayers,
+    surfaces: AreaSurfaces,
     last_presented: Option<SheetFrame>,
 }
 
@@ -28,11 +28,14 @@ impl SheetDrawing {
         if self.last_presented.as_ref() == Some(sheet) {
             return true;
         }
-        let presented = layer_drawing.draw_sheet(sheet, frame.scale, &self.layers);
+        let presented = layer_drawing.draw_sheet(sheet, frame.scale, &mut self.surfaces);
+        if let Ok(drawn) = &presented {
+            drawn.report_faults(frame_log.as_deref());
+        }
         if let Some(frame_log) = frame_log {
             match &presented {
                 Ok(drawn) => {
-                    frame_log.happening("sheet drawn", &format!("stretches={}", drawn.stretches));
+                    frame_log.happening("sheet drawn", &format!("surfaces={}", drawn.surfaces));
                 }
                 Err(not_presented) => {
                     frame_log.happening("sheet not drawn", &not_presented.reason());
@@ -47,24 +50,25 @@ impl SheetDrawing {
         shown
     }
 
-    /// Forgets what the layers show, so that the next frame is drawn there again.
+    /// The surfaces the sheet's upper ones are among.
+    pub const fn surfaces(&self) -> &AreaSurfaces {
+        &self.surfaces
+    }
+
+    /// Forgets what the surfaces show, so that the next frame is drawn there again.
     pub fn forget_last_presented(&mut self) {
         self.last_presented = None;
     }
 }
 
 impl FrameDrawing {
-    /// Draws what each frame has in the sheet onto two layers in `sheet` from now on: one under every view in it, such
-    /// as the one that shows the platform's selection views, and one in its view over the selection.
+    /// Draws what each frame has in the sheet onto surfaces in `sheet` from now on, the main one under every view in it.
     pub fn draw_sheet_in(&mut self, sheet: &SheetView) {
         self.sheet = self.layer_drawing.as_ref().map(|layer_drawing| {
-            let layers = layer_drawing.sheet_layers();
-            sheet
-                .layer()
-                .insertSublayer_atIndex(layers.under_selection(), 0);
-            sheet.hold_over_selection(layers.over_selection());
+            let surfaces = layer_drawing.sheet_surfaces();
+            sheet.layer().insertSublayer_atIndex(surfaces.main(), 0);
             SheetDrawing {
-                layers,
+                surfaces,
                 last_presented: None,
             }
         });

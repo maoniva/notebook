@@ -1,7 +1,7 @@
 mod list_parts;
 mod upper_surfaces;
 
-use drawing::{DisplayList, LaidPlatformView};
+use drawing::{DisplayList, LaidPlatformView, PlatformView};
 use geometry::{Point, Rect, Scale, Size, pixels_from_whole, whole_pixels_at_least};
 use skia_safe::{ClipOp, IRect};
 
@@ -12,11 +12,15 @@ use list_parts::{ListParts, OnSurface, SurfaceUnit};
 use upper_surfaces::UpperSurfaces;
 
 const POINTS_A_SURFACE_SIDE_IS_ROUNDED_UP_TO: f32 = 64.0;
+const POINTS_A_SELECTION_HANDLE_REACHES_PAST_THE_TEXT: f32 = 32.0;
 
 /// Splits the display list of an area onto the surfaces it needs around the platform's views.
 ///
 /// It goes by the rules of `docs/design/native-views.md`, "Surfaces". It keeps the typefaces it measures glyphs with
 /// between frames, from the first list with a slot on.
+///
+/// iOS, the only platform with selection views so far, places them itself, whole, whatever clips or fades their slot,
+/// and their handles reach past the text. So what is drawn within that reach of the slot's whole rectangle lies over them.
 #[derive(Debug, Default)]
 pub struct SurfaceSplitter {
     typefaces: Option<Typefaces>,
@@ -138,13 +142,28 @@ fn upper_surfaces_of(
 }
 
 fn device_pixels_shown(view: &LaidPlatformView, scale: Scale) -> Option<IRect> {
-    if view.opacity == 0 {
-        return None;
-    }
-    let shown = (view.place.shown()?)
+    let place = match &view.view {
+        PlatformView::SelectionViews => with_the_reach_of_handles(view.place.rect),
+        PlatformView::PasteControl(_) | PlatformView::SegmentedControl(_) if view.opacity == 0 => {
+            return None;
+        }
+        PlatformView::PasteControl(_) | PlatformView::SegmentedControl(_) => view.place.shown()?,
+    };
+    let shown = place
         .scaled(view.scaling)
         .scaled(geometry::Scaling::new(Point::default(), scale.0));
     Some(whole_pixels_around(skia_rect(shown)))
+}
+
+fn with_the_reach_of_handles(text: Rect) -> Rect {
+    let reach = POINTS_A_SELECTION_HANDLE_REACHES_PAST_THE_TEXT;
+    Rect::new(
+        Point::new(text.origin.x - reach, text.origin.y - reach),
+        Size::new(
+            reach.mul_add(2.0, text.size.width),
+            reach.mul_add(2.0, text.size.height),
+        ),
+    )
 }
 
 fn rect_of_surface(ink: IRect, upper: &UpperSurfaces, scale: Scale) -> Rect {

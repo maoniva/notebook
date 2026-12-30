@@ -1,10 +1,10 @@
-use drawing::{Colour, PasteControlColours};
+use drawing::{Colour, DisplayItem, DisplayList, PasteControlColours};
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::{ScrollAxis, ScrollBar, ScrollerName, SheetArea};
 use interface_kit::{
-    Length, PageBehindSheet, PasteControlLook, Placing, PlatformSheet, Role, ScrollViewOptions,
-    SliderAmounts, SliderChange, SliderEvents, Style, TextFieldEvents, TextFieldLook,
-    TextFieldShape, View, column, scroll_view, slider, text_field,
+    DrawContext, Length, PageBehindSheet, PasteControlLook, Placing, PlatformSheet, Role,
+    ScrollViewOptions, SliderAmounts, SliderChange, SliderEvents, Style, TextFieldEvents,
+    TextFieldLook, TextFieldShape, View, column, scroll_view, slider, text_field,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
@@ -40,6 +40,7 @@ pub const SHEET_FIELD_ORIGIN: Point = Point::new(20.0, 156.0);
 pub const SHEET_FIELD_WIDTH: f32 = 240.0;
 
 const SHEET_PASTE_PLACE: Rect = Rect::new(Point::new(280.0, 156.0), Size::new(80.0, 36.0));
+const PLACE_OVER_PASTE_FILL: Colour = Colour::opaque(0, 150, 70);
 const PLACE_OVER_PASTE_WITHIN_IT: Rect = Rect::new(Point::new(56.0, 0.0), Size::new(24.0, 36.0));
 
 /// Where the page's own text field "Page Word" begins, behind the sheet.
@@ -189,6 +190,13 @@ fn paste_place() -> View<ControlsAction> {
         .platform_paste_control_over(Reactive::new("sheet paste look", Some(look)))
 }
 
+fn fill_place_over_paste(context: &DrawContext, display_list: &mut DisplayList) {
+    display_list.push(DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), context.size()),
+        colour: PLACE_OVER_PASTE_FILL,
+    });
+}
+
 fn press_place_over_paste() -> View<ControlsAction> {
     column(())
         .named("sheet place over paste")
@@ -198,6 +206,7 @@ fn press_place_over_paste() -> View<ControlsAction> {
             height: Length::Fixed(PLACE_OVER_PASTE_WITHIN_IT.size.height),
             ..Style::COLUMN
         })
+        .draw(fill_place_over_paste)
         .on_press_or_finger_release(ControlsAction::Sheet(SheetAction::FirstPressed))
 }
 
@@ -268,7 +277,7 @@ fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
 /// The sheet page: a button "Open Sheet" that opens a sheet of the platform's, over a list of `rows`, marked as
 /// `marked` says, across the app area. The sheet scrolls a button "First", a button "Close", a slider "Amount", a text
 /// field "Word", beside it the platform's paste control on a host that lays one, over whose trailing 24 points lies a
-/// view whose press counts as one of "First", and, out of sight at its end, the words "The End"; a line beside the button that opens it says how many times "First" was pressed and the slider's
+/// green view whose press counts as one of "First", and, out of sight at its end, the words "The End"; a line beside the button that opens it says how many times "First" was pressed and the slider's
 /// amount, and above them the page has a text field "Page Word" of its own.
 pub fn sheet_page(
     values: SheetPageValues,

@@ -12,7 +12,8 @@
 # is a launch of its own, and the sheet's scrolling is counted from the gesture on, without what kept the field above the
 # rising keyboard. The last line says whether every check is as expected. For looking at: selected.png, with the
 # highlight and both handles in the sheet, menu.png, with the platform's own menu, Paste in it, and the paste control
-# beside the field, and controlled.png, with no question of iOS's about pasting.
+# beside the field, and controlled.png, with no question of iOS's about pasting. In each the app's own green view lies
+# over the trailing end of the paste control (#1164).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"

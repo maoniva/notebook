@@ -222,9 +222,9 @@ pub trait ScriptHost: PlatformMenusAndSheetsHost {
     ///
     /// # Errors
     ///
-    /// Returns why the host has no such image, such as a host that draws its frames on one layer.
+    /// Returns why the host has no such image, such as a host that draws its frames on one surface.
     fn last_over_selection_image(&self) -> Result<Option<Image>, String> {
-        Err("this host draws its frames on one layer".to_owned())
+        Err("this host draws its frames on one surface".to_owned())
     }
 
     /// An image of the last frame as a screen of the frame's scale shows it, at one image pixel per device pixel,

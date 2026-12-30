@@ -2,8 +2,8 @@
 //! Skia's processor target, with [`ProcessorRenderer`], for tests and for the Linux host's frames drawn again on the
 //! processor that `NOTEBOOK_PROCESSOR_FRAME` asks for. Glyphs are drawn by Skia's font machinery from the
 //! glyph ids and places the display list gives, unhinted. A platform view slot draws nothing: a host that lays views
-//! of the platform's draws the stretches of the list between its slots
-//! ([`drawing::DisplayList::split_at_slots`]) one by one, and one that lays none draws the whole list. A graphics card renderer warms up
+//! of the platform's draws the list onto the surfaces [`SurfaceSplitter`] splits it onto, and one that lays none draws
+//! the whole list. A graphics card renderer warms up
 //! (`FrameRenderer::warm_up`) by drawing a display list off the screen onto a texture made as its target is.
 //!
 //! [`SurfaceSplitter`] works out from the ink of each item which surfaces a list needs around the platform's views.

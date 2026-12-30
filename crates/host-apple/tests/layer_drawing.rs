@@ -2,14 +2,21 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use drawing::{
-    Colour, DisplayItem, DisplayList, FrameSize, PlatformView, PlatformViewSlot, SlotKey,
+    Colour, DisplayItem, DisplayList, FrameSize, Group, PasteControlColours, PlatformView,
+    PlatformViewSlot, SlotKey,
 };
-use drawing_skia::{Image, RendererPreparation, TextureLike};
+use drawing_skia::{Image, RendererPreparation, SurfaceFault, TextureLike};
 use geometry::{Point, Rect, Scale, Size};
-use host_apple::{FinishedFrames, LayerDrawing, NotPresented, WarmUpStep, WarmUpViewDrawn};
+use host_apple::{
+    AreaSurfaces, DrawnOntoSurfaces, FinishedFrames, LayerDrawing, NotPresented, WarmUpStep,
+    WarmUpViewDrawn,
+};
 use host_contract::{Frame, SheetFrame};
 use host_shared::FrameLog;
+use objc2::Message;
+use objc2::rc::Retained;
 use objc2_metal::MTLPixelFormat;
+use objc2_quartz_core::CAMetalLayer;
 use text_layout::{EmojiSizing, FontFamily, Fonts, Paragraph, ParagraphStyle, TextColours};
 
 use crate::layer_drawing_support::{layer_drawing, read_back};
@@ -66,68 +73,207 @@ fn filled(colour: Colour) -> DisplayList {
     display_list
 }
 
-fn with_selection_views_under(over: &[DisplayItem]) -> DisplayList {
-    let rect = Rect::new(Point::new(0.0, 0.0), Size::new(20.0, 10.0));
-    let mut display_list = filled(Colour::opaque(0, 0, 200));
-    display_list.push(DisplayItem::PlatformViewSlot(PlatformViewSlot {
+const PASTE_CONTROL: PlatformView = PlatformView::PasteControl(PasteControlColours {
+    ink: Colour::WHITE,
+    fill: Colour::BLACK,
+});
+
+const fn slot(view: PlatformView, rect: Rect) -> DisplayItem {
+    DisplayItem::PlatformViewSlot(PlatformViewSlot {
         key: SlotKey(1),
-        view: PlatformView::SelectionViews,
+        view,
         rect,
         takes_presses: true,
-    }));
-    for item in over {
+    })
+}
+
+const fn red(x: f32, y: f32, width: f32, height: f32) -> DisplayItem {
+    DisplayItem::FillRect {
+        rect: Rect::new(Point::new(x, y), Size::new(width, height)),
+        colour: Colour::opaque(200, 0, 0),
+    }
+}
+
+const LARGE: Size = Size::new(400.0, 800.0);
+
+fn large_frame(items: &[DisplayItem]) -> Frame {
+    let mut display_list = DisplayList::new();
+    for item in items {
         display_list.push(item.clone());
     }
-    display_list
+    Frame {
+        size: LARGE,
+        scale: Scale(2.0),
+        display_list,
+        sheet: None,
+    }
+}
+
+const LARGE_IN_DEVICE_PIXELS: FrameSize = FrameSize {
+    width: 800,
+    height: 1600,
+};
+
+const NOTE: Rect = Rect::new(Point::new(0.0, 0.0), LARGE);
+
+fn draw_large(drawing: &mut LayerDrawing, items: &[DisplayItem]) -> DrawnOntoSurfaces {
+    drawing
+        .draw(&large_frame(items), LARGE_IN_DEVICE_PIXELS)
+        .expect("the frame is presented")
+}
+
+#[derive(Debug, PartialEq)]
+struct Shown {
+    views_under: usize,
+    frame: (f64, f64, f64, f64),
+    drawable_size: (f64, f64),
+    depth: f64,
+}
+
+fn shown(surfaces: &AreaSurfaces) -> Vec<Shown> {
+    (surfaces.upper())
+        .map(|upper| {
+            assert!(!upper.layer.isHidden());
+            let frame = upper.layer.frame();
+            let drawable = upper.layer.drawableSize();
+            Shown {
+                views_under: upper.views_under.len(),
+                frame: (
+                    frame.origin.x,
+                    frame.origin.y,
+                    frame.size.width,
+                    frame.size.height,
+                ),
+                drawable_size: (drawable.width, drawable.height),
+                depth: upper.layer.zPosition(),
+            }
+        })
+        .collect()
+}
+
+fn layers(surfaces: &AreaSurfaces) -> Vec<Retained<CAMetalLayer>> {
+    (surfaces.upper())
+        .map(|upper| upper.layer.retain())
+        .collect()
 }
 
 #[test]
-fn a_frame_with_something_over_the_selection_views_is_drawn_in_two_stretches_and_another_in_one() {
-    let red = DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 5.0)),
-        colour: Colour::opaque(200, 0, 0),
-    };
+fn what_lies_over_a_platform_view_is_drawn_onto_a_surface_of_about_its_own_size() {
     let mut drawing = layer_drawing();
-    drawing.add_layer_over_selection();
-    let mut stretches_of = |display_list| {
-        drawing
-            .draw(&frame(display_list), SIZE)
-            .expect("the frame is presented")
-            .stretches
-    };
 
-    assert_eq!(stretches_of(with_selection_views_under(&[red])), 2);
-    assert_eq!(stretches_of(with_selection_views_under(&[])), 1);
-    assert_eq!(stretches_of(filled(Colour::opaque(0, 0, 200))), 1);
+    let drawn = draw_large(
+        &mut drawing,
+        &[
+            slot(PlatformView::SelectionViews, NOTE),
+            red(20.0, 700.0, 360.0, 50.0),
+            slot(PASTE_CONTROL, rect_of_paste_control()),
+            red(110.0, 710.0, 10.0, 10.0),
+        ],
+    );
+
+    assert_eq!(drawn.surfaces, 3);
+    assert_eq!(drawn.new_faults, []);
+    assert_eq!(
+        shown(drawing.app_area()),
+        [
+            Shown {
+                views_under: 1,
+                frame: (20.0, 700.0, 384.0, 64.0),
+                drawable_size: (768.0, 128.0),
+                depth: 0.0,
+            },
+            Shown {
+                views_under: 2,
+                frame: (110.0, 710.0, 64.0, 64.0),
+                drawable_size: (128.0, 128.0),
+                depth: 1.0,
+            }
+        ]
+    );
+}
+
+const fn rect_of_paste_control() -> Rect {
+    Rect::new(Point::new(100.0, 705.0), Size::new(60.0, 38.0))
 }
 
 #[test]
-fn what_a_sheet_draws_after_its_selection_views_goes_onto_the_layer_over_them() {
-    let red = DisplayItem::FillRect {
-        rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 5.0)),
-        colour: Colour::opaque(200, 0, 0),
-    };
+fn a_surface_no_longer_needed_is_hidden_and_used_again_by_a_later_frame() {
     let mut drawing = layer_drawing();
-    let layers = drawing.sheet_layers();
-    let mut stretches_and_whether_the_upper_shows = |display_list| {
-        let sheet = SheetFrame {
-            size: Size::new(20.0, 10.0),
-            display_list,
-        };
-        let drawn = drawing
-            .draw_sheet(&sheet, Scale(2.0), &layers)
-            .expect("the sheet is presented");
-        (drawn.stretches, !layers.over_selection().isHidden())
-    };
+    let note = slot(PlatformView::SelectionViews, NOTE);
+    let toolbar = red(20.0, 700.0, 360.0, 50.0);
+
+    let _ = draw_large(&mut drawing, &[note.clone(), toolbar.clone()]);
+    let toolbar_layer = layers(drawing.app_area());
+    let away = draw_large(&mut drawing, std::slice::from_ref(&note));
+    let layers_away = layers(drawing.app_area());
+    let hidden_while_away = toolbar_layer[0].isHidden();
+    let _ = draw_large(&mut drawing, &[note, toolbar]);
 
     assert_eq!(
-        stretches_and_whether_the_upper_shows(with_selection_views_under(&[red])),
-        (2, true)
+        (away.surfaces, layers_away, hidden_while_away),
+        (1, vec![], true)
     );
+    assert_eq!(layers(drawing.app_area()), toolbar_layer);
+}
+
+#[test]
+fn a_frame_with_no_platform_view_is_drawn_onto_the_main_surface_alone() {
+    let mut drawing = layer_drawing();
+
+    let drawn = draw_large(&mut drawing, &[red(20.0, 700.0, 360.0, 50.0)]);
+
+    assert_eq!(drawn.surfaces, 1);
+    assert_eq!(shown(drawing.app_area()), []);
+}
+
+#[test]
+fn what_the_surfaces_cannot_do_is_told_once_until_a_frame_can_do_it() {
+    let mut drawing = layer_drawing();
+    let mut fading = DisplayList::new();
+    for item in [
+        red(0.0, 0.0, 200.0, 30.0),
+        slot(
+            PASTE_CONTROL,
+            Rect::new(Point::new(0.0, 0.0), Size::new(60.0, 30.0)),
+        ),
+        red(10.0, 0.0, 20.0, 20.0),
+    ] {
+        fading.push(item);
+    }
+    let fading = DisplayItem::Group(Group::new(fading).faded(100));
+    let mut new_faults = |items: &[DisplayItem]| draw_large(&mut drawing, items).new_faults;
+
     assert_eq!(
-        stretches_and_whether_the_upper_shows(with_selection_views_under(&[])),
-        (1, false)
+        new_faults(std::slice::from_ref(&fading)),
+        [SurfaceFault::GroupFadedInParts]
     );
+    assert_eq!(new_faults(std::slice::from_ref(&fading)), []);
+    assert_eq!(new_faults(&[]), []);
+    assert_eq!(new_faults(&[fading]), [SurfaceFault::GroupFadedInParts]);
+}
+
+#[test]
+fn a_sheet_has_surfaces_of_its_own_the_main_one_as_large_as_the_sheet() {
+    let mut drawing = layer_drawing();
+    let mut surfaces = drawing.sheet_surfaces();
+    let sheet = SheetFrame {
+        size: Size::new(400.0, 300.0),
+        display_list: large_frame(&[
+            slot(PlatformView::SelectionViews, NOTE),
+            red(0.0, 0.0, 400.0, 50.0),
+        ])
+        .display_list,
+    };
+
+    let drawn = drawing
+        .draw_sheet(&sheet, Scale(2.0), &mut surfaces)
+        .expect("the sheet is presented");
+
+    assert_eq!(drawn.surfaces, 2);
+    let main = surfaces.main().frame();
+    assert_eq!((main.size.width, main.size.height), (400.0, 300.0));
+    assert_eq!(shown(&surfaces)[0].frame, (0.0, 0.0, 448.0, 64.0));
+    assert_eq!(shown(drawing.app_area()), []);
 }
 
 #[test]
