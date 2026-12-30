@@ -1,5 +1,6 @@
 use drawing::{
     Colour, DisplayItem, DisplayList, Group, PasteControlColours, PlatformView, PlatformViewSlot,
+    SlotKey,
 };
 use drawing_skia::{SplitOntoSurfaces, SurfaceFault, SurfaceSplitter};
 use geometry::{Point, Rect, Scale, Scaling, Size, Vector};
@@ -16,6 +17,7 @@ const PASTE_CONTROL: PlatformView = PlatformView::PasteControl(PasteControlColou
 
 pub const fn slot(rect: Rect) -> DisplayItem {
     DisplayItem::PlatformViewSlot(PlatformViewSlot {
+        key: SlotKey(1),
         view: PASTE_CONTROL,
         rect,
         takes_presses: true,

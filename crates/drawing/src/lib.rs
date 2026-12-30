@@ -18,5 +18,5 @@ pub use font_variation::VariationAxisValue;
 pub use frame_renderer::{FrameRenderer, FrameSize};
 pub use platform_view_slot::{
     ClippedPlace, LaidPlatformView, PasteControlColours, PlatformView, PlatformViewSlot,
-    RoundedClip, SplitAtSlots,
+    RoundedClip, SegmentedControlContent, SlotKey, SplitAtSlots,
 };

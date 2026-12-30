@@ -65,6 +65,7 @@ mod panel;
 mod panes;
 mod picked_version;
 mod picture;
+mod platform_segmented_control;
 mod plus;
 mod room;
 mod second_press;

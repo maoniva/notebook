@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use geometry::{Point, Rect, Scaling, Size, Vector};
 
 use crate::{Colour, DisplayItem, DisplayList, Group};
@@ -10,8 +12,10 @@ use crate::{Colour, DisplayItem, DisplayList, Group};
 ///
 /// A slot sits in no group that is turned, and in no layer group but one at the top level, the root's. The display list
 /// refuses any other place in debug builds.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PlatformViewSlot {
+    /// Which slot it is, the same from frame to frame.
+    pub key: SlotKey,
     /// Which of the platform's views goes there.
     pub view: PlatformView,
     /// The whole rectangle the view takes, in the coordinates of what holds the slot.
@@ -21,14 +25,33 @@ pub struct PlatformViewSlot {
     pub takes_presses: bool,
 }
 
+/// A number the same on every frame for the same platform view slot, and unique among the slots of a frame's list.
+///
+/// By it a host lays the same view of the platform's for a slot as before, also once another slot of the kind has gone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SlotKey(pub u64);
+
 /// One of the platform's views that a slot may be for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlatformView {
     /// The platform's selection views, its highlight, caret, handles and loupe, at the slot's depth: over what the list
     /// draws before the slot, the text of the view that holds the platform's text input among it.
     SelectionViews,
     /// The platform's own paste control.
     PasteControl(PasteControlColours),
+    /// The platform's own segmented control. Lists that are copies of one another share what it shows.
+    SegmentedControl(Arc<SegmentedControlContent>),
+}
+
+/// What the platform's own segmented control shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SegmentedControlContent {
+    /// What the control is for, which it is described by and which stands beside it in the app's drawing.
+    pub label: &'static str,
+    /// The words of its segments, in order.
+    pub segments: Vec<&'static str>,
+    /// The place of the chosen segment among them, from 0, or `None` while none is.
+    pub chosen: Option<usize>,
 }
 
 /// The colours the platform's own paste control is drawn in.
@@ -40,21 +63,12 @@ pub struct PasteControlColours {
     pub fill: Colour,
 }
 
-impl PlatformViewSlot {
-    /// The slot with its view `by` further right and down.
-    #[must_use]
-    pub const fn moved_by(self, by: Vector) -> Self {
-        Self {
-            rect: self.rect.moved_by(by),
-            ..self
-        }
-    }
-}
-
 /// A view of the platform's as a host lays it: its slot, with what the groups and clips around that add up to, in the
 /// coordinates of the list's top level.
 #[derive(Clone, Debug, PartialEq)]
 pub struct LaidPlatformView {
+    /// Which slot it is laid at, the same from frame to frame.
+    pub key: SlotKey,
     /// Which of the platform's views it is.
     pub view: PlatformView,
     /// Where it goes at its whole size, and what clips it.
@@ -74,7 +88,16 @@ impl LaidPlatformView {
     pub const fn paste_control_colours(&self) -> Option<PasteControlColours> {
         match self.view {
             PlatformView::PasteControl(colours) => Some(colours),
-            PlatformView::SelectionViews => None,
+            PlatformView::SelectionViews | PlatformView::SegmentedControl(_) => None,
+        }
+    }
+
+    /// What the platform's segmented control shows, if it is that view.
+    #[must_use]
+    pub fn segmented_control_content(&self) -> Option<&SegmentedControlContent> {
+        match &self.view {
+            PlatformView::SegmentedControl(content) => Some(content),
+            PlatformView::SelectionViews | PlatformView::PasteControl(_) => None,
         }
     }
 }
@@ -228,9 +251,10 @@ impl AroundSlot {
         }
     }
 
-    fn lay(&self, slot: PlatformViewSlot) -> LaidPlatformView {
+    fn lay(&self, slot: &PlatformViewSlot) -> LaidPlatformView {
         LaidPlatformView {
-            view: slot.view,
+            key: slot.key,
+            view: slot.view.clone(),
             place: ClippedPlace {
                 rect: slot.rect.moved_by(self.offset),
                 clips: self.clips.clone(),
@@ -279,7 +303,7 @@ enum Piece {
     Split,
 }
 
-type SplitsAt = fn(PlatformView) -> bool;
+type SplitsAt = fn(&PlatformView) -> bool;
 
 impl DisplayList {
     /// The platform's views at the slots in the list, from back to front, each with what the groups and clips around its
@@ -305,7 +329,7 @@ impl DisplayList {
     /// slot for another view stays in the list it is in, so that what fades around it fades as one picture.
     #[must_use]
     pub fn around_selection_views(&self) -> Option<(Self, Self)> {
-        let stretches = self.stretches_split_at(|view| view == PlatformView::SelectionViews);
+        let stretches = self.stretches_split_at(|view| *view == PlatformView::SelectionViews);
         match stretches.as_slice() {
             [] | [_] => None,
             [under, over @ ..] => Some((under.clone(), joined(over))),
@@ -336,7 +360,7 @@ impl DisplayList {
 fn lay_slots(list: &DisplayList, around: &AroundSlot, laid: &mut Vec<LaidPlatformView>) {
     for item in list.items() {
         match item {
-            DisplayItem::PlatformViewSlot(slot) => laid.push(around.lay(*slot)),
+            DisplayItem::PlatformViewSlot(slot) => laid.push(around.lay(slot)),
             DisplayItem::Group(group) if group.items.holds_slot() => {
                 lay_slots(&group.items, &around.inside_group(group), laid);
             }
@@ -357,7 +381,7 @@ fn pieces_split_at(list: &DisplayList, splits_at: SplitsAt) -> Vec<Piece> {
     let mut current = DisplayList::new();
     for item in list.items() {
         if let DisplayItem::PlatformViewSlot(slot) = item
-            && splits_at(slot.view)
+            && splits_at(&slot.view)
         {
             split(&mut current, &mut pieces);
             continue;

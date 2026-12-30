@@ -1,6 +1,6 @@
 use drawing::{
     ClippedPlace, Colour, DisplayItem, DisplayList, Group, LaidPlatformView, Layer,
-    PasteControlColours, PlatformView, PlatformViewSlot, RoundedClip,
+    PasteControlColours, PlatformView, PlatformViewSlot, RoundedClip, SlotKey,
 };
 use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
 
@@ -24,6 +24,7 @@ const fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
 
 const fn slot(view: PlatformView, x: f32, y: f32) -> DisplayItem {
     DisplayItem::PlatformViewSlot(PlatformViewSlot {
+        key: SlotKey(7),
         view,
         rect: rect(x, y, 100.0, 40.0),
         takes_presses: true,
@@ -40,6 +41,7 @@ const fn paste_control(x: f32, y: f32) -> DisplayItem {
 
 const fn laid(view: PlatformView, x: f32, y: f32) -> LaidPlatformView {
     LaidPlatformView {
+        key: SlotKey(7),
         view,
         place: ClippedPlace {
             rect: rect(x, y, 100.0, 40.0),

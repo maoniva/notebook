@@ -13,7 +13,7 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 use crate::own_text_input::{OneWord, OwnInputHolder};
-use crate::support::paste_controls;
+use crate::support::{SOME_KEY, paste_controls, slots_but_for_their_keys};
 use crate::view_tree::{Action, Model, Values, at, frame_at, rect, sized, started_app_on, state};
 
 const COLOURS: PasteControlColours = PasteControlColours {
@@ -23,6 +23,7 @@ const COLOURS: PasteControlColours = PasteControlColours {
 
 const fn laid(view: PlatformView, rect: Rect) -> LaidPlatformView {
     LaidPlatformView {
+        key: SOME_KEY,
         view,
         place: ClippedPlace {
             rect,
@@ -112,7 +113,7 @@ fn the_selection_views_slot_follows_the_leaf_holding_the_text_input_and_the_past
     let frame = app.draw_frame(frame_at(0));
 
     assert_eq!(
-        frame.display_list.slots(),
+        slots_but_for_their_keys(&frame.display_list),
         vec![
             laid(PlatformView::SelectionViews, rect(0.0, 40.0, 200.0, 60.0)),
             laid_paste_control(rect(0.0, 120.0, 60.0, 30.0)),
@@ -122,17 +123,17 @@ fn the_selection_views_slot_follows_the_leaf_holding_the_text_input_and_the_past
     let pane = group(&root.items.items()[1]);
     assert!(is_slot_of(
         &pane.items.items()[1],
-        PlatformView::SelectionViews
+        &PlatformView::SelectionViews
     ));
     let paste_button = group(&root.items.items()[2]);
     assert!(is_slot_of(
         &paste_button.items.items()[0],
-        PlatformView::PasteControl(COLOURS)
+        &PlatformView::PasteControl(COLOURS)
     ));
 }
 
-fn is_slot_of(item: &DisplayItem, view: PlatformView) -> bool {
-    matches!(item, DisplayItem::PlatformViewSlot(slot) if slot.view == view)
+fn is_slot_of(item: &DisplayItem, view: &PlatformView) -> bool {
+    matches!(item, DisplayItem::PlatformViewSlot(slot) if slot.view == *view)
 }
 
 #[test]
@@ -160,7 +161,7 @@ fn a_host_without_the_platform_s_views_is_given_no_slot_and_every_declared_layer
 
     let frame = app.draw_frame(frame_at(0));
 
-    assert_eq!(frame.display_list.slots(), Vec::new());
+    assert_eq!(slots_but_for_their_keys(&frame.display_list), Vec::new());
     let root = root(&frame.display_list);
     assert!(group(&root.items.items()[1]).layer.is_some());
 }
@@ -172,7 +173,7 @@ fn no_selection_views_slot_follows_a_leaf_that_holds_no_text_input() {
     let frame = app.draw_frame(frame_at(0));
 
     assert_eq!(
-        frame.display_list.slots(),
+        slots_but_for_their_keys(&frame.display_list),
         vec![laid_paste_control(rect(0.0, 120.0, 60.0, 30.0))]
     );
 }
@@ -199,7 +200,7 @@ fn a_branch_holding_a_slot_keeps_it_and_stays_no_layer_in_frames_after_which_not
     let frame = app.draw_frame(frame_at(10));
 
     assert_eq!(
-        frame.display_list.slots(),
+        slots_but_for_their_keys(&frame.display_list),
         vec![laid(
             PlatformView::SelectionViews,
             rect(0.0, 40.0, 200.0, 60.0)
@@ -219,7 +220,7 @@ fn a_branch_holding_a_slot_moves_it_when_the_app_area_changes() {
     let frame = app.draw_frame(frame_at(30));
 
     assert_eq!(
-        frame.display_list.slots(),
+        slots_but_for_their_keys(&frame.display_list),
         vec![laid(
             PlatformView::SelectionViews,
             rect(0.0, 40.0, 150.0, 60.0)

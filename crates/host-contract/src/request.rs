@@ -320,6 +320,16 @@ pub enum ServiceRequest {
     /// [`DayPickers::Platform`](crate::DayPickers::Platform). Answered with [`ServiceResult::DayPicked`] when it
     /// closes.
     ShowDayPicker(PlatformDayPicker),
+    /// Say how large the platform's own segmented control is by itself with these segments, in the person's text size
+    /// and appearance as they are now. The app lays out with the size it has until the answer comes, and asks again when
+    /// the words, the text size or the appearance change. Asked only of a host whose
+    /// [`HostAbilities::segmented_controls`](crate::HostAbilities) is
+    /// [`SegmentedControls::Platform`](crate::SegmentedControls::Platform). Answered with
+    /// [`ServiceResult::SegmentedControlMeasured`].
+    MeasureSegmentedControl {
+        /// The words of the segments, in order.
+        segments: Vec<&'static str>,
+    },
 }
 
 /// Which misspelled words of text just typed the platform may correct. Every other kind of replacement comes all the
@@ -404,7 +414,7 @@ pub enum Haptic {
 }
 
 /// What a host service did.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ServiceResult {
     /// The clipboard holds what the app wrote.
     ClipboardWritten,
@@ -442,6 +452,8 @@ pub enum ServiceResult {
     AlertAnswered(AlertAnswer),
     /// The day picker closed, with the day it showed when the person pressed Done, or `None` when they gave it up.
     DayPicked(Option<DaysSinceEpoch>),
+    /// The size the platform's own segmented control takes by itself with the segments asked about.
+    SegmentedControlMeasured(Size),
     /// The service did nothing.
     Failed(ServiceFailure),
 }

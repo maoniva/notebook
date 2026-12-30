@@ -65,6 +65,7 @@ impl<A: App> TestHost<A> {
 
     pub(super) fn take_sheet_away(&mut self) {
         self.state.sheet = None;
+        self.slots_laid.count_slots_in_sheet_anew();
         self.sheet_height_and_keyboard = SheetHeightAndKeyboard::default();
     }
 

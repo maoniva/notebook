@@ -420,7 +420,8 @@ fn ask_spell_checker(
         | ServiceRequest::DeleteSecret { .. }
         | ServiceRequest::ShowMenu(_)
         | ServiceRequest::ShowAlert(_)
-        | ServiceRequest::ShowDayPicker(_) => return false,
+        | ServiceRequest::ShowDayPicker(_)
+        | ServiceRequest::MeasureSegmentedControl { .. } => return false,
     }
     true
 }

@@ -6,7 +6,7 @@ use geometry::{Point, Rect, Size};
 use reactive_values::{GatheredReads, Readable, revision};
 use taffy::NodeId;
 
-use crate::view_tree::layer::{FrameDrawing, LayerContent, ROOT_PATH};
+use crate::view_tree::layer::{FrameDrawing, LayerContent, ROOT_PATH, ViewsHostLays};
 use crate::view_tree::leaf::LeafIdentity;
 use crate::view_tree::node::{Layouts, Node, ParentPlace};
 use crate::view_tree::view::View;
@@ -55,7 +55,7 @@ struct BranchSurroundings {
     scale_stamp: u64,
     shown_area: Rect,
     selection_views_leaf: Option<LeafIdentity>,
-    host_lays_paste_control: bool,
+    views_host_lays: ViewsHostLays,
     out_of_reach: bool,
     parent_in_layer: Point,
     layer_drawn: Point,
@@ -175,7 +175,7 @@ impl<A: Clone + 'static> Node<A> {
             scale_stamp: frame.scale_stamp,
             shown_area: frame.shown_area,
             selection_views_leaf: frame.selection_views_leaf,
-            host_lays_paste_control: frame.host_lays_paste_control,
+            views_host_lays: frame.views_host_lays,
             out_of_reach: frame.out_of_reach,
             parent_in_layer,
             layer_drawn: content.place,

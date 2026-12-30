@@ -633,7 +633,8 @@ its title.
 - A hidden row takes no room and is not described.
 - **A text field can be marked**: drawn with its hairline in the destructive colour, and described with its problem.
 
-**`segmented_control`** (#198, `choice` until #1161): the kit's segmented control at the form's sizes, for two to four
+**`segmented_control`** (#198, `choice` until #1161): the kit's segmented control at the form's sizes, or
+the platform's own where the host has one and the kit's default wants it (`docs/design/native-views.md`), for two to four
 values, one chosen. Left and Right choose, and one Tab stop holds all. Described as a group of segments, the chosen one
 on. For more values, as the note date's Format, a row opens the kit's menu.
 

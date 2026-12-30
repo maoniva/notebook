@@ -120,7 +120,8 @@ pub fn key_store_answer(result: ServiceResult) -> KeyStoreAnswer {
         | ServiceResult::SpellingLearned
         | ServiceResult::MenuClosed { .. }
         | ServiceResult::AlertAnswered(_)
-        | ServiceResult::DayPicked(_) => {
+        | ServiceResult::DayPicked(_)
+        | ServiceResult::SegmentedControlMeasured(_) => {
             KeyStoreAnswer::Failed("the host answered with another service's reply".to_owned())
         }
     }

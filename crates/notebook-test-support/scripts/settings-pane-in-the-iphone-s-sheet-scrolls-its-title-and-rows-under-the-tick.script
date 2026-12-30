@@ -15,20 +15,22 @@ expect button "Done" at 342 10, 38 by 38 in sheet
 expect heading "Appearance" at 20 18, 101 by 22 in sheet
 expect text "Mode" at 20 109, 47 by 22 in sheet
 expect sheet draws no background
-expect segment "EB Garamond" at 260 150, 110 by 36 in sheet
+expect platform segmented control in sheet "Font" at 170 152 200 by 32 showing "System" chosen, "EB Garamond"
 finger pans 25 pixels up at 20 200 in sheet
 refresh
 expect heading "Appearance" at 20 0, 101 by 15 in sheet
 expect button "Done" at 342 10, 38 by 38 in sheet
-expect segment "EB Garamond" at 260 125, 110 by 36 in sheet
+expect platform segmented control in sheet "Font" at 170 127 200 by 32 showing "System" chosen, "EB Garamond"
 finger pans 114 pixels up at 20 200 in sheet
 refresh
 expect button "Done" at 342 10, 38 by 38 in sheet
-expect segment "EB Garamond" at 260 11, 110 by 36 in sheet
-tap at 300 29 in sheet
+expect platform segmented control in sheet "Font" at 170 13 200 by 32 showing "System" chosen, "EB Garamond"
+expect finger at 300 29 in sheet left to platform view
+expect finger at 350 29 in sheet taken by app
+platform segmented control in sheet "Font" chooses "EB Garamond"
 refresh
 expect setting font "eb_garamond"
-tap at 200 29 in sheet
+platform segmented control in sheet "Font" chooses "System"
 refresh
 expect setting font "system"
 tap at 350 29 in sheet

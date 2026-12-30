@@ -1,6 +1,7 @@
 use geometry::{Insets, Point, Rect, Scaling, Size};
 use host_contract::{AppArea, InputOffset, InputSelection};
 
+use crate::script::segmented_control_steps::PlatformSegmentChoice;
 use crate::script::slot_steps::SlotsIn;
 use crate::script::steps::{ReadStep, Step};
 use crate::script::window_steps::app_area_size;
@@ -24,6 +25,7 @@ pub enum ToolbarStep {
     ExpectControls(Vec<ExpectedControl>),
     ExpectEditMenusShown(usize),
     PressPlatformPasteControl(SlotsIn),
+    ChoosePlatformSegment(PlatformSegmentChoice),
 }
 
 impl ToolbarStep {
