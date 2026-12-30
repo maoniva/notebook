@@ -1,7 +1,8 @@
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+use crate::scratch::{path_with_programs_first, write_program};
 
 #[test]
 fn crates_copied_only_in_part_are_never_marked_as_there() {
@@ -25,9 +26,7 @@ fn crates_copied_only_in_part_are_never_marked_as_there() {
         ("livetree", "mkdir -p crates-here\n"),
         ("rsync", "[ ! -e cut-off ] || exit 12\n"),
     ] {
-        let path = programs.join(program);
-        fs::write(&path, format!("#!/bin/sh\n{script}")).expect("a program");
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("a program");
+        write_program(&programs.join(program), script);
     }
     let vendored = |mark: bool| {
         if mark {
@@ -42,14 +41,7 @@ fn crates_copied_only_in_part_are_never_marked_as_there() {
                  linux_vendor_folder=$PWD/crates-here\n{block}"
             ))
             .current_dir(&folder)
-            .env(
-                "PATH",
-                format!(
-                    "{}:{}",
-                    programs.display(),
-                    std::env::var("PATH").expect("a PATH")
-                ),
-            )
+            .env("PATH", path_with_programs_first(&programs))
             .output()
             .expect("sh runs")
             .status

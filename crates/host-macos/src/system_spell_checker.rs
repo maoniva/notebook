@@ -184,11 +184,12 @@ fn suggested_spellings(
     word: &Range<usize>,
 ) -> Vec<String> {
     let range = platform_range(text, word);
+    let looked_at = CheckedText::check(checker, document_tag, text, NSTextCheckingType::Spelling.0);
     checker
         .guessesForWordRange_inString_language_inSpellDocumentWithTag(
             range,
-            &NSString::from_str(text),
-            None,
+            &looked_at.text,
+            Some(&looked_at.language_of(checker, range)),
             document_tag,
         )
         .map_or_else(Vec::new, |guesses| {
@@ -282,7 +283,7 @@ struct CheckedText {
 }
 
 impl CheckedText {
-    fn check(checker: &NSSpellChecker, document_tag: NSInteger, text: &str) -> Self {
+    fn check(checker: &NSSpellChecker, document_tag: NSInteger, text: &str, kinds: u64) -> Self {
         let text = NSString::from_str(text);
         let whole = NSRange::new(0, text.length());
         let mut orthography = None;
@@ -292,7 +293,7 @@ impl CheckedText {
             checker.checkString_range_types_options_inSpellDocumentWithTag_orthography_wordCount(
                 &text,
                 whole,
-                misspelled_words_and_kinds_switched_on(),
+                kinds,
                 None,
                 document_tag,
                 Some(&mut orthography),
@@ -313,23 +314,26 @@ impl CheckedText {
         })
     }
 
+    fn language_of(&self, checker: &NSSpellChecker, word: NSRange) -> Retained<NSString> {
+        checker
+            .languageForWordRange_inString_orthography(
+                word,
+                &self.text,
+                self.orthography.as_deref(),
+            )
+            .unwrap_or_else(|| checker.language())
+    }
+
     fn corrected_word_for(
         &self,
         checker: &NSSpellChecker,
         document_tag: NSInteger,
         word: NSRange,
     ) -> Option<Retained<NSString>> {
-        let language = checker
-            .languageForWordRange_inString_orthography(
-                word,
-                &self.text,
-                self.orthography.as_deref(),
-            )
-            .unwrap_or_else(|| checker.language());
         checker.correctionForWordRange_inString_language_inSpellDocumentWithTag(
             word,
             &self.text,
-            &language,
+            &self.language_of(checker, word),
             document_tag,
         )
     }
@@ -345,7 +349,8 @@ fn checker_replacements(
         replaceable,
         asked_for,
     } = just_typed;
-    let looked_at = CheckedText::check(checker, document_tag, text);
+    let kinds = misspelled_words_and_kinds_switched_on();
+    let looked_at = CheckedText::check(checker, document_tag, text, kinds);
     let mut made = CheckerReplacements::default();
     for result in &looked_at.results {
         let range = bytes_of_platform_range(text, result.range());

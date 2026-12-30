@@ -578,7 +578,7 @@ whatever the platform says. No notebook holds a value of it.
 | `spell_checker` | `FindsAndReplaces` | `FindsAndSuggests` | `None` | what the script's host line says |
 | Checker | `NSSpellChecker`'s shared one, with one document tag for the app's life | one `UITextChecker` | none | a fixed list, below |
 | Finding | `requestCheckingOfString:` for spelling alone | `rangeOfMisspelledWordInString:`, word by word | | the list |
-| Suggesting | `guessesForWordRange:` | `guessesForWordRange:` in each of the person's languages: the best of each, then the second of each, each spelling once | | the list |
+| Suggesting | `guessesForWordRange:`, given the language the checker finds for the word in its own text: with none named, macOS uses the language of the text it checked last | `guessesForWordRange:` in each of the person's languages: the best of each, then the second of each, each spelling once | | the list |
 | Language | found out by the checker from the text | below | | English |
 | `replaces_misspelled_words` | `automaticSpellingCorrectionEnabled`, sent again on its notification | `false`, and nothing reads it | `false` | what the script says |
 | `capitalizes_sentences` | `automaticCapitalizationEnabled`, sent again on its notification | from the keyboard's own defaults, at launch and on each return to the screen; `true` where nothing can be read | `false` | what the script says; under `host ios`, `true` until it does |
