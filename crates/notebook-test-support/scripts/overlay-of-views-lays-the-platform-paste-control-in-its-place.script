@@ -7,32 +7,32 @@ app area 400 by 300
 
 refresh
 expect no slot
-click button "Open Overlay"
+click button "Open With Field"
 refresh
-expect slots paste control at 290 210 60 by 28
-expect paste control at 290 210 60 by 28 unclipped
+expect slots paste control at 290 218 60 by 28
+expect paste control at 290 218 60 by 28 unclipped
 expect paste control opacity 255 taking presses
 expect paste control scale 1 about 0 0
 expect paste control ink 255 255 255 255 on 0 90 200 255
-expect finger at 295 224 left to platform view
-expect finger at 345 224 left to platform view
-expect finger at 210 224 taken by app
+expect finger at 295 232 left to platform view
+expect finger at 345 232 left to platform view
+expect finger at 210 232 taken by app
 platform paste control pressed
 
-finger down at 200 224
+finger down at 200 232
 wait 16 ms
-finger moves to 230 224
+finger moves to 230 232
 wait 16 ms
-finger moves to 280 224
+finger moves to 280 232
 wait 16 ms
-finger up at 280 224
+finger up at 280 232
 repeat until no frame, wait 16 ms, refresh
 expect text "Handle at 80" is plain
-expect slots paste control at 290 210 60 by 28
-expect finger at 295 224 taken by app
-expect finger at 345 224 left to platform view
+expect slots paste control at 290 218 60 by 28
+expect finger at 295 232 taken by app
+expect finger at 345 232 left to platform view
 
 click button "Close"
 refresh
 expect no slot
-expect finger at 345 224 taken by app
+expect finger at 345 232 taken by app

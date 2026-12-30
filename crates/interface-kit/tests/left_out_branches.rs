@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use drawing::{Colour, DisplayItem, DisplayList, PasteControlColours};
-use geometry::{Point, Rect, Scaling, Size};
+use geometry::{Point, Rect, Size};
 use host_contract::{
     App, Frame, HostEvent, HostEventKind, HostRequest, HostState, HostTime, Key, PasteControl,
     PointerPhase, ScrollAxis, ScrollBar, ScrollerMotion, ScrollerName, Scrolling,
@@ -19,7 +19,7 @@ use reactive_values::{
 
 use crate::bar_segments::type_at;
 use crate::scrolled_views::wheel_lines_at;
-use crate::support::finger_event_of;
+use crate::support::{finger_event_of, paste_controls};
 use crate::view_tree::{at, drawn_fills, frame_at, never_kept, rect, sized, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

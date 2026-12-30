@@ -243,9 +243,8 @@ pub fn views_overlay(values: OverlayViewsValues) -> View<ControlsAction> {
         menu_and_dialog,
     } = values;
     let last_row = match contents {
-        OverlayPanelContents::WithoutField | OverlayPanelContents::WithField => {
-            handle_over_paste_place(handle_goal)
-        }
+        OverlayPanelContents::WithoutField => dragged_handle(handle_goal),
+        OverlayPanelContents::WithField => handle_over_paste_place(handle_goal),
         OverlayPanelContents::WithFieldMenuAndDialog => menu_and_dialog_buttons(menu_and_dialog),
     };
     let panel = column((
