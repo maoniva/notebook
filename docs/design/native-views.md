@@ -2,8 +2,8 @@
 
 How a component shows the platform's version of itself where there is one and ours elsewhere (ADR 0026), and how the
 platform's views lie among our drawing. Settled with the owner on #1074, for the spec #1158. **Nothing here is
-built**, and the parts under "What the prototype shows first" may change with it. `docs/architecture.md` defines the
-words.
+built**. A prototype has tried its riskiest parts (`docs/research/ios-native-views-and-gestures.md`).
+`docs/architecture.md` defines the words.
 
 ## The three parts
 
@@ -97,13 +97,14 @@ the area. Drawing that lies over a platform view needs an **upper surface**, in 
   view behind it, or meets drawing that is already on an upper surface. Then it goes on the lowest upper surface that
   keeps the order. No screen says how many there are, and a frame where nothing overlaps has the main surface alone.
 - **Drawing far apart gets a surface each.** Two parts at the same depth whose ink does not meet, such as the toolbar
-  near the foot and the fade under the status bar, are not joined into one surface that spans the screen. There is a
-  limit to how many a frame has, which the prototype's times set. Past it, the two at the same depth that grow least
-  by it are joined. Parts at different depths are never joined, since that would change what lies over what: a frame
-  past the limit with none to join keeps them all, and debug builds report it.
+  near the foot and the fade under the status bar, are not joined into one surface that spans the screen. A frame has at
+  most four upper surfaces, by the prototype's times in the simulator at 60 refreshes a second. An iPhone with 120 may
+  allow fewer. Past that, the two at the same depth that grow least by it are joined. Parts at different depths are
+  never joined, since that would change what lies over what: a frame past the limit with none to join keeps them all,
+  and debug builds report it.
 - **No larger than needed.** An upper surface covers the ink on it, which `ink_bounds.rs` in `drawing-skia` works out
-  today for a part that fades. Its size is rounded up in steps, and surfaces are used again, so that an animation seldom
-  asks for memory.
+  today for a part that fades. Its size is rounded up to steps of 64 points, and surfaces are used again, so that an
+  animation seldom asks for memory.
 - **All presented together**, with the commit that moves the platform's views, as the two of today are.
 - **The selection views** follow the same rule, so what lies over them no longer takes a surface as large as the screen.
 - **A group that fades across surfaces** is faded in parts, one on each. Where the parts overlap, the one behind shows
@@ -123,23 +124,24 @@ The test host has a stand-in for each platform view, with a fixed size. A script
 where it lies, with what clip, opacity and scaling, and which surfaces the frame has and how large, and can press it.
 The look and feel are checked in the simulator, and pictures go to the owner before the first merge.
 
-## What the prototype shows first
+## What the prototype showed
 
-In the iPhone's simulator, with `UISegmentedControl` in the settings' scrolling sheet. The tests of touch are in
-`docs/design/gestures.md`.
+In the iPhone's simulator, with `docs/research/ios-native-views-and-gestures.md` for the measurements:
 
-| Test | If it fails |
-|---|---|
-| Surfaces change size in an animation with no flicker and no late frame | A surface as large as the area that shows only a part, as Flutter's do |
-| A native control fades and scales in step with the drawing around it | A native view stays out of groups that fade or scale, and debug builds refuse one there |
+- **Surfaces change size in an animation** with no flicker, and in step with the native view under them. So surfaces are
+  sized to their ink as above, and need not be as large as the area.
+- **A native control fades and scales in step** with the drawing around it, so it may lie in a group that does.
+- **iOS's segmented control keeps a drag up or down** that starts on it, unless the host's subclass of it lets a scroll
+  view's pan begin. The host's control does that from its first version.
 
 ## The order it is built in
 
-After #940, the prototype and its report. Then:
+After #940:
 
 1. Picking a version, and surfaces from overlap.
 2. The segmented control: iOS's own for Mode, Font, Weight and the note date's Show, following only light and dark, and
-   ours in the toolbar's headings and on the Mac and Linux. Until the gestures move, today's touch rules serve it.
+   ours in the toolbar's headings and on the Mac and Linux. Until the gestures move, today's touch rules serve it, with
+   the host's subclass above.
 3. The components that have platform versions now, one at a time: the paste control, menus, dialogs, the day picker and
    the sheet.
 

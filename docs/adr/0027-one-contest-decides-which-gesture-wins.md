@@ -26,7 +26,6 @@ December 2026 (#1074). `docs/design/gestures.md` has the design, and nothing of 
 
 - `HitKind`, the order in `KitApp::route` and `SheetFingers` go once every gesture has moved. Whether a point is bare
   paper, which the Mac asks to move the window, stays a question of its own.
-- How our contest meets UIKit's is to be shown by a prototype first. The plan is one recognizer of ours that the
-  platform's scrollers wait for, and that its holds, selection and native controls compete with. If that delays
-  scrolling or breaks text selection, the host goes on asking the kit whether a gesture of the platform's may begin.
-  The rest of the decision holds either way.
+- Our contest meets UIKit's as one recognizer of ours that the platform's scrollers wait for, and that its holds,
+  selection and native controls compete with. A prototype showed that this delays no scrolling and leaves text selection
+  as it is (`docs/research/ios-native-views-and-gestures.md`).
