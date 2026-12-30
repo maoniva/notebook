@@ -294,8 +294,8 @@ none of which is on an `ssh` command's `PATH`.
 - `livetree simulator` allows two iOS simulators at once and leases only its own, so two agents can each run scenarios.
   Drive one with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
 - Run scenarios from Linux with `tools/run-ios-scenarios.py run --library <file> <scenario>...` (`docs/tasks.md`). It
-  waits for the Mac and its charger, builds the app there, gives each scenario a lease of its own and keeps it, goes on
-  when the connection drops, and brings the results back. Give it a script of your own for a look at one screen.
+  waits for the Mac, on battery or not, builds the app there, gives each scenario a lease of its own and keeps it, goes
+  on when the connection drops, and brings the results back. Give it a script of your own for a look at one screen.
 - `livetree simulator run` takes `--light`: without it the job waits for more memory than the Mac has free while the
   owner's apps run. Its lease ends 20 minutes after the last `livetree simulator` action, whatever `simctl` and `idb`
   do meanwhile, and stops the command: a command of your own that runs longer calls `livetree simulator keepalive`

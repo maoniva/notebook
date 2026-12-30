@@ -7,13 +7,13 @@
     tools/run-ios-scenarios.py stop [--name <name>]
     tools/run-ios-scenarios.py clean [--name <name>]
 
-`run` waits until the Mac answers and is on its charger, checks this worktree out there with what is not committed,
+`run` waits until the Mac answers, checks this worktree out there with what is not committed,
 and starts one job on the Mac that no longer needs the connection: it builds the scenarios' app, then runs each
 scenario in a simulator lease of its own, so that nothing one leaves behind, such as a hardware keyboard, reaches the
 next, and other agents get the simulator in between. A lease ends after 20 minutes in which `livetree simulator` was
 not called, whatever the scenario does, so the job renews it. `--minutes` is the longest one scenario may take, 30
-unless given; past it the scenario is stopped and fails. Before each scenario the job waits while the Mac is on
-battery.
+unless given; past it the scenario is stopped and fails. A Mac on battery runs scenarios too, and `run` says so, since
+times measured there may be the Mac's and not the app's.
 
 A scenario is a name in `tools/ios-scenarios/`, such as `s50-platform-menus`, or the path of a script of one's own, which
 finds that folder in SCENARIO_SCRIPTS and the folder for its results in SCENARIO_RESULTS. `--set` hands every scenario
@@ -141,19 +141,19 @@ def on_battery(pmset_output):
 
 
 def wait_for_the_mac(deadline):
-    said = None
+    said = False
     for seconds in growing_waits():
         try:
-            trouble = "is on battery" if on_battery(on_mac("pmset -g batt").stdout) else None
-        except MacAway:
-            trouble = "does not answer"
-        if trouble is None:
+            if on_battery(on_mac("pmset -g batt").stdout):
+                print("The Mac is on battery: times measured there may be the Mac's and not the app's", flush=True)
             return
-        if trouble != said:
-            print(f"The Mac {trouble}; waiting for it", flush=True)
-            said = trouble
+        except MacAway:
+            pass
+        if not said:
+            print("The Mac does not answer; waiting for it", flush=True)
+            said = True
         if time.monotonic() + seconds > deadline:
-            print(f"The Mac still {trouble} and nothing was started: run this again", flush=True)
+            print("The Mac still does not answer and nothing was started: run this again", flush=True)
             raise SystemExit(NOT_OVER_YET)
         time.sleep(seconds)
 
@@ -438,7 +438,6 @@ def build(folder, plan):
 
 
 def one_scenario(folder, name):
-    wait_while_on_battery(folder)
     say(folder, f"{name}: waiting for the simulator")
     result_file = folder / "outcomes" / f"{name}.json"
     status = RunningCommand.run(["livetree", "simulator", "run", "--platform", "ios", "--light", "--wait", "--",
@@ -451,17 +450,6 @@ def one_scenario(folder, name):
                   "last_line": f"the simulator's lease ended with {status} before the scenario did: see job.txt"}
     say(folder, f"{name}: {result['verdict']} in {result['seconds']} s")
     return result
-
-
-def wait_while_on_battery(folder):
-    said = False
-    for seconds in growing_waits():
-        if not on_battery(subprocess.run(["pmset", "-g", "batt"], text=True, capture_output=True).stdout):
-            return
-        if not said:
-            say(folder, "the Mac is on battery; waiting for its charger")
-            said = True
-        time.sleep(seconds)
 
 
 def in_the_simulator(folder, name):
