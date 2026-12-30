@@ -3,8 +3,8 @@
 How a component shows the platform's version of itself where there is one and ours elsewhere (ADR 0026), and how the
 platform's views lie among our drawing. Settled with the owner on #1074, for the spec #1158. **Built so far**:
 
-- Picking a version, and `segmented_control` over its drawn version (#1161). No adaptive component has a platform
-  version yet.
+- Picking a version, and `segmented_control` over its drawn version (#1161), which has no platform version yet.
+- The menu, the first with a platform version, on the helper for what the platform shows over everything (#1168).
 - A view in place follows what is around it (#1162), the paste control in the display list and on the iPhone, and the
   selection views in the display list alone, since the iPhone's host takes only their depth.
 
@@ -41,6 +41,11 @@ none, and is always the drawn one. `wanted` is a `VersionOnEachPlatform`. The se
 `SEGMENTED_CONTROL_VERSIONS`, the platform's on iOS and ours elsewhere, and `segmented_control_wanting` takes another:
 the default with one platform's version changed.
 
+An overlay of one leaf, as a menu is, is written with `adaptive_overlay` instead (#1168). The kit offers such a leaf the
+events first, which it does not do for the views `adaptive` puts around the versions. Its version is picked as the
+overlay opens and stays until it closes. The menu's default is `MENU_VERSIONS`, the platform's wherever a host shows
+menus, and `menu_wanting` takes another.
+
 ### Where the platform has no lookalike
 
 Two adaptive components pick between things of different shapes, and the screens stop choosing:
@@ -56,7 +61,8 @@ every component of the kind is written with. The third has only the sheet so far
 
 - **Over everything**, as a menu, an alert or a day picker is. The app hands the host a description, the platform
   places it, and one answer comes back. It never enters the display list. The steps from asked, through shown, to closed
-  are written once, in place of a copy for each.
+  are written once, in place of a copy for each: as built (#1168), `over_everything` in `over_everything.rs` of the kit,
+  which only the menu uses so far.
 - **In place**, as the paste control and a segmented control are. It has a slot in the display list, where it lies in
   the view tree.
 - **A container**, as the sheet is: a view of the platform's that holds drawing of ours ("Containers").

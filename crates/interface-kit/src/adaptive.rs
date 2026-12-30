@@ -5,7 +5,7 @@ use reactive_values::{Reactive, Readable, derived_for_kit};
 
 use crate::host_follower::host_follower;
 use crate::picked_version::{Version, VersionOnEachPlatform, picked_version};
-use crate::view_tree::{View, column, shown_when_set_up_by};
+use crate::view_tree::{PlatformLeaf, View, column, shown_when_set_up_by};
 
 /// The platform's version of an adaptive component.
 pub struct PlatformVersion<A> {
@@ -56,4 +56,12 @@ pub fn adaptive<A: 'static>(
         shown_when_set_up_by(shows(Version::Drawn), drawn),
         shown_when_set_up_by(shows(Version::Platform), view),
     ))
+}
+
+/// An adaptive component that is an overlay of one leaf, for [`View::overlay`], as a menu is.
+///
+/// `platform` shows in place of `drawn` where the host can show it and it is wanted on the host's platform. Its version
+/// is picked as the overlay opens, and stays until it closes.
+pub fn adaptive_overlay<A>(drawn: View<A>, platform: PlatformLeaf<A>) -> View<A> {
+    drawn.or_leaf_of_the_platform(platform)
 }

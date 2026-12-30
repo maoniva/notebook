@@ -172,7 +172,7 @@ pub fn place_panel<K: MenuItemKey>(
     let size = panel.rect.size;
     let room_bottom = bottom(room);
     let origin = match from {
-        MenuFrom::Control(control) | MenuFrom::Text(control) => {
+        MenuFrom::Control(control) | MenuFrom::PointOverWord { word: control, .. } => {
             let gap = f32::from(theme.sizes.menu_gap);
             let below = bottom(control) + gap;
             let above = control.origin.y - gap - size.height;
@@ -230,7 +230,7 @@ pub fn place_submenu<K: MenuItemKey>(
 /// The point of `rect`'s edge nearest what it opened from, which a finger's menu grows from.
 pub fn nearest_edge_point(rect: Rect, from: MenuFrom) -> Point {
     let toward = match from {
-        MenuFrom::Control(control) | MenuFrom::Text(control) => Point::new(
+        MenuFrom::Control(control) | MenuFrom::PointOverWord { word: control, .. } => Point::new(
             control.origin.x + control.size.width / 2.0,
             control.origin.y + control.size.height / 2.0,
         ),

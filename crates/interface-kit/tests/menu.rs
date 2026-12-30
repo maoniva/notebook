@@ -4,8 +4,9 @@ use host_contract::{
     NamedKey, PointerPhase,
 };
 use interface_kit::{
-    ControlDescription, ControlId, ControlState, DescribesControls, KitApp, KitParts, MenuContent,
-    MenuEvents, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Role, View, column, menu,
+    ControlDescription, ControlId, ControlState, DescribesControls, KitApp, KitParts,
+    MENU_VERSIONS, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Role,
+    VersionOnEachPlatform, View, column, menu_wanting,
 };
 use reactive_values::{Reactive, Readable, derived, set_time_limit_clock};
 
@@ -22,12 +23,14 @@ pub enum Action {
 
 #[derive(Debug)]
 pub struct Model {
+    versions: VersionOnEachPlatform,
     open: Option<MenuShown<u32>>,
     chosen: String,
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Values {
+    versions: VersionOnEachPlatform,
     open: Reactive<Option<MenuShown<u32>>>,
     chosen: Reactive<String>,
 }
@@ -52,12 +55,14 @@ pub fn closed_from_outside(app: &mut MenuApp, millis: u64) {
 
 #[derive(Clone, Copy)]
 struct FruitMenuProps {
+    versions: VersionOnEachPlatform,
     open: Reactive<Option<MenuShown<u32>>>,
 }
 
 fn fruit_menu(props: FruitMenuProps) -> View<Action> {
     let open = props.open;
-    menu(
+    menu_wanting(
+        props.versions,
         derived("fruit menu shown", move || {
             open.get().unwrap_or_else(MenuShown::empty)
         }),
@@ -76,7 +81,10 @@ fn root(values: &Values) -> View<Action> {
     column((chosen,)).named("root").overlay(
         values.open.map(Option::is_some),
         "fruit menu",
-        FruitMenuProps { open: values.open },
+        FruitMenuProps {
+            versions: values.versions,
+            open: values.open,
+        },
         fruit_menu,
     )
 }
@@ -113,9 +121,20 @@ pub fn open_holding(
     host_state: HostState,
     by_key: bool,
 ) -> MenuApp {
+    open_wanting(MENU_VERSIONS, items, from, host_state, by_key)
+}
+
+pub fn open_wanting(
+    versions: VersionOnEachPlatform,
+    items: Vec<MenuItem<u32>>,
+    from: MenuFrom,
+    host_state: HostState,
+    by_key: bool,
+) -> MenuApp {
     set_time_limit_clock(stopped_clock);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: Model {
+            versions,
             open: Some(MenuShown {
                 content: MenuContent {
                     id: ControlId::new("fruit", 0),
@@ -128,6 +147,7 @@ pub fn open_holding(
             chosen: "nothing".to_owned(),
         },
         make_values: |model: &Model| Values {
+            versions: model.versions,
             open: Reactive::new("open menu", model.open.clone()),
             chosen: Reactive::new("chosen", model.chosen.clone()),
         },

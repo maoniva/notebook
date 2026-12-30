@@ -16,8 +16,8 @@ use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::list::{ListParts, RowSource, RowSwipeParts, RowsParts};
 use crate::view_tree::sent::{Sent, SentMap};
 use crate::view_tree::view::{
-    Drag, OnKey, OnPointer, OnSecondaryPress, OverlayOpening, ShownWhen, View, ViewMotion,
-    ViewPressParts,
+    Drag, OnKey, OnPointer, OnSecondaryPress, OverlayOpening, PlatformLeaf, ShownWhen, View,
+    ViewMotion, ViewPressParts,
 };
 use crate::view_tree::views_seen::{FocusRequest, ViewsSeen};
 
@@ -272,6 +272,11 @@ impl<B: 'static> View<B> {
                 .map(|child| child.across(map))
                 .collect(),
             leaf: self.leaf.map(|leaf| leaf_across(leaf, map)),
+            platform_leaf: (self.platform_leaf).map(|platform| PlatformLeaf {
+                wanted: platform.wanted,
+                host_can_show: platform.host_can_show,
+                leaf: leaf_across(platform.leaf, map),
+            }),
             leaf_work: self.leaf_work,
             looks: self.looks,
             press: self.press.map(|press| press_across(press, map)),

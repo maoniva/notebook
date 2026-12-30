@@ -324,7 +324,13 @@ impl<A: Clone + 'static> Node<A> {
         children
             .into_iter()
             .enumerate()
-            .map(|(index, child)| Self::mount(child, frame, child_path(path, index)))
+            .map(|(index, child)| {
+                debug_assert!(
+                    child.platform_leaf.is_none(),
+                    "a component such as a menu picks its version only as the one view of an overlay"
+                );
+                Self::mount(child, frame, child_path(path, index))
+            })
             .collect()
     }
 

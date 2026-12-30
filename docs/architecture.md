@@ -95,7 +95,7 @@ These are words for how the code is built. They are defined here and kept out of
 - **Adaptive component**: the component a screen uses where a platform has a version of its own, which picks between
   that and ours (ADR 0026).
 - **Drawn version** and **platform version** of an adaptive component: the one the kit draws, and the platform's own.
-  No component has a platform version yet, and no code follows the words from here to gesture values.
+  The menu has both. No code follows the words from here to gesture values.
 - **Surface**: something of the platform's that a renderer draws a frame onto. The **main surface** is as large as the
   area, and an **upper surface** lies over a platform view (`docs/design/native-views.md`). It is no layer, which is a
   part of the display list.
@@ -516,8 +516,7 @@ Time and randomness are passed in from outside, so a test can run the whole path
 
 ## The interface kit
 
-The kit's menus are the platform's own on macOS and iOS, but for a menu from text, which the kit draws on every host
-(ADR 0024). The iPhone's choices for a misspelled word are no menu but the spelling bar, in `notebook-toolbar`. A sheet
+The kit's menus are the platform's own on macOS and iOS, unless a use asks for the kit's there (ADR 0024, ADR 0026). The iPhone's choices for a misspelled word are no menu but the spelling bar, in `notebook-toolbar`. A sheet
 of the platform's holds views of the kit's on the iPhone (`docs/design/platform-sheet.md`).
 
 - **A tree of views set up by functions** (ADR 0021, `docs/design/components.md`). A screen, a component or a row is

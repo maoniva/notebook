@@ -45,8 +45,8 @@ pub use still_views::StillViews;
 pub use store::{Store, StoreParts, store};
 pub use style::{Alignment, Direction, Length, Placing, Style};
 pub use view::{
-    Children, FingerRestForMenu, OverlayOfViews, PageBehindSheet, PasteControlLook, PlatformSheet,
-    View, animation, animation_with, button, column, component, component_set_up_by, cut_text,
-    leaf, row, shown_when, shown_when_set_up_by, text,
+    Children, FingerRestForMenu, OverlayOfViews, PageBehindSheet, PasteControlLook, PlatformLeaf,
+    PlatformSheet, View, animation, animation_with, button, column, component, component_set_up_by,
+    cut_text, leaf, row, shown_when, shown_when_set_up_by, text,
 };
 pub use views_seen::{FocusRequest, FocusSeen, ViewsSeen};
