@@ -21,13 +21,6 @@ use crate::sidebar_menus::{NotesSidebarMenuOpener, NotesSidebarMenuProps, notes_
 /// The group the notes sidebar's views are described in.
 pub const NOTES_SIDEBAR: ControlId = ControlId::new("notes sidebar", 0);
 
-pub const WHOLE_AREA: Style = Style {
-    width: Length::Fill,
-    height: Length::Fill,
-    placing: Placing::At(Point::new(0.0, 0.0)),
-    ..Style::COLUMN
-};
-
 /// How the notes sidebar shows, as its views draw it, in its own coordinates.
 ///
 /// It holds its header's button, its controls, how much of it shows while the chrome fades, the height of its header
@@ -164,12 +157,12 @@ fn notes_sidebar<A: Clone + 'static>(
             props,
             note_list_filter_button,
         )
-        .style(WHOLE_AREA)
+        .style(Style::WHOLE_AREA)
         .described_before_siblings(),
     ]);
     column(under_its_controls)
         .named("notes sidebar views")
-        .style(WHOLE_AREA)
+        .style(Style::WHOLE_AREA)
         .group_numbers_from(look, |look| GroupNumbers {
             opacity: look.opacity,
             ..GroupNumbers::NONE
@@ -257,7 +250,7 @@ fn strip_paper<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
     });
     column(())
         .named("notes sidebar strip paper")
-        .style(WHOLE_AREA)
+        .style(Style::WHOLE_AREA)
         .fill_from(paper, |paper, _| *paper)
 }
 

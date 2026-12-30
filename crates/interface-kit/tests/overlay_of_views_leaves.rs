@@ -8,12 +8,12 @@ use host_contract::{
     ServiceResult,
 };
 use interface_kit::{
-    ControlId, DrawContext, FocusCause, FocusRequest, FocusSeen, Leaf, LeafContext, Role, View,
-    button, column, leaf,
+    ControlId, DrawContext, FocusCause, FocusRequest, FocusSeen, Leaf, LeafContext, Role, Style,
+    View, button, column, leaf,
 };
 use reactive_values::Reactive;
 
-use crate::support::{NoProps, WHOLE_AREA};
+use crate::support::NoProps;
 use crate::view_tree::logged_app::{
     BUTTON, Logged, Values, focused, log_view, logged, press_key, started_with_window_focus, tab,
 };
@@ -77,7 +77,7 @@ fn overlay_with_a_follower(_: NoProps) -> View<Logged> {
             .style(BUTTON)
             .describe(Role::Button, "Inside"),
     ))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn overlay_with_a_clipboard_checker(_: NoProps) -> View<Logged> {
@@ -87,7 +87,7 @@ fn overlay_with_a_clipboard_checker(_: NoProps) -> View<Logged> {
             has_asked: Cell::new(false),
         },
     ),))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn page_under(values: &Values, set_up: fn(NoProps) -> View<Logged>) -> View<Logged> {

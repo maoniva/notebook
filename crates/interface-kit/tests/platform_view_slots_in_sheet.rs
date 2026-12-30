@@ -11,7 +11,7 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 use crate::scrolled_views::wheel_lines_at;
-use crate::support::{WHOLE_AREA, click};
+use crate::support::click;
 use crate::view_tree::logged_app::{
     BUTTON, Logged, Model, Values, described_button, log_view, rounded_field, started,
 };
@@ -81,7 +81,7 @@ fn sheet(_: Values) -> View<Logged> {
             ..Style::COLUMN
         }),
     )
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn opener(values: &Values) -> View<Logged> {

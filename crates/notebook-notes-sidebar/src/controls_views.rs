@@ -3,7 +3,8 @@ use geometry::{Rect, Size, Vector};
 use host_contract::HitKind;
 use interface_kit::{
     ControlId, DrawContext, FingerRestForMenu, FloatingControlDrawing, Picture, PictureStep, Role,
-    TextFieldEvents, View, column, opens_menu, presses_button, shown_when, text_field_following,
+    Style, TextFieldEvents, View, column, opens_menu, presses_button, shown_when,
+    text_field_following,
 };
 use notebook_editor::SearchMode;
 use reactive_values::{Readable, derived};
@@ -14,8 +15,7 @@ use crate::search_field::{MAGNIFYING_GLASS, SEARCH_FIELD, SEARCH_LABEL, search_f
 use crate::sidebar_dialogs::NotesSidebarDialogOpener;
 use crate::sidebar_menus::NotesSidebarMenuOpener;
 use crate::sidebar_views::{
-    NOTES_SIDEBAR, NotesSidebarButton, NotesSidebarLook, NotesSidebarProps, WHOLE_AREA,
-    WithOverlays, placed_at,
+    NOTES_SIDEBAR, NotesSidebarButton, NotesSidebarLook, NotesSidebarProps, WithOverlays, placed_at,
 };
 use crate::theme::PLUS_TURNED_TO_CLOSE;
 
@@ -40,7 +40,7 @@ pub fn notes_sidebar_controls<A: Clone + 'static>(props: NotesSidebarProps<A>) -
         in_search_mode(props, SearchMode::On, "search field shown", search_field),
         column(())
             .named("notebook switcher drawing")
-            .style(WHOLE_AREA)
+            .style(Style::WHOLE_AREA)
             .draw_from(switcher, |switcher, _, display_list| {
                 switcher.draw(display_list);
             }),
@@ -50,7 +50,7 @@ pub fn notes_sidebar_controls<A: Clone + 'static>(props: NotesSidebarProps<A>) -
             props,
             notebook_switcher,
         )
-        .style(WHOLE_AREA),
+        .style(Style::WHOLE_AREA),
         in_search_mode(
             props,
             SearchMode::Off,
@@ -65,7 +65,7 @@ pub fn notes_sidebar_controls<A: Clone + 'static>(props: NotesSidebarProps<A>) -
         ),
     ])
     .named("notes sidebar controls")
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn in_search_mode<A: Clone + 'static>(
@@ -81,7 +81,7 @@ fn in_search_mode<A: Clone + 'static>(
                 .is_some_and(|controls| controls.search_mode == search_mode)
         })
     });
-    shown_when(in_mode, name, props, control).style(WHOLE_AREA)
+    shown_when(in_mode, name, props, control).style(Style::WHOLE_AREA)
 }
 
 fn place_of(

@@ -9,7 +9,7 @@ use interface_kit::{
 };
 
 use crate::scrolled_views::wheel_lines_at;
-use crate::support::{WHOLE_AREA, click};
+use crate::support::click;
 use crate::view_tree::logged_app::{
     BUTTON, Logged, Model, Values, described_button, log_view, place_of, press_key, rounded_field,
     started, tab,
@@ -60,11 +60,11 @@ fn scrolled(
 }
 
 fn sheet(_: Values) -> View<Logged> {
-    scrolled(IN_SHEET, 150.0, "sheet field", 30.0).style(WHOLE_AREA)
+    scrolled(IN_SHEET, 150.0, "sheet field", 30.0).style(Style::WHOLE_AREA)
 }
 
 fn sheet_long_below_its_field(_: Values) -> View<Logged> {
-    scrolled(IN_SHEET, 150.0, "sheet field", 6000.0).style(WHOLE_AREA)
+    scrolled(IN_SHEET, 150.0, "sheet field", 6000.0).style(Style::WHOLE_AREA)
 }
 
 fn page(values: &Values) -> View<Logged> {

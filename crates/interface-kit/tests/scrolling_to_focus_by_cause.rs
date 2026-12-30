@@ -3,13 +3,15 @@ use host_contract::{
     App, Haptics, HostEventKind, HostRequest, Key, Modifiers, NamedKey, PointerPhase, ScrollDelta,
     ScrollEvent, ScrollPhase, ScrollerMotion, ScrollerName,
 };
-use interface_kit::{FocusCause, FocusRequest, OverlayOfViews, View, column, leaf, shown_when};
+use interface_kit::{
+    FocusCause, FocusRequest, OverlayOfViews, Style, View, column, leaf, shown_when,
+};
 
 use crate::scrolled_views::wheel_lines_at;
 use crate::scrolling_to_focus::{
     TestApp, button_named, control_named, room, scrolled_down, two_buttons_beside_follower,
 };
-use crate::support::{NoProps, WHOLE_AREA, click, finger_event_of, mouse, mouse_at};
+use crate::support::{NoProps, click, finger_event_of, mouse, mouse_at};
 use crate::view_tree::logged_app::{
     Logged, Values, focused, letter, place_of, press_key, started, tab,
 };
@@ -251,7 +253,7 @@ fn overlay_with_the_focus_below(_: NoProps) -> View<Logged> {
         100.0,
         column((room(150.0), button_named("last").focused_at_start())),
     ),))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn opener_of_overlay_with_the_focus_below(values: &Values) -> View<Logged> {

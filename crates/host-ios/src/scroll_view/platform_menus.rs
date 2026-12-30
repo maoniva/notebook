@@ -91,7 +91,7 @@ impl HostScrollView {
     fn open_next_menu(&self) {
         let turned_to_menu = Instant::now();
         let button = MenuButton::new(self, self.mtm());
-        let menu = if self.places_button_for_next_menu(&button) {
+        let menu = if self.place_button_and_say_if_same_menu_is_next(&button) {
             self.with_host(ScrollerHost::take_menu_to_open).flatten()
         } else {
             None
@@ -113,7 +113,7 @@ impl HostScrollView {
         self.wake_warm_up_step();
     }
 
-    fn places_button_for_next_menu(&self, button: &MenuButton) -> bool {
+    fn place_button_and_say_if_same_menu_is_next(&self, button: &MenuButton) -> bool {
         let next = || self.with_host(|host, _| host.next_menu_to_open()).flatten();
         let Some((id, anchor)) = next() else {
             return false;
