@@ -1,0 +1,34 @@
+# A mouse's secondary or middle button that goes down and up while the primary button holds a press on a choice of the
+# spelling bar leaves that press going: the bar chooses when the primary button lets go of the choice.
+note
+  body "Did you recieve it?"
+  body "Or was it xqzvk?"
+host ios that finds misspelled words showing the platform's menus
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+window gains focus
+keyboard shows 336 pixels tall
+refresh
+refresh
+tap at 115 362
+refresh
+wait 300 ms
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+press at 140 310
+refresh
+right click at 140 310
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+middle press at 140 310
+middle release at 140 310
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+expect note 1 blocks body "Did you recieve it?", body "Or was it xqzvk?"
+release at 140 310
+refresh
+expect no menu "recieve"
+expect note 1 blocks body "Did you relieve it?", body "Or was it xqzvk?"
+wait 1000 ms
+refresh

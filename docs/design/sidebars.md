@@ -339,6 +339,7 @@ Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`doc
     marks it again. Typing that is refused, as over a note date selected alone, goes to no note. An action by its name
     or its key goes there only when it did something and the viewport shows some of the note's text afterwards, since a
     few, such as selecting the whole note, bring nothing into view (`Action::goes_to_note_of_selection_head`).
+    A paste goes there as the text arrives from the clipboard, and nowhere when there is nothing to put in.
     It stays the note being read until the person scrolls the notebook view, also when they only push it on past its
     end, and though the notebook cannot scroll its text to the top. A push past the start moves nothing and leaves it,
     since the note at the start can be reached by scrolling. What the app does by itself goes to no note and scrolls

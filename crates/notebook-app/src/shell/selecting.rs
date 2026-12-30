@@ -1,10 +1,10 @@
 use geometry::Point;
 use host_contract::{EventOutcome, HostRequest, HostTime, Modifiers, ScrollerMove};
-use notebook_editor::SelectingPress;
-
+use notebook_editor::{Action, PointerSelecting, SelectingPress};
 use notebook_view::NotebookView;
 
 use super::NotebookShell;
+use crate::caret_placing::PlacingCaret;
 
 impl NotebookShell {
     pub(super) fn start_selecting(
@@ -24,11 +24,8 @@ impl NotebookShell {
         };
         let on_a_note_date = self.a_note_date_lies_at(point);
         let selection = self.selection();
-        let mut selecting = std::mem::take(&mut self.pointer_selecting);
-        let action = self
-            .placing_caret()
-            .and_then(|placing| selecting.press(press, selection, &placing));
-        self.pointer_selecting = selecting;
+        let action =
+            self.select_by_pointer(|selecting, placing| selecting.press(press, selection, placing));
         let Some(action) = action else {
             return if self.pointer_selecting.is_pressed() {
                 EventOutcome::Handled
@@ -88,11 +85,9 @@ impl NotebookShell {
     pub(super) fn follow_pointer_with_selection_head(&mut self, time: HostTime) -> bool {
         let selection = self.selection();
         let viewport_height = self.viewport_height();
-        let mut selecting = std::mem::take(&mut self.pointer_selecting);
-        let action = self.placing_caret().and_then(|placing| {
-            selecting.selection_under_pointer(selection, &placing, viewport_height)
+        let action = self.select_by_pointer(|selecting, placing| {
+            selecting.selection_under_pointer(selection, placing, viewport_height)
         });
-        self.pointer_selecting = selecting;
         let Some(action) = action else {
             return false;
         };
@@ -100,6 +95,18 @@ impl NotebookShell {
         self.apply_action(action, time);
         self.focus_the_notebook_view_by_pointer();
         true
+    }
+
+    fn select_by_pointer(
+        &mut self,
+        select: impl FnOnce(&mut PointerSelecting, &PlacingCaret<'_>) -> Option<Action>,
+    ) -> Option<Action> {
+        let mut selecting = std::mem::take(&mut self.pointer_selecting);
+        let action = self
+            .placing_caret()
+            .and_then(|placing| select(&mut selecting, &placing));
+        self.pointer_selecting = selecting;
+        action
     }
 
     pub(super) fn stop_selecting(&mut self, time: HostTime) {

@@ -547,34 +547,33 @@ event of the held pointer. So a right click during the leaf's hold of the primar
 too, and leaves the drag to the primary button. A finger's drag over the toolbar's row, where the app scrolls its own
 views, goes to the toolbar's bar, whose scroll view hears only the presses on it, so a second finger's press over the
 notebook view leaves a first finger's drag on the row going. A host scroller's moves, with the new note pull that
-follows the notebook view's
-scroller, go to the app's other events, which offer them to the notebook view's scroller (#583); a script sees one
-applied as the app's own action, `expect actions applied`. The notebook view describes itself since #568: a column named
-`notebook view` around its component, whose name is the shell's `NOTEBOOK_VIEW`, is described as a text area labelled
-"Notebook" at its own place. The column is a view of its own because a component adds none, so a description on the
-component would sit on the leaf's node and move with the group offset the leaf takes from the scroller's fraction, half
-a point at a scale of 2 on the Mac. At the root that is the app area. On the strip it is the middle pane's place, in
-tree order after the notes sidebar's pane, because a described view is described where it is laid out and in the tree's
-order, as the strip's sidebar panes are (#564). Unlike those panes it is not described only where it shows: with the
-notes sidebar open across a phone's strip it is described wholly off the screen's right edge, so that it stays a control
-the kit's focus rests on and returns to, as the control the focus starts on. It is described from the start, before the
-library opens and while a notebook switch or a change of text size has no notebook open, and the kit's focus starts on
-it then. The new note control is a bar of one button, the view `new note`, which describes itself after the notebook
-view at the root and at the end of the middle pane on the strip, and takes its presses and keys (#603). The info
-sidebar's views describe its headers themselves since #565. The column is marked `focused_at_start` and
-`described_focused_with_window`, so the kit's focus starts on the notebook view, and the notebook view is described
-focused only while the window has the keyboard's focus too. The shell keeps no focus of its own (#526): the kit offers
-its leaf a key only while the kit's focus is on the notebook view, after the focus's own keys, and the shell leaves
-Ctrl+Tab to the kit. As the kit's focus moves onto or off the notebook view, the shell focuses or unfocuses the notebook
-view in its model and starts or stops its text input, or hands it to the search field. A press on note text, Escape in
-search, search text changed outside the field and the New Notebook dialog's answer ask the kit to move the focus through
-the leaf's `take_focus_request`, as search opening asks for its field. A dialog opening asks for nothing: the dialog is
-an overlay that draws its own focus and holds the text input for its field, while the kit's focus stays on the control
-that opened it (`docs/not-yet.md`, "Dialogs and an app of views alone moving the keyboard's focus"). A raise of the
-keyboard asked while the shell's request for the notebook view is asked or under way is sent once its text input starts.
-The kit's `FocusRequestWithRaise` holds the request with its raise (#551): an ask for another control drops the raise,
-and the first views after the take that describe the notebook view settle it, raising the keyboard only when they show
-the focus there.
+follows the notebook view's scroller, go to the app's other events, which offer them to the notebook view's scroller
+(#583); a script sees one applied as the app's own action, `expect actions applied`. The notebook view describes itself
+since #568: a column named `notebook view` around its component, whose name is the shell's `NOTEBOOK_VIEW`, is described
+as a text area labelled "Notebook" at its own place. The column is a view of its own because a component adds none, so a
+description on the component would sit on the leaf's node and move with the group offset the leaf takes from the
+scroller's fraction, half a point at a scale of 2 on the Mac. At the root that is the app area. On the strip it is the
+middle pane's place, in tree order after the notes sidebar's pane, because a described view is described where it is
+laid out and in the tree's order, as the strip's sidebar panes are (#564). Unlike those panes it is not described only
+where it shows: with the notes sidebar open across a phone's strip it is described wholly off the screen's right edge,
+so that it stays a control the kit's focus rests on and returns to, as the control the focus starts on. It is described
+from the start, before the library opens and while a notebook switch or a change of text size has no notebook open, and
+the kit's focus starts on it then. The new note control is a bar of one button, the view `new note`, which describes
+itself after the notebook view at the root and at the end of the middle pane on the strip, and takes its presses and
+keys (#603). The info sidebar's views describe its headers themselves since #565. The column is marked
+`focused_at_start` and `described_focused_with_window`, so the kit's focus starts on the notebook view, and the notebook
+view is described focused only while the window has the keyboard's focus too. The shell keeps no focus of its own
+(#526): the kit offers its leaf a key only while the kit's focus is on the notebook view, after the focus's own keys,
+and the shell leaves Ctrl+Tab to the kit. As the kit's focus moves onto or off the notebook view, the shell focuses or
+unfocuses the notebook view in its model and starts or stops its text input, or hands it to the search field. A press on
+note text, Escape in search, search text changed outside the field and the New Notebook dialog's answer ask the kit to
+move the focus through the leaf's `take_focus_request`, as search opening asks for its field. A dialog opening asks for
+nothing: the dialog is an overlay that draws its own focus and holds the text input for its field, while the kit's focus
+stays on the control that opened it (`docs/not-yet.md`, "Dialogs and an app of views alone moving the keyboard's
+focus"). A raise of the keyboard asked while the shell's request for the notebook view is asked or under way is sent
+once its text input starts. The kit's `FocusRequestWithRaise` holds the request with its raise (#551): an ask for
+another control drops the raise, and the first views after the take that describe the notebook view settle it, raising
+the keyboard only when they show the focus there.
 
 ## The node
 

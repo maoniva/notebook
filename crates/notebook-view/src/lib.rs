@@ -5,6 +5,8 @@
 //! and the heights of one run of laid out blocks, and places them. What is on screen is placed from the viewport
 //! anchor, so a height that changes above the viewport moves the viewport offset and never what is on screen.
 //!
+//! [`ScrollSpeed`] is how fast the viewport scrolls, and how many screens to read ahead on the side it scrolls to.
+//!
 //! [`DrawnPlaces`] finds drift between two frames: a block that moved on screen by other than the scroll.
 
 mod drawn_places;

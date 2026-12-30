@@ -64,3 +64,32 @@ fn a_right_button_whose_release_never_came_is_itself_when_pressed_again_with_the
     assert_eq!(down, right(PointerPhase::Down));
     assert_eq!(up, right(PointerPhase::Up));
 }
+
+#[test]
+fn a_right_button_let_go_during_the_primary_button_s_press_leaves_that_press_going() {
+    let mut buttons = ButtonsTakenAsPrimary::default();
+    let _ = buttons.with_primary_button(right(PointerPhase::Down), true);
+
+    let down = buttons.with_primary_button(primary(PointerPhase::Down), false);
+    let right_up = buttons.with_primary_button(right(PointerPhase::Up), false);
+    let up = buttons.with_primary_button(primary(PointerPhase::Up), false);
+
+    assert_eq!(down, primary(PointerPhase::Down));
+    assert_eq!(right_up, right(PointerPhase::Up));
+    assert_eq!(up, primary(PointerPhase::Up));
+}
+
+#[test]
+fn a_right_button_pressed_over_the_open_bar_during_the_primary_button_s_press_is_itself() {
+    let mut buttons = ButtonsTakenAsPrimary::default();
+    let _ = buttons.with_primary_button(primary(PointerPhase::Down), true);
+
+    let down = buttons.with_primary_button(right(PointerPhase::Down), true);
+    let up = buttons.with_primary_button(right(PointerPhase::Up), true);
+    let _ = buttons.with_primary_button(primary(PointerPhase::Up), true);
+    let down_after = buttons.with_primary_button(right(PointerPhase::Down), true);
+
+    assert_eq!(down, right(PointerPhase::Down));
+    assert_eq!(up, right(PointerPhase::Up));
+    assert_eq!(down_after, primary(PointerPhase::Down));
+}
