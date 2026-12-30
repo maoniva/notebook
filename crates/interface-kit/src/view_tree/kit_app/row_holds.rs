@@ -138,7 +138,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 self.row_hold = Some(hold);
                 true
             }
-            PointerPhase::Up | PointerPhase::Cancel if ends_press(pointer) => {
+            PointerPhase::Up if !ends_press(pointer) => false,
+            PointerPhase::Up | PointerPhase::Cancel => {
                 self.end_row_hold(&hold, pointer, time);
                 true
             }
@@ -146,7 +147,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 hold.show_action_held(false);
                 false
             }
-            PointerPhase::Down | PointerPhase::Up | PointerPhase::Cancel => false,
+            PointerPhase::Down => false,
         }
     }
 
