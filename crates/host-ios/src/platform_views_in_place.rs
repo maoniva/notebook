@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 
 use host_contract::{LaidPlatformView, SlotKey};
-use objc2::rc::Retained;
+use objc2::rc::{Retained, Weak};
 use objc2::{MainThreadMarker, Message};
 use objc2_ui_kit::UIView;
 
@@ -21,7 +21,7 @@ use view_in_place::ViewInPlace;
 ///
 /// Right over each lies a view that takes no touch, for the surfaces of what the app draws over it.
 pub struct PlatformViewsInPlace {
-    root: Retained<UIView>,
+    root: Weak<UIView>,
     under_all: Retained<UIView>,
     target: Retained<TextInputView>,
     views: RefCell<ViewsBySlot<ViewInPlace>>,
@@ -31,13 +31,13 @@ pub struct PlatformViewsInPlace {
 impl PlatformViewsInPlace {
     /// None shown yet, to lie on `root`, the window's root view or the platform sheet's, with `target` telling the app
     /// what the person does in them. They go over what is on the root already, and what is put on it afterwards, such as a
-    /// lifted row, lies over them all.
+    /// lifted row, lies over them all. The root holds these views, and they do not hold it.
     pub fn on(root: &UIView, target: &TextInputView, mtm: MainThreadMarker) -> Self {
         let under_all = UIView::new(mtm);
         under_all.setHidden(true);
         root.addSubview(&under_all);
         Self {
-            root: root.retain(),
+            root: Weak::from(root),
             under_all,
             target: target.retain(),
             views: RefCell::default(),
@@ -48,6 +48,9 @@ impl PlatformViewsInPlace {
     /// Lays a view for each of `laid`, from back to front, in the root view's coordinates, and hides those whose slot is
     /// gone.
     pub fn place(&self, laid: &[LaidPlatformView]) {
+        let Some(root) = self.root.load() else {
+            return;
+        };
         let mut views = self.views.borrow_mut();
         let slots: Vec<SlotKey> = laid.iter().map(|laid| laid.key).collect();
         views.follow(
@@ -55,7 +58,7 @@ impl PlatformViewsInPlace {
             |_| ViewInPlace::new(&self.target, self.mtm),
             |view, under| {
                 let under = under.map_or(&*self.under_all, ViewInPlace::over);
-                view.put_over(under, &self.root);
+                view.put_over(under, &root);
             },
         );
         for ((_, view), laid) in views.shown().zip(laid) {

@@ -126,9 +126,14 @@ with the drawn version's size.
 
 As built (#1165), the platform version asks with `ServiceRequest::MeasureSegmentedControl` once it is set up, which for
 the settings is as they open, and again when the appearance or the text size changes. In the iPhone's sheet no size is
-seen to jump: the settings are set up as the sheet is asked for, so the host's answers come before the sheet first
-draws (#1166, seen in the simulator, where the first frame has iOS's sizes). The appearance is the one
-the app shows in: the app puts the mode the person chose in the state its views follow.
+seen to jump (#1166): the settings are set up once the host has said how large the sheet's area is, and the frame that
+would show them is held for the next refresh (`waits_for_next_refresh`), while the layout pass that holds it still
+answers what the app asked (`end_layout_pass`). So the first frame has iOS's sizes, which `s65` checks. The appearance
+is the one the app shows in: the app puts the mode the person chose in the state its views follow.
+
+On the narrowest iPhone, 375 wide, iOS's Font control fits beside its label. It is 206 by 32, as the frame log's
+"sheet drawn" said in the simulator of an iPhone 17 Pro, so it starts at 149 there, and the label ends at 56. No
+simulator of that width was run.
 
 ## Surfaces
 

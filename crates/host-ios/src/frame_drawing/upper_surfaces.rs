@@ -1,5 +1,4 @@
 use host_apple::AreaSurfaces;
-use host_contract::PlatformView;
 use objc2_quartz_core::CATransaction;
 use objc2_ui_kit::UIView;
 
@@ -17,7 +16,8 @@ pub struct UpperSurfaceHolders<'area> {
 
 impl FrameDrawing {
     /// Puts each upper surface of the app area in the one of `holders` that lies over the platform's views it lies over,
-    /// with the commit that presents it.
+    /// with the commit that presents it. One over a view that is not laid yet stays where it was until the pass that lays
+    /// that view.
     pub fn hold_upper_surfaces(&self, holders: &UpperSurfaceHolders<'_>) {
         if let Some(layer_drawing) = &self.layer_drawing {
             holders.hold(layer_drawing.app_area());
@@ -38,7 +38,7 @@ impl UpperSurfaceHolders<'_> {
         CATransaction::setDisableActions(true);
         for upper in surfaces.upper() {
             let frontmost_in_place =
-                (upper.views_under.iter()).rfind(|laid| laid.view != PlatformView::SelectionViews);
+                (upper.views_under.iter()).rfind(|laid| laid.view.is_laid_by_host());
             match (frontmost_in_place, self.in_place) {
                 (None, _) => hold_in(self.over_selection, upper.layer),
                 (Some(laid), Some(in_place)) => {

@@ -1,6 +1,4 @@
-use host_contract::{
-    App, EventOutcome, Frame, HostEventKind, HostTime, LaidPlatformView, PlatformView, SlotKey,
-};
+use host_contract::{App, EventOutcome, Frame, HostEventKind, HostTime, LaidPlatformView, SlotKey};
 
 use super::ScrollerHost;
 
@@ -69,7 +67,7 @@ impl<A: App> ScrollerHost<A> {
     /// selection views, which the platform places itself.
     pub fn views_in_place(&self, area: SlotArea) -> Vec<LaidPlatformView> {
         (self.slots.in_area(area).iter())
-            .filter(|laid| laid.view != PlatformView::SelectionViews)
+            .filter(|laid| laid.view.is_laid_by_host())
             .cloned()
             .collect()
     }

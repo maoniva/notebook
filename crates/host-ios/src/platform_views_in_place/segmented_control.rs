@@ -8,13 +8,13 @@ use objc2_core_foundation::CGSize;
 use objc2_foundation::{NSArray, NSInteger, NSObject, NSString};
 use objc2_ui_kit::{
     NSObjectUIAccessibility, UIControl, UIControlEvents, UIGestureRecognizer, UIResponder,
-    UISegmentedControl, UIView,
+    UISegmentedControl, UISegmentedControlNoSegment, UIView,
 };
 
 use crate::scroll_view::{is_pan_of_a_scroll_view, pan_is_across};
 use crate::text_input_view::TextInputView;
 
-const NO_SEGMENT: NSInteger = -1;
+const NO_SEGMENT: NSInteger = UISegmentedControlNoSegment as NSInteger;
 
 pub struct SegmentedControlIvars {
     slot: SlotKey,
@@ -94,7 +94,7 @@ impl HostSegmentedControl {
         let lifted = UIControlEvents::TouchUpInside
             | UIControlEvents::TouchUpOutside
             | UIControlEvents::TouchCancel;
-        // SAFETY: as above.
+        // SAFETY: the control is its own target here too, and defines the method, which takes it as its one argument.
         unsafe {
             control.addTarget_action_forControlEvents(Some(own), sel!(fingerLifted:), lifted);
         };
