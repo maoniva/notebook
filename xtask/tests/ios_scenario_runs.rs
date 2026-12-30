@@ -81,7 +81,7 @@ impl StandInMac {
         write_program(&tools.join("bundle-ios.sh"), "true\n");
         write_program(
             &tools.join("sync-mac.sh"),
-            "[ ! -e \"$MAC/drops-at-checkout\" ] || { touch \"$MAC/away\"; exit 255; }\n\
+            "[ ! -e \"$MAC/drops-at-checkout\" ] || { touch \"$MAC/away\"; echo No space left; exit 255; }\n\
              [ ! -e \"$MAC/slow-checkout\" ] || { touch \"$MAC/checking-out\"; sleep 2; }\n\
              rm -rf \"$1\" && git clone --quiet . \"$1\" 2>/dev/null\n",
         );
@@ -353,7 +353,10 @@ fn a_run_cut_off_before_it_started_never_reports_the_one_before_it() {
     assert_ended(
         &cut_off,
         75,
-        &["The Mac does not answer: run this again. The connection dropped"],
+        &[
+            "The Mac does not answer: run this again. The connection dropped",
+            "No space left",
+        ],
     );
     assert_ended(
         &after,
