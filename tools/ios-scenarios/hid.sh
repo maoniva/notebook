@@ -1,4 +1,7 @@
 #!/bin/bash
+# Touches and keys for the app in front, as idb sends them. Places are the app's own points. For an app wider than it is
+# high they are turned as UIInterfaceOrientationLandscapeRight has it, the only one it knows: an app in LandscapeLeft would
+# get them mirrored, so a scenario locks its app to LandscapeRight first (s63).
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 python="$(head -1 "$(command -v idb)" | cut -c3-)"

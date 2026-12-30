@@ -66,7 +66,7 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// Whether the app closed the open menu since the last call, which the caller then closes.
-    pub const fn take_open_menu_to_close(&mut self) -> bool {
+    pub fn take_open_menu_to_close(&mut self) -> bool {
         self.platform.menus.take_open_to_close()
     }
 

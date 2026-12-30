@@ -6,8 +6,9 @@
 # app set to dark while iOS is in light the sheet is dark. The day tapped is the day set in zones 25 hours apart, one
 # of which is always in another day than UTC, and on the day whose midnight the clocks skip in Santiago. In a German
 # region the week starts on Monday. Another app in front for 2 seconds leaves the sheet as it was, and for 301 seconds
-# closes it, after which the app opens at a new note that takes typing, so it takes over five minutes;
-# SCENARIO_LEAVE_OUT_AWAY leaves that part out.
+# closes it, after which the app opens at a new note that takes typing, with the keys on the screen, so it takes over five minutes;
+# SCENARIO_LEAVE_OUT_AWAY leaves that part out. A day only opened on shows that no zone shifts it; that Done sets a day, the tapped
+# days show.
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 20 times, whose last note was
 # created on 1 January 2026, in the simulator of an iPhone 17 Pro, where the days lie under its touches. The last line says
 # whether every check is as expected; the pictures are for looking at.
@@ -69,14 +70,19 @@ on_its_side="$out/on-its-side.app"
 cp -R "$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" app)" "$upright"
 cp -R "$upright" "$on_its_side"
 plutil -replace UISupportedInterfaceOrientations -json '["UIInterfaceOrientationLandscapeRight"]' "$on_its_side/Info.plist"
-codesign --force --sign - "$on_its_side" 2>/dev/null
+codesign --force --sign - "$on_its_side"
+put_the_upright_app_back() {
+  [ -d "$upright" ] || return 0
+  bash "$here/scenario.sh" install "$upright"
+  rm -rf "$upright" "$on_its_side"
+}
+trap put_the_upright_app_back EXIT
 bash "$here/scenario.sh" install "$on_its_side"
 SCENARIO_LIBRARY="$out/six-weeks.sqlite" bash "$here/drive.sh" "$out" app sleep:1 "timeddrag:0.02,0.15,0,700,274,200,274" sleep:2 \
   "tap:852,34" sleep:1.5 "label:Set Written Date" sleep:2 shot:on-its-side "timeddrag:0.05,0.3,0.1,437,330,437,130" sleep:1.5 \
   shot:on-its-side-scrolled "$last_day_on_its_side" sleep:0.5 shot:on-its-side-tapped "tap:737,40" sleep:1.5 away:2 >/dev/null
 days_written on-its-side
-bash "$here/scenario.sh" install "$upright"
-rm -rf "$upright" "$on_its_side"
+put_the_upright_app_back
 for zone in Pacific/Kiritimati Pacific/Pago_Pago; do
   export SIMCTL_CHILD_TZ="$zone"
   TZ="$zone" date +%Y-%m-01 > "$out/opened-in-${zone#*/}.txt"
@@ -93,9 +99,12 @@ xcrun simctl spawn "$SCENARIO_UDID" defaults delete "$SCENARIO_BUNDLE" AppleLoca
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "tap:315,803" sleep:2 "tap:335,660" sleep:1 "tap:366,573" sleep:1.5 \
   "$to_info_sidebar" sleep:1.5 "${open_picker[@]}" shot:dark "$cancel" sleep:1.5 away:1 >/dev/null
 if [ -z "${SCENARIO_LEAVE_OUT_AWAY:-}" ]; then
+  before_away="$(date '+%Y-%m-%d %H:%M:%S')"
   bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "${open_picker[@]}" everylabel:left away:301 sleep:1 \
-    everylabel:away shot:away "hw:jam" sleep:1 dump:away >/dev/null
+    everylabel:away shot:away keyson:away "hw:jam" sleep:1 dump:away >/dev/null
   days_written away
+  xcrun simctl spawn "$SCENARIO_UDID" log show --style compact --start "$before_away" --predicate \
+    'process == "notebook-ios" AND eventMessage CONTAINS "Setting keyboard minimized = YES"' > "$out/keyboard-minimized.txt"
 fi
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import json, os, sys
@@ -125,19 +134,21 @@ checks = [
     ("the last day of a month of six weeks can be tapped", "2026-08-31" in written("six-weeks"), written("six-weeks")),
     ("and after a swipe from a month of five weeks", "2026-08-31" in written("swiped-to-six-weeks"), written("swiped-to-six-weeks")),
     ("and with the iPhone on its side, where the calendar scrolls", "2026-08-31" in written("on-its-side"), written("on-its-side")),
-    ("a day opened on is the day set in Kiritimati", written("today-in-Kiritimati") == [read("opened-in-Kiritimati.txt")], written("today-in-Kiritimati")),
+    ("a day opened on is still the day set after Done in Kiritimati", written("today-in-Kiritimati") == [read("opened-in-Kiritimati.txt")], written("today-in-Kiritimati")),
     ("and in Pago Pago", written("today-in-Pago_Pago") == [read("opened-in-Pago_Pago.txt")], written("today-in-Pago_Pago")),
     ("a day tapped is the day set in Kiritimati", "2026-01-08" in written("tapped-in-Kiritimati"), written("tapped-in-Kiritimati")),
     ("and in Pago Pago", "2026-01-08" in written("tapped-in-Pago_Pago"), written("tapped-in-Pago_Pago")),
-    ("so is a day whose midnight the clocks skip, opened on", written("clocks-change-kept") == ["2026-09-06"], written("clocks-change-kept")),
-    ("and tapped", "2026-09-06" in written("clocks-change-tapped"), written("clocks-change-tapped")),
+    ("a day whose midnight the clocks skip is still the day set after Done", written("clocks-change-kept") == ["2026-09-06"], written("clocks-change-kept")),
+    ("and is the day set once tapped", "2026-09-06" in written("clocks-change-tapped"), written("clocks-change-tapped")),
     ("the week starts on Monday in a German region", "2026-01-05" in written("german-region"), written("german-region")),
 ]
 if os.path.exists(os.path.join(out, "app-every-label-away.txt")):
     typed = state("away")["text"]
+    hardware = "Setting keyboard minimized = YES" in read("keyboard-minimized.txt")
     checks += [
         ("five minutes away close it and set nothing", shows("left") and not shows("away") and written("away") == [], written("away")),
         ("and a new note takes typing", typed.lower().endswith("jam"), typed[-20:]),
+        ("with the keys on the screen, unless iOS says a hardware keyboard is attached", keys("away") > 20 or hardware, (keys("away"), hardware)),
     ]
 for name, passed, seen in checks:
     print(f"{'pass' if passed else 'FAIL'}: {name} ({seen})")

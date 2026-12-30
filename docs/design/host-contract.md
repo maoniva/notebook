@@ -1056,8 +1056,8 @@ HostEventKind::LiftedRowBack
 
 - **`held_row`** is the row a finger rests on whose menu would open, and `None` once the finger has scrolled, swiped or
   panned. The host asks as the platform starts to follow the finger, before anything is lifted. The host keeps the rule
-  that one menu opens at a time: it lifts nothing while a menu or an alert of the platform's is open or waits to open,
-  and looks again just before it sends `HeldRowLifted`, since another finger may have opened one meanwhile. The display
+  that one menu opens at a time: it lifts nothing while a menu, an alert or a day picker of the platform's is open or waits to
+  open, and looks again just before it sends `HeldRowLifted`, since another finger may have opened one meanwhile. The display
   list holds what the app draws for the row, with its background.
 - **`HeldRowLifted`** comes as the platform opens the menu. The app takes the finger's press as ended, asks for the
   menu with `ShowMenu`, in this call or in the frame the host draws right after it, and leaves the row out of its
@@ -1177,6 +1177,8 @@ HostRequest::CloseDayPicker(RequestId)
   frames going on meanwhile; with no pointer or key reaching the app and the app taking no text input, for which it sends
   `Stop` in the call it asks in or before; a press that is down ends with a pointer `Cancel`; and it follows the
   app's own appearance. `CloseDayPicker` works as `CloseAlert` does, and comes before a `Start` of text input in the same call.
+  They differ in one case, a close the app asks for while the sheet still goes down after a press: an alert answers with
+  the button pressed, and a day picker with no day, though Done was pressed.
 - **One menu, alert or day picker is open at a time.** A day picker asked for while a menu or an alert is open opens
   once that closed, and when several are asked for in one call the menu opens first, then the alert, then the picker.
 - **The warm-up waits** while a day picker waits or is open, as for an alert.

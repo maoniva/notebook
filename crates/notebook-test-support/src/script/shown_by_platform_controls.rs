@@ -17,7 +17,7 @@ const FIRST_SUBMENU_LINE: u64 = 1 << 32;
 const FIRST_BUTTON_ROW: u64 = 1 << 33;
 const BUTTON_ROW: &str = "Button Row";
 
-/// What a step does on an open menu or alert of the platform's, which the platform takes in place of the app.
+/// What a step does on an open menu, alert or day picker of the platform's, which the platform takes in place of the app.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StepOnShownByPlatform {
     /// It chooses the menu's item at this place, as [`PlatformMenu::items`] counts them.
@@ -63,8 +63,8 @@ fn with_platform_menu(
     described
 }
 
-/// What `step` does on the open menu or alert of the platform's, or `None` when it is no press on an item or a button
-/// of it.
+/// What `step` does on the open menu, alert or day picker of the platform's, or `None` when it is no press on an item,
+/// a button or a day of it.
 pub fn step_on_shown_by_platform(
     step: &DescribedStep,
     described: &[ControlDescription],

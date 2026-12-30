@@ -113,6 +113,7 @@ impl HostScrollView {
             self.note_happening("closes by the person's hand", name);
             return;
         }
+        self.note_happening("closed for the app", name);
         let gone = RcBlock::new(move || {
             if let Some(scroll_view) = scroll_view.load()
                 && is_open(&scroll_view)
