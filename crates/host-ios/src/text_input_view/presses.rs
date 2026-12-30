@@ -10,10 +10,12 @@ impl TextInputView {
             .with_document(|document| document.marked_range().is_some())
             .unwrap_or(false);
         let scroll_view = self.ivars().scroll_view.load();
-        let passed_on =
-            (self.ivars().app_keys).offer_apps_presses(presses, scroll_view.as_deref(), composing);
-        if !passed_on.is_empty() {
-            let rest = NSSet::from_retained_slice(&passed_on);
+        let passed_on = (self.ivars().app_keys).offer_keys_the_app_takes_first(
+            presses,
+            scroll_view.as_deref(),
+            composing,
+        );
+        if let Some(rest) = passed_on {
             // SAFETY: `pressesBegan:withEvent:` takes a set of presses and an optional event and returns nothing, on
             // the superclass as here, and is called with the presses the app did not take and the event UIKit passed.
             let () = unsafe { msg_send![super(self), pressesBegan: &*rest, withEvent: event] };
@@ -28,10 +30,9 @@ impl TextInputView {
     ) {
         let scroll_view = self.ivars().scroll_view.load();
         let passed_on = (self.ivars().app_keys).tell_released(presses, scroll_view.as_deref());
-        if passed_on.is_empty() {
+        let Some(rest) = passed_on else {
             return;
-        }
-        let rest = NSSet::from_retained_slice(&passed_on);
+        };
         if cancelled {
             // SAFETY: `pressesCancelled:withEvent:` takes a set of presses and an optional event and returns nothing,
             // on the superclass as here, and is called with the presses the app did not take and the event UIKit

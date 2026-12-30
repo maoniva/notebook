@@ -24,7 +24,7 @@ pub(in crate::script) fn check_focus_drawn(
         return Err(format!("{expected}, but no frame was drawn"));
     };
     let ring_colour = themes(appearance).1.focus_ring;
-    let rings = rings_drawn_in_the_area_of(frame, control)?;
+    let rings = rings_in_the_same_area_as(frame, control)?;
     match colours_of_rings_around(&rings, control).as_slice() {
         [colour] if *colour == ring_colour => return Ok(()),
         [_] => {
@@ -66,7 +66,7 @@ pub(in crate::script) fn check_focus_not_drawn(
             "expected no focus ring drawn around {name}, but no frame was drawn"
         ));
     };
-    if !colours_of_rings_around(&rings_drawn_in_the_area_of(frame, control)?, control).is_empty() {
+    if !colours_of_rings_around(&rings_in_the_same_area_as(frame, control)?, control).is_empty() {
         return Err(format!(
             "expected no focus ring drawn around {name} at {}, but the last frame drew one",
             rect_words(control)
@@ -81,7 +81,7 @@ struct DrawnRing {
     colour: Colour,
 }
 
-fn rings_drawn_in_the_area_of(frame: &Frame, control: Rect) -> Result<Vec<DrawnRing>, String> {
+fn rings_in_the_same_area_as(frame: &Frame, control: Rect) -> Result<Vec<DrawnRing>, String> {
     let items = if SheetArea::is_place_of(control.origin) {
         drawn_items_in_sheet(frame).ok_or_else(|| {
             "expected to read a focus ring in the sheet, but the last frame drew no sheet"

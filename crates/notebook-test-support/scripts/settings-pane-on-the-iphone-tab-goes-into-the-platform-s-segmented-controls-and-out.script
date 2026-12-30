@@ -51,6 +51,10 @@ press key left
 refresh
 expect setting font_weight 350
 expect platform segmented control in sheet "Weight" at 170 200 200 by 32 showing "Light", "Semilight" chosen, "Regular"
+press key left
+expect setting font_weight 300
+press key left
+expect setting font_weight 300
 press key shift tab
 expect focus on group "Font"
 press key shift tab

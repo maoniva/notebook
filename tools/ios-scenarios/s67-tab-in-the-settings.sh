@@ -3,11 +3,11 @@
 # In `through` Tab goes to Mode, Font, Weight and Font size and Shift+Tab back, Right chooses Light in Mode and Left
 # chooses Semilight in Weight, and the app's focus ring shows around the control the focus is on and around no other. In
 # `field` Tab goes on to the custom format's field, where a letter is typed, and out of it to Space below, where Right
-# chooses 2. In `closing`, with the caret in a note, Escape closes the sheet and Return is pressed while it slides away, which
-# changes no note. Only the app runs it, in the light appearance, on a library made by `generate-library` with
+# chooses 2. In `closing`, with the caret in a note, Escape closes the sheet and Return is pressed while it slides away,
+# which changes no note. Only the app runs it, in the light appearance, on a library made by `generate-library` with
 # `--text note.txt` given 20 times, in the simulator of an iPhone 17 Pro, whose places the taps are. Each move is a launch
 # of its own. The last line says whether every check is as expected. For looking at: mode.png and weight-again.png in
-# `through`, and space-below.png in `field`.
+# `through`, space-below.png in `field`, and closed.png in `closing`.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -37,7 +37,7 @@ hear_modifiers_again
 run through $(read_as opened) $next $(read_as mode) chord:right sleep:0.3 $next $(read_as font) $next $(read_as weight) \
   $next $(read_as font-size) $back $(read_as weight-again) chord:left sleep:0.3 $back $back $(read_as mode-again)
 in_the_note="tap:200,300 sleep:1.5"
-run closing chord:tab wait:0.3 chord:escape wait:0.06 chord:return wait:0.06 chord:return sleep:1.5 shot:closed
+run closing chord:tab $(read_as open) chord:escape wait:0.06 chord:return wait:0.06 chord:return sleep:1 $(read_as closed)
 sqlite3 "$data/Documents/scenario.sqlite" "VACUUM INTO '$out/closing/saved.sqlite'"
 in_the_note=""
 show_note_dates_in_a_copy_at "$out/custom-format.sqlite"
@@ -66,11 +66,11 @@ def grey(moment, name):
 
 
 def ringed(moment, name, control):
-    """The least part of the middle of the control's top and foot that has a darker line right outside it, 0 where
-    the control is not on the screen."""
+    """The least part of the middle of the control's top and foot that has a darker line right outside it, None
+    where the control is not on the screen."""
     picture, frame = grey(moment, name), places(moment, name).get(control)
     if frame is None:
-        return 0
+        return None
     top, foot = round(frame["y"]), round(frame["y"] + frame["height"])
     middle = range(round(frame["x"] + frame["width"] * 0.25), round(frame["x"] + frame["width"] * 0.75))
     parts = []
@@ -101,13 +101,16 @@ for name, focused in (("opened", None), ("mode", "Mode"), ("font", "Font"), ("we
                       ("weight-again", "Weight"), ("mode-again", "Mode")):
     rings = {control: ringed("through", name, control) for control in CONTROLS}
     check(f"in {name} the ring is around {focused or 'none of the three'}",
-          all(part > 0.9 if control == focused else part < 0.1 for control, part in rings.items()), rings)
+          all(part is not None and (part > 0.9 if control == focused else part < 0.1) for control, part in rings.items()), rings)
 check("Right chose Light in Mode", settings("through").get("appearance_mode") == "light", settings("through"))
 check("Left chose Semilight in Weight", settings("through").get("font_weight") == "350", settings("through"))
 check("Font is as it was", "font" not in settings("through"), settings("through"))
 check("a letter typed in the field is saved", settings("field").get("note_date_format") == "d.M.yyd", settings("field"))
-check("Tab goes on to Space below", ringed("field", "space-below", "Space below") > 0.9, ringed("field", "space-below", "Space below"))
+space_below = ringed("field", "space-below", "Space below")
+check("Tab goes on to Space below", space_below is not None and space_below > 0.9, space_below)
 check("where Right chooses 2", settings("field").get("note_date_space_below") == "2", settings("field"))
+shown = {name: [control for control in CONTROLS if control in places("closing", name)] for name in ("open", "closed")}
+check("Escape closed the sheet, which was open", shown == {"open": list(CONTROLS), "closed": []}, shown)
 given, saved = blocks(os.environ["SCENARIO_LIBRARY"]), blocks(os.path.join(out, "closing", "saved.sqlite"))
 check("Return while the sheet slides away changes no note", saved == given, f"{len(given)} blocks before, {len(saved)} after")
 print("ALL AS EXPECTED" if all(checks) else "NOT AS EXPECTED")

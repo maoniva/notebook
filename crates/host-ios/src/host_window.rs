@@ -26,9 +26,9 @@ define_class!(
         fn presses_began(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
             let scroll_view =
                 (self.scroll_view()).filter(|scroll_view| scroll_view.app_takes_keys_in_sheet());
-            let rest = (self.ivars().keys).offer_every_press(presses, scroll_view.as_deref());
-            if !rest.is_empty() {
-                let rest = NSSet::from_retained_slice(&rest);
+            if let Some(rest) =
+                (self.ivars().keys).offer_every_press(presses, scroll_view.as_deref())
+            {
                 // SAFETY: `pressesBegan:withEvent:` takes a set of presses and an optional event and returns nothing,
                 // on UIResponder as here, and is called with the presses the app did not take and the event UIKit
                 // passed.
@@ -73,11 +73,10 @@ impl HostWindow {
         event: Option<&UIPressesEvent>,
         cancelled: bool,
     ) {
-        let rest = (self.ivars().keys).tell_released(presses, self.scroll_view().as_deref());
-        if rest.is_empty() {
+        let Some(rest) = (self.ivars().keys).tell_released(presses, self.scroll_view().as_deref())
+        else {
             return;
-        }
-        let rest = NSSet::from_retained_slice(&rest);
+        };
         if cancelled {
             // SAFETY: `pressesCancelled:withEvent:` takes a set of presses and an optional event and returns nothing,
             // on UIResponder as here, and is called with the presses the app did not take and the event UIKit passed.

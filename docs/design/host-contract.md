@@ -1603,7 +1603,7 @@ code units with the platforms' way of placing inserted and marked text, and the 
   While a platform sheet shows with nothing of the platform's open over it, and no text input view is first responder,
   `UIKit` hands the presses to the window (`HostWindow`), which offers the app every key, also Return, Space and
   letters, since no text input is there to take them. So Tab and the arrows work among the sheet's controls (#1167).
-  Without a sheet, from when the app closes it, or under a menu or an alert, the app gets none of them.
+  Without a sheet, from when the host dismisses it for the app, or under a menu or an alert, the app gets none of them.
 - **The caret under a space bar drag.** The keyboard moves the selection itself while its space bar is held and
   dragged, by `closestPositionToPoint:` and `setSelectedTextRange:`, one character at a time, as for `UITextView`
   (`docs/research/ios-space-bar-caret.md`). A text input that answers `beginFloatingCursorAtPoint:`,

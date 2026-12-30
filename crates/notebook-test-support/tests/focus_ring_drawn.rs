@@ -106,13 +106,19 @@ fn the_focus_drawn_fails_when_the_last_frame_draws_no_ring_in_the_sheet() {
 
 #[test]
 fn the_focus_drawn_fails_when_the_last_frame_was_drawn_before_the_sheet() {
-    let text = format!(
-        "{}press key tab\nexpect focus on button \"First\" drawn\n",
-        SHEET_PAGE_WITH_ITS_SHEET_OPEN.replace("refresh\npress key tab\n", "")
-    );
+    let text = "controls sheet
+host ios
+app area 390 by 600
+
+refresh
+finger down at 80 80
+finger up at 80 80
+press key tab
+expect focus on button \"First\" drawn
+";
 
     assert_eq!(
-        outcome_of("focus-drawn-before-the-sheet", &text),
+        outcome_of("focus-drawn-before-the-sheet", text),
         Err(
             "9: expected to read a focus ring in the sheet, but the last frame drew no sheet"
                 .to_owned()

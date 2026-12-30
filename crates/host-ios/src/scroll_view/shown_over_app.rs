@@ -108,8 +108,8 @@ impl HostScrollView {
     }
 
     /// Whether the app takes the keys of a hardware keyboard that no text input view sees, for its controls in the
-    /// platform sheet: the sheet shows and the app has not closed it, and nothing of the platform's, such as a menu or
-    /// an alert, is open over it.
+    /// platform sheet: the sheet shows and is not being dismissed for the app, and nothing of the platform's, such as
+    /// a menu or an alert, is open over it.
     pub fn app_takes_keys_in_sheet(&self) -> bool {
         let top_view = self.topmost_controller().and_then(|top| top.view());
         (self.sheet_view().filter(|sheet| !sheet.is_gone_or_closed()))

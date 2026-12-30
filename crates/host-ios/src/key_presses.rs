@@ -20,25 +20,26 @@ pub struct KeysAppTook {
 
 impl KeysAppTook {
     /// Offers the app of `scroll_view` each of `presses` that is a key's and the app's to take first, and gives the
-    /// presses it did not take: all of them without a scroll view. While text is `composing` no key is the app's.
-    pub fn offer_apps_presses(
+    /// presses it did not take, if any: all of them without a scroll view. While text is `composing` no key is the
+    /// app's.
+    pub fn offer_keys_the_app_takes_first(
         &self,
         presses: &NSSet<UIPress>,
         scroll_view: Option<&HostScrollView>,
         composing: bool,
-    ) -> Vec<Retained<UIPress>> {
+    ) -> Option<Retained<NSSet<UIPress>>> {
         self.offer(presses, scroll_view, composing, |taker| {
             taker == KeyTaker::App
         })
     }
 
     /// Offers the app of `scroll_view` each of `presses` that is a key's, also one that types, where no text input is
-    /// there to take it, and gives the presses the app did not take: all of them without a scroll view.
+    /// there to take it, and gives the presses the app did not take, if any: all of them without a scroll view.
     pub fn offer_every_press(
         &self,
         presses: &NSSet<UIPress>,
         scroll_view: Option<&HostScrollView>,
-    ) -> Vec<Retained<UIPress>> {
+    ) -> Option<Retained<NSSet<UIPress>>> {
         self.offer(presses, scroll_view, false, |_| true)
     }
 
@@ -48,12 +49,12 @@ impl KeysAppTook {
         scroll_view: Option<&HostScrollView>,
         composing: bool,
         goes_to_app: impl Fn(KeyTaker) -> bool,
-    ) -> Vec<Retained<UIPress>> {
+    ) -> Option<Retained<NSSet<UIPress>>> {
         let Some(scroll_view) = scroll_view else {
-            return presses.iter().collect();
+            return left_over(&presses.to_vec());
         };
         let mtm = MainThreadMarker::from(scroll_view);
-        (presses.iter())
+        let rest: Vec<_> = (presses.iter())
             .filter(|press| {
                 let Some(key) = press.key(mtm) else {
                     return true;
@@ -72,21 +73,22 @@ impl KeysAppTook {
                 );
                 !handled
             })
-            .collect()
+            .collect();
+        left_over(&rest)
     }
 
-    /// Tells the app of `scroll_view` of the release of each of `presses` that it took, and gives the others: all of
-    /// them without a scroll view.
+    /// Tells the app of `scroll_view` of the release of each of `presses` that it took, and gives the others, if
+    /// any: all of them without a scroll view.
     pub fn tell_released(
         &self,
         presses: &NSSet<UIPress>,
         scroll_view: Option<&HostScrollView>,
-    ) -> Vec<Retained<UIPress>> {
+    ) -> Option<Retained<NSSet<UIPress>>> {
         let Some(scroll_view) = scroll_view else {
-            return presses.iter().collect();
+            return left_over(&presses.to_vec());
         };
         let mtm = MainThreadMarker::from(scroll_view);
-        (presses.iter())
+        let rest: Vec<_> = (presses.iter())
             .filter(|press| {
                 let Some(key) = press.key(mtm).filter(|key| self.forget(key.keyCode().0)) else {
                     return true;
@@ -95,7 +97,8 @@ impl KeysAppTook {
                 scroll_view.with_host(|host, now| host.send_key(key_event, now));
                 false
             })
-            .collect()
+            .collect();
+        left_over(&rest)
     }
 
     fn forget(&self, code: isize) -> bool {
@@ -103,6 +106,10 @@ impl KeysAppTook {
         let place = codes.iter().position(|taken| *taken == code);
         place.map(|place| codes.remove(place)).is_some()
     }
+}
+
+fn left_over(presses: &[Retained<UIPress>]) -> Option<Retained<NSSet<UIPress>>> {
+    (!presses.is_empty()).then(|| NSSet::from_retained_slice(presses))
 }
 
 /// The key event a hardware key press makes, and who takes it first.
