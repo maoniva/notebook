@@ -1,4 +1,4 @@
-//! Tests of `cargo xtask check`, `speed`, `drawing-scenarios` and `touches-sync`, each run on a small fixture workspace, and of `tools/run-ios-scenarios.py`, `tools/sync-library-key.py`, `tools/sync-mac.sh`, `tools/mac-agent-display.sh`, `tools/warm-worktree.sh`, `tools/precheck.sh`,
+//! Tests of `cargo xtask check`, `speed`, `drawing-scenarios` and `touches-sync`, each run on a small fixture workspace, and of `tools/run-ios-scenarios.py`, `tools/ios-scenarios/refreshes_without_a_frame.py`, `tools/sync-library-key.py`, `tools/sync-mac.sh`, `tools/mac-agent-display.sh`, `tools/warm-worktree.sh`, `tools/precheck.sh`,
 //! `tools/check-finding-commits.py` and `tools/check-commit-message.py`, run on folders under `/var/tmp`.
 
 mod app_identifiers;
@@ -39,6 +39,7 @@ mod program_main;
 mod protected_data_folder_guards;
 mod protected_data_folders;
 mod queued_builds;
+mod refreshes_without_a_frame;
 mod scenario_log;
 mod scratch;
 mod scroller_requests;

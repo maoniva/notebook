@@ -227,10 +227,11 @@ but these:
   sheet. The notebook can't be scrolled meanwhile either, since `UIKit` keeps the fingers on what it dims.
 - **The background** is `UIKit`'s: from iOS 26 on the glass it gives every sheet that is not at full height, which
   shows only while the sheet's view has no background colour and its layers are not opaque, and before that
-  `systemBackgroundColor`, which `SheetView` sets. The glass follows the appearance the app asked for and the person's
-  Reduce Transparency by itself: with that on, the simulator (iOS 26.5) showed the settings pane's sheet solid in both
-  appearances. `SheetView` goes by iOS's version alone, so a sheet at full height, or an app built with
-  `UIDesignRequiresCompatibility`, would have no background. Neither happens today.
+  `systemBackgroundColor`, which `SheetView` sets and iOS 18.6 showed solid in the simulator, light and dark (#1202).
+  The glass follows the appearance the app asked for and the person's Reduce Transparency by itself: with that on, the
+  simulator (iOS 26.5) showed the settings pane's sheet solid in both appearances. `SheetView` goes by iOS's version
+  alone, so a sheet at full height, or an app built with `UIDesignRequiresCompatibility`, would have no background.
+  Neither happens today.
 - On an iPhone held sideways the sheet keeps to the foot of the screen at its height, with the notebook above it
   (`prefersEdgeAttachedInCompactHeight`), in place of the whole screen.
 - While a sheet shows, `UIKit` adds a gesture of its own to a finger on the app area. Only a gesture on the text input
@@ -243,6 +244,8 @@ but these:
   in the sheet area alone, that the field stays above it, that the notebook stays where it is and where the floating
   caret goes. `s49-selecting-in-the-sheet.sh` checks the double tap, the handles, scrolling at the edges, the edit menu
   and the paste control. `s52-settings-pane-in-the-sheet.sh` checks the settings pane in it.
+  `s64-line-height-dragged-in-the-sheet.sh` counts the refreshes without a frame while a finger drags the line height
+  there (`docs/speed-measurements.md`, "A slider dragged in the settings pane's sheet in the simulator").
 
 ## On the test host
 
