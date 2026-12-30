@@ -2598,13 +2598,13 @@ open the menu.
 
 On 30 December 2026 (#1202), on the M1 Mac in the iOS 26.5 simulator's iPhone 17 Pro, 60 refreshes a second, with the
 app as at `bcf4a65f0`: in `s64-line-height-dragged-in-the-sheet` of `tools/ios-scenarios/` a finger drags the line
-height back and forth for four seconds in the settings pane's sheet, with the notebook laid out anew behind it. Each move
-is further than a step of the slider, so each wants a frame. Every drag is a launch of its own. The known bad case is
-the same drag with the whole app stopped for 50 ms at a time, 15 times in the counted part.
+height back and forth for four seconds in the settings pane's sheet, with the notebook laid out anew behind it. Each
+move is further than a step of the slider, so each wants a frame. Every drag is a launch of its own. The known bad
+case is the same drag with the whole app stopped for 50 ms at a time, 15 times in the counted part.
 
-A refresh with a touch waiting is the app's: the simulator had made the next touch, and no frame showed it. In the others
-the played finger itself was late, so there was nothing to draw. Refreshes without a frame, and in brackets those with a
-touch waiting, of about 228 in each drag:
+A refresh with a touch waiting is the app's: the simulator had made the next touch, and no frame showed it. In the
+others the played finger itself was late, so there was nothing to draw. Refreshes without a frame, and in brackets
+those with a touch waiting, of about 228 in each drag:
 
 | | Load average before and after | Three drags | The app stopped now and then |
 |---|---|---|---|
@@ -2617,18 +2617,18 @@ touch waiting, of about 228 in each drag:
 
 - **Over the large library no touch waited in any drag**, so laying out the notebook held up no frame. The app drew
   within 4.9 to 5.3 ms of being told of a move at the median, and within 5.9 to 6.5 ms for 95 in 100.
-- **Two of the nine drags over the small library stalled in the app** (#1214), as a person would see on a phone: one for
-  83 ms, and one three times, for 278, 293 and 106 ms, with a frame that came up to 265 ms after the app was told of a
-  move. The second was the first drag after an install, on a Mac with little else to do, so its load does not explain
-  them. That the large library had none in nine drags does not show that it cannot. What the main thread did is not
-  known.
+- **Two of the nine drags over the small library stalled in the app** (#1214), as a person would see on a phone: one
+  for 83 ms, and one three times, for 278, 293 and 106 ms, with a frame that came up to 265 ms after the app was told
+  of a move. The second was the first drag after an install, on a Mac with little else to do, so its load does not
+  explain them. That the large library had none in nine drags does not show that it cannot. What the main thread did
+  is not known.
 - The long gaps of the second run over the large library, 228 and 306 ms, were the finger's: the simulator made no
   touch for 217 and 282 ms, then several at once. A touch told late does not show this by itself, since a stopped app
   is told late as well.
 - Other agents worked on the Mac during the runs, so the counts of refreshes without a frame are an upper bound. Those
   with a touch waiting stayed at 0 at a load average of 272.
-- The drags were counted again from their recordings with the script as it is now, which tells the finger's gaps from the
-  app's. Each of the 90 stops in the counted parts left a touch waiting.
+- The drags were counted again from their recordings with the script as it is now, which tells the finger's gaps from
+  the app's. Each of the 90 stops in the counted parts left a touch waiting.
 - An earlier path of the drag turned round at the line height's default, where the slider holds its value for a few
   points. Each of its three drags counted 3 refreshes, 2 of them there, where no frame was wanted.
 - A simulator is not a phone. It draws with the Mac's processor and graphics card, its refreshes are the Mac's 60 a
