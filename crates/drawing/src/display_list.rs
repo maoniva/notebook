@@ -250,7 +250,7 @@ impl DisplayItem {
                 *items = std::mem::take(items).moved_by(by);
             }
             Self::Group(group) => group.offset = group.offset.plus(by),
-            Self::PlatformViewSlot(slot) => *slot = slot.moved_by(by),
+            Self::PlatformViewSlot(slot) => slot.rect = slot.rect.moved_by(by),
         }
         self
     }

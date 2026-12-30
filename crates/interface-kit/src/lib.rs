@@ -65,6 +65,7 @@ mod panel;
 mod panes;
 mod picked_version;
 mod picture;
+mod platform_segmented_control;
 mod plus;
 mod room;
 mod second_press;
@@ -100,8 +101,8 @@ pub use describing::{
     ControlStates, DescribedControls, DescribesControls, PlaceInSet, Role, ValueSteps,
 };
 pub use dialog::{
-    DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogEvents, dialog,
-    dialog_checking,
+    DIALOG_VERSIONS, DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent,
+    DialogEvents, dialog, dialog_checking, dialog_checking_wanting, dialog_wanting,
 };
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
@@ -151,8 +152,8 @@ pub use view_tree::{
     LeafSharedState, Length, ListLook, ListRooms, ListRow, ListRowLines, ListRowLook, ListRows,
     OverlayOfViews, PageBehindSheet, PasteControlLook, Placing, PlatformSheet, Property,
     RevealPace, RowAction, RowGlide, RowReveal, RowSwipe, ScrollViewOptions, StillViews, Store,
-    StoreParts, Style, TextLook, View, ViewsSeen, animation, animation_with, button, column,
-    component, cut_text, draw_labels_in_system_font, draw_list_row_action, leaf, list,
-    list_row_action_places, row, scroll_view, shown_when, store, text, views_by_key,
+    StoreParts, Style, TextInputUnderOverlay, TextLook, View, ViewsSeen, animation, animation_with,
+    button, column, component, cut_text, draw_labels_in_system_font, draw_list_row_action, leaf,
+    list, list_row_action_places, row, scroll_view, shown_when, store, text, views_by_key,
     with_kit_fonts,
 };

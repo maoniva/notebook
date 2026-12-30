@@ -9,7 +9,7 @@ use reactive_values::{Readable, derived};
 
 use crate::bar_views::{TestApp, lettered, worded};
 use crate::bar_views_scrolled::{column_whose_press_hides_inner, scroll_sideways};
-use crate::support::paste_controls;
+use crate::support::{SOME_KEY, paste_controls};
 use crate::view_tree::{Action, Values, frame_at, pointer_at, rect, started_app_on, state};
 
 const LOOK: PasteControlLook = PasteControlLook {
@@ -83,6 +83,7 @@ fn the_platform_s_paste_control_lies_over_its_button_in_its_colours_faded_with_t
     assert_eq!(
         paste_controls(&frame),
         [LaidPlatformView {
+            key: SOME_KEY,
             view: PlatformView::PasteControl(PasteControlColours {
                 ink: Colour::opaque(1, 2, 3),
                 fill: Colour::opaque(250, 251, 252),

@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use drawing::{
     Colour, DisplayItem, DisplayList, FrameSize, Group, PasteControlColours, PlatformView,
-    PlatformViewSlot,
+    PlatformViewSlot, SlotKey,
 };
 use drawing_skia::{Image, RendererPreparation, SurfaceFault, TextureLike};
 use geometry::{Point, Rect, Scale, Size};
@@ -80,6 +80,7 @@ const PASTE_CONTROL: PlatformView = PlatformView::PasteControl(PasteControlColou
 
 const fn slot(view: PlatformView, rect: Rect) -> DisplayItem {
     DisplayItem::PlatformViewSlot(PlatformViewSlot {
+        key: SlotKey(1),
         view,
         rect,
         takes_presses: true,

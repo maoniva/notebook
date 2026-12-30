@@ -1,0 +1,57 @@
+# A button may ask for the kit's dialog on the iPhone while the others there open the platform's alerts. The kit's is
+# drawn at a place of its own, and iOS's is not drawn and has no size. The kit's field takes the host's text input as it
+# opens, is typed in and is checked by the same rules, and an answer in either is said in the same way.
+controls dialog
+# `drive` skips it, since the script driver runs no page of controls.
+host ios showing the platform's menus and alerts
+app area 400 by 400
+
+refresh
+expect text input requests none
+click button "Our Rename…"
+refresh
+expect text input requests start, raise keyboard
+wait 300 ms
+refresh
+expect dialog "Rename Fruit" at 30 85, 340 by 230
+expect dialog "Rename Fruit" is modal
+expect dialog "Rename Fruit" holds text "Choose a new name for the fruit.", text field "Name" focused, button "Cancel", button "Rename"
+expect text field "Name" reads "Apples"
+expect field selection 0 to 6
+type "pEARS"
+refresh
+expect text field "Name" reads "pEARS"
+expect text field "Name" has problem "There is already a fruit named Pears."
+expect button "Rename" is disabled
+type " and Plums"
+refresh
+expect text field "Name" has no problem
+click button "Rename"
+refresh
+wait 300 ms
+refresh
+expect no dialog "Rename Fruit"
+expect text "Fruit: pEARS and Plums" is plain
+
+click button "Rename…"
+refresh
+expect dialog "Rename Fruit" at 0 0, 0 by 0
+expect text field "Name" reads "pEARS and Plums"
+type "Plums"
+click button "Rename"
+refresh
+expect no dialog "Rename Fruit"
+expect text "Fruit: Plums" is plain
+
+click button "Our Throw Away…"
+refresh
+wait 300 ms
+refresh
+expect dialog "Throw Away Plums?" is modal
+expect dialog "Throw Away Plums?" holds text "It cannot be brought back.", button "Cancel" focused, button "Throw Away" destructive
+click button "Throw Away"
+refresh
+expect no dialog "Throw Away Plums?"
+expect text "No Fruit" is plain
+wait 300 ms
+refresh

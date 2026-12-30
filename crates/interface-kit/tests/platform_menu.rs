@@ -4,9 +4,7 @@ use host_contract::{
     Menus, PlatformMenu, PlatformMenuButton, PlatformMenuEntry, PlatformMenuItem, PointerPhase,
     RequestId, ServiceFailure, ServiceRequest, ServiceResult,
 };
-use interface_kit::{
-    MENU_VERSIONS, MenuButton, MenuFrom, MenuItem, Role, Version, VersionOnEachPlatform,
-};
+use interface_kit::{MENU_VERSIONS, MenuButton, MenuFrom, MenuItem, Role};
 
 use crate::menu::{
     MenuApp, chosen, closed_from_outside, described, open_holding, open_on, open_wanting,
@@ -168,10 +166,7 @@ fn a_context_menu_over_a_word_is_the_platforms_at_the_point_and_the_kits_below_t
 
 #[test]
 fn a_use_that_wants_our_menu_on_ios_draws_it_there_and_leaves_the_mac_the_platforms() {
-    let ours_on_ios = VersionOnEachPlatform {
-        ios: Version::Drawn,
-        ..MENU_VERSIONS
-    };
+    let ours_on_ios = MENU_VERSIONS.with_ours_on_ios();
     let opened_on = |host_state| {
         open_wanting(
             ours_on_ios,

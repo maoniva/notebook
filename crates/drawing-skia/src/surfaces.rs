@@ -142,10 +142,12 @@ fn upper_surfaces_of(
 }
 
 fn device_pixels_shown(view: &LaidPlatformView, scale: Scale) -> Option<IRect> {
-    let place = match view.view {
+    let place = match &view.view {
         PlatformView::SelectionViews => with_the_reach_of_handles(view.place.rect),
-        PlatformView::PasteControl(_) if view.opacity == 0 => return None,
-        PlatformView::PasteControl(_) => view.place.shown()?,
+        PlatformView::PasteControl(_) | PlatformView::SegmentedControl(_) if view.opacity == 0 => {
+            return None;
+        }
+        PlatformView::PasteControl(_) | PlatformView::SegmentedControl(_) => view.place.shown()?,
     };
     let shown = place
         .scaled(view.scaling)

@@ -8,8 +8,8 @@ dialog"). Should a wheel or a trackpad over its scrim also scroll nothing?
 
 **What happens now:** no host that owns its scrollers shows a dialog the kit draws. Their dialogs are the platform's
 own alerts, and a note's written day, the last dialog the kit drew there, is set in iOS's own calendar on the iPhone
-(#1152) and in the calendar's panel on the Mac. The kit would still draw a dialog with no `Cancel` button there, and
-the app has none. Where the kit draws one:
+(#1152) and in the calendar's panel on the Mac. The kit would still draw a dialog with no `Cancel` button there, or
+one whose use wants the kit's version (#1169), and the app has none of either. Where the kit draws one:
 
 - On Linux, where the app makes the scrolling, the app takes the scroll events and gives none to a scroll view while
   a dialog shows.

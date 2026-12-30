@@ -1,6 +1,6 @@
 use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect};
-use host_contract::{Frame, FrameRequest, HostTime, PasteControl, SheetFrame};
+use host_contract::{Frame, FrameRequest, HostTime, SheetFrame};
 use part_timing::{time_part, time_part_and_its_steps, time_step};
 use reactive_values::{CheckSwitch, check_derived_values, check_switch};
 
@@ -11,7 +11,7 @@ use crate::view_tree::kit_app::timed_parts::{
     FOLLOW_TEXT_INPUT, GATHER_DRAWN_AGAIN, HAND_OUT_KEPT_FRAME, KEEP_FRAME_COPY, SHOW_FOCUS,
     TELL_VIEWS_FOLLOWERS_AND_END_STALE_FOCUS_WAIT, WANT_FRAME_UNLESS_STILL,
 };
-use crate::view_tree::layer::{FrameDrawing, check_layer_keys};
+use crate::view_tree::layer::{FrameDrawing, ViewsHostLays, check_layer_keys};
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn draw_and_keep_frame(&mut self, request: FrameRequest) -> Frame {
@@ -46,7 +46,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .draws_selection
                 .then(|| self.text_input_holder())
                 .flatten(),
-            host_lays_paste_control: abilities.paste_control == PasteControl::Platform,
+            views_host_lays: ViewsHostLays::with(&abilities),
             out_of_reach: false,
         };
         time_part(SHOW_FOCUS, || self.show_focus());

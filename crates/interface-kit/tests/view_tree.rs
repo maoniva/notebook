@@ -41,6 +41,7 @@ pub fn state(size: Size, scale: f32) -> HostState {
             alerts: host_contract::Alerts::Drawn,
             day_pickers: host_contract::DayPickers::Drawn,
             paste_control: PasteControl::Drawn,
+            segmented_controls: host_contract::SegmentedControls::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,
             window_growth: host_contract::WindowGrowth::EitherSide,
@@ -96,7 +97,7 @@ pub struct Model {
 #[derive(Clone, Copy)]
 pub struct Values {
     pub inner_shown: Reactive<bool>,
-    pressed: Reactive<Vec<Action>>,
+    pub pressed: Reactive<Vec<Action>>,
     leaf_width: Reactive<f32>,
 }
 

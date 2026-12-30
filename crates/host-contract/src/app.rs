@@ -229,8 +229,10 @@ pub struct FrameRequest {
 /// The list holds a [`PlatformViewSlot`](drawing::PlatformViewSlot) where a view of the platform's goes, which only a
 /// host whose [`HostAbilities`](crate::HostAbilities) say it has that view is given: the selection views on a host
 /// that [`draws_selection`](crate::HostAbilities), and the paste control on one whose
-/// [`paste_control`](crate::HostAbilities) is [`PasteControl::Platform`](crate::PasteControl::Platform). A host
-/// draws the list onto a main surface under those views, and onto upper surfaces what lies over one of them.
+/// [`paste_control`](crate::HostAbilities) is [`PasteControl::Platform`](crate::PasteControl::Platform), and a segmented
+/// control on one whose [`segmented_controls`](crate::HostAbilities) is
+/// [`SegmentedControls::Platform`](crate::SegmentedControls::Platform). A host draws the list onto a main surface
+/// under those views, and onto upper surfaces what lies over one of them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
     /// The size of the app area the frame was drawn for.

@@ -43,6 +43,7 @@ mod scene;
 mod script_host;
 mod scripted_sync;
 mod scroller_steps;
+mod segmented_control_steps;
 mod setting_steps;
 mod sheet_steps;
 mod shown_by_platform_controls;
@@ -84,6 +85,7 @@ pub use crate::script::mouse_phase::{ButtonGoing, MousePhase};
 pub use crate::script::recorded_storage::start_storage_that_answers_at_once;
 pub use crate::script::script_host::ScriptHost;
 pub use crate::script::script_host::platform_menus_and_sheets::PlatformMenusAndSheetsHost;
+pub use crate::script::segmented_control_steps::PlatformSegmentChoice;
 pub use crate::script::slot_steps::{LaidArea, LaidSlots, LaidUpperSurface, SlotsIn};
 
 /// Opens the host a script runs against, or gives `None` when the script is not run under that host here.

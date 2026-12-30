@@ -16,10 +16,10 @@ fn adaptive_button(wanted: VersionOnEachPlatform) -> View<Action> {
     adaptive(
         wanted,
         || column(()).describe(Role::Button, "Ours"),
-        Some(PlatformVersion {
+        PlatformVersion {
             host_can_show: |abilities| abilities.menus.are_the_platforms(),
             view: Box::new(|| column(()).describe(Role::Button, "The platform's")),
-        }),
+        },
     )
 }
 
@@ -28,10 +28,7 @@ fn adaptive_button_by_default(_: &Values) -> View<Action> {
 }
 
 fn adaptive_button_ours_on_ios(_: &Values) -> View<Action> {
-    adaptive_button(VersionOnEachPlatform {
-        ios: Version::Drawn,
-        ..PLATFORM_ON_IOS
-    })
+    adaptive_button(PLATFORM_ON_IOS.with_ours_on_ios())
 }
 
 fn adaptive_button_the_platforms_on_macos(_: &Values) -> View<Action> {

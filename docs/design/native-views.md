@@ -3,8 +3,11 @@
 How a component shows the platform's version of itself where there is one and ours elsewhere (ADR 0026), and how the
 platform's views lie among our drawing. Settled with the owner on #1074, for the spec #1158. **Built so far**:
 
-- Picking a version, and `segmented_control` over its drawn version (#1161), which has no platform version yet.
-- The menu, the first with a platform version, on the helper for what the platform shows over everything (#1168).
+- Picking a version, and `segmented_control` over its drawn version (#1161).
+- The platform version of `segmented_control`, on the test host alone (#1165). The iPhone's host has none yet, so ours
+  shows there until #1166.
+- The menu, the first with a platform version, on the helper for what the platform shows over everything (#1168), and
+  dialogs on the same helper (#1169).
 - A view in place follows what is around it (#1162), the paste control in the display list and on the iPhone, and the
   selection views in the display list alone, since the iPhone's host takes only their depth.
 - The surfaces of a frame are worked out and the test host reports them (#1163), and the iPhone draws onto them, in the
@@ -39,14 +42,17 @@ what it is, a name to store settings under, and is not read for this.
 As built (#1161), the host names its platform in `HostAbilities::host_platform`, and `picked_version` in
 `picked_version.rs` of the kit is the function, which the kit calls through `VersionChoice::picked_on`. A component is
 written with `adaptive(wanted, drawn, platform)`, which mounts the version picked and picks again when the host's
-abilities change; a component with no platform version gives none, and is always the drawn one. `wanted` is a `VersionOnEachPlatform`. The segmented control's default is
+abilities change. `wanted` is a `VersionOnEachPlatform`. The segmented control's default is
 `SEGMENTED_CONTROL_VERSIONS`, the platform's on iOS and ours elsewhere, and `segmented_control_wanting` takes another:
-the default with one platform's version changed.
+the default with one platform's version changed. Every segmented control of the settings takes the default, so Space
+below is iOS's own beside Mode, Font, Weight and Show.
 
 An overlay of one leaf, as a menu is, is written with `adaptive_overlay` instead (#1168). The kit offers such a leaf the
 events first, which it does not do for the views `adaptive` puts around the versions. Its version is picked as the
 overlay opens and stays until it closes. The menu's default is `MENU_VERSIONS`, the platform's wherever a host shows
-menus, and `menu_wanting` takes another.
+menus, and `menu_wanting` takes another. The dialog's is `DIALOG_VERSIONS`, the same, and `dialog_wanting` and
+`dialog_checking_wanting` take another (#1169). What makes the platform's leaf may refuse the content it is to show, and
+ours shows then: a dialog with no `Cancel` is ours on every host.
 
 ### Where the platform has no lookalike
 
@@ -64,7 +70,11 @@ every component of the kind is written with. The third has only the sheet so far
 - **Over everything**, as a menu, an alert or a day picker is. The app hands the host a description, the platform
   places it, and one answer comes back. It never enters the display list. The steps from asked, through shown, to closed
   are written once, in place of a copy for each: as built (#1168), `over_everything` in `over_everything.rs` of the kit,
-  which only the menu uses so far.
+  which the menu and the dialog use (#1168, #1169). A component says whether only the pointer is kept from what lies
+  under it, as a menu does, or all input, as a dialog does, and the host's text input then stops there. It may check the
+  text of a field, and may be shown again after an answer, as an alert is after a name that cannot be accepted. A leaf
+  that holds its own text input, as the notebook view does, learns from `ViewsSeen::text_input_under_overlay` whether
+  the overlay's field took it or it stopped, so the app never asks which version shows.
 - **In place**, as the paste control and a segmented control are. It has a slot in the display list, where it lies in
   the view tree.
 - **A container**, as the sheet is: a view of the platform's that holds drawing of ours ("Containers").
@@ -72,6 +82,9 @@ every component of the kind is written with. The third has only the sheet so far
 An in-place view takes its position, clip, opacity and scaling from the views around it. The paste control's own opacity
 and scaling, and its place at the end of the list, are gone. A view that turns still may not hold one: the display list
 refuses it in debug builds.
+
+**Keys.** Each slot has a key that stays the same from frame to frame, so a host can follow each of several controls of
+one kind in an area, also when one before it scrolls out of sight and has no slot.
 
 **Touch.** A slot says whether its view takes presses, as the paste control's does now, so that one that is coming,
 going or out of reach takes none. Where a view of ours that takes a finger lies over a native view, the finger is
@@ -107,7 +120,12 @@ What a second kind would need, to be designed when one is wanted:
 The host measures the platform's control and says its natural size. The kit lays out with it and says the size and
 place the control gets. The host measures again when the words, the text size or the appearance change, and the kit
 keeps the last size meanwhile, so that layout never waits on the platform. Until the host has said one, the kit lays out
-with the drawn version's size. The host measures while the app is made ready, so a person should not see that.
+with the drawn version's size.
+
+As built (#1165), the platform version asks with `ServiceRequest::MeasureSegmentedControl` once it is set up, which for
+the settings is as they open, and again when the appearance or the text size changes. So the first frame of the
+settings, each time they open, is laid out at the drawn version's size (`docs/not-yet.md`). The appearance is the one
+the app shows in: the app puts the mode the person chose in the state its views follow.
 
 ## Surfaces
 
@@ -147,7 +165,9 @@ the area. Drawing that lies over a platform view needs an **upper surface**, in 
 ## Focus and VoiceOver
 
 A native control is one stop in the kit's Tab order, at its place in the tree, and hands the focus back at its ends. It
-keeps the VoiceOver behaviour the platform gives it. Our own controls have none yet (#1104), which is separate work.
+keeps the VoiceOver behaviour the platform gives it. As built (#1165), Left and Right choose in it as in ours, and the
+kit describes it, for scripts and the focus, as it does ours. Our own controls have none yet (#1104), which is separate
+work.
 
 ## Testing
 
@@ -170,9 +190,9 @@ In the iPhone's simulator, with `docs/research/ios-native-views-and-gestures.md`
 After #940:
 
 1. Picking a version, and surfaces from overlap.
-2. The segmented control: iOS's own for Mode, Font, Weight and the note date's Show, following only light and dark, and
-   ours in the toolbar's headings and on the Mac and Linux. Until the gestures move, today's touch rules serve it, with
-   the host's subclass above.
+2. The segmented control: iOS's own for Mode, Font, Weight and the note date's Show and Space below, following only
+   light and dark, and ours in the toolbar's headings and on the Mac and Linux. Until the gestures move, today's touch
+   rules serve it, with the host's subclass above.
 3. The components that have platform versions now, one at a time: the paste control, menus, dialogs, the day picker and
    the sheet.
 

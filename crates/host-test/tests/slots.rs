@@ -4,7 +4,7 @@ use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
     App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
     HostRequest, HostState, LaidPlatformView, PasteControl, PasteControlColours, PlatformView,
-    PlatformViewSlot, SheetFrame, TextInputDocument,
+    PlatformViewSlot, SheetFrame, SlotKey, TextInputDocument,
 };
 use host_test::{TestHost, ios_state, linux_desktop_state};
 
@@ -15,16 +15,18 @@ const PASTE_CONTROL: PlatformView = PlatformView::PasteControl(PasteControlColou
     fill: Colour::WHITE,
 });
 
-const fn slot(view: PlatformView) -> DisplayItem {
+const fn slot(key: u64, view: PlatformView) -> DisplayItem {
     DisplayItem::PlatformViewSlot(PlatformViewSlot {
+        key: SlotKey(key),
         view,
         rect: RECT,
         takes_presses: true,
     })
 }
 
-const fn laid(view: PlatformView) -> LaidPlatformView {
+const fn laid(key: u64, view: PlatformView) -> LaidPlatformView {
     LaidPlatformView {
+        key: SlotKey(key),
         view,
         place: ClippedPlace {
             rect: RECT,
@@ -40,6 +42,7 @@ struct SlotGiver {
     state: Option<HostState>,
     requests: Vec<HostRequest>,
     asks_for_sheet: bool,
+    sheets_dismissed: u64,
     drawn_last: Vec<DisplayItem>,
 }
 
@@ -52,6 +55,10 @@ impl App for SlotGiver {
                 if self.asks_for_sheet {
                     self.requests.push(HostRequest::ShowSheet { height: 200.0 });
                 }
+            }
+            HostEventKind::SheetDismissed => {
+                self.sheets_dismissed += 1;
+                self.requests.push(HostRequest::ShowSheet { height: 200.0 });
             }
             HostEventKind::StateChanged(state) => self.state = Some(state),
             _ => {}
@@ -68,11 +75,11 @@ impl App for SlotGiver {
         let mut display_list = DisplayList::new();
         display_list.push(fill.clone());
         if state.abilities.draws_selection {
-            display_list.push(slot(PlatformView::SelectionViews));
+            display_list.push(slot(1, PlatformView::SelectionViews));
         }
         display_list.push(fill.clone());
         if state.abilities.paste_control == PasteControl::Platform {
-            display_list.push(slot(PASTE_CONTROL));
+            display_list.push(slot(2, PASTE_CONTROL));
             display_list.push(fill);
         }
         for item in &self.drawn_last {
@@ -84,7 +91,7 @@ impl App for SlotGiver {
             display_list,
             sheet: state.sheet.map(|sheet| {
                 let mut display_list = DisplayList::new();
-                display_list.push(slot(PASTE_CONTROL));
+                display_list.push(slot(2 + self.sheets_dismissed, PASTE_CONTROL));
                 SheetFrame {
                     size: sheet.size,
                     display_list,
@@ -117,6 +124,7 @@ const fn giver() -> SlotGiver {
         state: None,
         requests: Vec::new(),
         asks_for_sheet: false,
+        sheets_dismissed: 0,
         drawn_last: Vec::new(),
     }
 }
@@ -128,7 +136,10 @@ fn the_test_host_records_each_slot_of_the_last_frame_and_the_surfaces_it_is_spli
 
     assert_eq!(
         host.last_slots(),
-        [laid(PlatformView::SelectionViews), laid(PASTE_CONTROL)]
+        [
+            laid(1, PlatformView::SelectionViews),
+            laid(2, PASTE_CONTROL)
+        ]
     );
     assert_eq!(
         surfaces_over_views(host.last_surfaces()),
@@ -183,7 +194,7 @@ fn a_group_that_fades_in_parts_fails_the_test() {
     let mut items = DisplayList::new();
     for item in [
         small_fill_at_top(200.0),
-        slot(PASTE_CONTROL),
+        slot(3, PASTE_CONTROL),
         small_fill_at_top(50.0),
     ] {
         items.push(item);
@@ -195,16 +206,9 @@ fn a_group_that_fades_in_parts_fails_the_test() {
 #[test]
 #[should_panic(expected = "[MoreSurfacesThanAllowed]")]
 fn more_surfaces_than_a_frame_may_have_fail_the_test() {
-    let slot_and_fill_over_it = [slot(PASTE_CONTROL), small_fill_at_top(50.0)];
+    let slot_and_fill_over_it = |key| [slot(key, PASTE_CONTROL), small_fill_at_top(50.0)];
 
-    draw_last(
-        [
-            slot_and_fill_over_it.clone(),
-            slot_and_fill_over_it.clone(),
-            slot_and_fill_over_it,
-        ]
-        .concat(),
-    );
+    draw_last([3, 4, 5].map(slot_and_fill_over_it).concat());
 }
 
 #[test]
@@ -217,6 +221,28 @@ fn the_slots_in_the_sheet_are_recorded_apart_from_the_app_area_s() {
 
     host.force_frame();
 
-    assert_eq!(host.last_slots_in_sheet(), [laid(PASTE_CONTROL)]);
+    assert_eq!(host.last_slots_in_sheet(), [laid(2, PASTE_CONTROL)]);
     assert_eq!(host.last_slots().len(), 2);
+}
+
+#[test]
+#[should_panic(expected = "two slots of one area the same key")]
+fn two_slots_with_one_key_fail_the_test() {
+    draw_last(vec![slot(2, PASTE_CONTROL)]);
+}
+
+#[test]
+fn a_sheet_opened_again_with_no_frame_between_counts_its_slots_anew() {
+    let asking_for_a_sheet = SlotGiver {
+        asks_for_sheet: true,
+        ..giver()
+    };
+    let mut host = TestHost::new(asking_for_a_sheet, ios_state(Size::new(390.0, 600.0)));
+    host.force_frame();
+
+    host.dismiss_sheet();
+    host.force_frame();
+
+    let slots = host.last_numbered_slots_in_sheet();
+    assert_eq!((slots[0].laid.key, slots[0].number), (SlotKey(3), 1));
 }

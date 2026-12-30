@@ -84,6 +84,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         ViewsSeen {
             described: self.described_controls(),
             focus: self.focus_seen(),
+            text_input_under_overlay: self.overlays_mounted.text_input_under_overlay(&self.tree),
         }
     }
 

@@ -722,7 +722,7 @@ and which compares by the pointer. So:
   around it cut it. Only that one leaf emits it, so any text holder can: the notebook view's leaf, or a focused text field.
 - On a host whose paste control is the platform's, a view that the control lies over, by
   `View::platform_paste_control_over`, is followed in its own group by the control's slot, in the page and in an overlay
-  alike.
+  alike. So is the platform version of a segmented control on a host that has one.
 - An event `other_events` turns into an action is reported `Handled`, whatever applying it does
   (`docs/not-yet.md`).
 - Stamping the values draws the notebook view once a frame has moved the shell on, which keeps the last frame's
@@ -736,8 +736,9 @@ changed no value and left the focus, it tells them nothing (#560); it still take
 tells them when one moved the focus. So:
 
 - `ViewsSeen::focus`, a `FocusSeen`, tells each such leaf the control the kit's focus is on and whether the kit draws
-  its ring, every time and not only when a view moved it. A leaf asks to move the focus through
-  `Leaf::take_focus_request`. The kit takes the requests each time it tells the leaves, once before telling
+  its ring, every time and not only when a view moved it. `ViewsSeen::text_input_under_overlay` tells it whether the
+  field of an open dialog holds the host's text input, or it stopped under an alert of the platform's (#1169). A leaf
+  asks to move the focus through `Leaf::take_focus_request`. The kit takes the requests each time it tells the leaves, once before telling
   them and once after, and once more after an event's actions are applied, when it asks for a frame. There are two kinds
   of request. `FocusRequest::MoveTo { control, cause }` moves the focus to a control a view describes, and
   `FocusRequest::BackToStart { cause }` moves it to the view marked focused at start, or else the main control. Of
@@ -1610,8 +1611,12 @@ pub enum TextFieldShape { Capsule, Rounded }
 
 ## The dialog
 
-The `dialog` view asks one thing and waits for the answer. While it shows it takes every key but one that types text,
-and every press, and the rest of the app area is dimmed.
+The `dialog` view asks one thing and waits for the answer.
+
+It is an adaptive component, as the menu is: `DIALOG_VERSIONS` wants the platform's on every platform, and
+`dialog_wanting` and `dialog_checking_wanting` take other versions for one use (#1169). The version is picked as the
+dialog opens. What follows is the kit's own, and the end of this section is the platform's. While the kit's shows it
+takes every key but one that types text, and every press, and the rest of the app area is dimmed.
 
 ```rust
 pub struct DialogContent {
@@ -1665,8 +1670,8 @@ pub struct DialogEvents<A> { pub answered: fn(DialogAnswer) -> A }
   problem line as the field's `problem`, and its buttons. While one shows, the script runner and a later screen
   reader take only its parts as reachable.
 
-**On a host whose alerts are the platform's** (`HostAbilities::alerts`, ADR 0024) the view draws and describes nothing,
-and holds no text input. It hands the host its title, message, field and buttons as an alert and sends `answered` with
+**The platform's version**, on a host whose alerts are the platform's (`HostAbilities::alerts`, ADR 0024), draws
+and describes nothing, and holds no text input. It hands the host its title, message, field and buttons as an alert and sends `answered` with
 what the host answers, by the same `DialogAnswer` (`docs/design/host-contract.md`, "Alerts the platform shows"). It
 checks the field's text with the same `problem` function each time the host says it changed, and shows the problem from
 the first change on. While it is open it is still modal: it takes every event the host may send. No view under it
@@ -1816,8 +1821,9 @@ release of a press and on Return or Space, and while `enabled` is false it is dr
 ### The segmented control
 
 `segmented_control(name, label, chosen, segments)` in `segmented_control.rs` is an adaptive component
-(`docs/design/native-views.md`), which shows its drawn version everywhere so far (#1161). As built (#754), the drawn
-version is the bar's segmented control at the form's sizes, for two to four values, one chosen by its index. Each
+(`docs/design/native-views.md`): the platform's own where the host has one and the use wants it, by default on iOS, and
+the drawn version elsewhere (#1161, #1165). `segmented_control_wanting` takes the versions a use wants. As built (#754),
+the drawn version is the bar's segmented control at the form's sizes, for two to four values, one chosen by its index. Each
 `FormSegment` gives its view's name, its words, which also label it, and the action that chooses it.
 
 - **Built on the bar's.** `bar_segmented_control` and the drawn version share `sliding_segments` in `bar_segments.rs`:
@@ -1836,9 +1842,15 @@ version is the bar's segmented control at the form's sizes, for two to four valu
   as `None`, Left and Right send nothing.
 - **Described** as a `Group` labelled by the row's label and named by the control's name, holding its segments as
   `Segment`, the chosen one `On`.
+- **The platform version** (`platform_segmented_control.rs`) is a leaf that draws nothing and has the slot of the
+  platform's control. It is as large as the host last said the control is, and as the drawn version until it first did.
+  A segment chosen in the control goes to the leaf of the view with the slot's key, which sends the segment's action. Its
+  keys and descriptions are the drawn version's, but that its segments are described as of one width.
 
 The page `form` holds it in a group "Choice", a row "Size" of "Small", "Medium" and "Large", with words below the form
-that read back the value chosen. The scripts `form-segmented-control-chosen-by-a-press`,
+that read back the value chosen. It wants the drawn version on every platform, so that the phone's test host draws one
+too, which `segmented-control-that-wants-ours-is-ours-on-the-iphone` checks. The settings' are the platform's there
+(`settings-pane-on-the-iphone-shows-the-platform-s-segmented-controls`). The scripts `form-segmented-control-chosen-by-a-press`,
 `form-segmented-control-chosen-by-left-and-right` and `form-segmented-control-is-one-tab-stop` check it, and
 `form-rows-at-a-finger-s-sizes` its finger's sizes.
 

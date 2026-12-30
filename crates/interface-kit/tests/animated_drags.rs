@@ -2,12 +2,12 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{App, Frame, HostEvent, HostEventKind, PointerPhase};
 use interface_kit::{
-    Animated, CoastTimes, DragAxis, DrawContext, Goal, GroupNumbers, KitApp, KitParts, Leaf,
-    Motion, View, animated, animation, column, leaf, shown_when,
+    Animated, CoastTimes, DragAxis, DrawContext, Goal, GroupNumbers, KitApp, KitParts, Motion,
+    View, animated, animation, column, leaf, shown_when,
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, derived, set_check_switch};
 
-use crate::support::finger_event_of;
+use crate::support::{ModalLeaf, finger_event_of};
 use crate::view_tree::{at, drawn_fills, frame_at, never_kept, sized, state};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -203,20 +203,6 @@ fn a_value_is_let_go_toward_its_goal_when_the_handle_that_held_it_goes_away() {
             Rect::new(Point::new(0.0, 20.0), Size::new(60.0, 40.0)),
         ]
     );
-}
-
-struct ModalLeaf;
-
-impl Leaf<Action> for ModalLeaf {
-    fn measure(&self) -> Size {
-        Size::new(100.0, 40.0)
-    }
-
-    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
-
-    fn is_modal(&self) -> bool {
-        true
-    }
 }
 
 fn box_under_a_modal_overlay_once_hidden(values: &Values) -> View<Action> {

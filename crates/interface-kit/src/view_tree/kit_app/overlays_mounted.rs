@@ -3,6 +3,7 @@ use geometry::Point;
 use crate::describing::ControlId;
 use crate::keyboard_focus::KeyboardFocus;
 use crate::view_tree::node::Node;
+use crate::view_tree::views_seen::TextInputUnderOverlay;
 
 /// How many overlays the last layout mounted, and whether one of views may have the focus as it opens, so that a walk
 /// of the views looks for one only when there is one.
@@ -37,6 +38,19 @@ impl OverlaysMounted {
     /// Whether the topmost open overlay of `tree` is one leaf, which lies over every overlay of views.
     pub fn one_leaf_is_topmost<A: Clone + 'static>(self, tree: &Node<A>) -> bool {
         self.of_one_leaf > 0 && tree.open_overlay_leaf().is_some()
+    }
+
+    /// What the topmost open overlay of `tree` makes of the host's text input, looked for only when one of one leaf was
+    /// mounted at the last layout.
+    pub fn text_input_under_overlay<A: Clone + 'static>(
+        self,
+        tree: &Node<A>,
+    ) -> TextInputUnderOverlay {
+        if self.of_one_leaf > 0 {
+            tree.text_input_of_topmost_overlay().seen_under_it()
+        } else {
+            TextInputUnderOverlay::LeftAsItIs
+        }
     }
 
     /// The paths of the open overlays of views in `tree` that lie under the overlay of views at `path`, the lowest
