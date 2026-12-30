@@ -1,6 +1,6 @@
-# With the focus on the form page's choice "Size", Right chooses the segment after the chosen one and Left the one
-# before, and neither goes past an end; the words below the form read back the value chosen, and the focus stays on
-# the choice.
+# With the focus on the form page's segmented control "Size", Right chooses the segment after the chosen one and Left
+# the one before, and neither goes past an end; the words below the form read back the value chosen, and the focus stays
+# on the control.
 controls form
 host linux desktop
 app area 600 by 400

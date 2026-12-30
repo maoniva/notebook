@@ -30,5 +30,6 @@ folder, and so that the test host can pretend to be any mix of abilities.
   view of the host's own goes and at what depth; a host draws the stretches between the slots. The record stands:
   whether a host has such a view is still something it provides (`HostAbilities::draws_selection`, `paste_control`),
   and the app emits a slot only for a host that says so. `docs/design/host-contract.md`, "Frames", has the contract.
-- **29 December 2026: one listed exception** (#1074, ADR 0026). The host will name its platform, for the kit's one
-  function that picks between a platform's version of a component and ours. A check keeps every other reader out.
+- **29 December 2026: one listed exception** (#1074, ADR 0026). The host names its platform, for the kit's one function
+  that picks between a platform's version of a component and ours. The check `host-platform-readers` (rule 32 of
+  `docs/architecture.md`) keeps every other reader out.

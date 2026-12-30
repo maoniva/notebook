@@ -43,6 +43,7 @@ pub fn ios_state(size: Size) -> HostState {
             held_rows: host_contract::HeldRows::TimedByApp,
             text_look_up: host_contract::TextLookUp::None,
             settings_platform: "ios",
+            host_platform: host_contract::HostPlatform::Ios,
         },
         preferences: Preferences {
             appearance: Appearance::Light,

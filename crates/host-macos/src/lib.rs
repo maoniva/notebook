@@ -138,6 +138,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     held_rows: host_contract::HeldRows::TimedByApp,
     text_look_up: host_contract::TextLookUp::Panel,
     settings_platform: "macos",
+    host_platform: host_contract::HostPlatform::Macos,
 };
 
 /// What the macOS host does itself: [`MACOS_ABILITIES`], and when `signed_for_keychain`, keeping secrets in the
