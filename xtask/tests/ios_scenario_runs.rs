@@ -258,22 +258,36 @@ fn a_failed_scenario_fails_the_run_and_the_next_one_still_runs() {
 }
 
 #[test]
-fn a_mac_that_is_away_or_on_battery_starts_nothing_and_asks_to_run_again() {
-    for (mark, trouble) in [("away", "does not answer"), ("on-battery", "is on battery")] {
-        let mac = StandInMac::new(mark).marked(mark);
+fn a_mac_that_is_away_starts_nothing_and_asks_to_run_again() {
+    let mac = StandInMac::new("away").marked("away");
 
-        let output = mac.run(&["--wait", "0.005"], &["s1-passes"]);
+    let output = mac.run(&["--wait", "0.005"], &["s1-passes"]);
 
-        assert_ended(
-            &output,
-            75,
-            &[
-                &format!("The Mac {trouble}; waiting for it\n"),
-                &format!("The Mac still {trouble} and nothing was started: run this again\n"),
-            ],
-        );
-        assert_eq!(mac.steps(), "");
-    }
+    assert_ended(
+        &output,
+        75,
+        &[
+            "The Mac does not answer; waiting for it\n",
+            "The Mac still does not answer and nothing was started: run this again\n",
+        ],
+    );
+    assert_eq!(mac.steps(), "");
+}
+
+#[test]
+fn a_mac_on_battery_runs_scenarios_and_says_that_times_may_be_its_own() {
+    let mac = StandInMac::new("on-battery").marked("on-battery");
+
+    let output = mac.run(&[], &["s1-passes"]);
+
+    assert_ended(
+        &output,
+        0,
+        &[
+            "The Mac is on battery: times measured there may be the Mac's and not the app's\n",
+            "passed: s1-passes",
+        ],
+    );
 }
 
 #[test]
