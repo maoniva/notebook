@@ -106,7 +106,7 @@ fn put_actions_on(
     scroll_view: &HostScrollView,
     mtm: MainThreadMarker,
 ) -> Vec<Retained<UIAlertAction>> {
-    let put_action = |(place, button): (usize, &host_contract::AlertButton)| {
+    let put_action = |(place, button): (usize, &AlertButton)| {
         let scroll_view = Weak::from(scroll_view);
         let press = RcBlock::new(move |_action: NonNull<UIAlertAction>| {
             if let Some(scroll_view) = scroll_view.load() {
