@@ -66,7 +66,8 @@ pub enum OverlayButton {
 /// What the panel of the overlay page's overlay holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OverlayPanelContents {
-    /// Its buttons, its scroll view and its handle.
+    /// Its buttons, its scroll view, the platform's paste control on a host that lays one, and its handle, which drags
+    /// over that.
     WithoutField,
     /// The same, and the text field "Word" beside its Close button.
     WithField,

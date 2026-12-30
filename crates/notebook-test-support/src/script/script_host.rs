@@ -424,23 +424,16 @@ pub trait ScriptHost: PlatformMenusAndSheetsHost {
         Err("this host cannot tell where the last frame's platform view slots sit".to_owned())
     }
 
-    /// The platform's paste control as the last frame's slot for it lays it, if it has one, or an error for a host
-    /// that cannot tell.
-    ///
-    /// # Errors
-    ///
-    /// Returns why the host cannot tell.
-    fn last_paste_control(&self) -> Result<Option<host_contract::PlatformPasteControl>, String> {
-        Err("this host cannot tell where the app lays the platform's paste control".to_owned())
-    }
-
     /// Presses the platform's own paste control the last frame's slot laid, which comes to the app as the platform's
     /// paste command.
     ///
     /// # Errors
     ///
     /// Returns why the host cannot, such as a host whose platform has no such control.
-    fn press_platform_paste_control(&mut self) -> Result<EventOutcome, String> {
+    fn press_platform_paste_control(
+        &mut self,
+        _slots_in: crate::script::SlotsIn,
+    ) -> Result<EventOutcome, String> {
         Err("this host lays no paste control of the platform's".to_owned())
     }
 

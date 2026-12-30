@@ -1,5 +1,5 @@
 use drawing::Colour;
-use geometry::{Point, Scaling};
+use geometry::Point;
 use host_contract::{HitKind, PointerKind, ScrollerName};
 use interface_kit::{
     BarScroll, BarSegment, ControlState, ControlStates, ListRows, PasteControlLook, Role, Style,
@@ -14,30 +14,6 @@ use crate::toolbar_items::{ItemShown, ShownControl, ToolbarItem, size_in_room};
 
 /// The name of the scroller of the toolbar's row.
 pub const TOOLBAR_ROW_SCROLLER: ScrollerName = ScrollerName("toolbar row");
-
-/// How the platform's paste control comes and goes with the toolbar it lies over.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PasteControlComing {
-    /// How opaque it is, from 0 for not drawn to 255 for drawn whole.
-    pub opacity: u8,
-    /// How far it has grown, and from where.
-    pub scaling: Scaling,
-    /// Whether it takes presses.
-    pub takes_presses: bool,
-}
-
-impl PasteControlComing {
-    fn look(self, theme: &Theme, paper: Colour) -> Option<PasteControlLook> {
-        let opaque_fill_as_the_platform_draws_a_see_through_one_black = theme.row_fill.over(paper);
-        (self.opacity > 0).then_some(PasteControlLook {
-            ink: theme.ink,
-            fill: opaque_fill_as_the_platform_draws_a_see_through_one_black,
-            opacity: self.opacity,
-            scaling: self.scaling,
-            takes_presses: self.takes_presses,
-        })
-    }
-}
 
 /// What the views of the toolbar's bar read, each value made in the current scope.
 ///
@@ -54,7 +30,7 @@ pub struct ToolbarBarValues {
     menu_open: Reactive<bool>,
     counts: Reactive<ToolbarCounts>,
     row_offset: Reactive<f64>,
-    paste_control_coming: Reactive<Option<PasteControlComing>>,
+    paste_control_takes_presses: Reactive<bool>,
     paste_control: Derived<Option<PasteControlLook>>,
 }
 
@@ -67,7 +43,8 @@ impl ToolbarBarValues {
         let items = Reactive::new("toolbar items", Vec::new());
         let pointer = Reactive::new("toolbar pointer", PointerKind::Mouse);
         let room_width = Reactive::new("toolbar room width", 0.0);
-        let paste_control_coming = Reactive::new("toolbar paste control coming", None);
+        let paste_control_takes_presses =
+            Reactive::new("toolbar paste control takes presses", false);
         Self {
             theme,
             top_left: Reactive::new("toolbar top left", Point::new(0.0, 0.0)),
@@ -84,18 +61,27 @@ impl ToolbarBarValues {
             menu_open: Reactive::new("toolbar menu open", false),
             counts: Reactive::new("toolbar counts", ToolbarCounts::default()),
             row_offset: Reactive::new("toolbar row offset", 0.0),
-            paste_control_coming,
+            paste_control_takes_presses,
             paste_control: derived("toolbar paste control", move || {
-                let coming: PasteControlComing = paste_control_coming.get()?;
-                theme.with(|theme| coming.look(theme, paper.get()?))
+                let paper = paper.get()?;
+                Some(theme.with(|theme| {
+                    let opaque_fill_as_the_platform_draws_a_see_through_one_black =
+                        theme.row_fill.over(paper);
+                    PasteControlLook {
+                        ink: theme.ink,
+                        fill: opaque_fill_as_the_platform_draws_a_see_through_one_black,
+                        takes_presses: paste_control_takes_presses.get(),
+                    }
+                }))
             }),
         }
     }
 
-    /// Makes the bar look as `toolbar` does, with the platform's paste control, where the platform draws it, coming
-    /// and going as `paste_control_coming` says.
-    pub fn stamp(self, toolbar: &Toolbar, paste_control_coming: PasteControlComing) {
-        self.paste_control_coming.set(Some(paste_control_coming));
+    /// Makes the bar look as `toolbar` does, with the platform's paste control, where the platform draws it, taking
+    /// presses when `paste_control_takes_presses` says so.
+    pub fn stamp(self, toolbar: &Toolbar, paste_control_takes_presses: bool) {
+        self.paste_control_takes_presses
+            .set(paste_control_takes_presses);
         self.show(toolbar);
     }
 

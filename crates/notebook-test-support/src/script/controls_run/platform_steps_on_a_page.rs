@@ -4,6 +4,7 @@ use host_contract::{
 };
 
 use super::{ControlsRun, not_on_a_page};
+use crate::script::paste_control_steps::press_platform_paste_control;
 use crate::script::scroller_steps::{
     ScrollerStep, check_host_owns_scrollers, check_scroller_at, live_scroller,
 };
@@ -22,6 +23,8 @@ impl ControlsRun {
             EventOutcome::Handled
         } else if *step == ToolbarStep::PlatformEndsTextInput {
             self.host.send_text_input_ended()
+        } else if let ToolbarStep::PressPlatformPasteControl(slots_in) = *step {
+            press_platform_paste_control(&mut self.host, slots_in)?
         } else {
             return Err(not_on_a_page());
         };

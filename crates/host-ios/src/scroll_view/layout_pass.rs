@@ -162,13 +162,13 @@ impl HostScrollView {
     }
 
     fn place_paste_controls(&self, host: &ScrollerHost<Box<dyn App>>) {
-        if let Some(paste_control) = self.ivars().paste_control.get() {
-            paste_control.place(host.paste_control(SlotArea::App));
+        if let Some(paste_controls) = self.ivars().paste_controls.get() {
+            paste_controls.place(&host.paste_controls(SlotArea::App));
         }
         if host.state().sheet.is_some()
             && let Some(sheet) = self.sheet_view()
         {
-            sheet.place_paste_control(host.paste_control(SlotArea::Sheet));
+            sheet.place_paste_controls(&host.paste_controls(SlotArea::Sheet));
         }
     }
 

@@ -241,6 +241,14 @@ impl<A: App> App for AppBehindSheet<A> {
         }
     }
 
+    fn leaves_finger_to_platform_view(&self, point: Point) -> bool {
+        if SheetArea::is_place_of(point) {
+            self.page.leaves_finger_to_platform_view(point)
+        } else {
+            self.behind.leaves_finger_to_platform_view(point)
+        }
+    }
+
     fn hit_kind(&self, point: Point) -> HitKind {
         if SheetArea::is_place_of(point) {
             self.page.hit_kind(point)

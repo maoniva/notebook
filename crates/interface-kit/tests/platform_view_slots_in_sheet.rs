@@ -1,12 +1,13 @@
 use drawing::Colour;
-use geometry::{Insets, Point, Scaling, Size};
+use geometry::{Insets, Point, Rect, Scaling, Size};
 use host_contract::{
-    App, ClippedPlace, Frame, Haptics, HostEventKind, HostState, PasteControl,
-    PlatformPasteControl, PlatformViewSlot, ScrollAxis, ScrollBar, ScrollerName, SheetArea, Sheets,
+    App, ClippedPlace, Frame, Haptics, HostEventKind, HostState, LaidPlatformView, PasteControl,
+    PasteControlColours, PlatformView, RoundedClip, ScrollAxis, ScrollBar, ScrollerName, SheetArea,
+    Sheets,
 };
 use interface_kit::{
-    KitApp, PageBehindSheet, PasteControlLook, PlatformSheet, ScrollViewOptions, Style, View,
-    column, scroll_view,
+    KitApp, OverlayOfViews, PageBehindSheet, PasteControlLook, Placing, PlatformSheet,
+    ScrollViewOptions, Style, View, column, scroll_view,
 };
 use reactive_values::Reactive;
 
@@ -34,16 +35,10 @@ const fn rigid(width: f32, height: f32) -> Style {
     }
 }
 
-const fn half_about(y: f32) -> Scaling {
-    Scaling::new(Point::new(30.0, y), 0.5)
-}
-
-fn paste_button(name: &'static str, scaling: Scaling) -> View<Logged> {
+fn paste_button(name: &'static str) -> View<Logged> {
     let look = PasteControlLook {
         ink: INK,
         fill: FILL,
-        opacity: 255,
-        scaling,
         takes_presses: true,
     };
     column((column(())
@@ -51,15 +46,32 @@ fn paste_button(name: &'static str, scaling: Scaling) -> View<Logged> {
         .platform_paste_control_over(Reactive::new(name, Some(look))),))
 }
 
-const fn paste_control_at(place: ClippedPlace, scaling: Scaling) -> PlatformViewSlot {
-    PlatformViewSlot::PasteControl(PlatformPasteControl {
+const fn laid(view: PlatformView, place: ClippedPlace) -> LaidPlatformView {
+    LaidPlatformView {
+        view,
         place,
+        opacity: 255,
+        scaling: Scaling::NONE,
+        takes_presses: true,
+    }
+}
+
+const fn paste_control_at(place: ClippedPlace) -> LaidPlatformView {
+    let colours = PasteControlColours {
         ink: INK,
         fill: FILL,
-        opacity: 255,
-        scaling,
-        takes_presses: true,
-    })
+    };
+    laid(PlatformView::PasteControl(colours), place)
+}
+
+fn clipped_to_the_sheet(rect: Rect) -> ClippedPlace {
+    ClippedPlace {
+        rect,
+        clips: vec![RoundedClip {
+            rect: Rect::new(Point::new(0.0, 0.0), SHEET.size),
+            corner_radius: 0.0,
+        }],
+    }
 }
 
 fn sheet(_: Values) -> View<Logged> {
@@ -73,7 +85,7 @@ fn sheet(_: Values) -> View<Logged> {
         column((
             column(()).style(rigid(10.0, 40.0)),
             rounded_field("sheet field", "sheet field").style(rigid(100.0, 20.0)),
-            paste_button("sheet paste", half_about(8192.0 + 75.0)),
+            paste_button("sheet paste"),
             column(()).style(rigid(10.0, 400.0)),
         ))
         .style(Style {
@@ -103,12 +115,7 @@ fn page(values: &Values) -> View<Logged> {
 }
 
 fn page_with_a_paste_control(values: &Values) -> View<Logged> {
-    column((
-        opener(values),
-        paste_button("page paste", half_about(35.0)),
-        log_view(values),
-    ))
-    .named("root")
+    column((opener(values), paste_button("page paste"), log_view(values))).named("root")
 }
 
 fn phone_state(sheet: Option<SheetArea>) -> HostState {
@@ -133,7 +140,7 @@ fn with_the_sheet_open(root: fn(&Values) -> View<Logged>) -> TestApp {
     app
 }
 
-fn slots_in_sheet(frame: &Frame) -> Vec<PlatformViewSlot> {
+fn slots_in_sheet(frame: &Frame) -> Vec<LaidPlatformView> {
     frame
         .sheet
         .as_ref()
@@ -142,11 +149,7 @@ fn slots_in_sheet(frame: &Frame) -> Vec<PlatformViewSlot> {
         .slots()
 }
 
-const SHEET_PASTE_PLACE: ClippedPlace = ClippedPlace {
-    rect: rect(0.0, 60.0, 60.0, 30.0),
-    clip: rect(0.0, 0.0, 400.0, 200.0),
-    clip_corner_radius: 0.0,
-};
+const SHEET_PASTE_PLACE: Rect = rect(0.0, 60.0, 60.0, 30.0);
 
 #[test]
 fn a_focused_field_of_the_sheet_has_its_selection_views_slot_in_the_sheet_s_list_alone() {
@@ -155,16 +158,14 @@ fn a_focused_field_of_the_sheet_has_its_selection_views_slot_in_the_sheet_s_list
 
     let frame = app.draw_frame(frame_at(40));
 
-    let place = rect(0.0, 40.0, 100.0, 20.0);
     assert_eq!(
         slots_in_sheet(&frame),
         [
-            PlatformViewSlot::SelectionViews(ClippedPlace {
-                rect: place,
-                clip: place,
-                clip_corner_radius: 0.0,
-            }),
-            paste_control_at(SHEET_PASTE_PLACE, half_about(75.0)),
+            laid(
+                PlatformView::SelectionViews,
+                clipped_to_the_sheet(rect(0.0, 40.0, 100.0, 20.0))
+            ),
+            paste_control_at(clipped_to_the_sheet(SHEET_PASTE_PLACE)),
         ]
     );
     assert_eq!(frame.display_list.slots(), []);
@@ -182,18 +183,11 @@ fn the_slots_of_a_scrolled_sheet_follow_its_scroll_clipped_to_what_shows() {
     assert_eq!(
         slots_in_sheet(&frame),
         [
-            PlatformViewSlot::SelectionViews(ClippedPlace {
-                rect: rect(0.0, -10.0, 100.0, 20.0),
-                clip: rect(0.0, 0.0, 100.0, 10.0),
-                clip_corner_radius: 0.0,
-            }),
-            paste_control_at(
-                ClippedPlace {
-                    rect: rect(0.0, 10.0, 60.0, 30.0),
-                    ..SHEET_PASTE_PLACE
-                },
-                half_about(75.0)
+            laid(
+                PlatformView::SelectionViews,
+                clipped_to_the_sheet(rect(0.0, -10.0, 100.0, 20.0))
             ),
+            paste_control_at(clipped_to_the_sheet(rect(0.0, 10.0, 60.0, 30.0))),
         ]
     );
 }
@@ -206,19 +200,14 @@ fn a_paste_control_in_the_sheet_and_one_in_the_page_have_a_slot_each_in_their_ow
 
     assert_eq!(
         slots_in_sheet(&frame),
-        [paste_control_at(SHEET_PASTE_PLACE, half_about(75.0))]
+        [paste_control_at(clipped_to_the_sheet(SHEET_PASTE_PLACE))]
     );
-    let on_the_page = rect(0.0, 20.0, 60.0, 30.0);
     assert_eq!(
         frame.display_list.slots(),
-        [paste_control_at(
-            ClippedPlace {
-                rect: on_the_page,
-                clip: on_the_page,
-                clip_corner_radius: 0.0,
-            },
-            half_about(35.0)
-        )]
+        [paste_control_at(ClippedPlace {
+            rect: rect(0.0, 20.0, 60.0, 30.0),
+            clips: Vec::new(),
+        })]
     );
 }
 
@@ -234,4 +223,57 @@ fn a_host_that_lays_no_views_of_its_own_is_given_no_slot_in_the_sheet() {
     let frame = app.draw_frame(frame_at(41));
 
     assert_eq!(slots_in_sheet(&frame), []);
+}
+
+fn overlay_with_a_paste_control(_: Values) -> View<Logged> {
+    column((column((paste_button("overlay paste"),)).style(Style {
+        placing: Placing::At(Point::new(200.0, 100.0)),
+        ..Style::COLUMN
+    }),))
+    .style(Style::WHOLE_AREA)
+}
+
+fn page_that_opens_an_overlay(values: &Values) -> View<Logged> {
+    column((
+        described_button("opener", "open", BUTTON).overlay_of_views(
+            values.log.map(|log| log.pressed_since("open", "shut")),
+            "overlay",
+            *values,
+            OverlayOfViews {
+                set_up: overlay_with_a_paste_control,
+                close: Logged::Pressed("shut"),
+            },
+        ),
+        paste_button("page paste"),
+        log_view(values),
+    ))
+    .named("root")
+}
+
+#[test]
+fn a_paste_control_in_an_overlay_has_a_slot_over_the_page_s_whose_finger_closes_the_overlay() {
+    let mut app = started(page_that_opens_an_overlay, Haptics::NotPlayed);
+    app.handle_event(at(1, HostEventKind::StateChanged(phone_state(None))));
+    app.draw_frame(frame_at(2));
+    let on_the_page = Point::new(10.0, 30.0);
+    assert!(app.leaves_finger_to_platform_view(on_the_page));
+
+    click(&mut app, 10, 5.0, 5.0);
+    let frame = app.draw_frame(frame_at(20));
+
+    let unclipped = |rect| {
+        paste_control_at(ClippedPlace {
+            rect,
+            clips: Vec::new(),
+        })
+    };
+    assert_eq!(
+        frame.display_list.slots(),
+        [
+            unclipped(rect(0.0, 20.0, 60.0, 30.0)),
+            unclipped(rect(200.0, 100.0, 60.0, 30.0)),
+        ]
+    );
+    assert!(!app.leaves_finger_to_platform_view(on_the_page));
+    assert!(app.leaves_finger_to_platform_view(Point::new(210.0, 110.0)));
 }

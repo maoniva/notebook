@@ -85,7 +85,7 @@ pub enum HostEventKind {
     /// host sets that caret anew through the text input document, so that the app knows it is drawn again.
     TextInputEnded,
     /// The person pressed the platform's own paste control, laid where the last frame's slot for it
-    /// ([`PlatformViewSlot::PasteControl`](crate::PlatformViewSlot::PasteControl)) said, on a host whose
+    /// ([`PlatformView::PasteControl`](crate::PlatformView::PasteControl)) said, on a host whose
     /// [`HostAbilities::paste_control`](crate::HostAbilities) is [`PasteControl::Platform`](crate::PasteControl). The
     /// platform lets the app read the clipboard for this paste without asking the person, as for its own paste
     /// command.

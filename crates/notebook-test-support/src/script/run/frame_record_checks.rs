@@ -15,12 +15,14 @@ use crate::script::drawn_blocks::{BlockCorner, DrawnBlockTexts};
 use crate::script::drawn_fills::{carets_of, fills_of, toolbars_of};
 use crate::script::drawn_in_steps::{themes, written_rect};
 use crate::script::sidebar_steps::hundredths;
-use crate::script::slot_steps::check_laid_slots;
-use crate::script::steps::Expectation;
+use crate::script::slot_steps::{PlatformViewsExpectation, check_platform_views};
 
 impl ScriptRun {
-    pub(super) fn check_slots_laid(&self, step: &Expectation) -> Result<(), String> {
-        check_laid_slots(&self.host.slots_laid()?, step)
+    pub(super) fn check_platform_views(
+        &self,
+        expected: &PlatformViewsExpectation,
+    ) -> Result<(), String> {
+        check_platform_views(self.host.app(), &self.host.slots_laid()?, expected)
     }
 
     pub(super) fn check_records_against_frame(&self) -> Result<(), String> {
@@ -143,10 +145,10 @@ fn check_toolbar_against_frame(
             ),
         ));
     }
-    let host_draws = frame
-        .display_list
-        .paste_control_slot()
-        .map(|control| control.place.rect);
+    let host_draws: Vec<Rect> = (frame.display_list.slots().iter())
+        .filter(|laid| laid.paste_control().is_some())
+        .map(|laid| laid.place.rect)
+        .collect();
     let toolbar_items: Vec<&DrawnItem> = laid_out
         .iter()
         .filter(|item| !is_toolbar_background(item, toolbar, colours))
@@ -162,7 +164,7 @@ fn check_toolbar_against_frame(
         if !in_the_toolbar || cut_to_the_bar {
             continue;
         }
-        if !toolbar.holds_within(control, SAME_PLACE_SLACK) || host_draws == Some(control) {
+        if !toolbar.holds_within(control, SAME_PLACE_SLACK) || host_draws.contains(&control) {
             continue;
         }
         if toolbar_items

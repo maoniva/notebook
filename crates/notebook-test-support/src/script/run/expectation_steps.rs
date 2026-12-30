@@ -41,11 +41,7 @@ const fn toolbar_step_is_expectation(step: &ToolbarStep) -> bool {
         | ToolbarStep::ExpectToolbarScaling(_)
         | ToolbarStep::ExpectChosenHeading(_)
         | ToolbarStep::ExpectControls(_)
-        | ToolbarStep::ExpectEditMenusShown(_)
-        | ToolbarStep::ExpectPasteControl(_)
-        | ToolbarStep::ExpectPasteControlColours { .. }
-        | ToolbarStep::ExpectPasteControlOpacity { .. }
-        | ToolbarStep::ExpectPasteControlScaling(_) => true,
+        | ToolbarStep::ExpectEditMenusShown(_) => true,
         ToolbarStep::Covered(_)
         | ToolbarStep::Keyboard(_)
         | ToolbarStep::PlatformSelects(_)
@@ -54,7 +50,7 @@ const fn toolbar_step_is_expectation(step: &ToolbarStep) -> bool {
         | ToolbarStep::PlatformDragsSelection { .. }
         | ToolbarStep::KeyboardFloatsCaret { .. }
         | ToolbarStep::PlatformEndsTextInput
-        | ToolbarStep::PressPlatformPasteControl => false,
+        | ToolbarStep::PressPlatformPasteControl(_) => false,
     }
 }
 

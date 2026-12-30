@@ -50,8 +50,8 @@ impl DisplayList {
     ///
     /// # Panics
     ///
-    /// In debug builds, when the item holds a platform view slot inside a group that is scaled, turned or faded, or
-    /// inside a layer group that would not be at the top level of the list.
+    /// In debug builds, when the item holds a platform view slot inside a group that is turned, or inside a layer
+    /// group that would not be at the top level of the list.
     pub fn push(&mut self, item: DisplayItem) {
         let held = slots_held(&item);
         self.holds_slot |= held.slot;

@@ -31,7 +31,6 @@ pub fn draw_device_image(frame: &Frame) -> Image {
 pub fn draw_over_selection_image(frame: &Frame) -> Image {
     let over_selection = frame
         .display_list
-        .split_at_slots()
         .around_selection_views()
         .map_or_else(DisplayList::new, |(_, over)| over);
     draw_list_at(frame, &over_selection, Scale(1.0))

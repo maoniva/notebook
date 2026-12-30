@@ -1,4 +1,4 @@
-use drawing::{ClippedPlace, DisplayItem, DisplayList, Group, Layer, PlatformViewSlot};
+use drawing::{DisplayItem, DisplayList, Group, Layer, PlatformView, PlatformViewSlot};
 use geometry::{Point, Rect, Size, Vector};
 use reactive_values::{Derived, GatheredReads, Reactive, Readable, revision};
 
@@ -247,18 +247,12 @@ impl<A: Clone + 'static> Node<A> {
             return;
         }
         let offset = self.layering.group_numbers_now.offset;
-        let laid_out = self.rect.moved_by(Vector::new(-offset.x, -offset.y));
-        let shown = laid_out
-            .overlap(frame.shown_area)
-            .unwrap_or_else(|| Rect::new(laid_out.origin, Size::new(0.0, 0.0)));
-        let from_parent = Vector::new(-parent.drawn.x, -parent.drawn.y);
-        items.push(DisplayItem::PlatformViewSlot(
-            PlatformViewSlot::SelectionViews(ClippedPlace {
-                rect: laid_out.moved_by(from_parent),
-                clip: shown.moved_by(from_parent),
-                clip_corner_radius: 0.0,
-            }),
-        ));
+        let from_parent = Vector::new(-offset.x - parent.drawn.x, -offset.y - parent.drawn.y);
+        items.push(DisplayItem::PlatformViewSlot(PlatformViewSlot {
+            view: PlatformView::SelectionViews,
+            rect: self.rect.moved_by(from_parent),
+            takes_presses: !frame.out_of_reach && !self.reach.is_out_of_reach(),
+        }));
     }
 
     /// The root's group.
@@ -282,6 +276,7 @@ impl<A: Clone + 'static> Node<A> {
             content.cover(Rect::new(place_in_content, self.rect.size));
         }
         self.push_children_groups(frame, content, &mut items);
+        self.push_platform_view_slot(frame, content, &mut items);
         self.layering.with_group_numbers(items)
     }
 
@@ -295,14 +290,18 @@ impl<A: Clone + 'static> Node<A> {
             in_layer: self.layering.place_in_content,
             drawn: self.drawn_place,
         };
+        let inside = FrameDrawing {
+            out_of_reach: frame.out_of_reach || self.reach.is_out_of_reach(),
+            ..*frame
+        };
         if !self.clips_children() {
             items.make_room_for(self.children.len());
             let lifted = self.rows.as_ref().and_then(NodeRows::lifted_row);
             for child in &mut self.children {
                 if lifted.is_some() && child.row_key == lifted {
-                    let _laid_out_and_not_drawn = child.group(frame, parent.in_layer, content);
+                    let _laid_out_and_not_drawn = child.group(&inside, parent.in_layer, content);
                 } else {
-                    child.push_group_and_selection_views_slot(frame, parent, content, items);
+                    child.push_group_and_selection_views_slot(&inside, parent, content, items);
                 }
             }
             return;
@@ -312,7 +311,7 @@ impl<A: Clone + 'static> Node<A> {
                 .shown_area
                 .overlap(self.rect)
                 .unwrap_or_else(|| Rect::new(self.rect.origin, Size::new(0.0, 0.0))),
-            ..*frame
+            ..inside
         };
         let mut clipped_items = DisplayList::new();
         clipped_items.make_room_for(self.children.len());

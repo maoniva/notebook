@@ -1,8 +1,8 @@
 # Native views and ours behind one component
 
 How a component shows the platform's version of itself where there is one and ours elsewhere (ADR 0026), and how the
-platform's views lie among our drawing. Settled with the owner on #1074, for the spec #1158. **Nothing here is
-built**. A prototype has tried its riskiest parts (`docs/research/ios-native-views-and-gestures.md`).
+platform's views lie among our drawing. Settled with the owner on #1074, for the spec #1158. **Built so far**: a view in
+place follows what is around it, for the paste control and the selection views (#1162). A prototype has tried its riskiest parts (`docs/research/ios-native-views-and-gestures.md`).
 `docs/architecture.md` defines the words.
 
 ## The three parts
@@ -51,11 +51,13 @@ every component of the kind is written with. The third has only the sheet so far
 - **A container**, as the sheet is: a view of the platform's that holds drawing of ours ("Containers").
 
 An in-place view takes its position, clip, opacity and scaling from the views around it. The paste control's own opacity
-and scaling, and its place at the end of the list, go. A view that turns still may not hold one.
+and scaling, and its place at the end of the list, are gone. A view that turns still may not hold one: the display list
+refuses it in debug builds.
 
 **Touch.** A slot says whether its view takes presses, as the paste control's does now, so that one that is coming,
 going or out of reach takes none. Where a view of ours that takes a finger lies over a native view, the finger is
-ours. What only draws, such as the fade over the selection views, leaves it to the native view.
+ours: the host asks the app as the finger goes down (`App::leaves_finger_to_platform_view`). What only draws, such as
+the fade over the selection views, leaves it to the native view.
 
 ## Containers
 

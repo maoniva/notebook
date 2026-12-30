@@ -42,6 +42,14 @@ pub trait App {
     /// What lies under a point of the app area.
     fn hit_kind(&self, point: Point) -> HitKind;
 
+    /// Whether a finger that goes down on a view of the platform's at a point of the app area is that view's, rather
+    /// than one of the app's own views' that takes it and lies over the view there. What only draws over the view, such
+    /// as a fade, leaves it the finger. A host asks where it laid a view at a slot that takes presses. By default the
+    /// finger is the platform view's.
+    fn leaves_finger_to_platform_view(&self, _point: Point) -> bool {
+        true
+    }
+
     /// Whether only paper lies under a point of the app area, beside the text or on a sidebar's own surface too, so
     /// that a host whose title bar lies over the app area may move the window by a press there. [`App::hit_kind`] says
     /// more of such a point, as a tap beside the text places the caret. By default it is bare where that answers
@@ -119,6 +127,10 @@ impl<T: App + ?Sized> App for Box<T> {
 
     fn hit_kind(&self, point: Point) -> HitKind {
         (**self).hit_kind(point)
+    }
+
+    fn leaves_finger_to_platform_view(&self, point: Point) -> bool {
+        (**self).leaves_finger_to_platform_view(point)
     }
 
     fn is_bare_paper(&self, point: Point) -> bool {

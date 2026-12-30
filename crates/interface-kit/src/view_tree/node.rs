@@ -19,7 +19,7 @@ use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
     Clipping, DescribedFocus, DescribedPlace, HitAnswers, Look, OnKey, OnPointer, OnSecondaryPress,
-    PasteControlLook, PressTaking, ShownWhen, View, ViewDescription, ViewMotion, ViewPressParts,
+    PlatformViewInPlace, PressTaking, ShownWhen, View, ViewDescription, ViewMotion, ViewPressParts,
     VisitTiming,
 };
 
@@ -38,8 +38,8 @@ mod leaf_requests;
 mod overlay_text_input;
 mod overlays;
 mod panned_panes;
-mod paste_control;
 mod platform_sheet;
+mod platform_view_in_place;
 mod pointer_takers;
 mod pressing;
 mod reach;
@@ -110,7 +110,7 @@ pub struct Node<A> {
     described_place: DescribedPlace,
     hit: HitAnswers,
     reach: NodeReach,
-    paste_control_look: Option<Derived<Option<PasteControlLook>>>,
+    laid_in_place: Option<Derived<Option<PlatformViewInPlace>>>,
     shown_when: Option<ShownWhen<A>>,
     overlays: Vec<NodeOverlay<A>>,
     lies_in_sheet: bool,
@@ -289,7 +289,7 @@ impl<A: Clone + 'static> Node<A> {
             described_place: view.described_place,
             hit: view.hit,
             reach: NodeReach::new(view.out_of_reach),
-            paste_control_look: view.paste_control_look,
+            laid_in_place: view.laid_in_place,
             shown_when: view.shown_when,
             overlays: NodeOverlay::all_of(view.overlays, path),
             lies_in_sheet: false,
@@ -420,7 +420,7 @@ impl<A: Clone + 'static> Node<A> {
             })
             || self.reach.changed_after(stamp)
             || self
-                .paste_control_look
+                .laid_in_place
                 .is_some_and(|look| changed(look.newest_read_stamp()))
             || self
                 .scroller

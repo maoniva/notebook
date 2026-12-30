@@ -44,8 +44,7 @@ HostRequest::CloseSheet
 HostEventKind::SheetDismissed
 HostState::sheet: Option<SheetArea>
 SheetArea { size: Size, covered: Insets }     // CORNER, place(), in_app_area_coordinates(),
-                                              // from_app_area_coordinates(),
-                                              // slot_from_app_area_coordinates(), is_place_of()
+                                              // from_app_area_coordinates(), is_place_of()
 Frame::sheet: Option<SheetFrame>
 SheetFrame { size: Size, display_list: DisplayList }
 ```
@@ -191,7 +190,7 @@ but these:
   shows them, the sheet's scroll views, a view with the layer for what the app draws after the selection views' slot,
   and the platform's paste control. So the sheet's list is drawn in two stretches, as the app area's is
   (`LayerDrawing::draw_sheet`).
-- The paste control lies where the slot of `SlotArea::Sheet` says (`ScrollerHost::paste_control`). A press on it is
+- A paste control lies where each slot of `SlotArea::Sheet` says (`ScrollerHost::paste_controls`). A press on it is
   `PlatformPasteControlPressed`, which a focused field of the kit's takes as Paste. A pan from it, either way, pastes
   nothing and scrolls nothing. Both text input views take from the platform's paste the formats the app last asked the
   clipboard for, and the sheet's starts with those of the notebook's.

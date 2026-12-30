@@ -1,6 +1,6 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect};
-use host_contract::{HostTime, PasteControl};
+use host_contract::HostTime;
 use reactive_values::{Readable, check_derived_values};
 
 use crate::animation::set_current_frame_time;
@@ -36,8 +36,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             scale_stamp: self.frame.device_scale.changed_at(),
             shown_area: Rect::new(origin, area.size),
             selection_views_leaf: None,
+            host_lays_paste_control: false,
+            out_of_reach: false,
         };
-        let root_group = self.root_group_with_overlays(&frame, PasteControl::Drawn);
+        let root_group = self.root_group_with_overlays(&frame);
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::Group(root_group));
         self.tree.gather_drawn_again(&mut Vec::new());

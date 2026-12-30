@@ -1,10 +1,10 @@
-use geometry::{Rect, Scaling};
+use geometry::Rect;
 
 use super::ScriptRun;
 use crate::drawn_items::{DrawnRow, first_row_drawn, laid_out_items};
 use crate::script::drawn_fills::{chosen_segments_of, same_place, toolbars_of};
 use crate::script::drawn_in_steps::themes;
-use crate::script::toolbar_steps::{ExpectedControl, ToolbarStep};
+use crate::script::toolbar_steps::{ExpectedControl, ToolbarStep, said_scaling, scalings_match};
 
 impl ScriptRun {
     pub(super) fn take_toolbar_step(&mut self, step: &ToolbarStep) -> Result<(), String> {
@@ -36,12 +36,8 @@ impl ScriptRun {
             ToolbarStep::ExpectControls(ref expected) => {
                 return self.check_toolbar_controls(expected);
             }
-            ToolbarStep::PressPlatformPasteControl => self.host.press_platform_paste_control()?,
-            ToolbarStep::ExpectPasteControl(_)
-            | ToolbarStep::ExpectPasteControlColours { .. }
-            | ToolbarStep::ExpectPasteControlOpacity { .. }
-            | ToolbarStep::ExpectPasteControlScaling(_) => {
-                return self.check_paste_control(step);
+            ToolbarStep::PressPlatformPasteControl(slots_in) => {
+                self.host.press_platform_paste_control(slots_in)?
             }
             ToolbarStep::ExpectEditMenusShown(expected) => {
                 return match self.host.edit_menus_shown() {
@@ -117,58 +113,6 @@ impl ScriptRun {
                         "expected the toolbar drawn at {}, but the last frame drew it at {}",
                         said_scaling(expected),
                         said_scaling(drawn)
-                    ))
-                }
-            }
-            _ => Ok(()),
-        }
-    }
-
-    fn check_paste_control(&self, step: &ToolbarStep) -> Result<(), String> {
-        let named = self.host.last_paste_control()?;
-        match *step {
-            ToolbarStep::ExpectPasteControl(expected) => {
-                let place = named.map(|control| control.place);
-                if place == expected {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "expected the paste control at {expected:?}, but the last frame named {place:?}"
-                    ))
-                }
-            }
-            ToolbarStep::ExpectPasteControlColours { ink, fill } => {
-                let colours = named.map(|control| (control.ink, control.fill));
-                if colours == Some((ink, fill)) {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "expected the paste control's word in {ink:?} on {fill:?}, but the last frame named {colours:?}"
-                    ))
-                }
-            }
-            ToolbarStep::ExpectPasteControlOpacity {
-                opacity,
-                takes_presses,
-            } => {
-                let named = named.map(|control| (control.opacity, control.takes_presses));
-                if named == Some((opacity, takes_presses)) {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "expected the paste control at an opacity of {opacity}, taking presses {takes_presses}, but the last frame named {named:?}"
-                    ))
-                }
-            }
-            ToolbarStep::ExpectPasteControlScaling(expected) => {
-                let scaling = named.map(|control| control.scaling);
-                if scaling.is_some_and(|scaling| scalings_match(scaling, expected)) {
-                    Ok(())
-                } else {
-                    Err(format!(
-                        "expected the paste control at {}, but the last frame named {}",
-                        said_scaling(expected),
-                        scaling.map_or_else(|| "none".to_owned(), said_scaling)
                     ))
                 }
             }
@@ -293,17 +237,3 @@ impl ScriptRun {
         ))
     }
 }
-
-fn scalings_match(drawn: Scaling, expected: Scaling) -> bool {
-    (drawn.factor - expected.factor).abs() <= SCALE_WRITTEN_TO_FOUR_PLACES
-        && drawn.about == expected.about
-}
-
-fn said_scaling(scaling: Scaling) -> String {
-    format!(
-        "a scale of {:.4} about {} {}",
-        scaling.factor, scaling.about.x, scaling.about.y
-    )
-}
-
-const SCALE_WRITTEN_TO_FOUR_PLACES: f32 = 0.000_05;

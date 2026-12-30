@@ -45,7 +45,5 @@ pub use spelling_choices::{
     SpellingMenuItem, leaves_spelling_choices_waited_for, spelling_menu_items,
 };
 pub use toolbar::{MoreMenu, SelectionHolds, Toolbar, ToolbarState};
-pub use toolbar_bar::{
-    PasteControlComing, TOOLBAR_ROW_SCROLLER, ToolbarBarValues, still_toolbar_bar,
-};
+pub use toolbar_bar::{TOOLBAR_ROW_SCROLLER, ToolbarBarValues, still_toolbar_bar};
 pub use toolbar_views::{ToolbarComingAndGoing, ToolbarProps, toolbar_views};

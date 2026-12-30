@@ -1,8 +1,8 @@
 # On the iPhone the platform draws the selection's highlight, its handles, the caret and the loupe in views of its
 # own, and lays its own paste control over the toolbar's Paste. Each frame's display list holds a slot for each such
 # view (`docs/design/host-contract.md`, "Frames"): the selection views' slot right after the notebook view's
-# content, which holds the platform's text input, and the paste control's at the end of the root's list, over
-# everything. The host lays its views at the slots and draws the list onto two surfaces, what comes before the
+# content, which holds the platform's text input, and the paste control's right after the button it lies over, in the
+# toolbar. The host lays its views at the slots and draws the list onto two surfaces, what comes before the
 # selection views' slot under those views and the rest over them, so the toolbar drawn after the notebook view lies
 # over the selection.
 #

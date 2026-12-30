@@ -1,0 +1,73 @@
+use drawing::{DisplayItem, DisplayList, PlatformView, PlatformViewSlot};
+use geometry::{Point, Rect};
+use host_contract::HitKind;
+use reactive_values::Readable;
+
+use crate::view_tree::layer::{FrameDrawing, LayerContent};
+use crate::view_tree::node::Node;
+
+impl<A: Clone + 'static> Node<A> {
+    pub(super) fn push_platform_view_slot(
+        &self,
+        frame: &FrameDrawing,
+        content: &mut LayerContent,
+        items: &mut DisplayList,
+    ) {
+        let Some(in_place) = self.laid_in_place else {
+            return;
+        };
+        let shown = in_place.get();
+        content.note_stamp(in_place.newest_read_stamp());
+        let Some(shown) = shown.filter(|shown| frame.host_lays(shown.view)) else {
+            return;
+        };
+        if self.rect.overlap(frame.shown_area).is_none() {
+            return;
+        }
+        let out_of_reach = frame.out_of_reach || self.reach.is_out_of_reach();
+        items.push(DisplayItem::PlatformViewSlot(PlatformViewSlot {
+            view: shown.view,
+            rect: Rect::new(Point::new(0.0, 0.0), self.rect.size),
+            takes_presses: shown.takes_presses && !out_of_reach,
+        }));
+    }
+
+    /// Whether a finger at `point` is for a view of the platform's that takes presses there, rather than for a view of
+    /// ours over it that takes one, or `None` when neither is there. What only draws is passed by.
+    pub fn leaves_finger_to_platform_view_at(&self, point: Point) -> Option<bool> {
+        if !self.rect.contains(point) || self.reach.is_out_of_reach() {
+            return None;
+        }
+        if self.has_platform_view_taking_presses() {
+            return Some(true);
+        }
+        (self.children.iter().rev())
+            .find_map(|child| child.leaves_finger_to_platform_view_at(point))
+            .or_else(|| self.takes_a_finger_itself().then_some(false))
+    }
+
+    fn has_platform_view_taking_presses(&self) -> bool {
+        self.laid_in_place
+            .and_then(|in_place| in_place.get())
+            .is_some_and(|shown| shown.takes_presses)
+    }
+
+    fn takes_a_finger_itself(&self) -> bool {
+        self.scroller.is_some()
+            || self.takes_presses()
+            || self.is_held_from_a_press()
+            || self
+                .hit
+                .kind
+                .is_some_and(|kind| kind != HitKind::Background)
+    }
+}
+
+impl FrameDrawing {
+    const fn host_lays(&self, view: PlatformView) -> bool {
+        match view {
+            PlatformView::PasteControl(_) => self.host_lays_paste_control,
+            PlatformView::SelectionViews => self.selection_views_leaf.is_some(),
+        }
+    }
+}

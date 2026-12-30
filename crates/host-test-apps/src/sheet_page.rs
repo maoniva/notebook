@@ -1,5 +1,5 @@
 use drawing::Colour;
-use geometry::{Insets, Point, Rect, Scaling, Size};
+use geometry::{Insets, Point, Rect, Size};
 use host_contract::{ScrollAxis, ScrollBar, ScrollerName, SheetArea};
 use interface_kit::{
     Length, PageBehindSheet, PasteControlLook, Placing, PlatformSheet, Role, ScrollViewOptions,
@@ -176,8 +176,6 @@ fn paste_place() -> View<ControlsAction> {
     let look = PasteControlLook {
         ink: Colour::WHITE,
         fill: Colour::opaque(0, 90, 200),
-        opacity: 255,
-        scaling: Scaling::NONE,
         takes_presses: true,
     };
     column(())

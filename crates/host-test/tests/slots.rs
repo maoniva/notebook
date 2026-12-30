@@ -2,25 +2,38 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
     App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostState, PasteControl, PlatformPasteControl, PlatformViewSlot, SheetFrame,
-    TextInputDocument,
+    HostRequest, HostState, LaidPlatformView, PasteControl, PasteControlColours, PlatformView,
+    PlatformViewSlot, SheetFrame, TextInputDocument,
 };
 use host_test::{TestHost, ios_state, linux_desktop_state};
 
-const PLACE: ClippedPlace = ClippedPlace {
-    rect: Rect::new(Point::new(0.0, 40.0), Size::new(100.0, 60.0)),
-    clip: Rect::new(Point::new(0.0, 40.0), Size::new(100.0, 60.0)),
-    clip_corner_radius: 0.0,
-};
+const RECT: Rect = Rect::new(Point::new(0.0, 40.0), Size::new(100.0, 60.0));
 
-const PASTE_CONTROL: PlatformPasteControl = PlatformPasteControl {
-    place: PLACE,
+const PASTE_CONTROL: PlatformView = PlatformView::PasteControl(PasteControlColours {
     ink: Colour::BLACK,
     fill: Colour::WHITE,
-    opacity: u8::MAX,
-    scaling: Scaling::NONE,
-    takes_presses: true,
-};
+});
+
+const fn slot(view: PlatformView) -> DisplayItem {
+    DisplayItem::PlatformViewSlot(PlatformViewSlot {
+        view,
+        rect: RECT,
+        takes_presses: true,
+    })
+}
+
+const fn laid(view: PlatformView) -> LaidPlatformView {
+    LaidPlatformView {
+        view,
+        place: ClippedPlace {
+            rect: RECT,
+            clips: Vec::new(),
+        },
+        opacity: u8::MAX,
+        scaling: Scaling::NONE,
+        takes_presses: true,
+    }
+}
 
 struct SlotGiver {
     state: Option<HostState>,
@@ -53,15 +66,11 @@ impl App for SlotGiver {
         let mut display_list = DisplayList::new();
         display_list.push(fill.clone());
         if state.abilities.draws_selection {
-            display_list.push(DisplayItem::PlatformViewSlot(
-                PlatformViewSlot::SelectionViews(PLACE),
-            ));
+            display_list.push(slot(PlatformView::SelectionViews));
         }
         display_list.push(fill.clone());
         if state.abilities.paste_control == PasteControl::Platform {
-            display_list.push(DisplayItem::PlatformViewSlot(
-                PlatformViewSlot::PasteControl(PASTE_CONTROL),
-            ));
+            display_list.push(slot(PASTE_CONTROL));
             display_list.push(fill);
         }
         Frame {
@@ -70,9 +79,7 @@ impl App for SlotGiver {
             display_list,
             sheet: state.sheet.map(|sheet| {
                 let mut display_list = DisplayList::new();
-                display_list.push(DisplayItem::PlatformViewSlot(
-                    PlatformViewSlot::PasteControl(PASTE_CONTROL),
-                ));
+                display_list.push(slot(PASTE_CONTROL));
                 SheetFrame {
                     size: sheet.size,
                     display_list,
@@ -110,10 +117,7 @@ fn the_test_host_records_each_slot_of_the_last_frame_and_the_surfaces_under_and_
 
     assert_eq!(
         host.last_slots(),
-        [
-            PlatformViewSlot::SelectionViews(PLACE),
-            PlatformViewSlot::PasteControl(PASTE_CONTROL)
-        ]
+        [laid(PlatformView::SelectionViews), laid(PASTE_CONTROL)]
     );
     assert_eq!(host.last_surfaces_drawn(), 2);
 }
@@ -139,4 +143,18 @@ fn a_slot_in_the_sheet_for_a_view_the_host_does_not_lay_fails_the_test() {
     let mut host = TestHost::new(asking_for_a_sheet, without_paste_control);
 
     host.force_frame();
+}
+
+#[test]
+fn the_slots_in_the_sheet_are_recorded_apart_from_the_app_area_s() {
+    let asking_for_a_sheet = SlotGiver {
+        asks_for_sheet: true,
+        ..giver()
+    };
+    let mut host = TestHost::new(asking_for_a_sheet, ios_state(Size::new(390.0, 600.0)));
+
+    host.force_frame();
+
+    assert_eq!(host.last_slots_in_sheet(), [laid(PASTE_CONTROL)]);
+    assert_eq!(host.last_slots().len(), 2);
 }
