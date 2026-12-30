@@ -60,7 +60,8 @@ asks for.
 
 The platform keeps scrolling with its momentum and bounce, text selection, the sheet's drag, the lift of a held row and
 whatever a native control does with a finger. Each is in the contest as a recognizer the host answers for. A native
-segmented control claims taps and drags sideways, and leaves up and down to the scroller.
+segmented control claims taps and drags sideways, and leaves up and down to the scroller. UIKit's own does not leave
+them, so the host's subclass of it lets a scroll view's pan begin when the finger goes up or down, and no other pan.
 
 **On iOS** the kit's contest is one `UIGestureRecognizer` of the host's. It is possible while the kit decides, begins
 when a recognizer of ours claims, and fails when none is left. How each of the platform's gestures stands to it:
@@ -73,8 +74,8 @@ when a recognizer of ours claims, and fails when none is left. How each of the p
   drag under it, which decides nothing while a finger rests, so a hold that waited would never begin. The first to begin
   wins: when one of the platform's does, ours is cancelled, and when ours claims, theirs are.
 
-If the prototype shows that this does not hold, the host goes on answering `gestureRecognizerShouldBegin:` by asking the
-kit, which answers from the same contest. UIKit asks once, so the kit must have decided by then.
+A prototype showed that this holds (`docs/research/ios-native-views-and-gestures.md`): scrolling began as soon as
+without the contest, and holds that waited for it did not begin until the finger had lifted.
 
 ## Gesture values
 
@@ -82,10 +83,10 @@ The host provides them, since they are part of how a platform feels. The kit has
 
 | Value | iOS |
 |---|---|
-| Drag distance | Not published by Apple. The prototype measures when a scroll view's pan begins, and ours is no greater |
+| Drag distance | 10 points, where a scroll view's pan was measured to begin. A greater one delays scrolling |
 | Hold's time, and how far the finger may move | 0.5 seconds and 10 points, the defaults of `UILongPressGestureRecognizer` |
 | Double tap's time | `Preferences::double_click_interval`, which the host gives already and which stays where it is |
-| Double tap's distance | The kit's 40 points, until the prototype has measured iOS's |
+| Double tap's distance | 45 points, as measured: iOS takes two taps that far apart, and not 50 |
 
 A view that needs another value says why. The distances of 6, 8, 10 and 12 points that the code has for a finger become
 the one, and the hold on a list item goes from 0.4 seconds to the platform's.
@@ -100,14 +101,6 @@ is.
 
 The test host has stand-ins for the platform's gestures, and a script can expect who won a touch and who was cancelled.
 Only UIKit's side of the contest needs the simulator.
-
-## What the prototype shows first
-
-| Test, in the iPhone's simulator | If it fails |
-|---|---|
-| A drag sideways on the native segmented control moves it, and one up or down that starts on it scrolls the settings | The host asks the kit whether a gesture may begin |
-| Scrolling starts with no delay a person notices, over the panes too, where the sideways drag has to be ruled out first | The same |
-| Over the panes, a hold on text selects and a held note row lifts | The same |
 
 ## How the gestures move
 
