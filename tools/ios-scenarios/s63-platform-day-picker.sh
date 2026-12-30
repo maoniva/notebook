@@ -67,16 +67,20 @@ picker_on 2026-07-01 swiped-to-six-weeks "$next_month" sleep:1 shot:swiped-to-si
 picker_on 2026-08-01 six-weeks shot:six-weeks "$last_day_of_six_weeks" sleep:0.5 "$done" sleep:1.5
 upright="$out/upright.app"
 on_its_side="$out/on-its-side.app"
+upright_app_was_replaced=
+put_the_upright_app_back() {
+  if [ -n "$upright_app_was_replaced" ]; then
+    bash "$here/scenario.sh" install "$upright"
+    upright_app_was_replaced=
+  fi
+  rm -rf "$upright" "$on_its_side"
+}
+trap put_the_upright_app_back EXIT
 cp -R "$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" app)" "$upright"
 cp -R "$upright" "$on_its_side"
 plutil -replace UISupportedInterfaceOrientations -json '["UIInterfaceOrientationLandscapeRight"]' "$on_its_side/Info.plist"
 codesign --force --sign - "$on_its_side"
-put_the_upright_app_back() {
-  [ -d "$upright" ] || return 0
-  bash "$here/scenario.sh" install "$upright"
-  rm -rf "$upright" "$on_its_side"
-}
-trap put_the_upright_app_back EXIT
+upright_app_was_replaced=yes
 bash "$here/scenario.sh" install "$on_its_side"
 SCENARIO_LIBRARY="$out/six-weeks.sqlite" bash "$here/drive.sh" "$out" app sleep:1 "timeddrag:0.02,0.15,0,700,274,200,274" sleep:2 \
   "tap:852,34" sleep:1.5 "label:Set Written Date" sleep:2 shot:on-its-side "timeddrag:0.05,0.3,0.1,437,330,437,130" sleep:1.5 \
@@ -107,7 +111,7 @@ if [ -z "${SCENARIO_LEAVE_OUT_AWAY:-}" ]; then
     'process == "notebook-ios" AND eventMessage CONTAINS "Setting keyboard minimized = YES"' > "$out/keyboard-minimized.txt"
 fi
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
-import json, os, sys
+import json, os, re, sys
 out = sys.argv[1]
 def read(name):
     return open(os.path.join(out, name)).read().strip()
@@ -144,7 +148,7 @@ checks = [
 ]
 if os.path.exists(os.path.join(out, "app-every-label-away.txt")):
     typed = state("away")["text"]
-    hardware = "Setting keyboard minimized = YES" in read("keyboard-minimized.txt")
+    hardware = bool(re.search(r"^\d{4}-\d\d-\d\d .* notebook-ios\[.*\] .*Setting keyboard minimized = YES$", read("keyboard-minimized.txt"), re.M))
     checks += [
         ("five minutes away close it and set nothing", shows("left") and not shows("away") and written("away") == [], written("away")),
         ("and a new note takes typing", typed.lower().endswith("jam"), typed[-20:]),

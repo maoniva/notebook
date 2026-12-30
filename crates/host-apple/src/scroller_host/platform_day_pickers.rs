@@ -52,7 +52,7 @@ impl<A: App> ScrollerHost<A> {
     /// is given no day once it closed the picker itself, also when Done was pressed just before. A day picker is
     /// answered once: with none open this does nothing.
     pub fn day_picker_closed(&mut self, day: Option<DaysSinceEpoch>, now: HostTime) {
-        let day = day.filter(|_| !self.platform.day_pickers.app_closed_open());
+        let day = day.filter(|_| !self.platform.day_pickers.app_asked_to_close_open());
         self.answer_open_day_picker(ServiceResult::DayPicked(day), now);
     }
 

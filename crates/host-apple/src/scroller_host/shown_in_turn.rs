@@ -64,16 +64,19 @@ impl<T> ShownInTurn<T> {
         self.open.as_ref().map(|open| open.id)
     }
 
-    pub(super) fn app_closed_open(&self) -> bool {
+    pub(super) fn app_asked_to_close_open(&self) -> bool {
         (self.open.as_ref()).is_some_and(|open| open.close_by_app != CloseByApp::NotAsked)
     }
 
     pub(super) fn take_open_to_close(&mut self) -> bool {
-        let asked = (self.open.as_mut()).filter(|open| open.close_by_app == CloseByApp::Asked);
-        asked.is_some_and(|open| {
+        if let Some(open) = &mut self.open
+            && open.close_by_app == CloseByApp::Asked
+        {
             open.close_by_app = CloseByApp::TakenByHost;
             true
-        })
+        } else {
+            false
+        }
     }
 
     pub(super) fn take_closed(&mut self) -> Option<RequestId> {
