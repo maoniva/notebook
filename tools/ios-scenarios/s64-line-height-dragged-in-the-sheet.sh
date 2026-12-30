@@ -102,7 +102,7 @@ def lines(*path):
 
 
 def dragged(drag):
-    """When the counted part of the drag began and ended and the refreshes in it a touch waited through, or None where the finger
+    """When the counted part of the drag began and ended and the gaps in it a touch waited through, or None where the finger
     did not drag the line height as it should."""
     timing = [(kind, float(at)) for kind, at in lines(drag, "app-scrolled-touch-timing.txt")]
     moves = [at for kind, at in timing if kind == "told-move"]
@@ -115,13 +115,15 @@ def dragged(drag):
         return None
     fingers = [(float(made), float(came)) for kind, made, came, *_ in lines(drag, "app-scrolled-touch-timing-fingers.txt")
                if kind == "move"]
-    missed, waited, gaps, edges = 0, 0, [], [began, *frames, max(ended, frames[-1])]
+    missed, waited, waits, gaps, edges = 0, 0, [], [], [began, *frames, max(ended, frames[-1])]
     for earlier, later in zip(edges, edges[1:]):
         without_a_frame = max(0, round((later - earlier) / REFRESH_S) - 1)
         if without_a_frame:
             made = next((made for made, came in fingers if came > earlier), later)
             with_a_touch = min(without_a_frame, max(0, int((later - made) / REFRESH_S) - 1))
             waited += with_a_touch
+            if with_a_touch:
+                waits.append((earlier, later))
             gaps.append(f"{(later - earlier) * 1000:.0f} ms at {earlier - began:.2f} s, the next touch made "
                         f"{(made - earlier) * 1000:.0f} ms into it, {with_a_touch} of {without_a_frame} with it waiting")
         missed += without_a_frame
@@ -135,18 +137,19 @@ def dragged(drag):
           f"{max(took):.1f} ms at most")
     if drag in UNSTOPPED:
         print("".join(f"  gap of {gap}\n" for gap in gaps), end="")
-    return began, ended, waited
+    return began, ended, waits
 
 
 unstopped = [dragged(drag) for drag in UNSTOPPED]
 stopped = dragged("stopped")
 passed = stopped is not None and None not in unstopped
 if passed:
-    began, ended, waited = stopped
-    waited_unstopped = [drag[2] for drag in unstopped]
-    stops = [start for start, _ in lines("stops.txt") if began <= float(start) and float(start) + STOP_S <= ended]
-    passed = len(stops) > 5 and waited >= max(waited_unstopped) + len(stops)
-    print(f"{'pass' if passed else 'FAIL'}: {len(stops)} stops of {STOP_S * 1000:.0f} ms in the last drag leave a touch waiting for {waited} "
-          f"refreshes, against {waited_unstopped}")
+    began, ended, waits = stopped
+    stops = [(float(start), float(end)) for start, end in lines("stops.txt")]
+    stops = [(start, end) for start, end in stops if began <= start and end <= ended]
+    seen = sum(any(earlier < end and start < later for earlier, later in waits) for start, end in stops)
+    passed = len(stops) > 5 and seen == len(stops)
+    print(f"{'pass' if passed else 'FAIL'}: {seen} of {len(stops)} stops of {STOP_S * 1000:.0f} ms in the last drag left "
+          f"a touch waiting")
 print("ALL AS EXPECTED" if passed else "NOT AS EXPECTED")
 PY
