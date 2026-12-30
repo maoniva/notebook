@@ -31,9 +31,13 @@ The kit supplies those below. A view may bring its own, written against the same
 
 ## The contest
 
-When a finger goes down, the kit takes the topmost view at that point and gathers its recognizers and those of the views
+When a finger goes down, the kit finds the topmost view at that point that takes a finger, passing over one that only
+draws or only lays out, such as the fade under the status bar. It gathers that view's recognizers and those of the views
 around it, from the innermost out. A view that merely lies behind takes no part, so a menu, a dialog or the toolbar
 keeps a finger from the rows and the notebook under it.
+
+A **scroller** takes part wherever its region holds the point, around the topmost view or not, unless an overlay or the
+toolbar keeps the finger. The info sidebar lies beside the notebook view in the tree and scrolls it all the same.
 
 1. A drag beats a tap or a hold once the finger has gone far enough.
 2. A hold wins if its time passes first.
@@ -41,8 +45,9 @@ keeps a finger from the rows and the notebook under it.
 4. The winner keeps the finger until it lifts, unless the platform takes the touch away. Every other recognizer is
    cancelled when it wins.
 5. A contest is one touch. A double tap is a second contest, in which the recognizer is told that the touch before it
-   was a tap on the same view. So a single tap acts at once and never waits to see whether another follows, as a
-   slider's does now.
+   was a tap on the same view. So a single tap acts at once and never waits to see whether another follows. In the
+   second contest the double tap beats that view's tap. It claims as the finger lifts, and under a mouse as the second
+   press goes down.
 
 Two exceptions can be declared, each with its reason: **this one goes first**, and **these two run together**, as a
 pinch and a pan do.

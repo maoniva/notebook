@@ -1,9 +1,9 @@
 # One contest decides which gesture wins
 
-A view declares the gestures it takes, each a **recognizer**. While a finger is down, the kit asks every recognizer
-under it, and one wins: the **gesture contest**. The platform keeps its own gestures, and its scrolling, text selection
-and native controls take part in the same contest. The owner decided this on 29 December 2026 (#1074).
-`docs/design/gestures.md` has the design, and nothing of it is built yet.
+A view declares the gestures it takes, each a **recognizer**. While a finger is down, the kit asks the recognizers of
+the view it is on and of those around it, and one wins: the **gesture contest**. The platform keeps its own gestures,
+and its scrolling, text selection and native controls take part in the same contest. The owner decided this on 29
+December 2026 (#1074). `docs/design/gestures.md` has the design, and nothing of it is built yet.
 
 - **Why.** Today the order is written out in the kit's routing, iOS asks for one of eight kinds of place under a finger,
   and the iPhone's sheet has rules of its own. Each new pair of gestures that met needed a new case, as #988, #1010 and

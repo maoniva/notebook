@@ -54,8 +54,8 @@ An in-place view takes its position, clip, opacity and scaling from the views ar
 and scaling, and its place at the end of the list, go. A view that turns still may not hold one.
 
 **Touch.** A slot says whether its view takes presses, as the paste control's does now, so that one that is coming,
-going or out of reach takes none. Where drawing of ours lies over a native view, the finger is ours and never the
-view's.
+going or out of reach takes none. Where a view of ours that takes a finger lies over a native view, the finger is
+ours. What only draws, such as the fade over the selection views, leaves it to the native view.
 
 ## Containers
 
@@ -98,7 +98,9 @@ the area. Drawing that lies over a platform view needs an **upper surface**, in 
   keeps the order. No screen says how many there are, and a frame where nothing overlaps has the main surface alone.
 - **Drawing far apart gets a surface each.** Two parts at the same depth whose ink does not meet, such as the toolbar
   near the foot and the fade under the status bar, are not joined into one surface that spans the screen. There is a
-  limit to how many a frame has, which the prototype's times set. Past it, the two that grow least by it are joined.
+  limit to how many a frame has, which the prototype's times set. Past it, the two at the same depth that grow least
+  by it are joined. Parts at different depths are never joined, since that would change what lies over what: a frame
+  past the limit with none to join keeps them all, and debug builds report it.
 - **No larger than needed.** An upper surface covers the ink on it, which `ink_bounds.rs` in `drawing-skia` works out
   today for a part that fades. Its size is rounded up in steps, and surfaces are used again, so that an animation seldom
   asks for memory.
@@ -123,7 +125,7 @@ The look and feel are checked in the simulator, and pictures go to the owner bef
 
 ## What the prototype shows first
 
-In the iPhone's simulator, with `UISegmentedControl` in the settings' scrolling sheet. The first two tests are in
+In the iPhone's simulator, with `UISegmentedControl` in the settings' scrolling sheet. The tests of touch are in
 `docs/design/gestures.md`.
 
 | Test | If it fails |

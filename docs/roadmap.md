@@ -7,7 +7,8 @@ checks in #890. Phase 3.3, frame layers (#307), was built and measured on a bran
 Phase 4 has six approved specs, of which the first, Phase 4.1, is done. Of the three specs under "Interface changes",
 the interface fixes (#938) and the sidebars' new layout (#939) are done, with what only a person can judge on the
 devices waiting in #990, and the Mac's scrolling to be measured again in #1047. The current work is the third, native
-menus and sheets (#940), and the rest of Phase 4 comes after it.
+menus and sheets (#940). Native views (#1158) and gestures (#1159) follow it, and the rest of Phase 4 comes after
+them, or before the gestures if the owner so decides.
 Everything after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
