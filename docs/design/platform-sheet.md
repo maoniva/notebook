@@ -186,10 +186,10 @@ but these:
   tells how the scrollers move before it tells what covers the sheet (`ChildScrollViews::report_with_sheet`). The app is
   told that text input ended, the field keeps the focus, and the next tap on it asks for the keyboard again, also a tap
   beside its text, which the platform's text gestures leave to the app.
-- From back to front, `SheetView` holds the layer drawn under the platform's selection views, the text input view that
-  shows them, the sheet's scroll views, a view with the layer for what the app draws after the selection views' slot,
-  and the platform's paste control. So the sheet's list is drawn in two stretches, as the app area's is
-  (`LayerDrawing::draw_sheet`).
+- From back to front, `SheetView` holds the main surface, the text input view that shows the platform's selection views,
+  the sheet's scroll views, a view with the upper surfaces over the selection views, and each paste control of the
+  platform's with a view for the surfaces over it. So the sheet is drawn onto surfaces as the app area is
+  (`LayerDrawing::draw_sheet`, `docs/design/native-views.md`, "Surfaces").
 - A paste control lies where each slot of `SlotArea::Sheet` says (`ScrollerHost::paste_controls`). A press on it is
   `PlatformPasteControlPressed`, which a focused field of the kit's takes as Paste. A pan from it, either way, pastes
   nothing and scrolls nothing. Both text input views take from the platform's paste the formats the app last asked the

@@ -7,7 +7,8 @@ platform's views lie among our drawing. Settled with the owner on #1074, for the
   version yet.
 - A view in place follows what is around it (#1162), the paste control in the display list and on the iPhone, and the
   selection views in the display list alone, since the iPhone's host takes only their depth.
-- The surfaces of a frame are worked out and the test host reports them (#1163). No platform draws by them yet (#1164).
+- The surfaces of a frame are worked out and the test host reports them (#1163), and the iPhone draws onto them, in the
+  app area and in the sheet (#1164).
 
 A prototype has tried its riskiest parts (`docs/research/ios-native-views-and-gestures.md`). `docs/architecture.md`
 defines the words.
@@ -123,12 +124,18 @@ the area. Drawing that lies over a platform view needs an **upper surface**, in 
   animation seldom asks for memory.
 - **All presented together**, with the commit that moves the platform's views, as the two of today are.
 - **The selection views** follow the same rule, so what lies over them no longer takes a surface as large as the screen.
+  iOS places these views itself: it neither clips nor fades them by their slot, and a handle reaches past the text,
+  about 14 points with its knob and 26 with its shadow while a finger holds it. So drawing within 32 points of the
+  slot's whole rectangle counts as meeting them.
+- **On the iPhone** each upper surface is a `CAMetalLayer` (`AreaSurfaces` in `host-apple`). One that lies over the
+  selection views alone goes in the view over them, and one over a paste control in a view right over that control. A
+  surface a frame does not need is hidden and kept. A later one takes a kept one of its own size first, and then any
+  other, so there are never more than the most a frame needed.
 - **A group that fades across surfaces** is faded in parts, one on each. Where the parts overlap, the one behind shows
   through. Debug builds report such a group. One that holds no slot is never faded in parts: it goes on one surface
   whole. The test host fails a frame with either report.
 
-For scale: with three pictures to a surface, four bytes a pixel, one of 1320 by 2868 pixels takes about 45 MB, and one
-of 1206 by 180, about the toolbar's, under 3 MB. These are worked out, not measured.
+`docs/speed-measurements.md`, "Surfaces as large as their drawing", has what they take in memory and time.
 
 ## Focus and VoiceOver
 

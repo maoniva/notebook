@@ -346,10 +346,9 @@ ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f
 - **A frame is one display list.** Where a view of the platform's goes over the app's drawing, the list holds a
   **platform view slot**: it names the view, the host's own, and the rectangle it takes, and its place in the list
   is its depth. What the list draws before a slot lies under the view, and what it draws after it over the view. A
-  renderer draws nothing for a slot. A host that lays views of the platform's splits the list at its slots
-  (`DisplayList::split_at_slots`) into the **stretches** between them and draws them onto surfaces with each slot's view
-  between, joining stretches that no view of its own separates (`DisplayList::around_selection_views`); a host that
-  lays none draws the whole list as one stretch. The slots and these types live in `drawing`, beside the list that
+  renderer draws nothing for a slot. A host that lays views of the platform's splits the list
+  onto the surfaces it needs around them (`SurfaceSplitter` in `drawing-skia`, `docs/design/native-views.md`,
+  "Surfaces"); a host that lays none draws the whole list onto one. The slots and these types live in `drawing`, beside the list that
   holds them, and `host-contract` names them from there.
 - **A slot is moved, clipped, scaled and faded by the groups and clips it lies in**, as what they draw is.
   `DisplayList::slots` works out what they add up to for the host, in the coordinates of the list's top level: the app
@@ -369,10 +368,7 @@ ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f
 - **The selection views' slot** comes right after the view whose leaf holds the platform's text input, the notebook
   view's content or a focused text field, with that view's whole rectangle, clipped by the clips around it as any slot is. The host's
   highlight, handles, caret and loupe lie at that depth in the list, so what is drawn after the slot, the toolbar among
-  it, lies over the selection as it lies over the app's own drawing (`docs/design/toolbar.md`). The iOS host draws the
-  list onto two surfaces, the stretches up to this slot on one Metal layer under its selection views and the rest on a
-  second layer over them; a frame with no such slot, when no leaf lends the text input and the platform shows no
-  selection views, it draws onto the layer under them alone, toolbar and all. It takes only the slot's depth: UIKit
+  it, lies over the selection as it lies over the app's own drawing (`docs/design/toolbar.md`). The iOS host takes only the slot's depth: UIKit
   places its selection views itself, from the geometry the text input reports, and the slot's place waits for a host
   that lays them by it.
 - **The paste control's slot** comes right after the view it lies over, in that view's group, on a host whose

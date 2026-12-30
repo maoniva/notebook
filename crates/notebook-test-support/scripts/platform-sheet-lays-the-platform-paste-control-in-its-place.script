@@ -1,7 +1,7 @@
 # The platform's paste control in a sheet of the platform's has its slot in the sheet's list, from the sheet's own corner,
 # clipped to the sheet's scroll view and moved by its scroll, and none in the app area's. Beside it a focused field has
 # the slot of the platform's selection views. A view of the sheet's own over the control's trailing 24 points takes the
-# finger there.
+# finger there, and its fill is on a surface over the control.
 controls sheet
 host ios
 app area 390 by 600
@@ -11,7 +11,7 @@ expect no slot in sheet
 click button "Open Sheet"
 refresh
 expect slots in sheet paste control at 280 156 80 by 36
-expect surfaces in sheet main alone
+expect surfaces in sheet main, upper at 336 156 64 by 64 over paste control
 expect paste control in sheet at 280 156 80 by 36 clipped to 0 0 390 by 200 rounded 0
 expect paste control in sheet opacity 255 taking presses
 expect paste control in sheet scale 1 about 0 0
