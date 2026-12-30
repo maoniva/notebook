@@ -2735,7 +2735,7 @@ surfaces' pixels, and the times are the frame log's.
 ### A segmented control of iOS's passing under the settings' tick
 
 Measured on 30 December 2026 by #1166 on the same M1 Mac and simulator, with the settings pane's sheet over a notebook
-of twenty notes: the app at `1034ba17a`, which draws its segmented controls itself, and the app with iOS's own. Three
+of twenty notes: the app at `6e61fa6d0`, which draws its segmented controls itself, and the app with iOS's own. Three
 times a finger drags the settings up by 160 points and back, twice each time in 3 seconds, so that Mode, Font and
 Weight pass under the tick. The times are the frame log's `draw_ms`, which the app before was given too.
 
