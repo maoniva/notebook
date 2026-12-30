@@ -1,0 +1,71 @@
+use crate::fixture::{ALLOW_HINT, small_workspace};
+
+#[test]
+fn reading_the_host_s_platform_outside_the_kit_s_picking_function_fails_naming_the_file_and_line() {
+    let outcome = small_workspace("host_platform_read")
+        .file(
+            "crates/notebook-app/src/lib.rs",
+            "pub fn on_a_phone(state: &HostState) -> bool {\n    \
+             state.abilities.host_platform == HostPlatform::Ios\n}\n\
+             pub fn named(abilities: HostAbilities) -> HostPlatform {\n    \
+             let HostAbilities { host_platform, .. } = abilities;\n    \
+             host_platform\n}\n",
+        )
+        .file(
+            "crates/drawing/src/lib.rs",
+            "pub fn on_a_mac(abilities: HostAbilities) -> bool {\n    \
+             matches!(abilities, HostAbilities { host_platform: HostPlatform::Macos, .. })\n}\n",
+        )
+        .check(&["host-platform-readers"]);
+
+    assert_eq!(
+        outcome.output,
+        "host-platform-readers | crates/drawing/src/lib.rs | rule 31: crates/drawing/src/lib.rs:2 \
+         reads the host's platform; only the interface kit's picking function does, and other code asks what the \
+         host provides\n\
+         host-platform-readers | crates/notebook-app/src/lib.rs | rule 31: crates/notebook-app/src/lib.rs:2 \
+         reads the host's platform; only the interface kit's picking function does, and other code asks what the \
+         host provides\n\
+         host-platform-readers | crates/notebook-app/src/lib.rs | rule 31: crates/notebook-app/src/lib.rs:5 \
+         reads the host's platform; only the interface kit's picking function does, and other code asks what the \
+         host provides\n\
+         host-platform-readers | crates/notebook-app/src/lib.rs | rule 31: crates/notebook-app/src/lib.rs:6 \
+         reads the host's platform; only the interface kit's picking function does, and other code asks what the \
+         host provides\n\
+         host-platform-readers: 4 failures\n  not checked: a pattern that names every field of HostAbilities, and the \
+         platform told from another value, such as settings_platform or a whole HostAbilities compared with \
+         another\n"
+            .to_owned()
+            + ALLOW_HINT
+    );
+    assert!(!outcome.succeeded);
+}
+
+#[test]
+fn a_host_naming_its_platform_the_contract_and_the_picking_function_pass() {
+    let outcome = small_workspace("host_platform_named")
+        .file(
+            "crates/drawing/src/lib.rs",
+            "pub const ABILITIES: HostAbilities = HostAbilities {\n    \
+             draws_caret: true,\n    \
+             host_platform: host_contract::HostPlatform::Ios,\n    \
+             ..OTHER\n};\n\
+             pub const LAST: HostAbilities = HostAbilities { host_platform: HostPlatform::Linux };\n",
+        )
+        .file(
+            "crates/host-contract/src/state.rs",
+            "pub struct HostAbilities {\n    pub host_platform: HostPlatform,\n}\n",
+        )
+        .file(
+            "crates/interface-kit/src/picked_version.rs",
+            "pub fn platform(abilities: &HostAbilities) -> HostPlatform {\n    abilities.host_platform\n}\n",
+        )
+        .check(&["host-platform-readers"]);
+
+    assert!(
+        outcome.output.starts_with("host-platform-readers: ok\n"),
+        "{}",
+        outcome.output
+    );
+    assert!(outcome.succeeded);
+}

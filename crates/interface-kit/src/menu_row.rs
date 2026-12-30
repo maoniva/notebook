@@ -26,9 +26,9 @@ pub struct MenuRowValue<K> {
 ///
 /// The button shows the words of the value `chosen` names, and opens the menu as an overlay of itself, below where it
 /// is drawn, or above it where only there it fits. It is a [`bar_button`] at the form's sizes,
-/// [`crate::ControlSizes::choice_height`] tall and as wide as its words, in the host's theme. A mouse's press opens the
-/// menu as it goes down, and a finger's when it is let go over the button, so that a pan of a scroll view around it
-/// opens nothing. Where the platform shows the menus, a finger that rests on the button opens it too
+/// [`crate::ControlSizes::form_control_height`] tall and as wide as its words, in the host's theme. A mouse's press
+/// opens the menu as it goes down, and a finger's when it is let go over the button, so that a pan of a scroll view
+/// around it opens nothing. Where the platform shows the menus, a finger that rests on the button opens it too
 /// ([`View::opens_menu_under_a_resting_finger`]). The keys of [`opens_menu`] open it too while the button has the
 /// focus, the menu then starting with its first item highlighted. The menu's check mark is on the value chosen, and
 /// choosing an item sends the action `choose` gives for its key. It is described as a menu button labelled `label`, the

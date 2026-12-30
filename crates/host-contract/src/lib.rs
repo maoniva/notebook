@@ -55,8 +55,8 @@ pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};
 pub use sheet::{SheetArea, SheetFrame, Sheets};
 pub use state::{
     Alerts, AppArea, Appearance, CoveredTop, DayPickers, EditMenu, Haptics, HeldRows,
-    HostAbilities, HostState, KeyConventions, Menus, PasteControl, PointerKind, Preferences,
-    Scrolling, Secrets, SpellChecker, TextLookUp, WindowGrowth,
+    HostAbilities, HostPlatform, HostState, KeyConventions, Menus, PasteControl, PointerKind,
+    Preferences, Scrolling, Secrets, SpellChecker, TextLookUp, WindowGrowth,
 };
 pub use system_font::SystemFontFiles;
 pub use text_input::{

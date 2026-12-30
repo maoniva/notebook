@@ -1,6 +1,6 @@
 use host_contract::PointerKind;
 use interface_kit::{
-    View, choice, column, form, form_group, form_row, form_row_across, shown_when,
+    View, column, form, form_group, form_row, form_row_across, segmented_control, shown_when,
 };
 use notebook_model::SettingValue;
 use notebook_settings::{
@@ -86,7 +86,7 @@ fn mode_choice<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPan
             SettingValue::Text(stored_name.to_owned()),
         )
     });
-    choice("settings pane mode", "Mode", chosen, segments.into())
+    segmented_control("settings pane mode", "Mode", chosen, segments.into())
 }
 
 struct OfferedFont {
@@ -125,7 +125,7 @@ fn font_choice<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPan
             )
         })
         .collect();
-    choice("settings pane font", "Font", chosen, segments)
+    segmented_control("settings pane font", "Font", chosen, segments)
 }
 
 fn weight_row<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {
@@ -157,7 +157,7 @@ fn weight_choice<A: Clone + From<SettingsPaneAction> + 'static>(
             SettingValue::Number(weight.into()),
         )
     });
-    choice("settings pane weight", "Weight", chosen, segments.into())
+    segmented_control("settings pane weight", "Weight", chosen, segments.into())
 }
 
 fn text_width_or_side_margin_row<A: From<SettingsPaneAction> + 'static>(

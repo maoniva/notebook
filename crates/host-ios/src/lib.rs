@@ -142,6 +142,7 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     held_rows: host_contract::HeldRows::LiftedByPlatform,
     text_look_up: host_contract::TextLookUp::None,
     settings_platform: "ios",
+    host_platform: host_contract::HostPlatform::Ios,
 };
 
 /// How [`run`] starts the app.

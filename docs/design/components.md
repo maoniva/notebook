@@ -1766,15 +1766,15 @@ heading below:
 
 | The row's value | Its view |
 |---|---|
-| One of two to four | `choice` |
+| One of two to four | `segmented_control` |
 | One of more than four | `menu_row`, a button that opens the kit's menu |
 | An amount | `slider`, across the whole row, which holds its own name |
 | Words a person types, which can be refused | `text_field_following_marked`, the kit's text field that follows a value and has a problem, or `text_field_marked`, which keeps its own text |
 
-The choice, the menu row and the slider do not keep the value they show: the app does, handing it in as a property and
-changing it by the action they send. A text field that follows a value shows the app's too, and the app keeps an edit
-with a problem in that value, apart from what it stores. `text_field_marked` keeps its own text, which starts empty,
-and is handed only its problem.
+The segmented control, the menu row and the slider do not keep the value they show: the app does, handing it in as a
+property and changing it by the action they send. A text field that follows a value shows the app's too, and the app
+keeps an edit with a problem in that value, apart from what it stores. `text_field_marked` keeps its own text, which
+starts empty, and is handed only its problem.
 
 The form itself, as built (#753), is these functions in `form.rs`:
 
@@ -1816,32 +1816,34 @@ slider. The page lies in a scroll view, so it scrolls where the app area is lowe
 a `bar_button` worded `label` at the form's sizes, in the host's theme, at the leading side. It sends `pressed` on the
 release of a press and on Return or Space, and while `enabled` is false it is drawn faded and described as disabled.
 
-### The choice
+### The segmented control
 
-As built (#754), `choice(name, label, chosen, segments)` in `choice.rs` is the bar's segmented control at the form's
-sizes, for two to four values, one chosen by its index. Each `ChoiceSegment` gives its view's name, its words, which
-also label it, and the action that chooses it.
+`segmented_control(name, label, chosen, segments)` in `segmented_control.rs` is an adaptive component
+(`docs/design/native-views.md`), which shows its drawn version everywhere so far (#1161). As built (#754), the drawn
+version is the bar's segmented control at the form's sizes, for two to four values, one chosen by its index. Each
+`ControlSegment` gives its view's name, its words, which also label it, and the action that chooses it.
 
-- **Built on the bar's.** `bar_segmented_control` and the choice share `segmented_control` in `bar_segments.rs`: the
-  track, and the raised fill that slides to the chosen segment over `segment_slide_millis`. Each segment is a
-  `bar_button`, which sends its action as a press on it is let go over it. The choice follows the host's theme as a
-  form's rows do, and hands the control a theme whose segment sizes are the choice's: `choice_height`, 28 / 36, for the
-  control and its track, `choice_segment_width`, 72 / 84, for each segment, or the width its own words need with
-  `choice_segment_least_side_room`, 6, on each side, as "EB Garamond" does, no lead, and the words' type for the
-  segments' words. Only the segment with long words is wider (#709), so that System and EB Garamond fit beside
-  their label. The raised fill's width goes from one segment's to the next's as it slides between them.
+- **Built on the bar's.** `bar_segmented_control` and the drawn version share `sliding_segments` in `bar_segments.rs`:
+  the track, and the raised fill that slides to the chosen segment over `segment_slide_millis`. Each segment is a
+  `bar_button`, which sends its action as a press on it is let go over it. The drawn version follows the host's theme as
+  a form's rows do, and hands the control a theme whose segment sizes are the form's: `form_control_height`, 28 / 36,
+  for the control and its track, `form_segment_width`, 72 / 84, for each segment, or the width its own words need with
+  `form_segment_least_side_room`, 6, on each side, as "EB Garamond" does, no lead, and the words' type for the segments'
+  words. Only the segment with long words is wider (#709), so that System and EB Garamond fit beside their label. The
+  raised fill's width goes from one segment's to the next's as it slides between them.
 - **Keys.** It is one Tab stop, since it is described as a group of segments alone. While it has the focus, Left and
   Right send the action of the segment before or after the chosen one. The focus's own keys leave Left and Right to a
-  group of segments alone (`KeyboardFocus::handle_key`), and the choice takes them through `on_key_for_kit`, which
+  group of segments alone (`KeyboardFocus::handle_key`), and the control takes them through `on_key_for_kit`, which
   reads the chosen index; at an end it does not take the key that points past it, which goes on up. A press on a
   segment leaves the focus where it was, as on the bar's segmented control, and with none chosen, which `chosen` says
   as `None`, Left and Right send nothing.
-- **Described** as a `Group` labelled by the row's label and named by the choice's name, holding its segments as
+- **Described** as a `Group` labelled by the row's label and named by the control's name, holding its segments as
   `Segment`, the chosen one `On`.
 
 The page `form` holds it in a group "Choice", a row "Size" of "Small", "Medium" and "Large", with words below the form
-that read back the value chosen. The scripts `form-choice-chosen-by-a-press`, `form-choice-chosen-by-left-and-right`
-and `form-choice-is-one-tab-stop` check it, and `form-rows-at-a-finger-s-sizes` its finger's sizes.
+that read back the value chosen. The scripts `form-segmented-control-chosen-by-a-press`,
+`form-segmented-control-chosen-by-left-and-right` and `form-segmented-control-is-one-tab-stop` check it, and
+`form-rows-at-a-finger-s-sizes` its finger's sizes.
 
 ### The menu row
 
@@ -1851,9 +1853,9 @@ opens the kit's menu of the values. Each `MenuRowValue` gives the key that answe
 key of the item chosen into the row's action. `values` is a property, so the words may change while the row shows; an open menu keeps the items it
 opened with.
 
-- **Its button** is a `bar_button` showing the chosen value's words, as a worded button is drawn, at the theme of a
-  form row's sizes it shares with the choice (`host_theme_at_form_row_sizes` in `form.rs`), so `choice_height`,
-  28 / 36, tall, in the host's theme.
+- **Its button** is a `bar_button` showing the chosen value's words, as a worded button is drawn, at the theme of a form
+  row's sizes it shares with the segmented control (`host_theme_at_form_row_sizes` in `form.rs`), so
+  `form_control_height`, 28 / 36, tall, in the host's theme.
 - **A finger that rests** on a button whose press opens a menu opens it while it is still down, on a host whose `menus`
   are the platform's (`opens_menu_under_a_resting_finger`, #1086): after 150 ms on a button that stays where it is, the
   note list filter button and the notebook switcher, and after 300 ms on one that scrolls with what is around it, this
@@ -1889,12 +1891,12 @@ opened with.
   as its value, and `Expanded` while its menu is open; it is one Tab stop.
 
 The page `form` holds a row "Colour" in the group "Choice", a menu row of six colours, with words below the form that
-read back the colour chosen. The scripts `form-menu-row-chosen-by-a-press` and `form-menu-row-chosen-by-keys` check
-it, `form-menu-row-in-a-scrolled-body-opens-its-menu-at-the-row`, `form-menu-row-panned-and-tapped-with-a-finger`,
+read back the colour chosen. The scripts `form-menu-row-chosen-by-a-press` and `form-menu-row-chosen-by-keys` check it,
+`form-menu-row-in-a-scrolled-body-opens-its-menu-at-the-row`, `form-menu-row-panned-and-tapped-with-a-finger`,
 `form-menu-row-tapped-after-a-flick`, `form-menu-row-on-a-host-that-owns-its-scrollers` and
 `form-menu-row-in-a-body-the-macs-scroller-moved` check it in the page scrolled, where the app area is lower than the
-form, `form-choice-is-one-tab-stop` that it is one Tab stop after the choice, and `form-rows-at-a-finger-s-sizes` its
-finger's size.
+form, `form-segmented-control-is-one-tab-stop` that it is one Tab stop after the segmented control, and
+`form-rows-at-a-finger-s-sizes` its finger's size.
 
 ### The slider
 

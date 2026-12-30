@@ -60,9 +60,9 @@ pub fn host_theme_at_form_row_sizes<A>(name: &'static str) -> (Derived<Theme>, V
 const fn theme_at_form_row_sizes(theme: &Theme) -> Theme {
     let mut at_form_row_sizes = *theme;
     let sizes = &mut at_form_row_sizes.sizes;
-    sizes.control_size = theme.sizes.choice_height;
-    sizes.segment_track_height = theme.sizes.choice_height;
-    sizes.segment_width = theme.sizes.choice_segment_width;
+    sizes.control_size = theme.sizes.form_control_height;
+    sizes.segment_track_height = theme.sizes.form_control_height;
+    sizes.segment_width = theme.sizes.form_segment_width;
     sizes.segment_lead = 0;
     sizes.segment_label = theme.sizes.words;
     at_form_row_sizes

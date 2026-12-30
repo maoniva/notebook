@@ -1,4 +1,4 @@
-use interface_kit::ChoiceSegment;
+use interface_kit::ControlSegment;
 use notebook_model::SettingValue;
 use notebook_settings::Setting;
 
@@ -9,8 +9,8 @@ pub fn setting_segment<A: From<SettingsPaneAction>>(
     words: &'static str,
     setting: &'static Setting,
     value: SettingValue,
-) -> ChoiceSegment<A> {
-    ChoiceSegment {
+) -> ControlSegment<A> {
+    ControlSegment {
         name,
         words,
         action: SettingsPaneAction::Set {

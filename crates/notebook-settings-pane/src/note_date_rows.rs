@@ -1,5 +1,5 @@
 use interface_kit::{
-    MenuRowValue, View, choice, column, form_row, form_row_across, menu_row, shown_when,
+    MenuRowValue, View, column, form_row, form_row_across, menu_row, segmented_control, shown_when,
 };
 use notebook_model::{DatePattern, SettingValue};
 use notebook_settings::{
@@ -42,7 +42,7 @@ pub fn note_date_shown_choice<A: Clone + From<SettingsPaneAction> + 'static>(
             SettingValue::Text(stored_name.to_owned()),
         )
     });
-    choice(
+    segmented_control(
         "settings pane note date shown",
         "Show",
         chosen,
@@ -188,7 +188,7 @@ fn space_below_choice<A: Clone + From<SettingsPaneAction> + 'static>(
             SettingValue::Number(lines.into()),
         )
     });
-    choice(
+    segmented_control(
         "settings pane note date space below",
         "Space below",
         chosen,

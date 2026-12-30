@@ -46,6 +46,7 @@ fn state(scrolling: Scrolling) -> HostState {
             held_rows: host_contract::HeldRows::TimedByApp,
             text_look_up: host_contract::TextLookUp::None,
             settings_platform: "linux",
+            host_platform: host_contract::HostPlatform::Linux,
         },
         preferences: Preferences {
             appearance: Appearance::Light,

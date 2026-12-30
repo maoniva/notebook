@@ -28,8 +28,9 @@ These are words for how the code is built. They are defined here and kept out of
 - **Host**: our code for one platform. It opens the window, passes input in, and presents what the app draws.
 - **Host contract**: the one interface between the shared code and every host (ADR 0006).
 - **Host service**: one thing a host does for the app on request, such as the clipboard or opening a link.
-- **Host ability**: one fact about what a host does itself, such as "draws the caret", "scrolls with its own
-  momentum" or "the pointer is a finger". Shared code asks about abilities and never about platforms.
+- **Host ability**: one fact about what a host does itself, such as "draws the caret", "scrolls with its own momentum"
+  or "the pointer is a finger". Shared code asks about abilities and never about platforms, but for one function of the
+  interface kit (rule 31).
 - **Test host**: a host with no window. A test feeds it input and reads back what the app drew and asked for.
 - **Scroller**: a region of the app area that scrolls along one axis, named by the app. A host that has its own
   momentum scrolling keeps a platform scroller for it, such as a `UIScrollView`.
@@ -92,8 +93,9 @@ These are words for how the code is built. They are defined here and kept out of
 - **Stretch** of a display list: what the list draws between two of its platform view slots, or before the first or
   after the last, with the groups and clips around it; a list with no slot is one stretch.
 - **Adaptive component**: the component a screen uses where a platform has a version of its own, which picks between
-  that and ours (ADR 0026). No code follows it yet, nor the words from here to gesture values.
+  that and ours (ADR 0026).
 - **Drawn version** and **platform version** of an adaptive component: the one the kit draws, and the platform's own.
+  No component has a platform version yet, and no code follows the words from here to gesture values.
 - **Surface**: something of the platform's that a renderer draws a frame onto. The **main surface** is as large as the
   area, and an **upper surface** lies over a platform view (`docs/design/native-views.md`). It is no layer, which is a
   part of the display list.
@@ -400,6 +402,11 @@ the sync engine.
     depends on `notebook-settings`, directly or through another crate, in its tests too, though the layers would allow it. `notebook-app` turns the
     settings in effect into the values those crates are given (`docs/design/settings.md`, "How the settings reach
     the views").
+31. Only the interface kit's picking function, in its `picked_version.rs`, reads the platform a host names,
+    `HostAbilities::host_platform`: it picks between the platform's version of an adaptive component and the drawn one
+    (ADR 0026). Everything else asks what the host provides (ADR 0006). A host, or a test's, names its platform as
+    `host_platform: HostPlatform::Ios` and the like; any other use of the field fails, in tests too. A pattern that
+    names every field of `HostAbilities`, and the platform told from another value, are not seen.
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

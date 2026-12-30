@@ -38,7 +38,8 @@ pub struct AppArea {
     pub window_buttons: Option<Rect>,
 }
 
-/// What the host does itself, which shared code asks about instead of asking which platform it runs on.
+/// What the host does itself, which shared code asks about instead of asking which platform it runs on, and the name of
+/// that platform, for the one reader that needs it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct HostAbilities {
     /// The pointer the interface is sized for.
@@ -87,6 +88,9 @@ pub struct HostAbilities {
     /// such as `macos`: at most 16 characters of `a-z0-9`, never empty, and the same on every device of the platform.
     /// Shared code stores it and compares it with stored names, and never with a name of its own.
     pub settings_platform: &'static str,
+    /// The platform the host runs the app on. Only the interface kit's one function that picks between the platform's
+    /// version of a component and the kit's own reads it. Everything else asks what the host does itself.
+    pub host_platform: HostPlatform,
 }
 
 /// What the host's checker of spelling does for the app.
@@ -205,6 +209,17 @@ pub enum Alerts {
     /// [`ServiceRequest::ShowAlert`](crate::ServiceRequest::ShowAlert). A dialog with no `Cancel` button is
     /// never asked for: the app draws it.
     Platform,
+}
+
+/// The platform a host runs the app on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum HostPlatform {
+    /// An iPhone or an iPad.
+    Ios,
+    /// A Mac.
+    Macos,
+    /// A Linux desktop.
+    Linux,
 }
 
 /// Who shows what a person picks a day in.

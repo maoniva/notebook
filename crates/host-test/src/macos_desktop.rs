@@ -54,6 +54,7 @@ pub fn macos_desktop_state(size: Size) -> HostState {
             held_rows: host_contract::HeldRows::TimedByApp,
             text_look_up: host_contract::TextLookUp::None,
             settings_platform: "macos",
+            host_platform: host_contract::HostPlatform::Macos,
         },
         preferences: Preferences {
             appearance: Appearance::Light,
