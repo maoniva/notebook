@@ -161,8 +161,7 @@ pub enum Menus {
     /// The app draws them.
     Drawn,
     /// The host shows them as the platform's own, each asked for with
-    /// [`ServiceRequest::ShowMenu`](crate::ServiceRequest::ShowMenu). A menu from text is never asked for: the
-    /// app draws it on every host.
+    /// [`ServiceRequest::ShowMenu`](crate::ServiceRequest::ShowMenu), but for those the app would rather draw itself.
     Platform,
     /// As [`Self::Platform`], and a menu may hold rows of buttons
     /// ([`PlatformMenuEntry::ButtonRow`](crate::PlatformMenuEntry::ButtonRow)).

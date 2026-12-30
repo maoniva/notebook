@@ -1,8 +1,10 @@
 use drawing::{Colour, DisplayList};
 use geometry::{Insets, Point, Rect, Scale, Size};
 use host_contract::{App, AppArea, Frame, HostTime, ScrollerName};
-use interface_kit::{BarSegment, StillViews, Theme, View, bar_segmented_control};
-use reactive_values::{Reactive, live_values};
+use interface_kit::{
+    BarSegment, MenuEvents, MenuShown, StillViews, Theme, View, bar_segmented_control, column, menu,
+};
+use reactive_values::{Reactive, derived, live_values};
 
 use crate::bar_views::{fills_in, four_buttons_with_a_divider_among_them, worded};
 use crate::bar_views_scrolled::{NARROW_BAR, narrow_bar_of};
@@ -162,4 +164,20 @@ fn still_views_say_whether_they_hold_the_view_they_are_asked_to_show() {
     assert!(!views.show_held("no such view"));
     assert!(!views.show_held("bar divider"));
     assert!(!views.scroll_to(ScrollerName("no such scroller"), 4.0));
+}
+
+#[test]
+#[should_panic(expected = "picks its version only as the one view of an overlay")]
+fn a_menu_opened_where_no_host_says_what_it_can_show_fails() {
+    let _ = still(|| {
+        column(()).overlay(true, "menu", (), |()| {
+            menu(
+                derived("menu shown", MenuShown::<u32>::empty),
+                MenuEvents {
+                    chosen: |_| Action::PressedInner,
+                    closed: || Action::HideInner,
+                },
+            )
+        })
+    });
 }

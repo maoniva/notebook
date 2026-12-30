@@ -1038,7 +1038,7 @@ HostRequest::CloseMenu(RequestId)
   `replace_range_as_own_step`. Services in the Mac's own menus reach the selection of a focused text field of the
   app's the same way, since it is the document's selection too. A choice among `AppKit`'s own items is told as nothing
   chosen. Every other host takes it as `Point`.
-- **A menu from text** is never asked for: the kit draws it on every host (`docs/design/components.md`, "The menu").
+- **A menu the app wants as the kit's** on this platform is never asked for (`docs/design/components.md`, "The menu").
 - **A host whose `menus` is `Drawn`** gets no `ShowMenu`, and the kit draws the menu.
 
 | | Linux desktop | macOS | iOS | Test host |
@@ -1385,7 +1385,7 @@ reads `host_platform` (ADR 0026). Shared code reads `HostAbilities`, which the h
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `Played`: `NSHapticFeedbackManager` | `Played`: `UIImpactFeedbackGenerator` and `UISelectionFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms, and as a list drag lifts and changes where it would land (under "Haptics") |
 | `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which a focused text field of the kit's takes as Paste, in the app area or the platform sheet, and which the app otherwise takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
-| `menus: Menus` | `Drawn`, `Platform`, `PlatformWithButtonRows` | `Drawn` | `Platform` | `PlatformWithButtonRows` | When not `Drawn`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu from text (under "Menus the platform shows") |
+| `menus: Menus` | `Drawn`, `Platform`, `PlatformWithButtonRows` | `Drawn` | `Platform` | `PlatformWithButtonRows` | When not `Drawn`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu its use wants drawn on that platform (under "Menus the platform shows") |
 | `held_rows: HeldRows` | `TimedByApp`, `LiftedByPlatform` | `TimedByApp` | `TimedByApp` | `LiftedByPlatform`: a `UIContextMenuInteraction` | When `LiftedByPlatform`, a list times no finger's hold itself, and opens a row's menu when the host says the row is lifted (under "Rows the platform lifts") |
 | `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Platform` | When `Platform`, the kit's dialog view draws nothing and asks for the alert with `ShowAlert`, but for a dialog with no `Cancel` button (under "Alerts the platform shows") |
 | `day_pickers: DayPickers` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform` | When `Platform`, the app asks for a note's written day with `ShowDayPicker` in place of the kit's calendar (under "Day pickers the platform shows") |

@@ -12,10 +12,11 @@ mod menu_view;
 mod placing;
 mod pointer;
 mod rekeying;
+mod resting_finger;
 mod shown_by_platform;
 
 pub use button::MenuButton;
-pub use menu_view::{MenuEvents, MenuShown, menu};
+pub use menu_view::{MENU_VERSIONS, MenuEvents, MenuShown, menu, menu_wanting};
 pub use placing::room_inside;
 
 /// What a menu's user tells its items apart by, such as an enum of its own choices.
@@ -173,14 +174,19 @@ pub struct MenuContent<K> {
 pub enum MenuFrom {
     /// Below a control, or above it where there is no room below.
     Control(Rect),
-    /// Below text the menu is about, or above it where there is no room below. The kit draws it on every host, since
-    /// a platform's menu may open over what it opens from and hide the text.
-    Text(Rect),
     /// At a point, as a context menu: its top leading corner there, or its bottom one where there is no room below.
     Point(Point),
     /// At a point over selected text the menu acts on, as [`Self::Point`], for a platform that adds items of its own to
     /// such a menu.
     PointOverText(Point),
+    /// At a point over a word the menu is about. The kit's opens below the word, or above it where there is no room
+    /// below, so that it stays in sight, and a platform's as [`Self::PointOverText`].
+    PointOverWord {
+        /// The point.
+        point: Point,
+        /// Where the word lies.
+        word: Rect,
+    },
 }
 
 /// What opened a menu, which says how it starts.
