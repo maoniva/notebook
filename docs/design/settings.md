@@ -191,8 +191,9 @@ and rounded once, at the end:
     that is 7 pixels for item 20, which then stands out of line with item 19. A whole number was chosen over the usual
     place, since a number cut short reads as another number. A child block of such an item does not move with it
     (`docs/not-yet.md`).
-  - A tap on the paper beside the text does what it does at 24, but beside a checkbox: its reach goes as far left of it
-    as ever, which at 4 is all the paper there is, so a tap there checks the checkbox.
+  - A tap on the paper beside the text does what it does at 24, but beside a checkbox or a wide list number: its reach
+    goes as far left of it as ever, which at 4 is all the paper there is for an item at the least indent and at
+    ordinary text sizes, so a tap at the edge goes to the checkbox or the number and not to the text.
   - Where the room beside the text is narrower than 24, the caret stops at the end of it after spaces typed on past the
     end of a full line. Elsewhere, as on the desktop, it goes on past the text with each space.
   - The text is laid out again when only what the platform covers at the sides changes, as when an iPhone turns and
@@ -211,13 +212,14 @@ and rounded once, at the end:
     none covers another. In a run of such notes each gives way to the next, so the differences add up: with starts 34
     apart, each header lies 10 further above its note than the one after it, and all of them move as a note comes into
     reach below the view.
-  - A header is pinned at its pin top, 12 below the header band and so at 54 beside the notebook view, and leaves with
-    its note's last line. There, a note whose text ends less than a header, 44, below the pin top therefore has its
-    header above the pin top, whole. Only where the text ends less than 32 below the pin top does the header reach under
-    the header band, 42 tall, which takes the presses there ("The desktop: three parts side by side" in
-    `docs/design/sidebars.md`). At 0%, at the start of the notebook, a first note of one or two lines has its header
-    above the pin top: with one line it starts at 26, so 16 of its 44 pixels lie under the band, and with two at 42,
-    clear of it. Any other note's header does the same once the end of its text is scrolled that near the top.
+  - A note info header is pinned at its pin top, 12 below the header band and so at 54 beside the notebook view, and
+    leaves with its note's last line. There, a note that starts above the pin top and whose text ends less than a note
+    info header, 44, below it therefore has its note info header above the pin top, whole. Only where the text ends less
+    than 32 below the pin top does the note info header reach under the header band, 42 tall, which takes the presses
+    there ("The desktop: three parts side by side" in `docs/design/sidebars.md`). At 0%, at the start of the notebook, a
+    first note of one or two lines has its note info header above the pin top: with one line it starts at 26, so 16 of
+    its 44 pixels lie under the band, and with one paragraph on two lines at 42, clear of it. Any other note's note info
+    header does the same once the end of its text is scrolled that near the top.
   - Going to a note shows as much of it as fits between what the platform covers at the top of the viewport, as an
     iPhone's status bar or a Mac window's title bar does, and at its foot, as the home indicator does (#1084). An
     on-screen keyboard does not count (`docs/open-questions/0030-going-to-a-note-with-the-keyboard-up.md`). The margins stay as they are, there to be scrolled to:

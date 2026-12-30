@@ -1,6 +1,7 @@
 # On the iPhone the info sidebar has no scroller of its own: it lies in the notebook view's scroller, whose region is
 # the part of the screen the notebook view and the info sidebar cover, so a drag up and down in it scrolls the
-# notebook view, and its headers with it.
+# notebook view, and its headers with it. At the default note spacing the last note's bottom margin already holds the
+# room its note info header needs, so opening the info sidebar adds none.
 
 note
   body "The first note."
@@ -13,10 +14,12 @@ app area 400 by 800
 launched at 2026-11-22 09:00:00
 
 refresh
+expect notebook height 2402
 finger pans 200 pixels left at 300 400
 wait 1000 ms
 refresh
 expect strip offset -240
+expect notebook height 2402
 expect scroller region notebook 0 0 400 800
 expect scroller notebook at 1602 of 2402
 

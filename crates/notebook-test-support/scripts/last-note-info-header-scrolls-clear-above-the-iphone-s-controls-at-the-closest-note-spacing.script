@@ -46,6 +46,8 @@ move scroller notebook to 10000 settled
 refresh
 expect notebook height 1155
 expect group 12 "Note Dates" at 160 228, 240 by 44
+
+# The room the home indicator no longer covers is given up over 250 ms, and comes back at once.
 covered insets 0 0 0 0
 refresh
 wait 300 ms

@@ -1,5 +1,6 @@
 # On the iPhone, with the text and its lines as small as they go and the notes as close, a note of one line is far less
-# tall than its note info header. The last header can still be scrolled clear above the controls at the sidebar's foot.
+# tall than its note info header. The last note info header can still be scrolled clear above the controls at the
+# sidebar's foot.
 note
   body "Note 1"
 note
@@ -38,5 +39,6 @@ wait 1000 ms
 refresh
 move scroller notebook to 10000 settled
 refresh
+expect notebook height 535
 expect button "Appearance" at 176 306, 46 by 46
 expect group 12 "Note Dates" at 160 249, 240 by 44
