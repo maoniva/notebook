@@ -320,7 +320,7 @@ fn a_handle_reaches_32_points_past_the_text() {
         places(&drawn_past_the_text(31.0)),
         [(1, rect(100.0, 171.0, 256.0, 64.0))]
     );
-    assert_eq!(places(&drawn_past_the_text(33.0)), []);
+    assert_eq!(places(&drawn_past_the_text(32.0)), []);
 }
 
 #[test]

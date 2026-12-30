@@ -1612,8 +1612,8 @@ code units with the platforms' way of placing inserted and marked text, and the 
 Ticket #55 built the rest of the iOS host to this contract and ran it in the simulator, with no change to the
 contract's types but `Preferences::body_text_size` (under "`Preferences`"):
 
-- **Drawing.** The host draws every frame on the graphics card with `apple::LayerDrawing`, whose `CAMetalLayer` is a
-  sublayer of the view under the scroll view, kept as large as it, and presents inside the scroll view's commit, as
+- **Drawing.** The host draws every frame on the graphics card with `apple::LayerDrawing`, whose main
+  `CAMetalLayer` is a sublayer of the view under the scroll view, kept as large as it, and presents inside the scroll view's commit, as
   the macOS host does. The graphics card is made ready on a thread of its own from the start of `run`, while UIKit
   launches, and the scene's view draws once both are ready. The simulator's Metal device runs Skia's Ganesh as it does
   the Mac's. A frame equal to the last one presented is not drawn again, and stands for its commit's frame: a pass in
@@ -1838,8 +1838,8 @@ tested on Linux:
 - `ScrollerHost`, the contract's rules for an app in a host that owns its scroller, without the scroller. Each host
   gives it its own abilities and calls it from its own layout pass. It is what the iOS host had alone in Phase 0,
   with closing added for macOS: iOS never asks to close.
-- `LayerDrawing`, the app's frames drawn on the graphics card onto a `CAMetalLayer` that presents with Core
-  Animation's transaction, so a frame drawn in a scroll view's layout pass reaches the screen with the scroll view's
+- `LayerDrawing`, the app's frames drawn on the graphics card onto a `CAMetalLayer` for each surface, which
+  present with Core Animation's transaction, so a frame drawn in a scroll view's layout pass reaches the screen with the scroll view's
   move, built for Apple only.
 - The data folder under `~/Library/Application Support`.
 

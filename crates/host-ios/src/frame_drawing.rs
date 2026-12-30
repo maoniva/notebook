@@ -156,8 +156,10 @@ impl FrameDrawing {
         work
     }
 
-    /// Draws and presents the frame the watcher gave in place of the app's if it gave one, after which the app's is
-    /// owed. Otherwise draws and presents the app's if the app asked for one or one is owed, the scene can be seen and
+    /// Draws and presents the frame the watcher gave in place of the app's if it gave one. Once that is
+    /// presented the app's is owed, and with no renderer the watcher is told that it was drawn and not presented.
+    ///
+    /// Otherwise draws and presents the app's if the app asked for one or one is owed, the scene can be seen and
     /// the graphics card is ready. Neither the app area nor the sheet is drawn again when it equals the last one
     /// presented.
     pub fn draw_next_frame<A: App>(

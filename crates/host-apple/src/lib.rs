@@ -1,6 +1,6 @@
 //! What the macOS and iOS hosts share: the rules for an app in a scroll view the host owns, and how it draws.
 //!
-//! Drawing is on the graphics card onto a Metal layer ([`LayerDrawing`]). The data folder is here too, the key
+//! Drawing is on the graphics card onto a Metal layer for each surface a frame needs ([`LayerDrawing`]). The data folder is here too, the key
 //! store in the keychain ([`SyncedKeychain`]) with, on the Mac, whether the app is signed to reach it, and the
 //! offsets of the system's time zone, and the names of the system's symbols for a menu's pictures.
 //!

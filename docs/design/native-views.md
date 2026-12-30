@@ -125,8 +125,8 @@ the area. Drawing that lies over a platform view needs an **upper surface**, in 
   never joined, since that would change what lies over what: a frame past the limit with none to join keeps them all,
   and debug builds report it. Two at the same depth that take no more room as one surface than as two are always
   joined, such as the strips a fade is drawn in, each of which alone would be rounded up to 64 points.
-- **No larger than needed.** An upper surface covers the ink on it, which `ink_bounds.rs` in `drawing-skia` works out
-  today for a part that fades. Its size is rounded up to steps of 64 points, and surfaces are used again, so that an
+- **No larger than needed.** An upper surface covers the ink on it, which `ink_bounds.rs` in `drawing-skia` works out,
+  as it does for a part that fades. Its size is rounded up to steps of 64 points, and surfaces are used again, so that an
   animation seldom asks for memory.
 - **All presented together**, the main surface and every upper one, with the commit that moves the platform's views.
 - **The selection views** follow the same rule, so what lies over them no longer takes a surface as large as the screen.
