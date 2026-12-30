@@ -47,6 +47,12 @@ pub fn last_focus_seen() -> FocusSeen {
         .expect("the leaf is told of the views")
 }
 
+pub fn last_views_seen() -> ViewsSeen {
+    VIEWS_SEEN
+        .with_borrow(|seen| seen.last().cloned())
+        .expect("the leaf is told of the views")
+}
+
 pub fn first_views_seen() -> ViewsSeen {
     VIEWS_SEEN
         .with_borrow(|seen| seen.first().cloned())

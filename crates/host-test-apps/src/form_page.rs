@@ -2,10 +2,9 @@ use host_contract::{ScrollAxis, ScrollBar, ScrollerName};
 use interface_kit::{
     Alignment, FollowedTextWithProblem, FormSegment, Length, MenuRowValue, Role,
     SEGMENTED_CONTROL_VERSIONS, ScrollViewOptions, SliderAmounts, SliderEvents, Style,
-    TextFieldEvents, TextFieldLook, TextFieldShape, TextLook, Version, VersionOnEachPlatform, View,
-    button, column, form, form_group, form_row, form_row_across, menu_row, scroll_view,
-    segmented_control_wanting, shown_when, slider, text, text_field, text_field_following_marked,
-    text_field_marked,
+    TextFieldEvents, TextFieldLook, TextFieldShape, TextLook, View, button, column, form,
+    form_group, form_row, form_row_across, menu_row, scroll_view, segmented_control_wanting,
+    shown_when, slider, text, text_field, text_field_following_marked, text_field_marked,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -101,10 +100,7 @@ fn size_segmented_control(size_chosen: Reactive<usize>) -> View<ControlsAction> 
     form_row(
         "Size",
         segmented_control_wanting(
-            VersionOnEachPlatform {
-                ios: Version::Drawn,
-                ..SEGMENTED_CONTROL_VERSIONS
-            },
+            SEGMENTED_CONTROL_VERSIONS.with_ours_on_ios(),
             "size segmented control",
             "Size",
             size_chosen,

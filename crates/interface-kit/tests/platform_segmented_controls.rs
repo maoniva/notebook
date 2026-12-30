@@ -6,8 +6,8 @@ use host_contract::{
     ServiceRequest, ServiceResult, SlotKey,
 };
 use interface_kit::{
-    DescribesControls, DrawContext, FormSegment, KitApp, Leaf, SEGMENTED_CONTROL_VERSIONS, Version,
-    VersionOnEachPlatform, View, column, leaf, row, segmented_control, segmented_control_wanting,
+    DescribesControls, DrawContext, FormSegment, KitApp, Leaf, SEGMENTED_CONTROL_VERSIONS, View,
+    column, leaf, row, segmented_control, segmented_control_wanting,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -55,10 +55,7 @@ fn two_controls(values: &Values) -> View<Action> {
 fn ours_on_the_iphone(values: &Values) -> View<Action> {
     let inner_shown = values.inner_shown;
     row((segmented_control_wanting(
-        VersionOnEachPlatform {
-            ios: Version::Drawn,
-            ..SEGMENTED_CONTROL_VERSIONS
-        },
+        SEGMENTED_CONTROL_VERSIONS.with_ours_on_ios(),
         "first control",
         "First",
         derived("chosen segment", move || {

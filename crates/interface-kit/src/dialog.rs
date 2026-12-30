@@ -15,7 +15,10 @@ mod keys;
 mod placing;
 mod shown_by_platform;
 
-pub use dialog_view::{DialogAnswer, DialogEvents, dialog, dialog_checking};
+pub use dialog_view::{
+    DIALOG_VERSIONS, DialogAnswer, DialogEvents, dialog, dialog_checking, dialog_checking_wanting,
+    dialog_wanting,
+};
 pub use drawing::draw_panel_surface;
 
 /// What a dialog holds between its message and its buttons.

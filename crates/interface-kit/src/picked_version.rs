@@ -23,6 +23,17 @@ pub struct VersionOnEachPlatform {
     pub linux: Version,
 }
 
+impl VersionOnEachPlatform {
+    /// These versions, but for the kit's own on an iPhone or an iPad.
+    #[must_use]
+    pub const fn with_ours_on_ios(self) -> Self {
+        Self {
+            ios: Version::Drawn,
+            ..self
+        }
+    }
+}
+
 const fn picked_version(
     abilities: &HostAbilities,
     host_can_show: bool,

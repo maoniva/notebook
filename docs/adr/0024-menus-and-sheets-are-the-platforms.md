@@ -72,3 +72,5 @@ settings pane lies in it on the iPhone (#973). The prototypes both were built fr
   will be the first. Nor does the kit draw every other control for good: any component may gain a platform version.
 - **30 December 2026: a use may ask for the kit's menu on one platform** (#1168, ADR 0026). A host that says it shows
   menus is handed each one the app wants as the platform's there, which is every menu so far.
+- **30 December 2026: so may a use ask for the kit's dialog** (#1169, ADR 0026), which every use of the app's leaves as
+  the platform's.

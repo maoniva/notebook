@@ -10,8 +10,9 @@ use crate::view_tree::view::View;
 pub struct PlatformLeaf<A> {
     /// What says whether it shows.
     pub choice: VersionChoice,
-    /// The leaf that shows it, in place of the drawn version's.
-    pub leaf: Rc<dyn Leaf<A>>,
+    /// What makes the leaf that shows it, in place of the drawn version's, or `None` for content the platform's version
+    /// cannot hold, which the drawn version then shows. It is called as the overlay opens.
+    pub leaf: Box<dyn FnOnce() -> Option<Rc<dyn Leaf<A>>>>,
 }
 
 impl<A> View<A> {
@@ -26,8 +27,9 @@ impl<A> View<A> {
         };
         if let Some(platform) = self.platform_leaf.take()
             && platform.choice.picked_on(&state.abilities) == Version::Platform
+            && let Some(leaf) = (platform.leaf)()
         {
-            self.leaf = Some(platform.leaf);
+            self.leaf = Some(leaf);
         }
         self
     }

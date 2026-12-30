@@ -1,4 +1,5 @@
 use std::cell::{Cell, RefCell, RefMut};
+use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
@@ -10,15 +11,20 @@ use host_contract::{
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
-use super::shown_by_platform::DialogShownByPlatform;
+use super::shown_by_platform::PlatformDialog;
 use super::{Dialog, DialogContent, DialogPart, DialogResponse};
+use crate::adaptive::adaptive_overlay;
 use crate::animation::current_event_time;
 use crate::describing::ControlDescriptions;
 use crate::keyboard_focus::types_text;
+use crate::over_everything::{KeptFromUnderIt, over_everything};
+use crate::picked_version::{Version, VersionChoice, VersionOnEachPlatform};
 use crate::room::uncovered_room;
 use crate::text_field::{FieldClipboard, FieldHost};
 use crate::theme::Theme;
-use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf, with_kit_fonts};
+use crate::view_tree::{
+    DrawContext, Leaf, LeafContext, PlatformLeaf, Property, View, leaf, with_kit_fonts,
+};
 
 /// The answer of a dialog view: the key of the button pressed, with the text of its field, for a dialog that has one.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -44,7 +50,8 @@ impl<A> Clone for DialogEvents<A> {
 
 impl<A> Copy for DialogEvents<A> {}
 
-type NameCheck = Box<dyn Fn(&str) -> Option<String>>;
+/// What says what is wrong with the text in a dialog's field.
+pub type DialogTextCheck = Rc<dyn Fn(&str) -> Option<String>>;
 
 #[derive(Clone, Copy)]
 struct DialogHost {
@@ -56,35 +63,56 @@ struct DialogHost {
 
 struct DialogLeaf<A> {
     content: Derived<DialogContent>,
-    check: Option<NameCheck>,
+    check: Option<DialogTextCheck>,
     opened: RefCell<Option<Dialog>>,
-    by_platform: RefCell<Option<DialogShownByPlatform>>,
     host: Cell<Option<DialogHost>>,
     drawn_changes: Reactive<u64>,
     paste_request: Cell<Option<RequestId>>,
     events: DialogEvents<A>,
 }
 
-/// A dialog: a panel centred over a scrim that asks one thing.
+/// The version of a [`dialog`] wanted on each platform, where its use does not say otherwise.
 ///
-/// It lies over the whole app area, with a title, a message, a text field or nothing, and buttons
-/// (`docs/design/components.md`, "The dialog").
+/// Linux has none of its own, so its host can show none.
+pub const DIALOG_VERSIONS: VersionOnEachPlatform = VersionOnEachPlatform {
+    ios: Version::Platform,
+    macos: Version::Platform,
+    linux: Version::Platform,
+};
+
+/// A dialog, which asks one thing: a title, a message, a text field or nothing, and buttons.
 ///
-/// It is meant as an overlay, which [`View::overlay`] opens in its opener's scope on top of everything. While it is
-/// open nothing under it sees a pointer, key, scroll or text command, or the platform's edit menu or paste control:
-/// it takes them, but for a key that types text, which it hands back to the host for its text input. Its field is
-/// the kit's text field, which holds the host's text input while it has the dialog's focus. It sends
-/// `events.answered` when a button is pressed, and goes once its opener's value turns false.
+/// It is an adaptive component, which opens the version of [`DIALOG_VERSIONS`] where the host can show it
+/// ([`Alerts::Platform`]). A dialog that has no `Cancel` button is the kit's on every host. It sends `events.answered`
+/// when a button is pressed, and goes once its opener's value turns false.
 ///
-/// On a host whose alerts are the platform's ([`Alerts::Platform`]) it draws nothing: it hands the host what it shows,
-/// and sends the same answer when the host says how the alert closed. A dialog that has no `Cancel` button is the kit's
-/// there too.
+/// It must be the one view of an overlay, which [`View::overlay`] opens in its opener's scope on top of everything, once
+/// the host has started the app. Anywhere else no version is picked, which fails in a debug build and shows the kit's in
+/// a release build.
+///
+/// The drawn one is a panel centred over a scrim that covers the whole app area (`docs/design/components.md`, "The
+/// dialog"). While it is open nothing under it sees a pointer, key, scroll or text command, or the platform's edit menu
+/// or paste control: it takes them, but for a key that types text, which it hands back to the host for its text input.
+/// Its field is the kit's text field, which holds the host's text input while it has the dialog's focus.
+///
+/// The platform's is an alert and draws nothing: the host is handed what it shows, and says how the alert closed. It
+/// keeps the same input from what lies under it, and the host's text input stops there.
 #[must_use]
 pub fn dialog<A: 'static>(
     content: impl Property<DialogContent>,
     events: DialogEvents<A>,
 ) -> View<A> {
-    dialog_view(content, None, events)
+    dialog_wanting(DIALOG_VERSIONS, content, events)
+}
+
+/// The [`dialog`] whose use wants the versions `wanted`, such as [`DIALOG_VERSIONS`] with another on one platform.
+#[must_use]
+pub fn dialog_wanting<A: 'static>(
+    wanted: VersionOnEachPlatform,
+    content: impl Property<DialogContent>,
+    events: DialogEvents<A>,
+) -> View<A> {
+    adaptive_dialog(wanted, content, None, events)
 }
 
 /// A dialog, as [`dialog`] makes one, whose field's text `problem` checks against a property's value.
@@ -98,23 +126,58 @@ pub fn dialog_checking<A: 'static, C: 'static>(
     problem: fn(&C, &str) -> Option<String>,
     events: DialogEvents<A>,
 ) -> View<A> {
-    let check: NameCheck =
-        Box::new(move |text| checked.read_with(|checked| problem(checked, text)));
-    dialog_view(content, Some(check), events)
+    dialog_checking_wanting(DIALOG_VERSIONS, content, checked, problem, events)
 }
 
-fn dialog_view<A: 'static>(
+/// The [`dialog_checking`] whose use wants the versions `wanted`, as [`dialog_wanting`] takes them.
+#[must_use]
+pub fn dialog_checking_wanting<A: 'static, C: 'static>(
+    wanted: VersionOnEachPlatform,
     content: impl Property<DialogContent>,
-    check: Option<NameCheck>,
+    checked: impl Property<C>,
+    problem: fn(&C, &str) -> Option<String>,
+    events: DialogEvents<A>,
+) -> View<A> {
+    let check: DialogTextCheck =
+        Rc::new(move |text| checked.read_with(|checked| problem(checked, text)));
+    adaptive_dialog(wanted, content, Some(check), events)
+}
+
+fn adaptive_dialog<A: 'static>(
+    wanted: VersionOnEachPlatform,
+    content: impl Property<DialogContent>,
+    check: Option<DialogTextCheck>,
+    events: DialogEvents<A>,
+) -> View<A> {
+    let content = derived_for_kit("dialog content", move || content.read_with(Clone::clone));
+    adaptive_overlay(
+        drawn_dialog(content, check.clone(), events),
+        PlatformLeaf {
+            choice: VersionChoice {
+                wanted,
+                host_can_show: |abilities| abilities.alerts == Alerts::Platform,
+            },
+            leaf: Box::new(move || {
+                let dialog = PlatformDialog::of(content.get(), check, events)?;
+                Some(over_everything(KeptFromUnderIt::AllInput, move |_| {
+                    dialog.shown()
+                }))
+            }),
+        },
+    )
+}
+
+fn drawn_dialog<A: 'static>(
+    content: Derived<DialogContent>,
+    check: Option<DialogTextCheck>,
     events: DialogEvents<A>,
 ) -> View<A> {
     let mut view = leaf(
         "dialog",
         DialogLeaf {
-            content: derived_for_kit("dialog content", move || content.read_with(Clone::clone)),
+            content,
             check,
             opened: RefCell::new(None),
-            by_platform: RefCell::new(None),
             host: Cell::new(None),
             drawn_changes: Reactive::new_for_kit("dialog drawn changes", 0),
             paste_request: Cell::new(None),
@@ -141,25 +204,6 @@ impl DialogContent {
 }
 
 impl<A> DialogLeaf<A> {
-    fn hands_over_to_platform_on(&self, state: &HostState) -> bool {
-        if state.abilities.alerts != Alerts::Platform || self.opened.borrow().is_some() {
-            return false;
-        }
-        let mut by_platform = self.by_platform.borrow_mut();
-        if by_platform.is_none() {
-            *by_platform = DialogShownByPlatform::of(self.content.get());
-        }
-        by_platform.is_some()
-    }
-
-    fn problem_with(&self, text: &str) -> Option<String> {
-        self.check.as_ref().and_then(|check| check(text))
-    }
-
-    fn platform_alert_is_open(&self) -> Option<bool> {
-        (self.by_platform.borrow().as_ref()).map(DialogShownByPlatform::is_open)
-    }
-
     fn opened_dialog(&self) -> Option<(RefMut<'_, Dialog>, DialogHost)> {
         let host = self.host.get()?;
         let mut opened = self.opened.borrow_mut();
@@ -187,11 +231,6 @@ impl<A> DialogLeaf<A> {
     }
 
     fn take(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
-        match self.platform_alert_is_open() {
-            Some(true) => return EventOutcome::Handled,
-            Some(false) => return EventOutcome::Ignored,
-            None => {}
-        }
         let Some((mut dialog, host)) = self.opened_dialog() else {
             return EventOutcome::Ignored;
         };
@@ -268,15 +307,6 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
 
     fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         match &event.kind {
-            HostEventKind::AlertTextChanged { alert, text } => {
-                let by_platform = self.by_platform.borrow();
-                let checked = (by_platform.as_ref())
-                    .and_then(|dialog| dialog.check_changed(*alert, self.problem_with(text)));
-                if let Some(checked) = checked {
-                    context.request(checked);
-                }
-                EventOutcome::Handled
-            }
             HostEventKind::EditMenuWanted { .. } | HostEventKind::PlatformPasteControlPressed => {
                 self.take(event, context)
             }
@@ -309,18 +339,6 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
         self.take(&event, context)
     }
 
-    fn ask_unprompted(&self, ask: &mut dyn FnMut(ServiceRequest) -> RequestId) {
-        if let Some(dialog) = self.by_platform.borrow_mut().as_mut() {
-            dialog.ask(&|text| self.problem_with(text), ask);
-        }
-    }
-
-    fn unmount(&self, requests: &mut Vec<HostRequest>) {
-        if let Some(dialog) = self.by_platform.borrow_mut().as_mut() {
-            dialog.close_unanswered(requests);
-        }
-    }
-
     fn close(&self, time: HostTime) {
         if let Some(dialog) = self.opened.borrow_mut().as_mut()
             && dialog.is_open()
@@ -331,9 +349,6 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
     }
 
     fn follow_host(&self, state: &HostState) {
-        if self.hands_over_to_platform_on(state) {
-            return;
-        }
         let theme = Theme::for_host(state);
         self.host.set(Some(DialogHost {
             theme,
@@ -346,9 +361,6 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
     }
 
     fn hit_kind(&self, point: Point) -> Option<HitKind> {
-        if let Some(is_open) = self.platform_alert_is_open() {
-            return is_open.then_some(HitKind::Control);
-        }
         let opened = self.opened.borrow();
         let dialog = opened.as_ref().filter(|dialog| dialog.is_open())?;
         Some(dialog.hit_kind_on_field(point).unwrap_or(HitKind::Control))
@@ -366,10 +378,6 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
             .as_ref()
             .filter(|dialog| dialog.is_open())
             .and_then(super::Dialog::content_type)
-    }
-
-    fn stops_text_input_under_it(&self) -> bool {
-        self.platform_alert_is_open() == Some(true)
     }
 
     fn text_input(&self) -> Option<RefMut<'_, dyn TextInputDocument>> {
@@ -391,12 +399,6 @@ impl<A: 'static> Leaf<A> for DialogLeaf<A> {
     }
 
     fn reply(&self, id: RequestId, result: &ServiceResult, context: &mut LeafContext<'_, A>) {
-        let answer = (self.by_platform.borrow_mut().as_mut())
-            .and_then(|dialog| dialog.answer_of_reply(id, result, &|text| self.problem_with(text)));
-        if let Some(answer) = answer {
-            context.send((self.events.answered)(answer));
-            return;
-        }
         if self.paste_request.get() != Some(id) {
             return;
         }

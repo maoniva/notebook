@@ -6,7 +6,8 @@ platform's views lie among our drawing. Settled with the owner on #1074, for the
 - Picking a version, and `segmented_control` over its drawn version (#1161).
 - The platform version of `segmented_control`, on the test host alone (#1165). The iPhone's host has none yet, so ours
   shows there until #1166.
-- The menu, the first with a platform version, on the helper for what the platform shows over everything (#1168).
+- The menu, the first with a platform version, on the helper for what the platform shows over everything (#1168), and
+  dialogs on the same helper (#1169).
 - A view in place follows what is around it (#1162), the paste control in the display list and on the iPhone, and the
   selection views in the display list alone, since the iPhone's host takes only their depth.
 - The surfaces of a frame are worked out and the test host reports them (#1163). No platform draws by them yet (#1164).
@@ -48,7 +49,9 @@ below is iOS's own beside Mode, Font, Weight and Show.
 An overlay of one leaf, as a menu is, is written with `adaptive_overlay` instead (#1168). The kit offers such a leaf the
 events first, which it does not do for the views `adaptive` puts around the versions. Its version is picked as the
 overlay opens and stays until it closes. The menu's default is `MENU_VERSIONS`, the platform's wherever a host shows
-menus, and `menu_wanting` takes another.
+menus, and `menu_wanting` takes another. The dialog's is `DIALOG_VERSIONS`, the same, and `dialog_wanting` and
+`dialog_checking_wanting` take another (#1169). What makes the platform's leaf may refuse the content it is to show, and
+ours shows then: a dialog with no `Cancel` is ours on every host.
 
 ### Where the platform has no lookalike
 
@@ -66,7 +69,11 @@ every component of the kind is written with. The third has only the sheet so far
 - **Over everything**, as a menu, an alert or a day picker is. The app hands the host a description, the platform
   places it, and one answer comes back. It never enters the display list. The steps from asked, through shown, to closed
   are written once, in place of a copy for each: as built (#1168), `over_everything` in `over_everything.rs` of the kit,
-  which only the menu uses so far.
+  which the menu and the dialog use (#1168, #1169). A component says whether only the pointer is kept from what lies
+  under it, as a menu does, or all input, as a dialog does, and the host's text input then stops there. It may check the
+  text of a field, and may be shown again after an answer, as an alert is after a name that cannot be accepted. A leaf
+  that holds its own text input, as the notebook view does, learns from `ViewsSeen::text_input_under_overlay` whether
+  the overlay's field took it or it stopped, so the app never asks which version shows.
 - **In place**, as the paste control and a segmented control are. It has a slot in the display list, where it lies in
   the view tree.
 - **A container**, as the sheet is: a view of the platform's that holds drawing of ours ("Containers").
