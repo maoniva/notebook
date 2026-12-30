@@ -323,14 +323,14 @@ fn each_change_of_the_field_is_told_whole_and_answered_with_what_the_app_says_of
 #[test]
 fn an_alert_is_the_platform_s_from_the_app_s_asking_until_it_could_not_be_shown() {
     let mut host = asking_at_the_start(vec![show(1, "Alert")]);
-    let waiting = host.has_platform_menu_or_alert();
+    let waiting = host.has_shown_by_platform();
     host.take_alert_to_open(LATER);
-    let open = host.has_platform_menu_or_alert();
+    let open = host.has_shown_by_platform();
 
     host.alert_not_shown(LATER);
 
     assert_eq!(
-        (waiting, open, host.has_platform_menu_or_alert()),
+        (waiting, open, host.has_shown_by_platform()),
         (true, true, false)
     );
     assert_eq!(

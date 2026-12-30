@@ -1,4 +1,7 @@
 #!/bin/bash
+# Touches and keys for the app in front, as idb sends them. Places are the app's own points. For an app wider than it is
+# high they are turned as UIInterfaceOrientationLandscapeRight has it, the only one it knows: an app in LandscapeLeft would
+# get them mirrored, so a scenario locks its app to LandscapeRight first (s63).
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 python="$(head -1 "$(command -v idb)" | cut -c3-)"
@@ -41,16 +44,23 @@ def hardware_text(text):
 
 
 SCALE = [1.0]
+HEIGHT_ON_ITS_SIDE = [None]
+
+
+def on_the_device(x, y):
+    if HEIGHT_ON_ITS_SIDE[0] is not None:
+        x, y = HEIGHT_ON_ITS_SIDE[0] - y, x
+    return Point(x=x * SCALE[0], y=y * SCALE[0])
 
 
 def tap(x, y, hold=0.05):
-    point = Point(x=x * SCALE[0], y=y * SCALE[0])
+    point = on_the_device(x, y)
     return [HIDPress(action=HIDTouch(point=point), direction=HIDDirection.DOWN), HIDDelay(duration=hold),
             HIDPress(action=HIDTouch(point=point), direction=HIDDirection.UP)]
 
 
 def touch(x, y, direction):
-    return HIDPress(action=HIDTouch(point=Point(x=x * SCALE[0], y=y * SCALE[0])), direction=direction)
+    return HIDPress(action=HIDTouch(point=on_the_device(x, y)), direction=direction)
 
 
 def taps(x, y, count):
@@ -194,7 +204,10 @@ async def main(udid, steps):
     async with Client.build(address=address, logger=logging.getLogger("hid")) as client:
         application = [e for e in await elements(client) if e.get("type") == "Application"]
         if application and application[0]["frame"]["width"] > 0:
-            SCALE[0] = described["screen_dimensions"]["width_points"] / application[0]["frame"]["width"]
+            window = application[0]["frame"]
+            SCALE[0] = described["screen_dimensions"]["width_points"] / min(window["width"], window["height"])
+            if window["width"] > window["height"]:
+                HEIGHT_ON_ITS_SIDE[0] = window["height"]
         pause = 0.25
         hardware_keyboard_typed = False
         for step in steps:

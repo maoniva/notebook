@@ -263,7 +263,7 @@ own result. It holds exactly what its view shows.
   unless the app turned that value false.
 - Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
   dialogs over the switcher, the note list filter menu and Delete All over the note list filter button, a row's menu and its
-  Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
+  Delete dialogs over the row, and the note actions menu, the written day's calendar or day picker, and Delete Note's
   dialog over the Note Actions button of the note's header. The shell keeps which one is open, and forgets it once its
   opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view. A dialog that
   goes so gives the notebook view its text input back, as an answered one does.
@@ -1358,7 +1358,7 @@ by the ticket that builds it.
   problem, events)` asks `problem` what is wrong with its field's text against a property it reads, so a name already
   taken is refused as it is typed. It takes every press, and every key but one that types text, which it leaves for
   the host's text input to bring to its field, so a shortcut does nothing under it. It holds the host's text input
-  while it has a field, and sends `answered` with the button pressed, the field's text and the day.
+  while it has a field, and sends `answered` with the button pressed, the field's text.
 - **The calendar** (#339): `calendar(shown, CalendarEvents { set, cancelled })` shows a calendar in a panel from a
   property of a `CalendarShown`, opened once when mounted, and sends `set(day)` or `cancelled()`.
 - **The day picker** (#1097): `day_picker(shown, DayPickerEvents { set, cancelled })` hands a `DayPickerShown`, what the
@@ -1618,7 +1618,7 @@ pub struct DialogContent {
     pub id: ControlId,
     pub title: String,                    // its label
     pub message: Option<String>,
-    pub body: DialogBody,                 // Nothing, TextField { text, placeholder, label } or Calendar(CalendarContent)
+    pub body: DialogBody,                 // Nothing or TextField { text, placeholder, label }
     pub buttons: Vec<DialogButton>,       // from the leading side; the last is the one Return presses
 }
 pub struct DialogButton { pub key: u32, pub label: String, pub kind: DialogButtonKind }   // Cancel, Default, Destructive
@@ -1671,7 +1671,7 @@ what the host answers, by the same `DialogAnswer` (`docs/design/host-contract.md
 checks the field's text with the same `problem` function each time the host says it changed, and shows the problem from
 the first change on. While it is open it is still modal: it takes every event the host may send. No view under it
 takes the host's text input then, and the one that had it, such as the search field, takes it again afterwards. A dialog
-that holds a calendar, or has no `Cancel` button, is the kit's on every host.
+with no `Cancel` button is the kit's on every host.
 
 A wheel or a trackpad over the scrim still scrolls the notebook on a host that owns its scrollers
 (`docs/open-questions/0004-scrolling-behind-a-dialog.md`).
@@ -1963,8 +1963,8 @@ it.
 
 ## The calendar
 
-A calendar shows one month of days and lets a person choose one. It is shown with Cancel and Set: with a finger in a
-dialog, as its body, and with a mouse in a panel beside the control that opened it, by the `calendar` view.
+A calendar shows one month of days and lets a person choose one. It is shown with Cancel and Set in a
+panel beside the control that opened it, by the `calendar` view. The iPhone shows its platform's own in its place.
 
 ```rust
 pub struct CalendarDay { pub year: i32, pub month: u8, pub day: u8 }
@@ -1982,8 +1982,7 @@ pub struct CalendarContent {
 }
 ```
 
-- **The month.** Seven columns of days, each 28 square under a mouse. With a finger each is 40 square, or a seventh
-  of the dialog's inner width where that is less. There are always six rows of weeks, so every month is the same
+- **The month.** Seven columns of days, each 28 square under a mouse and 40 with a finger. There are always six rows of weeks, so every month is the same
   height: 168 / 240. Days of the months before and after are not drawn and cannot be chosen.
 - **Above the days**: a header 28 / 44 tall with the month and the year, as "November 2026", at 13 on 18 / 17 on 22,
   weight 600, at its leading side, and at its trailing side two square buttons with chevrons, labelled "Previous
@@ -2004,14 +2003,11 @@ pub struct CalendarContent {
 | Home, End | The first or the last day of the week |
 | Page Up, Page Down | The same day a month before or after, or that month's last day when it has no such day |
 
-- **With a finger** it is a dialog's body (`DialogBody::Calendar`): the dialog's title names what the day is for,
-  its buttons are Cancel and Set, Return presses Set and Escape Cancel, and the focus starts on the calendar.
 - **On a host whose day pickers are the platform's** (`HostAbilities::day_pickers`) the calendar is not shown: the opener
   opens a `day_picker` view in its place, which draws and describes nothing and holds no text input. While it is open it is
   modal, as a dialog the platform shows is (`docs/design/host-contract.md`, "Day pickers the platform shows").
-- **With a mouse** it is the calendar, then 12, then Cancel and Set as a dialog's buttons, in a
-  panel with the menu's fill, hairline, shadow and corners of radius 14, with 12 between its edge and what it
-  holds, 220 wide. It opens from a control and is placed as a menu is. It dims nothing. Like a menu it is offered
+- **The panel** holds the calendar, then 12, then Cancel and Set as a dialog's buttons. It has the menu's fill,
+  hairline, shadow and corners of radius 14, with 12 between its edge and what it holds, and is 220 / 304 wide. It opens from a control and is placed as a menu is. It dims nothing. Like a menu it is offered
   every key while it shows without taking the focus, with a dialog's keys and the calendar's; a press outside it is
   taken and cancels it. It comes and goes as a menu does.
 - **Described** as a `Calendar` labelled by what the day is for, with its days as `Day`s, each labelled in full, the
@@ -2281,8 +2277,8 @@ A screen reads values and returns views. It clones no handle, and nothing in it 
 - **Tab leaves the notebook view.** Tab indents there, and a person who writes lists presses it often.
 - **A hidden platform text field for the kit's field.** ADR 0007 rejected it for the notebook view, and the field is
   on the same path so that an input method works in it as in a note.
-- **The calendar always in a dialog.** One way to show it, but under a mouse a dimmed window for a day's choice is
-  heavier than the choice is.
+- **The calendar in a dialog.** Under a mouse a dimmed window for a day's choice is heavier than the choice is. With a
+  finger the kit had one until the iPhone showed its platform's own calendar (#1152), and no other host has a finger.
 - **Roles and labels only on what a script presses.** Cheaper now, but a screen reader needs every control, and
   the first one left out would be found only then.
 - **The Solid rewrite's sizes for the menu and the dialog under a mouse** (items 36 tall, a dialog 340 wide with a

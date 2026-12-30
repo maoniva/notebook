@@ -4,7 +4,6 @@ use host_contract::{
 };
 
 use super::ScrollerHost;
-use super::platform_menus::MenusToFollow;
 use super::shown_in_turn::ShownInTurn;
 
 #[derive(Debug, Default)]
@@ -31,25 +30,7 @@ pub struct AlertsToFollow {
     pub opens_next: bool,
 }
 
-/// What the app's last calls left the caller to do about the platform's menus and alerts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MenusAndAlertsToFollow {
-    /// What is left to do about the menus.
-    pub menus: MenusToFollow,
-    /// What is left to do about the alerts.
-    pub alerts: AlertsToFollow,
-}
-
 impl<A: App> ScrollerHost<A> {
-    /// What is left to do about the menus and the alerts since the last call, taken as
-    /// [`Self::take_alerts_to_follow`] says.
-    pub fn take_menus_and_alerts_to_follow(&mut self) -> MenusAndAlertsToFollow {
-        MenusAndAlertsToFollow {
-            menus: self.take_menus_to_follow(),
-            alerts: self.take_alerts_to_follow(),
-        }
-    }
-
     /// What is left to do about the alerts since the last call. A caller that takes the requests of text input
     /// and the change of the sheet too takes those first, since no alert opens before them.
     pub fn take_alerts_to_follow(&mut self) -> AlertsToFollow {
@@ -62,12 +43,13 @@ impl<A: App> ScrollerHost<A> {
     fn wants_alert_opened(&self) -> bool {
         self.platform.alerts.shown.next_to_open().is_some()
             && !self.platform.menus.waits_or_is_open()
+            && self.platform.day_pickers.open().is_none()
             && !self.wants_text_input_followed()
             && !self.sheet.has_change()
     }
 
     /// Takes the next alert, which the caller opens at once, and calls [`Self::alert_closed`] once it closed. It is
-    /// `None` when none waits, when a menu or another alert is open, and when a menu waits, which opens before an alert
+    /// `None` when none waits, when a menu, a day picker or another alert is open, and when a menu waits, which opens before an alert
     /// whichever the app asked for first. It is `None` too until the caller has taken the requests of text input, so
     /// that the platform keeps no focus of the app's text to give back after the alert, and the change of the sheet, so
     /// that no alert opens over a sheet that is about to close and goes with it unanswered.

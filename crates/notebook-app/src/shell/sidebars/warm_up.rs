@@ -41,7 +41,6 @@ enum Opened {
 
 const OPENED_OVER_THE_OPEN_NOTES_SIDEBAR: [Opened; 2] =
     [Opened::NoteListFilterMenu, Opened::NoteDialog];
-const OPENED_LAST: [Opened; 1] = [Opened::WrittenDayCalendar];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pressed {
@@ -177,7 +176,9 @@ fn shown_over_an_open_sidebar(primary_pointer: PointerKind) -> impl Iterator<Ite
         .into_iter()
         .filter(move |(_, shown_with)| shown_with.holds_for(primary_pointer))
         .map(|(look, _)| Shown::ControlLook(look));
-    let opened_last = OPENED_LAST.into_iter().map(Shown::Opened);
+    let opened_last = ShownWith::APointerNotAFinger
+        .holds_for(primary_pointer)
+        .then_some(Shown::Opened(Opened::WrittenDayCalendar));
     opened.chain(looks).chain(opened_last)
 }
 

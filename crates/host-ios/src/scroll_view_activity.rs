@@ -17,15 +17,15 @@ pub struct ScrollViewActivity {
     pub frame_owed: bool,
     /// Whether frames are held back, because the scene cannot be seen or the graphics card is not ready.
     pub frames_held_back: bool,
-    /// Whether a menu or an alert of the platform's waits to open or is open.
-    pub platform_menu_or_alert: PlatformMenuOrAlertPresence,
+    /// Whether a menu, an alert or a day picker of the platform's waits to open or is open.
+    pub shown_by_platform: ShownByPlatformPresence,
     /// What moves the scroll view, its children or the toolbar.
     pub motion: ScrollViewMotion,
 }
 
-/// Whether the platform has a menu or an alert of the app's to show.
+/// Whether the platform has a menu, an alert or a day picker of the app's to show.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PlatformMenuOrAlertPresence {
+pub enum ShownByPlatformPresence {
     /// None waits and none is open.
     None,
     /// One waits to open or is open.
@@ -67,8 +67,8 @@ impl ScrollViewActivity {
                 || !self.motion.settled(),
             wake_due: NO_WAKE_IS_DUE_AS_RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN,
             shown_by_platform_open: matches!(
-                self.platform_menu_or_alert,
-                PlatformMenuOrAlertPresence::WaitingOrOpen
+                self.shown_by_platform,
+                ShownByPlatformPresence::WaitingOrOpen
             ),
         }
     }

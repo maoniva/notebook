@@ -22,11 +22,13 @@ mod moving_refreshes;
 mod notebook_pan;
 mod over_selection_view;
 mod platform_alerts;
+mod platform_day_pickers;
 mod platform_following;
 mod platform_menus;
 mod root_view;
 mod scroller_applying;
 mod sheet_showing;
+mod shown_over_app;
 mod text_input_answering;
 mod text_scrolling;
 mod warming_up;
@@ -51,11 +53,11 @@ use host_apple::{
 use host_shared::{FirstUse, FrameLog, WarmUp};
 use moving_refreshes::MovingRefreshes;
 pub use notebook_pan::{is_pan_of_the_window, pan_is_across};
-use platform_alerts::AlertShowing;
 use platform_following::SystemPreferences;
 pub use platform_following::{insets, moved_rect};
 use root_view::HostRootView;
 use sheet_showing::SheetShowing;
+use shown_over_app::ShownOverApp;
 
 /// The app, waiting for the scroll view's first layout pass, and what the host needs to start it.
 pub struct Launch {
@@ -87,7 +89,7 @@ pub struct ScrollViewIvars {
     button_of_open_menu: RefCell<Option<Retained<MenuButton>>>,
     held_row_lifting: OnceCell<Retained<HeldRowLifting>>,
     next_menu_wake: OnceCell<MainThreadWake>,
-    alert: AlertShowing,
+    shown_over_app: ShownOverApp,
     keyboard: KeyboardFollowing,
     wake_timer: RefCell<WakeTimer>,
     scroller: Cell<Option<ScrollerName>>,
@@ -224,7 +226,7 @@ impl HostScrollView {
             button_of_open_menu: RefCell::default(),
             held_row_lifting: OnceCell::new(),
             next_menu_wake: OnceCell::new(),
-            alert: AlertShowing::default(),
+            shown_over_app: ShownOverApp::default(),
             keyboard,
             wake_timer: RefCell::new(WakeTimer::default()),
             scroller: Cell::new(None),
@@ -255,7 +257,7 @@ impl HostScrollView {
         let ivars = scroll_view.ivars();
         let _ = (ivars.paste_control).set(PasteControlView::on(&root, &text_input_view, mtm));
         let _ = (ivars.held_row_lifting).set(HeldRowLifting::on(&root, &scroll_view, mtm));
-        scroll_view.install_menu_and_alert_wakes();
+        scroll_view.install_wakes_for_shown_by_platform();
         let _ = ivars.text_input_view.set(text_input_view);
         scroll_view.install_warm_up_step_wake();
         scroll_view.present_frames_held_at_commit_ends(mtm);
@@ -264,9 +266,9 @@ impl HostScrollView {
         (Retained::into_super(root), scroll_view)
     }
 
-    fn install_menu_and_alert_wakes(&self) {
+    fn install_wakes_for_shown_by_platform(&self) {
         self.install_next_menu_wake();
-        self.install_alert_wake();
+        self.install_wake_for_shown_over_app();
     }
 
     fn scroll_as_the_app_expects(&self) {
@@ -341,9 +343,9 @@ impl HostScrollView {
             if host.wants_layout() {
                 self.need_layout();
             }
-            let to_follow = host.take_menus_and_alerts_to_follow();
+            let to_follow = host.take_shown_by_platform_to_follow();
             drop(running);
-            self.follow_menus_and_alerts(to_follow);
+            self.follow_shown_by_platform(to_follow);
         }
     }
 
@@ -381,9 +383,9 @@ impl HostScrollView {
             if host.wants_layout() {
                 self.need_layout();
             }
-            let to_follow = host.take_menus_and_alerts_to_follow();
+            let to_follow = host.take_shown_by_platform_to_follow();
             drop(running);
-            self.follow_menus_and_alerts(to_follow);
+            self.follow_shown_by_platform(to_follow);
         }
     }
 
@@ -414,10 +416,10 @@ impl HostScrollView {
             self.need_layout();
         }
         let wake_at = host.wake_at();
-        let to_follow = host.take_menus_and_alerts_to_follow();
+        let to_follow = host.take_shown_by_platform_to_follow();
         drop(running);
         self.set_wake_timer(wake_at, now);
-        self.follow_menus_and_alerts(to_follow);
+        self.follow_shown_by_platform(to_follow);
         Some(answer)
     }
 

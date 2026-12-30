@@ -27,7 +27,7 @@ pub use headers::{HeaderNote, InfoSidebarLook};
 pub use info_sidebar::InfoSidebar;
 pub use note_actions::{
     NoteActionsItem, NoteActionsOpening, NoteActionsOverlay, NoteActionsShows, NoteDates,
-    WRITTEN_DATE_CANCEL, WRITTEN_DATE_SET, written_date_calendar,
+    written_date_calendar,
 };
 pub use note_actions_views::NoteActionsEvents;
 pub use theme::{

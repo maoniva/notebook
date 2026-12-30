@@ -25,17 +25,6 @@ impl Dialog {
         if key.state != KeyState::Pressed {
             return taken;
         }
-        if self.focused == DialogPart::Calendar
-            && let Some(calendar) = self.calendar.as_mut()
-        {
-            let response = calendar.handle_key(key);
-            if response.taken {
-                return DialogResponse {
-                    redraw: response.redraw,
-                    ..taken
-                };
-            }
-        }
         let pressed = match &key.key {
             Key::Named(NamedKey::Tab) => {
                 self.move_focus(key.modifiers.contains(ModifierKey::Shift));
@@ -95,7 +84,6 @@ impl Dialog {
         self.field
             .iter()
             .map(|_| DialogPart::Field)
-            .chain(self.calendar.iter().map(|_| DialogPart::Calendar))
             .chain(
                 (0..self.buttons.len())
                     .filter(|&index| self.button_enabled(index))
