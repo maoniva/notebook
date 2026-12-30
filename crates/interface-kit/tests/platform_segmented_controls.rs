@@ -1,3 +1,4 @@
+use drawing::DisplayList;
 use geometry::{Rect, Size};
 use host_contract::{
     App, Appearance, HostEventKind, HostRequest, HostState, LaidPlatformView, NamedKey, RequestId,
@@ -5,10 +6,10 @@ use host_contract::{
     SlotKey,
 };
 use interface_kit::{
-    DescribesControls, FormSegment, KitApp, SEGMENTED_CONTROL_VERSIONS, Version,
-    VersionOnEachPlatform, View, column, row, segmented_control, segmented_control_wanting,
+    DescribesControls, DrawContext, FormSegment, KitApp, Leaf, SEGMENTED_CONTROL_VERSIONS, Version,
+    VersionOnEachPlatform, View, column, leaf, row, segmented_control, segmented_control_wanting,
 };
-use reactive_values::{Readable, derived};
+use reactive_values::{Reactive, Readable, derived};
 
 use crate::support::{able_ios_host, key, labels_shown};
 use crate::view_tree::{Action, Model, Values, at, frame_at, rect, started_app_on};
@@ -239,7 +240,7 @@ fn a_segment_chosen_in_one_sends_its_action_and_every_control_follows_the_value(
 }
 
 #[test]
-fn a_choice_in_a_control_that_is_gone_or_of_a_segment_it_has_not_sends_nothing() {
+fn a_choice_of_a_segment_or_in_a_control_that_was_never_there_sends_nothing() {
     let mut app = started();
     let first = laid_at(&mut app, 2)[0].key;
 
@@ -247,6 +248,109 @@ fn a_choice_in_a_control_that_is_gone_or_of_a_segment_it_has_not_sends_nothing()
     choose(&mut app, first, 2);
 
     assert!(app.values().inner_shown.get());
+}
+
+fn refusing(_: &Values) -> View<Action> {
+    row((segmented_control(
+        "first control",
+        "First",
+        Reactive::new("chosen segment", Some(0)),
+        segments(["first shown", "first hidden"]),
+    ),))
+}
+
+#[test]
+fn a_choice_the_app_refuses_asks_for_a_frame_whose_slot_says_what_is_still_chosen() {
+    let mut app = started_app_on(refusing, iphone());
+    app.draw_frame(frame_at(1));
+    let (id, _) = measures_asked(&mut app)[0];
+    answer(&mut app, id, measured(150.0, 32.0));
+    let control = laid_at(&mut app, 3)[0].key;
+    app.draw_frame(frame_at(4));
+    app.drain_requests(&mut Vec::new());
+
+    choose(&mut app, control, 1);
+
+    let mut requests = Vec::new();
+    app.drain_requests(&mut requests);
+    assert_eq!(requests, [HostRequest::Frame]);
+    assert_eq!(
+        laid_at(&mut app, 6)[0]
+            .segmented_control_content()
+            .and_then(|content| content.chosen),
+        Some(0)
+    );
+}
+
+fn two_controls_the_first_out_of_reach_once_hidden(values: &Values) -> View<Action> {
+    let inner_shown = values.inner_shown;
+    column((two_controls(values)
+        .out_of_reach_while(derived("out of reach", move || !inner_shown.get())),))
+}
+
+#[test]
+fn a_choice_that_comes_after_a_frame_whose_slot_takes_no_presses_sends_nothing() {
+    let mut app = started_app_on(two_controls_the_first_out_of_reach_once_hidden, iphone());
+    let control = laid_at(&mut app, 1)[0].key;
+    choose(&mut app, control, 1);
+    assert!(!laid_at(&mut app, 6)[0].takes_presses);
+
+    choose(&mut app, control, 0);
+
+    assert_eq!(app.values().pressed.get(), [Action::HideInner]);
+}
+
+struct ModalLeaf;
+
+impl Leaf<Action> for ModalLeaf {
+    fn measure(&self) -> Size {
+        Size::new(10.0, 10.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn is_modal(&self) -> bool {
+        true
+    }
+}
+
+fn under_a_modal_overlay(values: &Values) -> View<Action> {
+    column((two_controls(values),)).overlay(values.inner_shown, "modal overlay", (), |()| {
+        leaf("modal leaf", ModalLeaf)
+    })
+}
+
+#[test]
+fn a_choice_that_crosses_a_modal_overlay_opening_sends_nothing_and_asks_for_a_frame() {
+    let mut app = started_app_on(under_a_modal_overlay, iphone());
+    let control = laid_at(&mut app, 1)[0].key;
+    app.drain_requests(&mut Vec::new());
+
+    choose(&mut app, control, 1);
+
+    assert!(app.values().inner_shown.get());
+    let mut requests = Vec::new();
+    app.drain_requests(&mut requests);
+    assert_eq!(requests, [HostRequest::Frame]);
+}
+
+#[test]
+fn a_control_set_up_again_in_its_place_has_its_key_and_is_measured_anew() {
+    let mut app = started();
+    let keys = |laid: Vec<LaidPlatformView>| laid.iter().map(|laid| laid.key).collect::<Vec<_>>();
+    let before = keys(laid_at(&mut app, 2));
+    measures_asked(&mut app);
+    let mut with_none = iphone();
+    with_none.abilities.segmented_controls = SegmentedControls::Drawn;
+    app.handle_event(at(3, HostEventKind::StateChanged(with_none)));
+    assert_eq!(laid_at(&mut app, 4), []);
+    choose(&mut app, before[0], 1);
+    assert!(app.values().inner_shown.get());
+
+    app.handle_event(at(6, HostEventKind::StateChanged(iphone())));
+
+    assert_eq!(keys(laid_at(&mut app, 7)), before);
+    assert_eq!(measures_asked(&mut app).len(), 2);
 }
 
 #[test]

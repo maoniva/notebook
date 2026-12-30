@@ -112,11 +112,12 @@ What a second kind would need, to be designed when one is wanted:
 The host measures the platform's control and says its natural size. The kit lays out with it and says the size and
 place the control gets. The host measures again when the words, the text size or the appearance change, and the kit
 keeps the last size meanwhile, so that layout never waits on the platform. Until the host has said one, the kit lays out
-with the drawn version's size. The host measures while the app is made ready, so a person should not see that.
+with the drawn version's size.
 
 As built (#1165), the platform version asks with `ServiceRequest::MeasureSegmentedControl` once it is set up, which for
-the settings is as they open, and again when the appearance or the text size changes. So the settings' first frame is
-laid out at the drawn version's size, until #1166 sees whether that shows.
+the settings is as they open, and again when the appearance or the text size changes. So the first frame of the
+settings, each time they open, is laid out at the drawn version's size (`docs/not-yet.md`). The appearance is the one
+the app shows in: the app puts the mode the person chose in the state its views follow.
 
 ## Surfaces
 
@@ -174,8 +175,8 @@ In the iPhone's simulator, with `docs/research/ios-native-views-and-gestures.md`
 After #940:
 
 1. Picking a version, and surfaces from overlap.
-2. The segmented control: iOS's own for Mode, Font, Weight and the note date's Show, following only light and dark, and
-   ours in the toolbar's headings and on the Mac and Linux. Until the gestures move, today's touch rules serve it, with
+2. The segmented control: iOS's own for Mode, Font, Weight and the note date's Show and Space below, following only light
+   and dark, and ours in the toolbar's headings and on the Mac and Linux. Until the gestures move, today's touch rules serve it, with
    the host's subclass above.
 3. The components that have platform versions now, one at a time: the paste control, menus, dialogs, the day picker and
    the sheet.

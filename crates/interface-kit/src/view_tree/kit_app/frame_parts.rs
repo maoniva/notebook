@@ -46,7 +46,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .draws_selection
                 .then(|| self.text_input_holder())
                 .flatten(),
-            host_lays: ViewsHostLays::with(&abilities),
+            views_host_lays: ViewsHostLays::with(&abilities),
             out_of_reach: false,
         };
         time_part(SHOW_FOCUS, || self.show_focus());

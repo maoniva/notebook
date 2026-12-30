@@ -36,7 +36,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             scale_stamp: self.frame.device_scale.changed_at(),
             shown_area: Rect::new(origin, area.size),
             selection_views_leaf: None,
-            host_lays: ViewsHostLays::NONE,
+            views_host_lays: ViewsHostLays::NONE,
             out_of_reach: false,
         };
         let root_group = self.root_group_with_overlays(&frame);

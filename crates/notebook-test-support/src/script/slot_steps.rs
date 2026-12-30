@@ -1,7 +1,7 @@
 use drawing_skia::SplitOntoSurfaces;
 use geometry::{Point, Rect};
 use host_contract::{App, LaidPlatformView, PlatformView};
-use host_test::TestHost;
+use host_test::{NumberedSlot, TestHost};
 
 use crate::script::drawn_in_steps::{read_rect, written_rect};
 use crate::script::paste_control_steps::{ExpectedPasteControl, check_paste_control};
@@ -61,13 +61,16 @@ pub struct ExpectedSurface {
 }
 
 impl SlotView {
-    const fn of(view: &PlatformView, number: usize) -> Self {
-        let kind = match view {
+    const fn of(slot: &NumberedSlot) -> Self {
+        let kind = match &slot.laid.view {
             PlatformView::SelectionViews => PlatformViewKind::SelectionViews,
             PlatformView::PasteControl(_) => PlatformViewKind::PasteControl,
             PlatformView::SegmentedControl(_) => PlatformViewKind::SegmentedControl,
         };
-        Self { kind, number }
+        Self {
+            kind,
+            number: slot.number,
+        }
     }
 
     fn words(self) -> String {
@@ -105,10 +108,8 @@ pub struct LaidSlots {
 /// The platform's views at the slots of one area, and the surfaces the area's drawing goes onto beside the main one.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LaidArea {
-    /// The views, from back to front.
-    pub views: Vec<LaidPlatformView>,
-    /// The number of each view among those of its kind the area has had, by the slots' keys.
-    pub numbers: Vec<usize>,
+    /// The views, from back to front, each with its slot's number.
+    pub views: Vec<NumberedSlot>,
     /// The upper surfaces, from back to front, without what is drawn onto them.
     pub upper_surfaces: Vec<LaidUpperSurface>,
 }
@@ -127,20 +128,16 @@ impl LaidArea {
     #[must_use]
     pub fn on_the_main_surface_alone(views: Vec<LaidPlatformView>) -> Self {
         Self {
-            numbers: vec![1; views.len()],
-            views,
+            views: (views.into_iter())
+                .map(|laid| NumberedSlot { laid, number: 1 })
+                .collect(),
             upper_surfaces: Vec::new(),
         }
     }
 
-    fn slot_view(&self, place: usize) -> SlotView {
-        SlotView::of(&self.views[place].view, self.numbers[place])
-    }
-
-    fn split_onto(split: &SplitOntoSurfaces, numbers: Vec<usize>) -> Self {
+    fn split_onto(split: &SplitOntoSurfaces, views: Vec<NumberedSlot>) -> Self {
         Self {
-            views: split.views.clone(),
-            numbers,
+            views,
             upper_surfaces: (split.upper.iter())
                 .map(|surface| LaidUpperSurface {
                     rect: surface.rect,
@@ -172,12 +169,40 @@ pub fn laid_by<A: App>(host: &TestHost<A>) -> Result<LaidSlots, String> {
         return Err("no frame has been drawn".to_owned());
     }
     Ok(LaidSlots {
-        in_app_area: LaidArea::split_onto(host.last_surfaces(), host.last_slot_numbers()),
+        in_app_area: LaidArea::split_onto(host.last_surfaces(), host.last_numbered_slots()),
         in_sheet: LaidArea::split_onto(
             host.last_surfaces_in_sheet(),
-            host.last_slot_numbers_in_sheet(),
+            host.last_numbered_slots_in_sheet(),
         ),
     })
+}
+
+/// Checks that a finger in the middle of what shows of `view`, the platform's view a script calls `name`, is that view's.
+///
+/// # Errors
+///
+/// Returns why it is not: the view takes no presses, nothing of it shows, or a view of the app's over it takes the finger.
+pub fn check_finger_reaches(
+    app: &impl App,
+    view: &LaidPlatformView,
+    slots_in: SlotsIn,
+    name: &str,
+) -> Result<(), String> {
+    if !view.takes_presses {
+        return Err(format!(
+            "the last frame's slot for the platform's {name} takes no presses, as while what it lies in fades out"
+        ));
+    }
+    let shown = view
+        .place
+        .shown()
+        .ok_or_else(|| format!("nothing of the platform's {name} shows, outside what clips it"))?;
+    if app.leaves_finger_to_platform_view(slots_in.in_app_area_coordinates(shown.middle())) {
+        return Ok(());
+    }
+    Err(format!(
+        "a view of the app's over the platform's {name} takes the finger there"
+    ))
 }
 
 /// Who a script expects a finger at a point goes to, where a view of the platform's lies.
@@ -371,7 +396,7 @@ fn check_surfaces(laid: &LaidArea, expected: &[ExpectedSurface]) -> Result<(), S
     let found: Vec<ExpectedSurface> = (laid.upper_surfaces.iter())
         .map(|surface| ExpectedSurface {
             rect: surface.rect,
-            over: laid.slot_view(surface.views_under - 1),
+            over: SlotView::of(&laid.views[surface.views_under - 1]),
         })
         .collect();
     if found == expected {
@@ -385,10 +410,10 @@ fn check_surfaces(laid: &LaidArea, expected: &[ExpectedSurface]) -> Result<(), S
 }
 
 fn check_slots(laid: &LaidArea, expected: &[ExpectedSlot]) -> Result<(), String> {
-    let found: Vec<ExpectedSlot> = (laid.views.iter().enumerate())
-        .map(|(place, slot)| ExpectedSlot {
-            view: laid.slot_view(place),
-            rect: slot.place.rect,
+    let found: Vec<ExpectedSlot> = (laid.views.iter())
+        .map(|slot| ExpectedSlot {
+            view: SlotView::of(slot),
+            rect: slot.laid.place.rect,
         })
         .collect();
     if found == expected {

@@ -83,8 +83,8 @@ impl<A: Clone + 'static> Node<A> {
 impl FrameDrawing {
     const fn host_lays(&self, view: &PlatformView) -> bool {
         match view {
-            PlatformView::PasteControl(_) => self.host_lays.paste_control,
-            PlatformView::SegmentedControl(_) => self.host_lays.segmented_controls,
+            PlatformView::PasteControl(_) => self.views_host_lays.paste_control,
+            PlatformView::SegmentedControl(_) => self.views_host_lays.segmented_controls,
             PlatformView::SelectionViews => self.selection_views_leaf.is_some(),
         }
     }

@@ -23,6 +23,6 @@ pub use linux_desktop::linux_desktop_state;
 pub use macos_desktop::macos_desktop_state;
 pub use spell_checker::{PlatformReplacementKind, TestSpellChecker};
 pub use test_host::{
-    KeyboardOverSheet, PLATFORM_SEGMENTED_CONTROL_SIZE, PLATFORM_WHEEL_LINE, TestHost,
-    WindowGrowthAsked,
+    KeyboardOverSheet, NumberedSlot, PLATFORM_SEGMENTED_CONTROL_SIZE, PLATFORM_WHEEL_LINE,
+    TestHost, WindowGrowthAsked,
 };

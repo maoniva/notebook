@@ -4,7 +4,7 @@ use host_test::TestHost;
 
 use crate::script::drawn_in_steps::{read_rect, written_rect};
 use crate::script::slot_steps::{
-    LaidSlots, PlatformViewsExpectation, SlotsIn, laid_by, read_slots_in,
+    LaidSlots, PlatformViewsExpectation, SlotsIn, check_finger_reaches, laid_by, read_slots_in,
 };
 use crate::script::steps::{Expectation, Step};
 use crate::script::toolbar_steps::ToolbarStep;
@@ -83,15 +83,17 @@ pub fn check_segmented_control(
     laid: &LaidSlots,
     expected: &ExpectedSegmentedControl,
 ) -> Result<(), String> {
-    let control = labelled(laid, expected.slots_in, &expected.label)?;
+    let control = control_labelled(laid, expected.slots_in, &expected.label)?;
     let found = as_expected_by_a_script(control, expected.slots_in);
     if found.as_ref() == Some(expected) {
         return Ok(());
     }
     Err(format!(
         "expected the platform's segmented control {}, but the last frame lays {}",
-        said(expected),
-        found.as_ref().map_or_else(|| "none".to_owned(), said)
+        written_segmented_control(expected),
+        found
+            .as_ref()
+            .map_or_else(|| "none".to_owned(), written_segmented_control)
     ))
 }
 
@@ -107,12 +109,15 @@ fn as_expected_by_a_script(
         slots_in,
         label: content.label.to_owned(),
         rect: control.place.rect,
-        chosen: content.chosen.map(|chosen| segments[chosen].clone()),
+        chosen: (content.chosen).map(|chosen| {
+            (segments.get(chosen).cloned())
+                .unwrap_or_else(|| format!("segment {chosen}, which it has not"))
+        }),
         segments,
     })
 }
 
-fn said(control: &ExpectedSegmentedControl) -> String {
+fn written_segmented_control(control: &ExpectedSegmentedControl) -> String {
     let segments: Vec<String> = (control.segments.iter())
         .map(|words| {
             if control.chosen.as_ref() == Some(words) {
@@ -130,21 +135,24 @@ fn said(control: &ExpectedSegmentedControl) -> String {
     )
 }
 
-fn labelled<'laid>(
+fn control_labelled<'laid>(
     laid: &'laid LaidSlots,
     slots_in: SlotsIn,
     label: &str,
 ) -> Result<&'laid LaidPlatformView, String> {
-    let is_labelled = |laid: &&LaidPlatformView| {
-        (laid.segmented_control_content()).is_some_and(|content| content.label == label)
-    };
-    (laid.of(slots_in).views.iter())
-        .find(is_labelled)
-        .ok_or_else(|| {
-            format!(
-                "the last frame lays no segmented control of the platform's labelled \"{label}\""
-            )
+    let labelled: Vec<&LaidPlatformView> = (laid.of(slots_in).views.iter())
+        .map(|slot| &slot.laid)
+        .filter(|laid| {
+            (laid.segmented_control_content()).is_some_and(|content| content.label == label)
         })
+        .collect();
+    match labelled.as_slice() {
+        [control] => Ok(control),
+        others => Err(format!(
+            "expected one segmented control of the platform's labelled \"{label}\", but the last frame lays {}",
+            others.len()
+        )),
+    }
 }
 
 /// Chooses a segment in one of the platform's segmented controls the last frame lays, which comes to the app by the key
@@ -158,19 +166,8 @@ pub fn choose_platform_segment<A: App>(
     choice: &PlatformSegmentChoice,
 ) -> Result<EventOutcome, String> {
     let laid = laid_by(host)?;
-    let control = labelled(&laid, choice.slots_in, &choice.label)?;
-    let shown = (control.place.shown())
-        .filter(|_| control.takes_presses)
-        .ok_or("the platform's segmented control takes no presses, or nothing of it shows")?;
-    if !host
-        .app()
-        .leaves_finger_to_platform_view(choice.slots_in.in_app_area_coordinates(shown.middle()))
-    {
-        return Err(
-            "a view of the app's over the platform's segmented control takes the finger there"
-                .to_owned(),
-        );
-    }
+    let control = control_labelled(&laid, choice.slots_in, &choice.label)?;
+    check_finger_reaches(host.app(), control, choice.slots_in, "segmented control")?;
     let segment = (control.segmented_control_content())
         .and_then(|content| (content.segments.iter()).position(|words| *words == choice.segment))
         .ok_or_else(|| {

@@ -1,9 +1,7 @@
 use std::mem::{Discriminant, discriminant};
 
 use drawing_skia::{SplitOntoSurfaces, SurfaceSplitter};
-use host_contract::{
-    App, Frame, HostState, LaidPlatformView, PasteControl, PlatformView, SegmentedControls, SlotKey,
-};
+use host_contract::{App, Frame, HostState, LaidPlatformView, PasteControl, PlatformView, SlotKey};
 
 use crate::TestHost;
 
@@ -35,18 +33,30 @@ impl SlotsSeenInOrder {
         }
     }
 
-    fn numbers_of(&self, views: &[LaidPlatformView]) -> Vec<usize> {
+    fn numbered(&self, views: &[LaidPlatformView]) -> Vec<NumberedSlot> {
         (views.iter())
             .map(|laid| {
                 let kind = discriminant(&laid.view);
-                (self.0.iter())
+                let before = (self.0.iter())
                     .filter(|(seen, _)| *seen == kind)
                     .take_while(|(_, key)| *key != laid.key)
-                    .count()
-                    + 1
+                    .count();
+                NumberedSlot {
+                    laid: laid.clone(),
+                    number: before + 1,
+                }
             })
             .collect()
     }
+}
+
+/// A view of the platform's at its slot, with the slot's number among those of its kind its area has had.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NumberedSlot {
+    /// The view, as the last frame lays it.
+    pub laid: LaidPlatformView,
+    /// The number, from 1 in the order the slots came, by their keys, so a slot keeps it once another has gone.
+    pub number: usize,
 }
 
 impl SlotsLaid {
@@ -62,6 +72,9 @@ impl SlotsLaid {
             .map(|sheet| (self.splitter).split(&sheet.display_list, sheet.size, frame.scale))
             .unwrap_or_default();
         self.seen_in_app_area.follow(&self.in_app_area.views);
+        if state.sheet.is_none() {
+            self.seen_in_sheet = SlotsSeenInOrder::default();
+        }
         self.seen_in_sheet.follow(&self.in_sheet.views);
         for split in [&self.in_app_area, &self.in_sheet] {
             check_views(&split.views, state);
@@ -82,7 +95,7 @@ fn check_views(views: &[LaidPlatformView], state: &HostState) {
                 state.abilities.paste_control == PasteControl::Platform
             }
             PlatformView::SegmentedControl(_) => {
-                state.abilities.segmented_controls == SegmentedControls::Platform
+                state.abilities.segmented_controls.are_the_platforms()
             }
         };
         assert!(
@@ -107,17 +120,16 @@ impl<A: App> TestHost<A> {
         &self.slots_laid.in_sheet.views
     }
 
-    /// The number of each of [`Self::last_slots`] among the slots of its kind the app area has had, by the slots' keys:
-    /// from 1 in the order they came, so a slot keeps its number once another has gone.
+    /// Each of [`Self::last_slots`] with its number.
     #[must_use]
-    pub fn last_slot_numbers(&self) -> Vec<usize> {
-        (self.slots_laid.seen_in_app_area).numbers_of(self.last_slots())
+    pub fn last_numbered_slots(&self) -> Vec<NumberedSlot> {
+        (self.slots_laid.seen_in_app_area).numbered(self.last_slots())
     }
 
-    /// The number of each of [`Self::last_slots_in_sheet`], as [`Self::last_slot_numbers`] gives them for the app area.
+    /// Each of [`Self::last_slots_in_sheet`] with its number, counted anew for each sheet.
     #[must_use]
-    pub fn last_slot_numbers_in_sheet(&self) -> Vec<usize> {
-        (self.slots_laid.seen_in_sheet).numbers_of(self.last_slots_in_sheet())
+    pub fn last_numbered_slots_in_sheet(&self) -> Vec<NumberedSlot> {
+        (self.slots_laid.seen_in_sheet).numbered(self.last_slots_in_sheet())
     }
 
     /// The surfaces the last frame's drawing of the app area is split onto around the platform's views: the main

@@ -171,6 +171,14 @@ pub enum SegmentedControls {
     Platform,
 }
 
+impl SegmentedControls {
+    /// Whether the host lays segmented controls of the platform's own.
+    #[must_use]
+    pub const fn are_the_platforms(self) -> bool {
+        matches!(self, Self::Platform)
+    }
+}
+
 /// Who shows the app's menus: those a control opens and context menus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Menus {

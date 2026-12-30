@@ -393,9 +393,11 @@ ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f
   `segmented_controls` is `Platform`. It says the control's label, for a screen reader, the words of its segments and
   which is chosen, which the control shows whatever the person last did in it. A choice comes back as
   `HostEventKind::PlatformSegmentChosen` with the slot's key and the segment's place, and the next frame's slot says what
-  is chosen then. The app asks for the control's natural size with `MeasureSegmentedControl` once the control is set up
+  is chosen then: the kit asks for that frame after every choice, also one it sends nothing for, as when the last frame
+  had no such control taking presses or a dialog is open over it. The app asks for the control's natural size with `MeasureSegmentedControl` once the control is set up
   and whenever the appearance or the text size of `Preferences` changes, and lays out with the last size, or at first
-  with the drawn version's, until the answer comes. A control with other words is another control and is measured anew.
+  with the drawn version's, until the answer comes. A change of the mode in effect sends `SetAppearance` before the
+  requests to measure, so a host that takes them in order measures in the new appearance. A control with other words is another control and is measured anew.
 - **Whose a finger is.** `takes_presses` is `false` for a view that is coming, going or out of reach, as the paste
   control's is until the toolbar has come wholly and while it goes: the host's view then takes no touch, which goes
   where it would without the view. Where it is `true`, the host asks `App::leaves_finger_to_platform_view` as a finger

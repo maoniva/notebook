@@ -44,6 +44,7 @@ use selection_drags::PlatformSelectionDrag;
 pub use sheet::KeyboardOverSheet;
 use sheet::{SheetHeightAndKeyboard, check_sheet_drawn};
 use shown_in_turn::ShownInTurn;
+pub use slots_laid::NumberedSlot;
 use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
 use window_sizing::{WindowSizing, check_window_chrome_opacity};

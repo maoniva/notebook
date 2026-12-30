@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
-use host_contract::{HostAbilities, PasteControl, SegmentedControls};
+use host_contract::{HostAbilities, PasteControl};
 
 use crate::view_tree::leaf::LeafIdentity;
 
@@ -123,7 +123,7 @@ pub struct FrameDrawing {
     pub scale_stamp: u64,
     pub shown_area: Rect,
     pub selection_views_leaf: Option<LeafIdentity>,
-    pub host_lays: ViewsHostLays,
+    pub views_host_lays: ViewsHostLays,
     pub out_of_reach: bool,
 }
 
@@ -143,7 +143,7 @@ impl ViewsHostLays {
     pub fn with(abilities: &HostAbilities) -> Self {
         Self {
             paste_control: abilities.paste_control == PasteControl::Platform,
-            segmented_controls: abilities.segmented_controls == SegmentedControls::Platform,
+            segmented_controls: abilities.segmented_controls.are_the_platforms(),
         }
     }
 }

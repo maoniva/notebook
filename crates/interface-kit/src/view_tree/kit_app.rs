@@ -55,6 +55,7 @@ mod row_holds;
 mod scroller_pulls;
 mod scrolling_to_focus;
 mod sheet;
+mod slot_events;
 mod timed_parts;
 mod views_followers;
 mod warming_up;
@@ -304,6 +305,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.follow_host_state(state);
         }
         self.follow_takers_keyboard(event);
+        if matches!(event.kind, HostEventKind::PlatformSegmentChosen { .. }) {
+            self.want_frame();
+        }
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();
         }

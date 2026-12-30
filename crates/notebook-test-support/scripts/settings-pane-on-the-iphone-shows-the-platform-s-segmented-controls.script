@@ -1,4 +1,4 @@
-# On the iPhone Mode, Font, Weight and the note date's Show are the platform's own segmented controls, in the sheet's
+# On the iPhone Mode, Font, Weight and the note date's Show and Space below are the platform's own segmented controls, in the sheet's
 # list, each as large as the platform says. What is chosen in one is stored, and a change made elsewhere, as by a key,
 # shows in it. Each keeps its number, by its slot's key, once the ones before it have scrolled out of sight. The tick
 # with its shadow is drawn onto a surface over the last of those it reaches.
@@ -55,3 +55,6 @@ expect platform segmented control in sheet "Show" at 170 212 200 by 32 showing "
 platform segmented control in sheet "Show" chooses "Edited"
 refresh
 expect setting note_date_shown "modified"
+finger pans 2000 pixels up at 20 200 in sheet
+refresh
+expect platform segmented control in sheet "Space below" at 170 212 200 by 32 showing "0", "1" chosen, "2", "3"

@@ -1,5 +1,5 @@
 use geometry::{whole_pixels_covering, whole_pixels_u16};
-use host_contract::{Key, KeyEvent, KeyState, Modifiers, NamedKey, SegmentedControls};
+use host_contract::{Key, KeyEvent, KeyState, Modifiers, NamedKey};
 use reactive_values::{Derived, Readable, derived_for_kit};
 
 use crate::BarButtonContent;
@@ -35,8 +35,8 @@ pub const SEGMENTED_CONTROL_VERSIONS: VersionOnEachPlatform = VersionOnEachPlatf
 /// chosen, or none of them.
 ///
 /// It is an adaptive component, which shows the version of [`SEGMENTED_CONTROL_VERSIONS`] where the host can show it,
-/// and the drawn one elsewhere. Only the test host has the platform's yet: the iPhone's shows the drawn one until it has
-/// iOS's own (`docs/not-yet.md`). Both send a segment's action as it is chosen, are one Tab stop and take the same keys.
+/// and the drawn one elsewhere. The iPhone's host has none of the platform's, so the drawn one shows there
+/// (`docs/not-yet.md`). Both send a segment's action as it is chosen, are one Tab stop and take the same keys.
 ///
 /// The platform's own is as large as the host says it is by itself. It keeps the last size while the host measures it
 /// again, and is as large as the drawn one until the host first said. It is described as the drawn one is, with segments
@@ -75,7 +75,7 @@ pub fn segmented_control_wanting<A: Clone + 'static>(
         wanted,
         move || drawn_segmented_control(name, label, chosen, segments.clone()),
         PlatformVersion {
-            host_can_show: |abilities| abilities.segmented_controls == SegmentedControls::Platform,
+            host_can_show: |abilities| abilities.segmented_controls.are_the_platforms(),
             view: Box::new(move || {
                 platform_segmented_control(name, label, chosen, platform_segments.clone())
             }),
