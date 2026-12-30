@@ -52,8 +52,7 @@ impl WarmUp {
 
     /// Whether the host takes a step now, which it does only while the app is idle: a step waits, the app wants no
     /// frame or layout pass, no wake the app asked for is due, and no menu, alert or day picker of the platform's waits
-    /// or is open,
-    /// which a view of the warm-up would close with its opener.
+    /// or is open, which a view of the warm-up would close with its opener.
     #[must_use]
     pub const fn steps_now(&self, app: AppActivity) -> bool {
         self.has_step_waiting()

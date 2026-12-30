@@ -3,12 +3,14 @@
 # baseline in crates/notebook-test-support/instruction-counts/baseline.txt, so a spec's growth is decided there with a
 # reason. A change into any other branch holds each count to the count of the commit it is built on, its base: the
 # commit a push replaced, or the first parent of a pull request's merge. A push to such a branch is a merge, which may
-# grow a count further than a pull request may (`--after-merge`), as may a run by hand, which counts the same commits. A push that makes a branch replaces no commit,
-# so its base is its own commit, and it holds each count to its baseline as `main` does. The job restores the counts the
-# base's own run saved, as instruction-counts-ci/saved-counts.txt, and says whether it did. When it did not, this counts
-# the change, then the base, in a worktree of it under /var/tmp sharing the checkout's `target`, and judges the change's
-# counts with the xtask built from the change. Its baselines, as the base holds them, say which baselines the change
-# raised. Every run leaves the change's counts in instruction-counts-ci/saved-counts.txt, for a push run to save.
+# grow a count further than a pull request may (`--after-merge`). A run started by hand on GitHub has the same
+# allowance; one through `livetree task` has a pull request's unless its fourth argument is `push`. A push that makes a
+# branch replaces no commit, so its base is its own commit, and it holds each count to its baseline as `main` does. The
+# job restores the counts the base's own run saved, as instruction-counts-ci/saved-counts.txt, and says whether it did.
+# When it did not, this counts the change, then the base, in a worktree of it under /var/tmp sharing the checkout's
+# `target`, and judges the change's counts with the xtask built from the change. Its baselines, as the base holds them,
+# say which baselines the change raised. Every run leaves the change's counts in instruction-counts-ci/saved-counts.txt,
+# for a push run to save.
 # Run it through `livetree task instruction-counts-ci -- <branch> <base> [true|false [push]]`; the job runs it directly.
 #
 # Usage: tools/instruction-counts-ci.sh <branch> <base commit> [<true when the base's counts were restored> [<event>]]

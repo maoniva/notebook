@@ -518,7 +518,7 @@ _Not in code_: sync flag
 **Settings pane**:
 The surface that shows the settings and changes them over the app: a floating panel on the Mac and on Linux, and on the
 iPhone a sheet of the platform's, about as tall as its keyboard, with the notebook view in sight above it. Its page of
-theme settings is titled "Appearance", a title the iPhone does not show.
+theme settings is titled "Appearance", on the iPhone too.
 _Avoid_: Settings sheet, settings window, preferences
 _Not in code_: settings sheet, settings window
 
