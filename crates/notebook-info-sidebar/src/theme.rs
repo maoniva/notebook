@@ -40,12 +40,14 @@ pub const NOTE_ACTIONS_GAP_TO_EDGE: f32 = 8.0;
 /// How tall a note's header is.
 pub const HEADER_HEIGHT: f32 = 44.0;
 
+pub const MOST_A_NOTE_INFO_HEADER_REACHES_BELOW_ITS_NOTE: f32 = HEADER_HEIGHT;
+
 /// How far below the header band, as tall as the kit theme's `header_band_height`, a note info header is held, while
 /// its note's text runs on below it, where the sidebar lies beside the notebook view.
 pub const PIN_TOP_BELOW_HEADER_BAND: f32 = 12.0;
 
-/// How far below the part the platform covers at the top a note info header is held, while its note's text runs
-/// on below it, on a phone's strip, where the sidebar has no header band.
+/// How far below the part the platform covers at the top a note info header is held, while its note's text runs on
+/// below it, on a phone's strip, where the sidebar has no header band.
 pub const PIN_TOP_BELOW_COVERED_TOP: f32 = 12.0;
 
 /// The ink of the label of a pressed switch, which is that of the headers' dates.

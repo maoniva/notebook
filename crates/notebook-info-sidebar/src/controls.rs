@@ -3,9 +3,7 @@ use geometry::{Point, Rect, Size};
 use interface_kit::{BottomFade, Picture, PictureStep, Theme};
 
 use crate::pressed_switch_label::pressed_switch_label_size;
-use crate::theme::HEADER_HEIGHT;
-
-const MOST_A_HEADER_REACHES_BELOW_ITS_NOTE: f32 = HEADER_HEIGHT;
+use crate::theme::MOST_A_NOTE_INFO_HEADER_REACHES_BELOW_ITS_NOTE;
 
 const LETTER_WITH_A_CHECK_MARK: Picture = Picture {
     steps: &[
@@ -150,7 +148,7 @@ impl InfoSidebarControls {
     pub fn room_below_last_note(&self, theme: &Theme) -> f32 {
         self.above_foot(theme)
             + f32::from(theme.sizes.floating_control.control_size)
-            + MOST_A_HEADER_REACHES_BELOW_ITS_NOTE
+            + MOST_A_NOTE_INFO_HEADER_REACHES_BELOW_ITS_NOTE
     }
 
     pub(crate) fn is_on(&self, control: InfoSidebarControl) -> bool {
