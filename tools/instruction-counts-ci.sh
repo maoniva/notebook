@@ -2,26 +2,29 @@
 # The job `instruction-counts` of .github/workflows/checks.yml (ADR 0025). A change into `main` holds each count to its
 # baseline in crates/notebook-test-support/instruction-counts/baseline.txt, so a spec's growth is decided there with a
 # reason. A change into any other branch holds each count to the count of the commit it is built on, its base: the
-# commit a push replaced, or the first parent of a pull request's merge. A push that makes a branch replaces no commit,
+# commit a push replaced, or the first parent of a pull request's merge. A push to such a branch is a merge, which may
+# grow a count further than a pull request may (`--after-merge`), since another merge can have moved the base its pull
+# request was counted on. A push that makes a branch replaces no commit,
 # so its base is its own commit, and it holds each count to its baseline as `main` does. The job restores the counts the
 # base's own run saved, as instruction-counts-ci/saved-counts.txt, and says whether it did. When it did not, this counts
 # the change, then the base, in a worktree of it under /var/tmp sharing the checkout's `target`, and judges the change's
 # counts with the xtask built from the change. Its baselines, as the base holds them, say which baselines the change
 # raised. Every run leaves the change's counts in instruction-counts-ci/saved-counts.txt, for a push run to save.
-# Run it through `livetree task instruction-counts-ci -- <branch> <base> [true]`; the job runs it directly.
+# Run it through `livetree task instruction-counts-ci -- <branch> <base> [true|false [push]]`; the job runs it directly.
 #
-# Usage: tools/instruction-counts-ci.sh <branch> <base commit> [<true when the base's counts were restored>]
+# Usage: tools/instruction-counts-ci.sh <branch> <base commit> [<true when the base's counts were restored> [<event>]]
 set -eu
 
 repository_root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$repository_root"
-[ $# -ge 2 ] && [ $# -le 3 ] || {
-    echo "usage: tools/instruction-counts-ci.sh <branch> <base commit> [<true when the base's counts were restored>]" >&2
+[ $# -ge 2 ] && [ $# -le 4 ] || {
+    echo "usage: tools/instruction-counts-ci.sh <branch> <base commit> [<true when the base's counts were restored> [<event>]]" >&2
     exit 2
 }
 branch=$1
 base=$2
 restored=${3:-false}
+event=${4:-pull_request}
 
 folder=instruction-counts-ci
 saved=$folder/saved-counts.txt
@@ -46,6 +49,7 @@ cargo build --locked --quiet -p xtask
 cp target/debug/xtask "$folder/xtask"
 set --
 [ -s "$base_baseline" ] && set -- --base-baseline "$base_baseline"
+[ "$event" = push ] && set -- "$@" --after-merge
 
 if [ -s "$base_counts" ]; then
     exec "$folder/xtask" instruction-counts --against "$base_counts" "$@" --save "$saved"

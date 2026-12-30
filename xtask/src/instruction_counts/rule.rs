@@ -11,6 +11,11 @@ const HUNDREDTHS_IN_THE_WHOLE: u128 = 10_000;
 /// only over several of them. `docs/adr/0025-a-change-is-held-to-its-bases-instruction-counts.md` says why.
 pub const GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT: u128 = 50;
 
+/// How far a merge may leave a count past the count of the commit before it, in hundredths of a percent. Each pull
+/// request was held to [`GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT`] on the base it was counted on, and
+/// another merged since can have moved that base, so a merge is allowed twice as much.
+pub const GROWTH_ALLOWED_AFTER_A_MERGE_HUNDREDTHS_OF_A_PERCENT: u128 = 100;
+
 /// Whether `count` is over `baseline` by more than [`GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT`], which fails.
 pub fn grew_past_the_allowance(baseline: u64, count: u64) -> bool {
     count > baseline && moved_past(baseline, count, GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT)
@@ -20,6 +25,17 @@ pub fn grew_past_the_allowance(baseline: u64, count: u64) -> bool {
 /// [`GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT`].
 pub fn grew_past_a_changes_allowance(base: u64, count: u64) -> bool {
     count > base && moved_past_a_changes_allowance(base, count)
+}
+
+/// Whether `count` is over the count of the commit before a merge by more than
+/// [`GROWTH_ALLOWED_AFTER_A_MERGE_HUNDREDTHS_OF_A_PERCENT`].
+pub fn grew_past_a_merges_allowance(base: u64, count: u64) -> bool {
+    count > base
+        && moved_past(
+            base,
+            count,
+            GROWTH_ALLOWED_AFTER_A_MERGE_HUNDREDTHS_OF_A_PERCENT,
+        )
 }
 
 /// Whether `count` is over or under the count its base measured by more than
