@@ -1649,6 +1649,15 @@ bytes. A `first-use` run with the 24 views held every budget. The slowest frame 
 22.3 ms (20.5 to 25.5) after an install and 21.9 ms (20.2 to 26.9) later, and the cold open after an install
 174.7 ms.
 
+On 30 December 2026 (#1199) the check still named `Quad + Porter Duff` in both scripts of search it was run on. It is a
+program compiled in a frame of use, the first with the search field open, and the warm-up never readied it. It draws the
+circle of the magnifying glass in the field: at a scale of 1 on the desktop its pen is 0.8 of a device pixel wide, and
+for a curve with a pen under one pixel Skia uses this program. Without the glass the check named nothing in
+`search-shows-the-notes-found-and-clears`. The same circle drawn alone at a scale of 2, as on the Mac, or at the
+iPhone's size and scale of 3 needs only programs that other pictures need too. So it concerns a screen at a scale of 1.
+How long it takes on a graphics card was not measured: on the software driver that frame took 12.9 ms to draw, and 10.3
+ms without the glass, one run of each (`docs/not-yet.md`, the row on every view in the warm-up).
+
 ## On the Mac
 
 Measured on 19 November 2026 by `tools/speed-mac.sh` (ticket #53) on the owner's M1 Mac, in a 1200 × 900 window on
@@ -2007,6 +2016,25 @@ drawn. The host's change of the window comes on top
 and is in no budget: 217 of 221 changes in that run took under 2 ms and 208 of 221 in the second, so 96 in 100 of the
 two together, which would miss a budget of 99 in 100 within 2 ms. The edge fades all the same, because the gaps between
 frames in the table were no longer with the changes than without, but for 0.1 ms in the first fade.
+
+### The platform's menus beside the kit's
+
+One run of `tools/menu-openings-mac.sh` on 28 December 2026 (#970), on macOS 26.6.2, with five launches of each way and
+eleven openings in each, at 60 Hz and a load of 2.0 to 2.5. The times are to a menu's first sight after the click, with
+the least and the most.
+
+| | The platform's menu | The kit's |
+|---|---|---|
+| First sight, a launch's first opening | 81.8 ms (70.7 to 98.2) | 16.5 ms (14.0 to 18.2) |
+| First sight, the 50 later openings | 53.4 ms (38.9 to 77.6) | 6.5 ms (3.6 to 8.7) |
+
+It is one run, not repeated, with two cautions:
+
+- It measured one menu, the note list filter's.
+- The Mac was not quiet: another agent's simulator scenarios started at about its last launches.
+
+The owner saw these figures and decided on 28 December 2026 that native menus are used and their speed is not measured
+further (#1078).
 
 ## In the iOS simulator
 
@@ -2555,10 +2583,10 @@ open the menu.
 - The wait for a second tap was the whole delay. Whatever a switch sets going, such as saving it or checking the text,
   its frame came within 6.1 ms of the app hearing of the lift.
 - The app asks for Note Actions' menu as it is told of the lift. (Since #1086 a finger that has rested on it for 300 ms
-  opens it before the lift, so the scenario now holds it for 0.1 s.) The host opens it from a later turn of the main loop,
-  since iOS may call the app as it opens one, and the frame with the button let go is drawn first, 5.9 ms after the app
-  is told. In an earlier run of the build without the change it opened 1.2 ms after, before a frame. iOS showed it 98 ms
-  after the app was told, and 107 ms before the change, by when `performPrimaryAction` had returned.
+  opens it before the lift, so the scenario now holds it for 0.1 s.) The host opens it from a later turn of the main
+  loop, since iOS may call the app as it opens one, and the frame with the button let go is drawn first, 5.9 ms after
+  the app is told. In an earlier run of the build without the change it opened 1.2 ms after, before a frame. iOS showed
+  it 98 ms after the app was told, and 107 ms before the change, by when `performPrimaryAction` had returned.
 - A finger held 0.3 s on a checkbox did nothing before: with the wait it counted as held for more than the 400 ms that
   take hold of a list item.
 - A tap on a checkbox within 0.15 s of a tap on the text leaves the caret where it was, before the change and after it.

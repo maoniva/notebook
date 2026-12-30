@@ -41,11 +41,11 @@ to_info_sidebar="timeddrag:0.02,0.15,0,330,128,30,128"
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 kinds:info-sidebar \
   "tap:380,96" sleep:1.5 everylabel:actions shot:actions \
   "label:Set Written Date" sleep:1.5 everylabel:actions-chosen kinds:written-date shot:written-date "tap:64,457" sleep:1 >/dev/null
-to_the_settings_end="drag:0.05,0.4,0.2,90,830,90,570"
+swipe_up_the_settings="drag:0.05,0.4,0.2,90,830,90,570"
 today="$(date +%F)"
 today_in_words="$(date "+%B %-d, %Y")"
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "tap:315,803" sleep:2 \
-  "$to_the_settings_end" sleep:1.5 "$to_the_settings_end" sleep:1.5 "$to_the_settings_end" sleep:1.5 "tap:270,583" sleep:1.5 everylabel:format shot:format \
+  "$swipe_up_the_settings" sleep:1.5 "$swipe_up_the_settings" sleep:1.5 "$swipe_up_the_settings" sleep:1.5 "tap:270,583" sleep:1.5 everylabel:format shot:format \
   "label:$today" sleep:1.5 everylabel:format-chosen shot:format-chosen "tap:366,573" sleep:1.5 away:2 >/dev/null
 data="$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" data)"
 sqlite3 "$data/Documents/scenario.sqlite" "SELECT value FROM synced_settings WHERE setting = 'note_date_format'" > "$out/format-saved.txt"
