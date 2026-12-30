@@ -1,10 +1,10 @@
 use geometry::{Point, Rect, Size};
-use interface_kit::{ListLook, ListRows, Property, Role, RowSwipe, View, list, shown_when};
+use interface_kit::{ListLook, ListRows, Property, Role, RowSwipe, Style, View, list, shown_when};
 use reactive_values::{Derived, Readable, WorkerState, derived};
 
 use super::heading::note_list_heading;
 use super::note_row::found_rows;
-use super::views::{NoteListLook, NoteListProps, placed_at, whole_area};
+use super::views::{NoteListLook, NoteListProps, placed_at};
 use super::{DELETE_NOTE, NOTE_LIST_SCROLLER, NoteRow};
 use crate::row_pictures::TRASH;
 use crate::sidebar_views::NOTES_SIDEBAR;
@@ -39,7 +39,7 @@ pub(super) fn row_lists<A: Clone + 'static>(props: NoteListProps<A>) -> Vec<View
     lists
         .into_iter()
         .map(|(shown, name, set_up)| {
-            shown_when(props.look.map(shown), name, props, set_up).style(whole_area())
+            shown_when(props.look.map(shown), name, props, set_up).style(Style::WHOLE_AREA)
         })
         .collect()
 }

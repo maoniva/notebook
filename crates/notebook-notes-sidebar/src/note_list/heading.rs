@@ -1,9 +1,9 @@
 use geometry::{Point, Rect, Size, whole_pixels_at_most};
-use interface_kit::{ControlId, Role, Theme, View, shown_when};
+use interface_kit::{ControlId, Role, Style, Theme, View, shown_when};
 use reactive_values::{Derived, Readable, derived};
 use text_layout::Fonts;
 
-use super::views::{NoteListLook, whole_area, words_view};
+use super::views::{NoteListLook, words_view};
 use super::{NoteList, NoteListBands, RECENTLY_DELETED};
 use crate::header::{strip_header_button_left, strip_header_button_middle};
 use crate::sidebar_words::SidebarWords;
@@ -89,7 +89,7 @@ pub(super) fn note_list_heading<A: 'static>(look: Derived<NoteListLook>) -> View
         look,
         heading_words,
     )
-    .style(whole_area())
+    .style(Style::WHOLE_AREA)
 }
 
 fn heading_words<A: 'static>(look: Derived<NoteListLook>) -> View<A> {

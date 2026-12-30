@@ -161,21 +161,21 @@ impl<A> Copy for NoteListProps<A> {}
 pub fn note_list<A: Clone + 'static>(props: NoteListProps<A>) -> View<A> {
     let look = props.look;
     column((
-        column(row_lists(props)).style(whole_area()),
+        column(row_lists(props)).style(Style::WHOLE_AREA),
         shown_when(
             look.map(|look| !look.empty_words.is_empty()),
             "note list empty words shown",
             look,
             first_empty_words,
         )
-        .style(whole_area()),
+        .style(Style::WHOLE_AREA),
         shown_when(
             look.map(|look| look.empty_words.len() > 1),
             "note list empty hint shown",
             look,
             second_empty_words,
         )
-        .style(whole_area()),
+        .style(Style::WHOLE_AREA),
     ))
     .named("note list shown")
     .style_from(look, |look| placed_at(look.shown))
@@ -302,7 +302,7 @@ fn action_slot<A: Clone + 'static>(
         },
         set_up,
     )
-    .style(whole_area())
+    .style(Style::WHOLE_AREA)
 }
 
 fn row_action_view<A: Clone + 'static>(slot_props: SlotProps<A>) -> View<A> {
@@ -436,15 +436,6 @@ pub(super) fn words_view<A: 'static>(shown: Derived<WordsShown>, role: Role) -> 
             }),
         )
         .describe_in(NOTES_SIDEBAR)
-}
-
-pub(super) const fn whole_area() -> Style {
-    Style {
-        width: Length::Fill,
-        height: Length::Fill,
-        placing: Placing::At(Point::new(0.0, 0.0)),
-        ..Style::COLUMN
-    }
 }
 
 pub(super) const fn placed_at(rect: Rect) -> Style {

@@ -10,7 +10,7 @@ use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
 use crate::list_page::{ListPageRow, rows_list};
-use crate::menu_page::{WHOLE_AREA, fill_paper, page_button, page_line};
+use crate::menu_page::{FILLS_ITS_PARENT, fill_paper, page_button, page_line};
 
 /// Where the sheet page's Open Sheet button lies.
 pub const OPEN_SHEET_BUTTON: Rect = Rect::new(Point::new(20.0, 66.0), Size::new(120.0, 28.0));
@@ -244,8 +244,8 @@ fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
         },
         content,
     )
-    .style(WHOLE_AREA),))
-    .style(WHOLE_AREA)
+    .style(FILLS_ITS_PARENT),))
+    .style(FILLS_ITS_PARENT)
 }
 
 /// The sheet page: a button "Open Sheet" that opens a sheet of the platform's, over a list of `rows`, marked as `marked`
@@ -291,7 +291,7 @@ pub fn sheet_page(
     .named("sheet page")
     .style(Style {
         padding: Insets::new(SHEET_PAGE_LIST_TOP, 0.0, 0.0, 0.0),
-        ..WHOLE_AREA
+        ..FILLS_ITS_PARENT
     })
     .draw(fill_paper)
 }
