@@ -82,7 +82,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn text_input_leaf(&self) -> Option<(ControlId, Rc<dyn Leaf<A>>, Point)> {
         match self.tree.text_input_of_topmost_overlay() {
             OverlayTextInput::Held(control, leaf, place) => return Some((control, leaf, place)),
-            OverlayTextInput::StoppedUnderIt => return None,
+            OverlayTextInput::StoppedUnderIt(_) => return None,
             OverlayTextInput::NotHeld => {}
         }
         let focused = self.focus.focused();

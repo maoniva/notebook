@@ -1,8 +1,9 @@
-use host_contract::{DayPickers, HostRequest, HostTime};
-use interface_kit::{CalendarDay, DialogAnswer, MenuOpenedBy};
+use host_contract::{HostRequest, HostTime};
+use interface_kit::{CalendarDay, DialogAnswer, MenuOpenedBy, TextInputUnderOverlay};
 use notebook_editor::Action;
 use notebook_info_sidebar::{
-    NoteActionsItem, NoteActionsOpening, NoteActionsOverlay, NoteActionsShows, NoteDates,
+    DayPickerPlace, NoteActionsItem, NoteActionsOpening, NoteActionsOverlay, NoteActionsShows,
+    NoteDates, WRITTEN_DATE_DAY_PICKER,
 };
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{NoteDialogAsks, note_dialog_content};
@@ -25,7 +26,7 @@ impl NotebookShell {
         let time = self.last_event_time;
         match item {
             NoteActionsItem::SetWrittenDate => {
-                self.open_note_actions(note, by_key, OpenedActions::Calendar);
+                self.open_note_actions(note, by_key, OpenedActions::DayPicker);
             }
             NoteActionsItem::ClearWrittenDate => {
                 self.sidebars.note_actions = None;
@@ -39,27 +40,32 @@ impl NotebookShell {
         }
     }
 
-    /// Forgets a note's actions menu once it closed, unless a choice in it opened the calendar or a dialog.
+    /// Forgets a note's actions menu once it closed, unless a choice in it opened the day picker or a dialog.
     pub fn close_note_actions_menu(&mut self) {
         self.close_note_actions_showing(|shows| matches!(shows, NoteActionsShows::Menu(_)));
     }
 
-    /// Forgets the calendar or the platform's day picker of a note's written day once it was cancelled.
+    /// Forgets the day picker of a note's written day once it was cancelled, and gives the notebook view its text input
+    /// back where the day picker stopped it.
     pub fn cancel_written_date(&mut self) {
-        let closes_day_picker = self.written_date_day_picker_shows();
-        self.close_note_actions_showing(|shows| {
-            matches!(
-                shows,
-                NoteActionsShows::Calendar(_) | NoteActionsShows::DayPicker(_)
-            )
-        });
-        if closes_day_picker {
-            self.take_typing_back();
-        }
+        self.close_note_actions_showing(|shows| matches!(shows, NoteActionsShows::DayPicker(..)));
+        self.take_typing_back();
     }
 
     pub(super) fn close_note_actions(&mut self) {
         self.close_note_actions_showing(|shows| !shows.is_over_everything());
+    }
+
+    pub(super) fn follow_place_of_day_picker(&mut self, under_overlay: TextInputUnderOverlay) {
+        let stopped_by_day_picker = TextInputUnderOverlay::Stopped {
+            by: WRITTEN_DATE_DAY_PICKER,
+        };
+        if under_overlay == stopped_by_day_picker
+            && let Some(open) = self.sidebars.note_actions.as_mut()
+            && let NoteActionsShows::DayPicker(_, place) = &mut open.shows
+        {
+            *place = DayPickerPlace::OverEverything;
+        }
     }
 
     fn close_note_actions_showing(&mut self, closes: impl Fn(&NoteActionsShows) -> bool) {
@@ -69,22 +75,15 @@ impl NotebookShell {
         }
     }
 
-    /// Sets the written day the calendar or the platform's day picker of a note's actions set, which closes it.
+    /// Sets the written day the day picker of a note's actions set, which closes it, and gives the notebook view its
+    /// text input back where the day picker stopped it.
     pub fn set_written_day_picked(&mut self, day: CalendarDay) {
-        let closes_day_picker = self.written_date_day_picker_shows();
         let Some(open) = self.sidebars.note_actions.take() else {
             return;
         };
         let time = self.last_event_time;
         self.set_written_day(open.note, Some(day.days_since_epoch()), time);
-        if closes_day_picker {
-            self.take_typing_back();
-        }
-    }
-
-    fn written_date_day_picker_shows(&self) -> bool {
-        (self.sidebars.note_actions.as_ref())
-            .is_some_and(|open| matches!(open.shows, NoteActionsShows::DayPicker(_)))
+        self.take_typing_back();
     }
 
     pub(super) fn take_typing_back(&mut self) {
@@ -154,9 +153,6 @@ impl NotebookShell {
     }
 
     fn open_note_actions(&mut self, note: NoteId, by_key: bool, opened: OpenedActions) {
-        let Some(state) = &self.host_state else {
-            return;
-        };
         let Some(from) =
             (self.sidebars.info.as_ref()).and_then(|info| info.note_actions_button(note))
         else {
@@ -179,11 +175,7 @@ impl NotebookShell {
         };
         let overlay = match opened {
             OpenedActions::Menu => NoteActionsOverlay::menu(&opening, dates),
-            OpenedActions::Calendar if state.abilities.day_pickers == DayPickers::Platform => {
-                self.end_composition_and_stop_text_input();
-                NoteActionsOverlay::day_picker(&opening, dates)
-            }
-            OpenedActions::Calendar => NoteActionsOverlay::calendar(&opening, dates),
+            OpenedActions::DayPicker => NoteActionsOverlay::day_picker(&opening, dates),
         };
         self.sidebars.note_actions = Some(overlay);
         self.sidebars.note_actions_asks = None;
@@ -194,5 +186,5 @@ impl NotebookShell {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum OpenedActions {
     Menu,
-    Calendar,
+    DayPicker,
 }

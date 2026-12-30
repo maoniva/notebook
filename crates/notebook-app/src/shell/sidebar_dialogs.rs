@@ -74,7 +74,7 @@ impl NotebookShell {
             TextInputUnderOverlay::HeldByItsField => {
                 self.end_composition_and_hand_text_input_to_a_kit_field();
             }
-            TextInputUnderOverlay::Stopped => self.end_composition_and_stop_text_input(),
+            TextInputUnderOverlay::Stopped { .. } => self.end_composition_and_stop_text_input(),
         }
     }
 

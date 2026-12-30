@@ -1,0 +1,42 @@
+# A button may ask for the kit's calendar on the iPhone while the others there open the platform's day picker. The
+# calendar lies beside its button and closes by its own Cancel and Set, and iOS's is not drawn and has no size. A day set
+# in either is said in the same way.
+controls calendar
+# `drive` skips it, since the script driver runs no page of controls.
+host ios showing the platform's menus and alerts and day picker
+app area 400 by 500
+
+refresh
+click button "Our Choose Day"
+wait 300 ms
+refresh
+expect no day picker
+expect calendar "Day" in button "Our Choose Day" reads "November 2026"
+expect day "10 November 2026" is marked, focused
+expect button "Our Choose Day" is expanded
+click button "Cancel"
+wait 300 ms
+refresh
+expect no calendar "Day"
+expect text "Day 10 November 2026" is plain
+
+click button "Our Choose Day"
+wait 300 ms
+refresh
+click day "12 November 2026"
+refresh
+click button "Set"
+wait 300 ms
+refresh
+expect no calendar "Day"
+expect text "Day 12 November 2026" is plain
+
+click button "Choose Day"
+refresh
+expect day picker "Day" on 2026-11-12
+expect no calendar "Day"
+person picks day 2026-11-20
+person presses done in day picker
+refresh
+expect no day picker
+expect text "Day 20 November 2026" is plain

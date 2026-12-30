@@ -1,0 +1,51 @@
+# On the Mac an alert of the platform's over the open calendar of a note's written day, as Reset Appearance asks in one,
+# stops the text input for itself alone. The calendar stays beside its button, which stays expanded, and once the
+# settings pane closes the notebook view has its text input again, so typing goes on and closes the calendar.
+note
+  body "Alpha"
+note
+  body "Bravo"
+host macos desktop showing the platform's menus and alerts
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+choose menu bar item "Appearance…"
+wait 400 ms
+refresh
+click segment "Dark"
+refresh
+choose menu bar item "Appearance…"
+wait 400 ms
+refresh
+expect no dialog "Appearance"
+
+click menu button "Note Actions" in group 2 "Note Dates"
+refresh
+click menu item "Set Written Date"
+wait 400 ms
+refresh
+expect calendar "Written Date" in menu button "Note Actions" reads "January 2026"
+choose menu bar item "Appearance…"
+wait 400 ms
+refresh
+click button "Reset Appearance"
+refresh
+click button "Cancel" in dialog "Reset Appearance?"
+wait 400 ms
+refresh
+choose menu bar item "Appearance…"
+wait 400 ms
+refresh
+expect no dialog "Appearance"
+expect calendar "Written Date" in menu button "Note Actions" reads "January 2026"
+expect menu button "Note Actions" in group 2 "Note Dates" is expanded
+type "Go"
+wait 400 ms
+refresh
+expect note 2 blocks body "BravoGo"
+expect no calendar "Written Date"
+expect saves saved

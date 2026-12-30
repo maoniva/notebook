@@ -15,8 +15,9 @@ pub enum OverlayTextInput<A> {
     NotHeld,
     /// Its one leaf holds a text input document, with the control id the kit follows the host's text input by.
     Held(ControlId, Rc<dyn Leaf<A>>, Point),
-    /// Its one leaf keeps the focused field under it from holding any ([`Leaf::stops_text_input_under_it`]).
-    StoppedUnderIt,
+    /// Its one leaf keeps the focused field under it from holding any ([`Leaf::stops_text_input_under_it`]). It holds the
+    /// overlay's name.
+    StoppedUnderIt(&'static str),
 }
 
 impl<A> OverlayTextInput<A> {
@@ -25,7 +26,7 @@ impl<A> OverlayTextInput<A> {
         match self {
             Self::NotHeld => TextInputUnderOverlay::LeftAsItIs,
             Self::Held(..) => TextInputUnderOverlay::HeldByItsField,
-            Self::StoppedUnderIt => TextInputUnderOverlay::Stopped,
+            Self::StoppedUnderIt(by) => TextInputUnderOverlay::Stopped { by },
         }
     }
 }
@@ -36,7 +37,7 @@ impl<A: Clone + 'static> Node<A> {
     pub fn overlay_text_input_leaf(&self) -> Option<(ControlId, Rc<dyn Leaf<A>>, Point)> {
         match self.text_input_of_topmost_overlay() {
             OverlayTextInput::Held(control, leaf, place) => Some((control, leaf, place)),
-            OverlayTextInput::NotHeld | OverlayTextInput::StoppedUnderIt => None,
+            OverlayTextInput::NotHeld | OverlayTextInput::StoppedUnderIt(_) => None,
         }
     }
 
@@ -52,7 +53,7 @@ impl<A: Clone + 'static> Node<A> {
             let control = ControlId::new(overlay.name, OVERLAY_INPUT_PART);
             OverlayTextInput::Held(control, leaf, place)
         } else if leaf.stops_text_input_under_it() {
-            OverlayTextInput::StoppedUnderIt
+            OverlayTextInput::StoppedUnderIt(overlay.name)
         } else {
             OverlayTextInput::NotHeld
         }

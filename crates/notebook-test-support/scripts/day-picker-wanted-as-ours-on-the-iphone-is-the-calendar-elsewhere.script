@@ -1,0 +1,27 @@
+# Both of the page's buttons open the kit's calendar off the iPhone, also on a host that says its platform has a day
+# picker, since the kit's is the one wanted there.
+controls calendar
+# `drive` skips it, since the script driver runs no page of controls.
+host macos desktop showing the platform's menus and alerts and day picker
+app area 400 by 500
+
+refresh
+click button "Our Choose Day"
+wait 300 ms
+refresh
+expect no day picker
+expect calendar "Day" in button "Our Choose Day" reads "November 2026"
+click button "Cancel"
+wait 300 ms
+refresh
+expect no calendar "Day"
+
+click button "Choose Day"
+wait 300 ms
+refresh
+expect no day picker
+expect calendar "Day" in button "Choose Day" reads "November 2026"
+click button "Cancel"
+wait 300 ms
+refresh
+expect no calendar "Day"

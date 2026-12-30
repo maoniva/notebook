@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use crate::animation_page::{AnimationAction, AnimationGoals, AnimationValues, animation_page};
 use crate::bar_page::{BarPageButton, BarPageModel, BarPageValues, bar_page};
-use crate::calendar_page::{CalendarPageValues, FIRST_CHOSEN, calendar_page};
+use crate::calendar_page::{CalendarPageValues, FIRST_CHOSEN, OpenDayPicker, calendar_page};
 use crate::controls_page::ControlsPage;
 use crate::dialog_page::{Asking, DialogAsked, DialogPageValues, dialog_page};
 use crate::field_page::{field_page, finish_words_for};
@@ -93,15 +93,12 @@ pub enum ControlsAction {
     DialogAsked(DialogAsked),
     /// The dialog page's dialog answered what it asked.
     DialogAnswered(Asking, DialogAnswer),
-    /// The calendar page's calendar opens, by a key or not.
-    CalendarOpened {
-        /// Whether a key opened it.
-        by_key: bool,
-    },
-    /// The calendar page's calendar set this day.
+    /// A day picker of the calendar page opens.
+    DayPickerOpened(OpenDayPicker),
+    /// The calendar page's day picker set this day.
     DaySet(CalendarDay),
-    /// The calendar page's calendar was cancelled.
-    CalendarClosed,
+    /// The calendar page's day picker was cancelled.
+    DayPickerClosed,
     /// Something on the overlay page.
     Overlay(OverlayAction),
     /// Something on the panel page.
@@ -138,7 +135,7 @@ struct ControlsModel {
     fruit_name: Option<String>,
     asking: Option<DialogAsked>,
     day: CalendarDay,
-    calendar_open: Option<bool>,
+    open_day_picker: Option<OpenDayPicker>,
     bar: BarPageModel,
     overlay: OverlayPageModel,
     panel: PanelPageModel,
@@ -200,7 +197,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         },
         calendar: CalendarPageValues {
             day: Reactive::new("day", model.day),
-            open: Reactive::new("calendar open", model.calendar_open),
+            open: Reactive::new("open day picker", model.open_day_picker),
         },
         bar: BarPageValues::new(model.bar),
         overlay: OverlayPageValues::new(&model.overlay),
@@ -240,7 +237,7 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
         ControlsPage::Dialog => stamp_dialog(model, values.dialog),
         ControlsPage::Calendar => {
             values.calendar.day.set(model.day);
-            values.calendar.open.set(model.calendar_open);
+            values.calendar.open.set(model.open_day_picker);
         }
         ControlsPage::Bar => values.bar.stamp(model.bar),
         ControlsPage::Overlay => {
@@ -355,7 +352,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
 /// An app that shows one page of the interface kit's controls and holds no Notebook type, for each control's scripts.
 ///
 /// It runs on the kit's app, and every page is made of views: the menu page's menus, the dialog page's dialogs and the
-/// calendar page's calendar are overlays of the views they open from.
+/// calendar page's day pickers are overlays of the views they open from.
 #[derive(Debug)]
 pub struct ControlsApp {
     page: ControlsPage,
@@ -387,7 +384,7 @@ impl ControlsApp {
                     fruit_name: Some("Apples".to_owned()),
                     asking: None,
                     day: FIRST_CHOSEN,
-                    calendar_open: None,
+                    open_day_picker: None,
                     bar: BarPageModel::default(),
                     overlay: OverlayPageModel::default(),
                     panel: PanelPageModel::default(),

@@ -5,69 +5,30 @@ use geometry::{Point, Rect, Size};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostEventKind, HostState, HostTime, KeyEvent, PointerEvent,
 };
-use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
+use reactive_values::{Derived, Reactive, Readable};
 
 use super::{CalendarPanel, CalendarPanelOpening};
 use crate::animation::current_event_time;
-use crate::calendar::{CalendarContent, CalendarDay};
+use crate::day_picker::{DayPickerEvents, DayPickerShown};
 use crate::describing::ControlDescriptions;
 use crate::theme::Theme;
-use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf, with_kit_fonts};
-
-/// What a calendar view shows and where it opens from: the month and days of its calendar, the control it opens
-/// beside, and whether a key opened it.
-#[derive(Clone, Debug, PartialEq)]
-pub struct CalendarShown {
-    /// Its calendar's month, chosen day, today and words.
-    pub content: CalendarContent,
-    /// The control it opens beside, in the app area.
-    pub from: Rect,
-    /// Whether a key opened it, so that its focus shows.
-    pub by_key: bool,
-}
-
-/// The plain functions that make a calendar view's actions: one of the day Set sets, and one of its cancelling.
-#[derive(Debug)]
-pub struct CalendarEvents<A> {
-    /// The action for the day set by Set or Return.
-    pub set: fn(CalendarDay) -> A,
-    /// The action for Cancel, Escape or a press outside it.
-    pub cancelled: fn() -> A,
-}
-
-impl<A> Clone for CalendarEvents<A> {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<A> Copy for CalendarEvents<A> {}
+use crate::view_tree::{DrawContext, Leaf, LeafContext, View, leaf, with_kit_fonts};
 
 struct CalendarLeaf<A> {
-    shown: Derived<CalendarShown>,
-    opened: RefCell<Option<(CalendarShown, CalendarPanel)>>,
+    shown: Derived<DayPickerShown>,
+    opened: RefCell<Option<(DayPickerShown, CalendarPanel)>>,
     host: Cell<Option<(Theme, Rect)>>,
     drawn_changes: Reactive<u64>,
-    events: CalendarEvents<A>,
+    events: DayPickerEvents<A>,
 }
 
-/// A calendar: a month to choose a day from, in a panel beside the control it opened from.
-///
-/// It lies over the whole app area, with Cancel and Set, as a mouse shows it (`docs/design/components.md`, "The
-/// calendar").
-///
-/// It is meant as an overlay, which [`View::overlay`] opens in its opener's scope on top of everything: it takes every
-/// pointer while it is open, since a press outside it cancels it, and its keys, and dims nothing. It sends
-/// `events.set` or `events.cancelled`, and goes once its opener's value turns false.
-#[must_use]
-pub fn calendar<A: 'static>(
-    shown: impl Property<CalendarShown>,
-    events: CalendarEvents<A>,
-) -> View<A> {
+/// The drawn version of a [`day_picker`](crate::day_picker()): a month to choose a day from, in a panel beside the
+/// control it opened from.
+pub fn calendar<A: 'static>(shown: Derived<DayPickerShown>, events: DayPickerEvents<A>) -> View<A> {
     let mut view = leaf(
         "calendar",
         CalendarLeaf {
-            shown: derived_for_kit("calendar shown", move || shown.read_with(Clone::clone)),
+            shown,
             opened: RefCell::new(None),
             host: Cell::new(None),
             drawn_changes: Reactive::new_for_kit("calendar drawn changes", 0),

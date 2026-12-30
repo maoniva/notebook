@@ -1,31 +1,38 @@
-use std::cell::Cell;
-
-use drawing::DisplayList;
-use geometry::{Point, Size};
+use geometry::Rect;
 use host_contract::{
-    DaysSinceEpoch, EventOutcome, HitKind, HostRequest, HostTime, KeyEvent, PlatformDayPicker,
-    PointerEvent, RequestId, ServiceRequest, ServiceResult, TextCommand,
+    DayPickers, DaysSinceEpoch, HostRequest, PlatformDayPicker, ServiceRequest, ServiceResult,
 };
-use reactive_values::{Derived, Readable, derived_for_kit};
+use reactive_values::{Readable, derived_for_kit};
 
-use crate::calendar::CalendarDay;
-use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf};
+use crate::adaptive::adaptive_overlay;
+use crate::calendar::{CalendarContent, CalendarDay};
+use crate::calendar_panel::calendar;
+use crate::over_everything::{
+    KeptFromUnderIt, OnceClosed, ShownByPlatform, UntilClosed, over_everything,
+};
+use crate::picked_version::{Version, VersionChoice, VersionOnEachPlatform};
+use crate::view_tree::{PlatformLeaf, Property, View};
 
-/// What a day picker opens with.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What a day picker shows and where it opens from: the month and days of its calendar, the control it opens beside,
+/// and whether a key opened it.
+///
+/// The platform's shows the label and the chosen day of the content, and finds the rest itself.
+#[derive(Clone, Debug, PartialEq)]
 pub struct DayPickerShown {
-    /// What the day is for.
-    pub label: String,
-    /// The day it opens on.
-    pub day: CalendarDay,
+    /// What the day is for, the day it opens on, today and the calendar's words.
+    pub content: CalendarContent,
+    /// The control it opens beside, in the app area.
+    pub from: Rect,
+    /// Whether a key opened it, so that its focus shows.
+    pub by_key: bool,
 }
 
-/// The plain functions that make a day picker view's actions.
+/// The plain functions that make a day picker view's actions: one of the day set, and one of its cancelling.
 #[derive(Debug)]
 pub struct DayPickerEvents<A> {
-    /// The action for the day set, after which the picker is closed.
+    /// The action for the day set, by Set or Return, or by the platform's Done.
     pub set: fn(CalendarDay) -> A,
-    /// The action for the picker given up, after which it is closed.
+    /// The action for the picker given up, by Cancel, Escape or a press outside it.
     pub cancelled: fn() -> A,
 }
 
@@ -37,115 +44,80 @@ impl<A> Clone for DayPickerEvents<A> {
 
 impl<A> Copy for DayPickerEvents<A> {}
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PickerProgress {
-    ToAsk,
-    Asked(RequestId),
-    Closed,
-}
+/// The version of a [`day_picker`] wanted on each platform, where its use does not say otherwise: the platform's on an
+/// iPhone or an iPad, and the calendar beside its opener elsewhere (ADR 0024).
+pub const DAY_PICKER_VERSIONS: VersionOnEachPlatform = VersionOnEachPlatform {
+    ios: Version::Platform,
+    macos: Version::Drawn,
+    linux: Version::Drawn,
+};
 
-struct DayPickerLeaf<A> {
-    shown: Derived<DayPickerShown>,
-    progress: Cell<PickerProgress>,
-    events: DayPickerEvents<A>,
-}
-
-/// A day picker of the platform's, for an overlay on a host whose day pickers are the platform's
-/// ([`host_contract::DayPickers::Platform`]).
+/// A day picker, which lets a person choose one day.
 ///
-/// It draws and describes nothing: it hands the host what it shows as it is mounted, and sends one of `events` when the
-/// host says how the picker closed. While the picker is open nothing under it sees an event. Once its opener's value
-/// turns false it has the host close a picker that is still open.
+/// It is an adaptive component, which opens the version of [`DAY_PICKER_VERSIONS`] where the host can show it
+/// ([`DayPickers::Platform`]). It is the one view of an overlay, which [`View::overlay`] opens in its opener's scope on
+/// top of everything. It sends `events.set` or `events.cancelled`, and goes once its opener's value turns false.
+///
+/// The drawn one is a calendar in a panel beside the control it opened from, over the whole app area, with Cancel and
+/// Set (`docs/design/components.md`, "The calendar"). It takes every pointer while it is open, since a press outside it
+/// cancels it, and its keys, dims nothing, and leaves the host's text input as it is.
+///
+/// The platform's lies over everything and draws nothing: the host is handed what it shows, and says how it closed. It
+/// keeps all input from what lies under it, and the host's text input stops there.
 #[must_use]
 pub fn day_picker<A: 'static>(
     shown: impl Property<DayPickerShown>,
     events: DayPickerEvents<A>,
 ) -> View<A> {
-    let mut view = leaf(
-        "day picker",
-        DayPickerLeaf {
-            shown: derived_for_kit("day picker shown", move || shown.read_with(Clone::clone)),
-            progress: Cell::new(PickerProgress::ToAsk),
-            events,
+    day_picker_wanting(DAY_PICKER_VERSIONS, shown, events)
+}
+
+/// The [`day_picker`] whose use wants the versions `wanted`, such as [`DAY_PICKER_VERSIONS`] with another on one
+/// platform.
+#[must_use]
+pub fn day_picker_wanting<A: 'static>(
+    wanted: VersionOnEachPlatform,
+    shown: impl Property<DayPickerShown>,
+    events: DayPickerEvents<A>,
+) -> View<A> {
+    let shown = derived_for_kit("day picker shown", move || shown.read_with(Clone::clone));
+    adaptive_overlay(
+        calendar(shown, events),
+        PlatformLeaf {
+            choice: VersionChoice {
+                wanted,
+                host_can_show: |abilities| abilities.day_pickers == DayPickers::Platform,
+            },
+            leaf: Box::new(move || {
+                Some(over_everything(KeptFromUnderIt::AllInput, move |_| {
+                    shown.with(|shown| platform_day_picker(&shown.content, events))
+                }))
+            }),
         },
-    );
-    view.named_by_builder = true;
-    view
+    )
 }
 
-impl<A> DayPickerLeaf<A> {
-    fn is_open(&self) -> bool {
-        self.progress.get() != PickerProgress::Closed
-    }
-
-    fn taken_while_open(&self) -> EventOutcome {
-        if self.is_open() {
-            EventOutcome::Handled
-        } else {
-            EventOutcome::Ignored
-        }
-    }
-}
-
-impl<A: 'static> Leaf<A> for DayPickerLeaf<A> {
-    fn measure(&self) -> Size {
-        Size::new(0.0, 0.0)
-    }
-
-    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
-
-    fn key(&self, _: &KeyEvent, _: &mut LeafContext<'_, A>) -> EventOutcome {
-        self.taken_while_open()
-    }
-
-    fn pointer(&self, _: &PointerEvent, _: HostTime, _: &mut LeafContext<'_, A>) -> EventOutcome {
-        self.taken_while_open()
-    }
-
-    fn text_command(&self, _: TextCommand, _: &mut LeafContext<'_, A>) -> EventOutcome {
-        self.taken_while_open()
-    }
-
-    fn is_modal(&self) -> bool {
-        true
-    }
-
-    fn hit_kind(&self, _: Point) -> Option<HitKind> {
-        self.is_open().then_some(HitKind::Control)
-    }
-
-    fn stops_text_input_under_it(&self) -> bool {
-        self.is_open()
-    }
-
-    fn ask_unprompted(&self, ask: &mut dyn FnMut(ServiceRequest) -> RequestId) {
-        if self.progress.get() == PickerProgress::ToAsk {
-            let DayPickerShown { label, day } = self.shown.get();
-            let picker = PlatformDayPicker {
-                label,
-                day: DaysSinceEpoch(day.days_since_epoch()),
-            };
-            let id = ask(ServiceRequest::ShowDayPicker(picker));
-            self.progress.set(PickerProgress::Asked(id));
-        }
-    }
-
-    fn unmount(&self, requests: &mut Vec<HostRequest>) {
-        if let PickerProgress::Asked(id) = self.progress.replace(PickerProgress::Closed) {
-            requests.push(HostRequest::CloseDayPicker(id));
-        }
-    }
-
-    fn reply(&self, id: RequestId, result: &ServiceResult, context: &mut LeafContext<'_, A>) {
-        if self.progress.get() != PickerProgress::Asked(id) {
-            return;
-        }
-        self.progress.set(PickerProgress::Closed);
-        context.send(match result {
-            ServiceResult::DayPicked(Some(DaysSinceEpoch(days))) => {
-                (self.events.set)(CalendarDay::from_days_since_epoch(*days))
-            }
-            _ => (self.events.cancelled)(),
-        });
+fn platform_day_picker<A: 'static>(
+    content: &CalendarContent,
+    events: DayPickerEvents<A>,
+) -> ShownByPlatform<A> {
+    ShownByPlatform {
+        service: ServiceRequest::ShowDayPicker(PlatformDayPicker {
+            label: content.label.clone(),
+            day: DaysSinceEpoch(content.chosen.days_since_epoch()),
+        }),
+        until_closed: UntilClosed {
+            close: HostRequest::CloseDayPicker,
+            check_field: None,
+            once_closed: Box::new(move |result| OnceClosed {
+                actions: vec![match result {
+                    ServiceResult::DayPicked(Some(DaysSinceEpoch(days))) => {
+                        (events.set)(CalendarDay::from_days_since_epoch(*days))
+                    }
+                    _ => (events.cancelled)(),
+                }],
+                shown_again_by: None,
+            }),
+        },
     }
 }

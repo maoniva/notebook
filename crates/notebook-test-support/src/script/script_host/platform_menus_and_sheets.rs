@@ -1,8 +1,8 @@
 use host_contract::{
-    DaysSinceEpoch, EventOutcome, InputSelection, PlatformAlert, PlatformDayPicker, PlatformMenu,
+    App, DaysSinceEpoch, EventOutcome, InputSelection, PlatformAlert, PlatformDayPicker,
+    PlatformMenu,
 };
 use host_test::{KeyboardOverSheet, TestHost};
-use notebook_app::NotebookApp;
 
 use crate::script::segmented_control_steps::{PlatformSegmentChoice, choose_platform_segment};
 
@@ -122,7 +122,7 @@ pub trait PlatformMenusAndSheetsHost {
     }
 }
 
-impl PlatformMenusAndSheetsHost for TestHost<NotebookApp> {
+impl<A: App> PlatformMenusAndSheetsHost for TestHost<A> {
     fn choose_platform_segment(
         &mut self,
         choice: &PlatformSegmentChoice,

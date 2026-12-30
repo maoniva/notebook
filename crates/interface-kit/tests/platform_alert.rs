@@ -664,7 +664,7 @@ fn a_leaf_that_follows_the_views_is_told_what_becomes_of_the_text_input_under_ei
             root_over_a_views_follower(values, fruit_dialog)
         }),
         (
-            TextInputUnderOverlay::Stopped,
+            TextInputUnderOverlay::Stopped { by: "fruit dialog" },
             TextInputUnderOverlay::LeftAsItIs
         )
     );

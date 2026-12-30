@@ -43,7 +43,6 @@ mod appearance_checks;
 mod block_checks;
 mod clipboard_checks;
 mod control_checks;
-mod day_picker_checks;
 pub(in crate::script) mod described_checks;
 mod drawn_checks;
 mod expectation_steps;

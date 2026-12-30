@@ -26,10 +26,10 @@ pub use header_places::{HeaderPlace, HeaderRoom, NoteContentOnScreen, place_head
 pub use headers::{HeaderNote, InfoSidebarLook};
 pub use info_sidebar::InfoSidebar;
 pub use note_actions::{
-    NoteActionsItem, NoteActionsOpening, NoteActionsOverlay, NoteActionsShows, NoteDates,
-    written_date_calendar,
+    DayPickerPlace, NoteActionsItem, NoteActionsOpening, NoteActionsOverlay, NoteActionsShows,
+    NoteDates, written_date_calendar,
 };
-pub use note_actions_views::NoteActionsEvents;
+pub use note_actions_views::{NoteActionsEvents, WRITTEN_DATE_DAY_PICKER};
 pub use theme::{
     HEADER_HEIGHT, PIN_TOP_BELOW_COVERED_TOP, PIN_TOP_BELOW_HEADER_BAND,
     PRESSED_SWITCH_LABEL_SHOWS_FOR,
