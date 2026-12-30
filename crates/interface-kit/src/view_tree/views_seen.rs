@@ -40,7 +40,10 @@ pub enum TextInputUnderOverlay {
     /// Its field holds the text input, which the kit started for it.
     HeldByItsField,
     /// No text input goes on under it, as under an alert of the platform's.
-    Stopped,
+    Stopped {
+        /// The name [`View::overlay`](crate::View::overlay) gave the overlay.
+        by: &'static str,
+    },
 }
 
 /// What a leaf that follows the views is told of the views before each frame and after each event about the host or

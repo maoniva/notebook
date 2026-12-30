@@ -12,7 +12,7 @@ use crate::{BarAppearance, ControlId, Theme};
 mod calendar_view;
 mod drawing;
 
-pub use calendar_view::{CalendarEvents, CalendarShown, calendar};
+pub use calendar_view::calendar;
 
 const CANCEL: usize = 0;
 const SET: usize = 1;

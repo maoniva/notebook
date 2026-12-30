@@ -74,3 +74,5 @@ settings pane lies in it on the iPhone (#973). The prototypes both were built fr
   menus is handed each one the app wants as the platform's there, which is every menu so far.
 - **30 December 2026: so may a use ask for the kit's dialog** (#1169, ADR 0026), which every use of the app's leaves as
   the platform's.
+- **30 December 2026: so may a use ask for the kit's calendar in place of the day picker** (#1170, ADR 0026). The kit now
+  picks, by the owner's choice above: the platform's on the iPhone and the calendar on the Mac.

@@ -1179,8 +1179,9 @@ HostRequest::CloseAlert(RequestId)
 ### Day pickers the platform shows
 
 On the iPhone the owner asked for a note's written day to be set in iOS's own calendar (#1097, ADR 0024). An alert holds
-no calendar, so a host has a second ability for it. On a host whose `day_pickers` is `Platform` the app opens the kit's
-`day_picker` view (`docs/design/components.md`, "The calendar"), which draws nothing and hands the host what it shows:
+no calendar, so a host has a second ability for it. On a host whose `day_pickers` is `Platform` the kit's `day_picker`
+view (`docs/design/components.md`, "The calendar") draws nothing where the app wants the platform's, as it does on iOS,
+and hands the host what it shows:
 
 ```
 ServiceRequest::ShowDayPicker(PlatformDayPicker)
@@ -1407,7 +1408,7 @@ reads `host_platform` (ADR 0026). Shared code reads `HostAbilities`, which the h
 | `menus: Menus` | `Drawn`, `Platform`, `PlatformWithButtonRows` | `Drawn` | `Platform` | `PlatformWithButtonRows` | When not `Drawn`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu its use wants drawn on that platform (under "Menus the platform shows") |
 | `held_rows: HeldRows` | `TimedByApp`, `LiftedByPlatform` | `TimedByApp` | `TimedByApp` | `LiftedByPlatform`: a `UIContextMenuInteraction` | When `LiftedByPlatform`, a list times no finger's hold itself, and opens a row's menu when the host says the row is lifted (under "Rows the platform lifts") |
 | `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Platform` | When `Platform`, the kit's dialog asks for the alert with `ShowAlert` and draws nothing, but for a dialog with no `Cancel` button and one whose use wants the kit's version there (under "Alerts the platform shows") |
-| `day_pickers: DayPickers` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform` | When `Platform`, the app asks for a note's written day with `ShowDayPicker` in place of the kit's calendar (under "Day pickers the platform shows") |
+| `day_pickers: DayPickers` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform` | When `Platform`, the kit's day picker asks for the platform's with `ShowDayPicker` and draws nothing, but for one whose use wants the kit's calendar on that platform, as every use does but on iOS (under "Day pickers the platform shows") |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself in the app area, only beside a field in the platform sheet, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
 | `text_look_up: TextLookUp` | `None`, `Panel` | `None` | `Panel`: `showDefinitionForAttributedString:atPoint:` | `None` | When `Panel`, the context menu offers Look Up, which sends `LookUp` (`docs/design/toolbar.md`, "The context menu") |
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |

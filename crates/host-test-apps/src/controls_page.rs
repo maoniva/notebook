@@ -28,8 +28,9 @@ pub enum ControlsPage {
     Dialog,
     /// A button labelled "Choose Day" at the app area's top left, [`crate::CALENDAR_BUTTON`], whose press, Return or
     /// Space opens a calendar's panel labelled "Day" below it, with 10 November 2026 chosen and 22 November 2026 as
-    /// today, its words in English and its weeks from Sunday. A line beside the button says "Day" and the day set
-    /// last.
+    /// today, its words in English and its weeks from Sunday, or the platform's day picker on an iPhone whose platform
+    /// has one. Another, "Our Choose Day" at [`crate::OUR_CALENDAR_BUTTON`], opens the calendar there too. A line beside
+    /// the first says "Day" and the day set last.
     Calendar,
     /// The kit's views: two buttons, "First" and "Second", 100 by 28 at 20 20 and 128 20,
     /// named `first button` and `second button` and described as buttons, which Tab moves the keyboard's focus
