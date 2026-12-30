@@ -1,5 +1,6 @@
 //! Tests of `drawing` through its public interface.
 
+mod held_items;
 mod platform_view_slots;
 
 use drawing::Colour;

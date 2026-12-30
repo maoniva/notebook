@@ -11,6 +11,7 @@ expect no slot in sheet
 click button "Open Sheet"
 refresh
 expect slots in sheet paste control at 280 156 80 by 36
+expect surfaces in sheet main alone
 expect paste control in sheet at 280 156 80 by 36 clipped to 0 0 390 by 200 rounded 0
 expect paste control in sheet opacity 255 taking presses
 expect paste control in sheet scale 1 about 0 0

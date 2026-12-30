@@ -1,47 +1,52 @@
+use drawing_skia::{SplitOntoSurfaces, SurfaceSplitter};
 use host_contract::{App, Frame, HostState, LaidPlatformView, PasteControl, PlatformView};
 
 use crate::TestHost;
 
-/// The platform's views at the slots of a frame, in the app area and in the sheet, and how many surfaces a host draws
-/// the app area onto.
+/// The platform's views at the slots of a frame, and the surfaces its drawing is split onto around them, in the app
+/// area and in the sheet.
 #[derive(Debug, Default)]
 pub struct SlotsLaid {
-    slots: Vec<LaidPlatformView>,
-    in_sheet: Vec<LaidPlatformView>,
-    surfaces_drawn: usize,
+    splitter: SurfaceSplitter,
+    in_app_area: SplitOntoSurfaces,
+    in_sheet: SplitOntoSurfaces,
 }
 
 impl SlotsLaid {
-    /// The slots `frame` holds, on a host in `state`, which must have the view each slot is for.
+    /// Lays the slots `frame` holds, on a host in `state`, which must have the view each slot is for.
     ///
     /// # Panics
     ///
-    /// When the frame holds a slot for a view of the platform's the host does not lay.
-    pub fn of(frame: &Frame, state: &HostState) -> Self {
-        let slots = frame.display_list.slots();
-        let in_sheet = (frame.sheet.as_ref())
-            .map(|sheet| sheet.display_list.slots())
+    /// When the frame holds a slot for a view of the platform's the host does not lay, or its surfaces break the
+    /// rules of `docs/design/native-views.md`.
+    pub fn follow(&mut self, frame: &Frame, state: &HostState) {
+        self.in_app_area = (self.splitter).split(&frame.display_list, frame.size, frame.scale);
+        self.in_sheet = (frame.sheet.as_ref())
+            .map(|sheet| (self.splitter).split(&sheet.display_list, sheet.size, frame.scale))
             .unwrap_or_default();
-        for slot in slots.iter().chain(&in_sheet) {
-            let has_the_view = match slot.view {
-                PlatformView::SelectionViews => state.abilities.draws_selection,
-                PlatformView::PasteControl(_) => {
-                    state.abilities.paste_control == PasteControl::Platform
-                }
-            };
+        for split in [&self.in_app_area, &self.in_sheet] {
+            check_views(&split.views, state);
             assert!(
-                has_the_view,
-                "the app gave a slot for a view of the platform's that this host does not lay: {slot:?}"
+                split.faults.is_empty(),
+                "the app gave a frame whose surfaces break the rules of docs/design/native-views.md: {:?}",
+                split.faults
             );
         }
-        let over_selection_drawn = (frame.display_list)
-            .around_selection_views()
-            .is_some_and(|(_, over)| !over.items().is_empty());
-        Self {
-            slots,
-            in_sheet,
-            surfaces_drawn: 1 + usize::from(over_selection_drawn),
-        }
+    }
+}
+
+fn check_views(views: &[LaidPlatformView], state: &HostState) {
+    for laid in views {
+        let has_the_view = match laid.view {
+            PlatformView::SelectionViews => state.abilities.draws_selection,
+            PlatformView::PasteControl(_) => {
+                state.abilities.paste_control == PasteControl::Platform
+            }
+        };
+        assert!(
+            has_the_view,
+            "the app gave a slot for a view of the platform's that this host does not lay: {laid:?}"
+        );
     }
 }
 
@@ -50,21 +55,26 @@ impl<A: App> TestHost<A> {
     /// them: none before a frame is drawn.
     #[must_use]
     pub fn last_slots(&self) -> &[LaidPlatformView] {
-        &self.slots_laid.slots
+        &self.slots_laid.in_app_area.views
     }
 
     /// The platform's views at the slots of the last frame in the platform sheet, from back to front, from the sheet's
     /// own top left corner: none for a frame that draws no sheet.
     #[must_use]
     pub fn last_slots_in_sheet(&self) -> &[LaidPlatformView] {
-        &self.slots_laid.in_sheet
+        &self.slots_laid.in_sheet.views
     }
 
-    /// How many surfaces the last frame is drawn onto, as the iOS host draws it: one under the platform's selection
-    /// views, and one over them when the frame has a slot for them and draws something after it. None before a frame
-    /// is drawn.
+    /// The surfaces the last frame's drawing of the app area is split onto around the platform's views: the main
+    /// surface alone, with nothing on it, before a frame is drawn.
     #[must_use]
-    pub const fn last_surfaces_drawn(&self) -> usize {
-        self.slots_laid.surfaces_drawn
+    pub const fn last_surfaces(&self) -> &SplitOntoSurfaces {
+        &self.slots_laid.in_app_area
+    }
+
+    /// The surfaces the last frame's drawing of the platform sheet is split onto, in the sheet's own coordinates.
+    #[must_use]
+    pub const fn last_surfaces_in_sheet(&self) -> &SplitOntoSurfaces {
+        &self.slots_laid.in_sheet
     }
 }

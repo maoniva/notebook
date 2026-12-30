@@ -176,9 +176,7 @@ fn is_as_expected(control: &LaidPlatformView, expected: &PasteControlExpectation
 }
 
 fn topmost_paste_control(laid: &LaidSlots, slots_in: SlotsIn) -> Option<&LaidPlatformView> {
-    laid.of(slots_in)
-        .iter()
-        .rfind(|laid| laid.paste_control_colours().is_some())
+    (laid.of(slots_in).views.iter()).rfind(|laid| laid.paste_control_colours().is_some())
 }
 
 /// Presses the topmost of the platform's paste controls the last frame lays, in the middle of what shows of it, which
