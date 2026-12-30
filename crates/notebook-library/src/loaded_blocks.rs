@@ -55,11 +55,9 @@ impl OpenLibrary {
             .iter()
             .filter(|note_block| note_block.note == note)
             .count();
-        self.notebook()
-            .and_then(|notebook| notebook.notes.iter().find(|summary| summary.id == note))
-            .is_some_and(|summary| {
-                u64::try_from(loaded_of_note).is_ok_and(|loaded| loaded == summary.block_count)
-            })
+        self.note_summary(note).is_some_and(|summary| {
+            u64::try_from(loaded_of_note).is_ok_and(|loaded| loaded == summary.block_count)
+        })
     }
 
     /// The loaded blocks, next to each other in notebook order.

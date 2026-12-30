@@ -55,7 +55,7 @@ pub use search_field::SEARCH_FIELD;
 pub use search_snippet::search_snippet;
 pub use sidebar_dialogs::{
     NotesSidebarDialog, NotesSidebarDialogAnswer, NotesSidebarDialogAsks, NotesSidebarDialogOpener,
-    NotesSidebarDialogProps, notes_sidebar_dialog,
+    NotesSidebarDialogProps, note_dialog_content, notes_sidebar_dialog,
 };
 pub use sidebar_menus::{
     NotesSidebarMenu, NotesSidebarMenuItem, NotesSidebarMenuOpener, NotesSidebarMenuProps,

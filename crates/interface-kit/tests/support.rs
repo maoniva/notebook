@@ -8,18 +8,11 @@ use host_contract::{
     TextInputRequest,
 };
 use host_shared::offer_thread_working_time_to_time_limit;
-use interface_kit::{KitApp, KitParts, Length, Placing, Style, Theme};
+use interface_kit::{KitApp, KitParts, Theme};
 
 /// The props of a component that needs none.
 #[derive(Clone, Copy)]
 pub struct NoProps;
-
-pub const WHOLE_AREA: Style = Style {
-    width: Length::Fill,
-    height: Length::Fill,
-    placing: Placing::At(Point::new(0.0, 0.0)),
-    ..Style::COLUMN
-};
 
 pub fn pointer(kind: PointerKind, phase: PointerPhase, x: f32, y: f32) -> PointerEvent {
     PointerEvent {

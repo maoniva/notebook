@@ -1,5 +1,7 @@
 use host_contract::{HitKind, HostTime, PointerEvent};
-use interface_kit::{Pane, Role, SidePanelsPlace, View, column, component, panes, side_panels};
+use interface_kit::{
+    Pane, Role, SidePanelsPlace, Style, View, column, component, panes, side_panels,
+};
 use notebook_editor::{Sidebar, SidebarArrangement};
 use notebook_info_sidebar::{
     HeaderNote, InfoSidebarLook, InfoSidebarProps, NoteActionsEvents, info_sidebar_beside,
@@ -17,7 +19,7 @@ use super::new_note_control_view::NewNoteControlValues;
 use super::notebook_view_leaf::NotebookViewValues;
 use super::sidebar_chrome::SidebarChromeValues;
 use super::strip_values::StripValues;
-use super::{AppNews, RootValues, WHOLE_AREA};
+use super::{AppNews, RootValues};
 use crate::interface_values::InterfaceValues;
 use crate::shell::{
     ControlUsedByKey, INFO_SIDEBAR, SearchAsked, SearchRequestWaiting, ask_for_search,
@@ -184,7 +186,7 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
                     props.new_note_control.view_in_pane(),
                     props.strip.bottom_fade_view(),
                 ])
-                .style(WHOLE_AREA),
+                .style(Style::WHOLE_AREA),
             },
             Pane {
                 name: "strip info sidebar",
@@ -212,7 +214,7 @@ fn described_sidebar(sidebar: Sidebar, sidebar_views: View<AppNews>) -> View<App
     };
     column((sidebar_views,))
         .named(name)
-        .style(WHOLE_AREA)
+        .style(Style::WHOLE_AREA)
         .hit_kind(HitKind::Control)
         .bare_paper()
         .describe(Role::Group, label)
@@ -248,11 +250,11 @@ pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
         chrome.notes_button.view(),
         chrome.info_button.view(),
     ])
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn described_desktop_sidebar(sidebar: Sidebar, sidebar_views: Vec<View<AppNews>>) -> View<AppNews> {
-    described_sidebar(sidebar, column(sidebar_views).style(WHOLE_AREA))
+    described_sidebar(sidebar, column(sidebar_views).style(Style::WHOLE_AREA))
         .on_pointer(desktop_sidebar_pointer)
 }
 

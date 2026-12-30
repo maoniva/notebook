@@ -2,8 +2,8 @@ use geometry::{Point, Rect, Size, Vector};
 use host_contract::HitKind;
 use interface_kit::{
     Animated, ControlState, ControlStates, Ease, Easing, FloatingControlDrawing, Goal,
-    GroupNumbers, Motion, Role, Theme, View, animated, animation, bottom_fade, column, header_band,
-    presses_button, shown_when,
+    GroupNumbers, Motion, Role, Style, Theme, View, animated, animation, bottom_fade, column,
+    header_band, presses_button, shown_when,
 };
 use notebook_editor::SidebarArrangement;
 use reactive_values::{Derived, Reactive, Readable, derived};
@@ -12,7 +12,7 @@ use crate::controls::{InfoSidebarControl, InfoSidebarControls};
 use crate::headers::InfoSidebarLook;
 use crate::pressed_switch_label::PressedSwitchLabelDrawing;
 use crate::theme::{PRESSED_SWITCH_LABEL_FADE_IN_MILLIS, PRESSED_SWITCH_LABEL_FADE_OUT_MILLIS};
-use crate::views::{WHOLE_AREA, placed_at};
+use crate::views::placed_at;
 
 const LABEL_RESTS_WITHIN: f64 = 1e-3;
 
@@ -86,7 +86,7 @@ pub fn info_sidebar_controls<A: Clone + 'static>(
         },
         controls_over_the_foot,
     )
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn controls_over_the_foot<A: Clone + 'static>(props: ControlsProps<A>) -> View<A> {
@@ -115,14 +115,15 @@ fn controls_over_the_foot<A: Clone + 'static>(props: ControlsProps<A>) -> View<A
     column((
         over_the_headers,
         pressed_switch_label(look, header_rects),
-        shown_when(switches_show, "info sidebar switches", props, switches).style(WHOLE_AREA),
+        shown_when(switches_show, "info sidebar switches", props, switches)
+            .style(Style::WHOLE_AREA),
         control_button(ControlProps {
             look,
             control: InfoSidebarControl::Appearance,
             pressed,
         }),
     ))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn switches<A: Clone + 'static>(props: ControlsProps<A>) -> View<A> {
@@ -134,7 +135,7 @@ fn switches<A: Clone + 'static>(props: ControlsProps<A>) -> View<A> {
             pressed,
         })
     };
-    column(Vec::from(InfoSidebarControl::SWITCHES.map(switch))).style(WHOLE_AREA)
+    column(Vec::from(InfoSidebarControl::SWITCHES.map(switch))).style(Style::WHOLE_AREA)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -225,7 +226,7 @@ fn pressed_switch_label<A: 'static>(
         },
         label_words,
     )
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 const fn label_goal(shown: bool) -> Goal {
@@ -293,7 +294,7 @@ fn label_words<A: 'static>(props: LabelProps) -> View<A> {
             .describe(Role::Text, words)
             .described_where_shown(),
     )
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 const NOWHERE: Rect = Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0));

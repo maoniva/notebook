@@ -1,13 +1,13 @@
 use geometry::{Size, Vector};
 use host_contract::{App, HostEvent, HostEventKind, PointerPhase};
 use interface_kit::{
-    KitApp, KitParts, ListRows, OverlayOfViews, RevealPace, RowReveal, View, column, list,
+    KitApp, KitParts, ListRows, OverlayOfViews, RevealPace, RowReveal, Style, View, column, list,
 };
 use reactive_values::{CheckSwitch, Reactive, set_check_switch, set_time_limit_clock};
 
 use crate::scrolled_list::{LOOK, NoProps, TestRow, plain_row};
 use crate::scrolled_views::{Drawn, drawn};
-use crate::support::{WHOLE_AREA, mouse};
+use crate::support::mouse;
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,7 +86,7 @@ fn revealing_list(values: &RevealValues) -> View<RevealAction> {
 }
 
 fn overlay_with_a_revealing_list(values: RevealValues) -> View<RevealAction> {
-    revealing_list(&values).style(WHOLE_AREA)
+    revealing_list(&values).style(Style::WHOLE_AREA)
 }
 
 fn page_with_a_revealing_list_in_an_overlay(values: &RevealValues) -> View<RevealAction> {

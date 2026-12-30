@@ -30,13 +30,6 @@ const THREE_DOTS: Picture = Picture {
 const HEADER_LABEL: &str = "Note Dates";
 const NOTE_ACTIONS: &str = "Note Actions";
 
-pub const WHOLE_AREA: Style = Style {
-    width: Length::Fill,
-    height: Length::Fill,
-    placing: Placing::At(Point::new(0.0, 0.0)),
-    ..Style::COLUMN
-};
-
 /// What the info sidebar's views are given: how it shows, the notes it may give a header, the control it is described
 /// inside, and the actions its presses and keys send.
 #[derive(Debug)]
@@ -99,7 +92,7 @@ pub fn info_sidebar_on_strip<A: Clone + 'static>(props: InfoSidebarProps<A>) -> 
     });
     let paper = column(())
         .named("info sidebar strip paper")
-        .style(WHOLE_AREA)
+        .style(Style::WHOLE_AREA)
         .fill_from(strip_paper, |paper, _| *paper);
     info_sidebar(props, SidebarArrangement::Strip, vec![paper])
 }
@@ -135,7 +128,7 @@ fn info_sidebar<A: Clone + 'static>(
                 on_menu: None,
             },
         )
-        .style(WHOLE_AREA),))
+        .style(Style::WHOLE_AREA),))
         .named("info sidebar shown part")
         .style_from(look, |look| placed_at(look.shown))
         .clips(),
@@ -143,7 +136,7 @@ fn info_sidebar<A: Clone + 'static>(
     ]);
     column(views)
         .named("info sidebar views")
-        .style(WHOLE_AREA)
+        .style(Style::WHOLE_AREA)
         .describe_in(props.described_in)
         .group_numbers_from(look, |look| GroupNumbers {
             opacity: look.opacity,

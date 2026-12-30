@@ -7,7 +7,7 @@ use reactive_values::{Derived, Readable, derived};
 
 use crate::note_list::{NoteListLook, row_key};
 
-use crate::dialog_buttons::{CANCEL, CONFIRM};
+use crate::dialog_buttons::{CANCEL, CONFIRM, is_confirmed};
 use crate::note_dialogs::{NOTE_DIALOG, NoteDialogAsks};
 use crate::notebook_dialogs::{
     NotebookDialogAnswer, NotebookDialogKind, NotebookDialogScene, notebook_dialog_content,
@@ -156,12 +156,11 @@ impl NotesSidebarDialog {
     /// What the button pressed in it answers, with the name typed, or nothing for a name that is not allowed.
     #[must_use]
     pub fn answer_of(&self, answer: &DialogAnswer) -> Option<NotesSidebarDialogAnswer> {
-        let confirmed = answer.button == CONFIRM;
         Some(match &self.asks {
             NotesSidebarDialogAsks::Note(asks) => {
-                NotesSidebarDialogAnswer::Note(confirmed.then(|| asks.clone()))
+                NotesSidebarDialogAnswer::Note(asks.clone().confirmed_by(answer))
             }
-            NotesSidebarDialogAsks::Notebook { .. } if !confirmed => {
+            NotesSidebarDialogAsks::Notebook { .. } if !is_confirmed(answer) => {
                 NotesSidebarDialogAnswer::Notebook(NotebookDialogAnswer::Cancel)
             }
             NotesSidebarDialogAsks::Notebook {

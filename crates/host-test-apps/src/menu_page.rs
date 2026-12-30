@@ -147,7 +147,7 @@ pub fn page_line(
         .describe(Role::Text, words)
 }
 
-pub const WHOLE_AREA: Style = Style {
+pub const FILLS_ITS_PARENT: Style = Style {
     width: Length::Fill,
     height: Length::Fill,
     ..Style::COLUMN
@@ -296,7 +296,7 @@ pub fn menu_page(values: MenuPageValues) -> View<ControlsAction> {
         page_line("chosen", values.chosen, CHOSEN_LINE, 200.0),
     ))
     .named("menu page")
-    .style(WHOLE_AREA)
+    .style(FILLS_ITS_PARENT)
     .draw(fill_paper)
     .on_key(|key| menu_opened_by_key(MenuPlace::Fruit, key))
     .on_secondary_press(|point| {

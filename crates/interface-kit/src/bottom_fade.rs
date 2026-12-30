@@ -15,8 +15,7 @@ pub struct BottomFade {
 }
 
 impl BottomFade {
-    /// Draws it over the bottom of `size`.
-    pub fn draw(self, size: Size, display_list: &mut DisplayList) {
+    fn draw(self, size: Size, display_list: &mut DisplayList) {
         let Self { depth, paper } = self;
         for row in 0..depth {
             let share = f64::from(row + 1) / f64::from(depth + 1);
@@ -32,8 +31,8 @@ impl BottomFade {
     }
 }
 
-/// The bottom fade as a view over the bottom of the view it is placed in, which it fills, drawing nothing while `fade`
-/// gives none.
+/// The bottom fade as a view that fills the view it is placed in and draws over its bottom, or draws nothing while
+/// `fade` gives none.
 #[must_use]
 pub fn bottom_fade<A: 'static>(fade: Derived<Option<BottomFade>>) -> View<A> {
     column(())

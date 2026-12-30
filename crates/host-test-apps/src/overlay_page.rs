@@ -10,7 +10,7 @@ use crate::controls_app::ControlsAction;
 use crate::dialog_page::{DialogPageValues, name_words};
 use crate::field_page::finish_words_for;
 use crate::list_page::{ListPageRow, rows_list};
-use crate::menu_page::{MenuPageValues, WHOLE_AREA, fill_paper, page_button, page_line};
+use crate::menu_page::{FILLS_ITS_PARENT, MenuPageValues, fill_paper, page_button, page_line};
 
 mod overlay_panel;
 
@@ -392,6 +392,6 @@ pub fn overlay_page(
     views.extend(menu_and_dialog_lines(menu_and_dialog));
     column(views)
         .named("overlay page")
-        .style(WHOLE_AREA)
+        .style(FILLS_ITS_PARENT)
         .draw(fill_paper)
 }

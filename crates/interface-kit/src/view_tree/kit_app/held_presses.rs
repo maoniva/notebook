@@ -59,7 +59,11 @@ impl FingerHeldStill {
 }
 
 impl<A> HeldView<A> {
-    fn finger_still_resting_at(&self, position: Point, over: bool) -> Option<FingerHeldStill> {
+    fn finger_if_over_view_and_still_at(
+        &self,
+        position: Point,
+        over: bool,
+    ) -> Option<FingerHeldStill> {
         (self.finger_still).filter(|finger| over && finger.is_still_at(position))
     }
 }
@@ -129,7 +133,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn end_rest_of_a_finger_that_moved_off(&mut self, position: Point, over: bool) {
         if let Some(view) = (self.release_press.as_mut()).and_then(|press| press.view.as_mut()) {
-            view.finger_still = view.finger_still_resting_at(position, over);
+            view.finger_still = view.finger_if_over_view_and_still_at(position, over);
         }
     }
 
@@ -166,7 +170,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         let over = self.is_over_held_view(view, pointer);
         pointer.phase == PointerPhase::Cancel
-            || (view.finger_still_resting_at(pointer.position, over)).is_none()
+            || (view.finger_if_over_view_and_still_at(pointer.position, over)).is_none()
     }
 
     fn is_over_held_view(&self, view: &HeldView<A>, pointer: &PointerEvent) -> bool {

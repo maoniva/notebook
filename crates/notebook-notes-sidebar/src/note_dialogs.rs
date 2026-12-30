@@ -1,5 +1,7 @@
-use interface_kit::ControlId;
+use interface_kit::{ControlId, DialogAnswer};
 use notebook_model::{NoteId, NotebookId};
+
+use crate::dialog_buttons::is_confirmed;
 
 /// The id the note dialogs are described with.
 pub const NOTE_DIALOG: ControlId = ControlId::new("note dialog", 0);
@@ -26,4 +28,13 @@ pub enum NoteDialogAsks {
         /// The notebook.
         notebook: NotebookId,
     },
+}
+
+impl NoteDialogAsks {
+    /// What to do once a note dialog that asks this is answered with `answer`: what it asks, or `None` when it was
+    /// cancelled.
+    #[must_use]
+    pub fn confirmed_by(self, answer: &DialogAnswer) -> Option<Self> {
+        is_confirmed(answer).then_some(self)
+    }
 }

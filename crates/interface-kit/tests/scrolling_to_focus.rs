@@ -8,7 +8,7 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 use crate::scrolled_views::wheel_lines_at;
-use crate::support::{NoProps, WHOLE_AREA, click};
+use crate::support::{NoProps, click};
 use crate::view_tree::logged_app::{
     BUTTON, Logged, Model, Values, described_button, focused, letter, place_of, press_key,
     press_shift_tab, rounded_field, started, tab,
@@ -278,7 +278,7 @@ fn overlay_with_the_focus(_: NoProps) -> View<Logged> {
             ..BUTTON
         })
         .focused_at_start(),))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn opener_cut_in_part(values: &Values) -> View<Logged> {

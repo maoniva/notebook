@@ -104,7 +104,7 @@ pub fn menu<A: 'static, K: MenuItemKey + 'static>(
 }
 
 impl<K: MenuItemKey + 'static, A> MenuLeaf<K, A> {
-    fn hand_over_and_say_if_the_platforms(&self, state: &HostState, theme: &Theme) -> bool {
+    fn hand_to_platform_and_say_if_handed(&self, state: &HostState, theme: &Theme) -> bool {
         if !state.abilities.menus.are_the_platforms() || self.opened.borrow().is_some() {
             return false;
         }
@@ -263,7 +263,7 @@ impl<K: MenuItemKey + 'static, A: 'static> Leaf<A> for MenuLeaf<K, A> {
 
     fn follow_host(&self, state: &HostState) {
         let theme = Theme::for_host(state);
-        if self.hand_over_and_say_if_the_platforms(state, &theme) {
+        if self.hand_to_platform_and_say_if_handed(state, &theme) {
             return;
         }
         let within = room_above_keyboard(&state.area);

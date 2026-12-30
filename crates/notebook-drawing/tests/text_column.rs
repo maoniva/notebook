@@ -1,5 +1,5 @@
 use geometry::Insets;
-use notebook_drawing::{TextColumn, TextColumnSides};
+use notebook_drawing::{TextColumn, TextColumnSides, TypeSettings};
 
 const LANDSCAPE_IPHONE: Insets = Insets {
     top: 0.0,
@@ -28,15 +28,47 @@ fn a_text_column_keeps_clear_of_what_the_platform_covers() {
     let column = column(600, 4, LANDSCAPE_IPHONE);
 
     assert_eq!((column.text_width(), column.text_left()), (476, 62));
-    assert_eq!(column.narrow_room_beside_text(), Some(0));
+    assert_eq!(narrow_room_beside_text(column), Some(0));
 }
 
 #[test]
 fn the_room_beside_the_text_is_narrow_below_the_default_side_margin() {
     let rooms = [4, 23, 24, 48]
-        .map(|side_margin| column(402, side_margin, Insets::ZERO).narrow_room_beside_text());
+        .map(|side_margin| narrow_room_beside_text(column(402, side_margin, Insets::ZERO)));
 
     assert_eq!(rooms, [Some(4), Some(23), None, None]);
+}
+
+#[test]
+fn a_column_lays_text_out_as_another_with_the_same_text_width_and_narrow_room() {
+    let held_to_the_widest_text = column(600, 4, Insets::ZERO);
+    let moved = TextColumn {
+        left: 200.5,
+        ..held_to_the_widest_text
+    };
+    let with_a_wider_margin = column(600, 24, Insets::ZERO);
+    let with_wide_room = column(700, 4, Insets::ZERO);
+    let with_the_room_covered = column(600, 4, LANDSCAPE_IPHONE);
+
+    assert!(held_to_the_widest_text.lays_text_out_as(moved));
+    assert!(held_to_the_widest_text.lays_text_out_as(with_a_wider_margin));
+    assert!(!held_to_the_widest_text.lays_text_out_as(with_the_room_covered));
+    assert!(with_wide_room.lays_text_out_as(column(800, 4, Insets::ZERO)));
+}
+
+#[test]
+fn a_column_lays_text_out_otherwise_where_only_its_narrow_room_differs() {
+    let beside_the_edge = column(552, 4, Insets::ZERO);
+    let with_wide_room = column(700, 4, Insets::ZERO);
+
+    assert_eq!(beside_the_edge.text_width(), 544);
+    assert_eq!(with_wide_room.text_width(), 544);
+    assert!(!beside_the_edge.lays_text_out_as(with_wide_room));
+}
+
+fn narrow_room_beside_text(column: TextColumn) -> Option<u16> {
+    let environment = column.text_layout_environment(TypeSettings::at_text_size(17));
+    environment.narrow_room_beside_text
 }
 
 fn column(width: u16, side_margin: u16, covered: Insets) -> TextColumn {

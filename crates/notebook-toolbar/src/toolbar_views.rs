@@ -1,8 +1,8 @@
 use geometry::Point;
 use host_contract::HitKind;
 use interface_kit::{
-    BarComing, BarMotion, GroupNumbers, Length, Placing, Property, Role, Style, Theme, View,
-    animation_with, bar, bar_button, bar_group_numbers, column, shown_when,
+    BarComing, BarMotion, GroupNumbers, Property, Role, Style, Theme, View, animation_with, bar,
+    bar_button, bar_group_numbers, column, shown_when,
 };
 use reactive_values::{Reactive, Readable};
 
@@ -51,13 +51,6 @@ impl<A> Clone for ToolbarProps<A> {
 
 impl<A> Copy for ToolbarProps<A> {}
 
-const OVER_THE_APP_AREA: Style = Style {
-    width: Length::Fill,
-    height: Length::Fill,
-    placing: Placing::At(Point::new(0.0, 0.0)),
-    ..Style::COLUMN
-};
-
 /// The toolbar as views (`docs/design/toolbar.md`, "The toolbar's views").
 ///
 /// Its bar, named `toolbar`, is the kit's bar of controls, set up while the toolbar is placed or drawn, so that it shows
@@ -72,15 +65,15 @@ pub fn toolbar_views<A: Clone + 'static>(props: ToolbarProps<A>) -> View<A> {
             toolbar_bar(&props)
         })
         .named("toolbar bar when shown")
-        .style(OVER_THE_APP_AREA),
+        .style(Style::WHOLE_AREA),
         shown_when(props.menu.map(Option::is_some), MORE_MENU, props, |props| {
             more_menu(&props)
         })
         .named("toolbar menu")
-        .style(OVER_THE_APP_AREA),
+        .style(Style::WHOLE_AREA),
     ))
     .named("toolbar rows")
-    .style(OVER_THE_APP_AREA);
+    .style(Style::WHOLE_AREA);
     column((animation_with(
         props.coming_progress.come(),
         props.coming_motion,
@@ -88,8 +81,8 @@ pub fn toolbar_views<A: Clone + 'static>(props: ToolbarProps<A>) -> View<A> {
         bars,
     )
     .named("toolbar animation")
-    .style(OVER_THE_APP_AREA),))
-    .style(OVER_THE_APP_AREA)
+    .style(Style::WHOLE_AREA),))
+    .style(Style::WHOLE_AREA)
     .timed()
 }
 

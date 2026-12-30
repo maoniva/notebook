@@ -11,7 +11,7 @@ use interface_kit::{
 
 use reactive_values::Reactive;
 
-use crate::support::{NoProps, WHOLE_AREA, click, key, mouse_at};
+use crate::support::{NoProps, click, key, mouse_at};
 use crate::view_tree::logged_app::{
     BUTTON, Log, Logged, Model, Values, described_button, focused, log_view, logged, place_of,
     press_key, slow_to_go, started, started_keeping_the_last_frame_when, tab,
@@ -42,7 +42,7 @@ const fn placed(x: f32, y: f32) -> Style {
 fn over_the_sheet(_: NoProps) -> View<Logged> {
     column((described_button("over", "over", placed(100.0, 0.0))
         .draw(|context, list| fill_with(OVER_SHEET, context, list)),))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn in_the_sheet(values: Values) -> View<Logged> {
@@ -61,7 +61,7 @@ fn in_the_sheet(values: Values) -> View<Logged> {
             },
         ),
     ))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
     .draw(|context, list| fill_with(PAPER, context, list))
 }
 
@@ -348,7 +348,7 @@ fn a_dismissal_told_after_the_app_closed_the_sheet_sends_nothing() {
 }
 
 fn slow_sheet(_: Values) -> View<Logged> {
-    column((slow_to_go(),)).style(WHOLE_AREA)
+    column((slow_to_go(),)).style(Style::WHOLE_AREA)
 }
 
 fn page_with_a_slow_sheet(values: &Values) -> View<Logged> {
@@ -439,7 +439,7 @@ fn the_focus_goes_round_the_sheet_s_controls_and_back_to_the_opener_once_it_clos
 }
 
 fn second_sheet(_: Values) -> View<Logged> {
-    column((described_button("second", "second", placed(20.0, 40.0)),)).style(WHOLE_AREA)
+    column((described_button("second", "second", placed(20.0, 40.0)),)).style(Style::WHOLE_AREA)
 }
 
 fn page_with_two_sheets(values: &Values) -> View<Logged> {
@@ -532,7 +532,7 @@ fn scrolled_sheet(_: Values) -> View<Logged> {
         column(()).style(sized(400.0, 900.0)),
     )
     .style(sized(400.0, 200.0)),))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn page_with_a_scrolled_sheet(values: &Values) -> View<Logged> {

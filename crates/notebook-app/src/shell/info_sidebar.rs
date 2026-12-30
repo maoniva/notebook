@@ -36,14 +36,10 @@ impl NotebookShell {
             view.viewport_offset().saturating_sub(reach),
             view.viewport_bottom() + reach,
         );
-        let summaries = self.notes();
         let notes: Vec<HeaderNote> = contents
             .iter()
             .filter_map(|content| {
-                let index = summaries
-                    .iter()
-                    .position(|summary| summary.id == content.note)?;
-                let summary = &summaries[index];
+                let (index, summary) = self.library.note_with_its_place(content.note)?;
                 Some(HeaderNote {
                     content_on_screen: NoteContentOnScreen {
                         note: content.note,
@@ -57,7 +53,7 @@ impl NotebookShell {
                 })
             })
             .collect();
-        self.place_info_sidebar_headers(state, time, notes, summaries.len());
+        self.place_info_sidebar_headers(state, time, notes, self.notes().len());
     }
 
     pub(super) fn place_info_sidebar_headers(

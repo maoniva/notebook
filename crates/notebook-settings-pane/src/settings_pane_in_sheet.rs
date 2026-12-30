@@ -19,13 +19,6 @@ const TICK: Picture = Picture {
     ],
 };
 
-const WHOLE_SHEET: Style = Style {
-    width: Length::Fill,
-    height: Length::Fill,
-    placing: Placing::At(Point::new(0.0, 0.0)),
-    ..Style::COLUMN
-};
-
 const AS_TALL_AS_ITS_SETTINGS: Style = Style {
     width: Length::Fill,
     shrink: 0.0,
@@ -53,10 +46,10 @@ pub fn settings_pane_in_sheet<A: Clone + From<SettingsPaneAction> + 'static>(
         column((title_on_the_ticks_line(props), appearance_page(props)))
             .style(AS_TALL_AS_ITS_SETTINGS),
     )
-    .style(WHOLE_SHEET);
+    .style(Style::WHOLE_AREA);
     column((page, tick(props)))
         .named(SETTINGS_PANE)
-        .style(WHOLE_SHEET)
+        .style(Style::WHOLE_AREA)
         .hit_kind(HitKind::Control)
         .describe(Role::Dialog, SETTINGS_PANE_TITLE)
         .focused_at_start()

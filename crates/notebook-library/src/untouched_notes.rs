@@ -145,7 +145,7 @@ impl OpenLibrary {
 
     pub(crate) fn saved_note_beside(&self, note: NoteId, direction: Direction) -> Option<NoteId> {
         let notes = &self.notebook.as_ref()?.notes;
-        let place = notes.iter().position(|summary| summary.id == note)?;
+        let place = self.place_of_note(note)?;
         let is_saved = |note: &NoteId| !self.note_is_untouched(*note);
         match direction {
             Direction::Forward => {

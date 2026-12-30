@@ -4,7 +4,7 @@ use interface_kit::{
     ControlId, KitApp, OverlayOfViews, Placing, Role, Style, View, button, column,
 };
 
-use crate::support::{NoProps, WHOLE_AREA, click, outlines_of_focus_rings};
+use crate::support::{NoProps, click, outlines_of_focus_rings};
 use crate::view_tree::logged_app::{
     BUTTON, Log, Logged, Model, Values, focused, log_view, logged, press_key, slow_to_go,
     started_with_window_focus, tab,
@@ -27,11 +27,11 @@ fn button_inside() -> View<Logged> {
 }
 
 fn overlay_with_a_button(_: NoProps) -> View<Logged> {
-    column((button_inside(),)).style(WHOLE_AREA)
+    column((button_inside(),)).style(Style::WHOLE_AREA)
 }
 
 fn overlay_that_goes_slowly(_: NoProps) -> View<Logged> {
-    column((button_inside(), slow_to_go())).style(WHOLE_AREA)
+    column((button_inside(), slow_to_go())).style(Style::WHOLE_AREA)
 }
 
 fn opener(values: &Values, set_up: fn(NoProps) -> View<Logged>) -> View<Logged> {
@@ -187,7 +187,7 @@ fn escape_held_down_closes_one_overlay_and_leaves_the_focus_on_its_opener() {
 struct Shut;
 
 fn empty_overlay(_: NoProps) -> View<Shut> {
-    column(()).style(WHOLE_AREA)
+    column(()).style(Style::WHOLE_AREA)
 }
 
 fn page_with_a_mapped_overlay(values: &Values) -> View<Logged> {

@@ -15,7 +15,7 @@ use reactive_values::{Derived, Reactive, Readable};
 
 use super::host_values::HostValues;
 use super::settings_values::{LayoutSettings, SettingsValues};
-use super::{AppNews, SharedShell, WHOLE_AREA};
+use super::{AppNews, SharedShell};
 use crate::shell::{NOTEBOOK_VIEW, NotebookShell};
 use document::NotebookViewDocument;
 
@@ -71,7 +71,7 @@ impl NotebookViewValues {
         column(Vec::new())
             .named("paper")
             .fill_from(self.paper, |paper, _| *paper)
-            .style(WHOLE_AREA)
+            .style(Style::WHOLE_AREA)
     }
 
     pub(super) fn view_at_root(self) -> View<AppNews> {
@@ -81,7 +81,7 @@ impl NotebookViewValues {
             self.leaf_props,
             notebook_view,
         )
-        .style(WHOLE_AREA)
+        .style(Style::WHOLE_AREA)
     }
 
     pub(super) fn view_in_pane(self) -> View<AppNews> {
@@ -95,7 +95,7 @@ impl NotebookViewValues {
                 shell: self.leaf_props.shell.get(),
             },
         )
-        .style(WHOLE_AREA)
+        .style(Style::WHOLE_AREA)
     }
 }
 

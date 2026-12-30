@@ -77,7 +77,8 @@ pub struct Style {
 }
 
 impl Style {
-    pub(crate) const WHOLE_AREA: Self = Self {
+    /// A column that fills its parent from the corner, over whatever else its parent holds.
+    pub const WHOLE_AREA: Self = Self {
         width: Length::Fill,
         height: Length::Fill,
         placing: Placing::At(Point::new(0.0, 0.0)),

@@ -12,7 +12,7 @@ use crate::animation_page::offset_across;
 use crate::controls_app::ControlsAction;
 use crate::dialog_page::opening_rename_dialog;
 use crate::menu_page::{
-    LABEL, MenuPlace, WHOLE_AREA, menu_opened_by_key, opening_fruit_menu, page_button,
+    FILLS_ITS_PARENT, LABEL, MenuPlace, menu_opened_by_key, opening_fruit_menu, page_button,
     style_around_words,
 };
 use crate::overlay_page::{
@@ -257,5 +257,7 @@ pub fn views_overlay(values: OverlayViewsValues) -> View<ControlsAction> {
         ..Style::COLUMN
     })
     .draw(fill_panel);
-    column((panel,)).named("views overlay").style(WHOLE_AREA)
+    column((panel,))
+        .named("views overlay")
+        .style(FILLS_ITS_PARENT)
 }

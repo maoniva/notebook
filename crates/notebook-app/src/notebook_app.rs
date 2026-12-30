@@ -8,9 +8,9 @@ use host_contract::{
     HostRequest, HostTime, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use interface_kit::{
-    ControlDescriptions, DescribesControls, KitApp, KitParts, Length, MenuEvents, Placing,
-    RowGlide, RowReveal, SidePanelsPlace, Style, View, column, component, current_event_time,
-    panes_place, shown_when, side_panels_place,
+    ControlDescriptions, DescribesControls, KitApp, KitParts, Length, MenuEvents, RowGlide,
+    RowReveal, SidePanelsPlace, Style, View, column, component, current_event_time, panes_place,
+    shown_when, side_panels_place,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook};
 use notebook_model::Time;
@@ -211,13 +211,6 @@ fn keeps_last_frame(shell: &SharedShell) -> bool {
     shell.borrow().drawn_frame_kept()
 }
 
-const WHOLE_AREA: Style = Style {
-    width: Length::Fill,
-    height: Length::Fill,
-    placing: Placing::At(Point::new(0.0, 0.0)),
-    ..Style::COLUMN
-};
-
 const ROOT_VIEW_AND_MAIN_CONTROL: &str = "notebook";
 
 fn root(values: &RootValues) -> View<AppNews> {
@@ -232,15 +225,15 @@ fn root(values: &RootValues) -> View<AppNews> {
             sidebar_views::strip_props(values),
             |props| sidebar_views::strip_panes(&props),
         )
-        .style(WHOLE_AREA),
+        .style(Style::WHOLE_AREA),
         shown_when(
             values.sidebars_beside,
             "side panels",
             sidebar_views::side_panels_props(values),
             |props| sidebar_views::beside_panels(&props),
         )
-        .style(WHOLE_AREA),
-        component("toolbar views", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
+        .style(Style::WHOLE_AREA),
+        component("toolbar views", values.toolbar.props(), toolbar_views).style(Style::WHOLE_AREA),
         values.covered_top.view(),
     ])
     .named(ROOT_VIEW_AND_MAIN_CONTROL)

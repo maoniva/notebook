@@ -1,7 +1,7 @@
-use interface_kit::{View, shown_when};
+use interface_kit::{Style, View, shown_when};
 use reactive_values::Reactive;
 
-use super::{AppNews, WHOLE_AREA};
+use super::AppNews;
 use crate::shell::NotebookShell;
 use notebook_toolbar::{NewNoteBar, NewNoteBarValues};
 
@@ -52,6 +52,6 @@ impl NewNoteControlValues {
             bar.view(AppNews::NewNoteControlPressed)
         })
         .named("new note control when shown")
-        .style(WHOLE_AREA)
+        .style(Style::WHOLE_AREA)
     }
 }
