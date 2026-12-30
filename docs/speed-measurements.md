@@ -2612,7 +2612,7 @@ Refreshes without a frame, and in brackets those with a touch in time, of about 
 |---|---|---|---|
 | Large generated library, first run | 7.7, 19.0 | 7 (0), 1 (0), 0 (0) | 48 (48) |
 | Large generated library, second run | 9.4, 9.7 | 13 (0), 22 (1), 0 (0) | 51 (51) |
-| Large generated library, third run | 272.0, 73.3 | 0 (0), 2 (1), 0 (0) | 55 (55) |
+| Large generated library, third run | 272.0, 73.3 | 0 (0), 2 (1), 0 (0) | 56 (56) |
 | Large generated library, fourth run | 3.8, 2.5 | 0 (0), 0 (0), 0 (0) | 41 (41) |
 | Small one, first run | 24.0, 20.1 | 0 (0), 0 (0), 6 (4) | 47 (47) |
 | Small one, second run | 10.2, 4.1 | 0 (0), 0 (0), 0 (0) | 51 (51) |
@@ -2620,20 +2620,21 @@ Refreshes without a frame, and in brackets those with a touch in time, of about 
 | Small one, fourth run | 3.1, 3.2 | 0 (0), 0 (0), 0 (0) | 43 (39) |
 
 - **Over the large library two of twelve drags missed one refresh each with a touch in time**, so laying out the
-  notebook held up no frame for longer than that. The next frame came 5.0 to 5.5 ms after the app was told of a move, at
-  the median.
+  notebook held up no frame for longer than that. Both were gaps of 25 to 30 ms, which may be one frame drawn late and
+  no refresh missed. The next frame came 5.0 to 5.5 ms after the app was told of a move, at the median. One more drag
+  over the small library, the third of its third run, missed a single refresh the same way.
 - **Two of the twelve drags over the small library stalled** (#1214): one for 83 ms, and one three times, for 278, 293
   and 106 ms, with a frame that came up to 265 ms after the app was told of a move. The second was the first drag after
   an install. The load average was 5.6 at its start, but 32.7 and 51.9 over the 5 and 15 minutes before, and the played
-  finger stalled in that drag too, so the Mac's load is not ruled out. It does not look like the whole cause, since the
-  drags at 272 had no stall. That the large library had none does not show that it cannot. What the main thread did is
-  not known.
+  finger stalled in that drag too, so the Mac's load is not ruled out. It does not look like the whole cause, since no
+  drag stalled in the run that began at a load average of 272 and ended at 73. That the large library had none does not
+  show that it cannot. What the main thread did is not known.
 - The long gaps of the second run over the large library, 228 and 306 ms, were the finger's: the simulator made no
   touch for 217 and 282 ms, then several at once. A touch told late does not show this by itself, since a stopped app
   is told late as well.
 - A single missed refresh is the hardest to sort, as a touch made a millisecond or two later belongs to the next one.
-  Taking one drawn frame at a time out of the recordings of the 24 drags left a refresh with a touch in time in 5204 of
-  5237 cases. Each of the 122 stops in the counted parts left one too.
+  Taking one drawn frame at a time out of the recordings of the 24 drags left a refresh with a touch in time in about
+  99 of 100 cases. Each of the 122 stops in the counted parts left one too.
 - The first three runs were counted again from their recordings with the script as it is now. The fourth ran with it, on
   a Mac with little else to do, and missed nothing. In the others, other agents worked on the Mac.
 - An earlier path of the drag turned round at the line height's default, where the slider holds its value for a few
