@@ -1,6 +1,7 @@
 #!/bin/bash
 # One step of a scenario against the app in the simulator: install, launch, notify, move-clock-on, dump or shot. With SCENARIO_LANGUAGES
 # set, such as "en-US de-DE", the app is launched as for a person who prefers those languages, in that order.
+# keyboards sets AppleKeyboardsExpanded too: a simulator just made lacks it, and iOS then ignores the list of keyboards.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 step="$1"
@@ -17,6 +18,7 @@ case "$step" in
     ;;
   keyboards)
     xcrun simctl spawn "$SCENARIO_UDID" defaults write -g AppleKeyboards -array "$@"
+    xcrun simctl spawn "$SCENARIO_UDID" defaults write -g AppleKeyboardsExpanded -int 1
     ;;
   launch)
     mode="$1"

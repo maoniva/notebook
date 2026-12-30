@@ -4,11 +4,11 @@ Phases 0 to 2 are built, and Phase 3 up to the component kit (#308). Phase 3's s
 `docs/design/sync.md`. The three specs under "Polish, Appearance settings and spelling" are done: the polish spec
 (#684), with its checks on the Mac and the iPhone waiting in #747, Phase 4.1 (#185), and spelling (#685), with its open
 checks in #890. Phase 3.3, frame layers (#307), was built and measured on a branch and stays out of the app (ADR 0023).
-Phase 4 has six approved specs, of which the first, Phase 4.1, is done. Of the three specs under "Interface changes",
-the interface fixes (#938) and the sidebars' new layout (#939) are done, with what only a person can judge on the
-devices waiting in #990, and the Mac's scrolling to be measured again in #1047. The current work is the third, native
-menus and sheets (#940). Native views (#1158) and gestures (#1159) follow it, and the rest of Phase 4 comes after
-them, or before the gestures if the owner so decides.
+Phase 4 has six approved specs, of which the first, Phase 4.1, is done. The three specs under "Interface changes" are
+done: the interface fixes (#938), the sidebars' new layout (#939), and native menus and sheets (#940). What only a
+person can judge of them on the devices waits in #990 and #1218, and the Mac's scrolling is to be measured again in
+#1047. The current work is native views (#1158). Gestures (#1159) follow it, and the rest of Phase 4 comes after them,
+or before the gestures if the owner so decides.
 Everything after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
@@ -135,9 +135,9 @@ on them. The owner settled these three specs, in this order, on 26 December 2026
 |---|---|---|
 | Interface fixes, done | #938 | The note list's place, note info headers, selection drags, the keyboard's dismissal, the panes' speed, the Mac window's bright edge, System in place of Inter, and what happens to blank notes |
 | The sidebars' new layout, done | #939 | One filter button above the note list and three controls at its foot, buttons at the foot of the info sidebar, ignored words, and a new note after five minutes away |
-| Native menus and sheets | #940 | The platform's own menus on iOS and macOS, and Appearance in a native sheet under the person's own notebook (ADR 0024) |
+| Native menus and sheets, done | #940 | The platform's own menus and alerts on iOS and macOS, iOS's own calendar for a written day, Appearance in a native sheet under the person's own notebook (ADR 0024), and the owner's notes of 28 and 29 December 2026 on the sidebars, the search field and the note list |
 
-Two more follow #940, in this order, settled with the owner on 29 December 2026 (#1074). They start with a prototype in
+Two more follow them, in this order, settled with the owner on 29 December 2026 (#1074). They start with a prototype in
 the iPhone's simulator, and each merges into `main` on the owner's word. After the first the owner decides whether the
 second or transcription is next.
 

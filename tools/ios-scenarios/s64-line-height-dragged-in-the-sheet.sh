@@ -3,12 +3,13 @@
 # sheet for four seconds, with the notebook laid out anew behind it (#1202). Three drags are measured, each in a launch
 # of its own, and then a known bad case: the same drag with the whole app stopped for 35 ms at a time, longer than
 # two refreshes. refreshes_without_a_frame.py counts them, and says which had a touch in time. Each stop has to
-# leave such a refresh. The finger goes at least 2.6 points in a refresh, further than a step of the slider, so each move
-# wants a frame, but near the default, which holds the slider: the drag begins there, is counted from 0.2 s on, and comes
-# no nearer than 40 points again. Only the app runs it, on any generated library, in the simulator of an iPhone 17 Pro.
-# The Mac's load before and after is printed. The last line says whether the drags were as expected and the stops were
-# seen, not whether the drags were fast enough. dragged.png is for looking at: the settings lie in the sheet with the
-# line height at 1.70.
+# leave such a refresh. A stop is 35 ms and not 50 to keep it near the least the count has to see, so where a run
+# fails on the stops alone, look at their length first. The finger goes at least 2.6 points in a refresh, further than
+# a step of the slider, so each move wants a frame, but near the default, which holds the slider: the drag begins
+# there, is counted from 0.2 s on, and comes no nearer than 40 points again. Only the app runs it, on any generated
+# library, in the simulator of an iPhone 17 Pro. The Mac's load before and after is printed. The last line says whether
+# the drags were as expected and the stops were seen, not whether the drags were fast enough. dragged.png is for
+# looking at: the settings lie in the sheet with the line height at 1.70.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"

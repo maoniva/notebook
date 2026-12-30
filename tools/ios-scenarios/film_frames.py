@@ -14,7 +14,9 @@ def frames(path):
     """Each frame's time in seconds and its grey pixels, row after row."""
     times = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "frame=pts_time",
                             "-of", "csv=p=0", path], capture_output=True, check=True, text=True).stdout.split()
-    return [(float(time.strip(",")), grey) for time, grey in zip(times, grey_frames(path), strict=True)]
+    greys = grey_frames(path)
+    assert len(times) == len(greys), f"the film has {len(greys)} frames and {len(times)} times"
+    return [(float(time.strip(",")), grey) for time, grey in zip(times, greys)]
 
 
 def grey_frames(path, narrowed="", width=WIDTH):
