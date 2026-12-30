@@ -9,11 +9,11 @@ use objc2::rc::Weak;
 use objc2_ui_kit::UIViewController;
 
 use super::HostScrollView;
-use crate::platform_day_picker::DayPickerOnScreen;
+use crate::platform_day_picker::{DayPickerButton, DayPickerOnScreen};
 
 #[derive(Clone, Copy)]
 struct ClosedWith {
-    set_day: Option<DaysSinceEpoch>,
+    day_set: Option<DaysSinceEpoch>,
 }
 
 /// The day picker that is open, if any, and the day the last one closed with until the app was told.
@@ -54,22 +54,24 @@ impl HostScrollView {
             (scroll_view.open_day_picker()).is_some_and(|open| Rc::ptr_eq(&open, &closing))
         };
         self.close_for_app(
+            "day picker",
             picker.controller(),
             is_open,
             Self::platform_day_picker_closed,
         );
     }
 
-    /// Lowers the open day picker, whose Done was pressed when `sets_the_day` and whose Cancel otherwise.
-    pub fn platform_day_picker_button_pressed(&self, sets_the_day: bool) {
+    /// Lowers the open day picker, whose button `pressed` is.
+    pub fn platform_day_picker_button_pressed(&self, pressed: DayPickerButton) {
         let Some(picker) = self.open_day_picker() else {
             return;
         };
         if picker.controller().isBeingDismissed() {
             return;
         }
-        if sets_the_day {
-            picker.set_the_day_shown();
+        match pressed {
+            DayPickerButton::Done => picker.set_the_day_shown(),
+            DayPickerButton::Cancel => {}
         }
         let scroll_view = Weak::new(self);
         let gone = RcBlock::new(move || {
@@ -87,7 +89,7 @@ impl HostScrollView {
         };
         let untold = &self.ivars().shown_over_app.day_picker.untold_answer;
         untold.set(Some(ClosedWith {
-            set_day: picker.set_day(),
+            day_set: picker.day_set(),
         }));
         self.tell_of_closed_day_picker();
     }
@@ -97,7 +99,7 @@ impl HostScrollView {
         let Some(closed_with) = untold.take() else {
             return;
         };
-        let told = self.with_host(|host, now| host.day_picker_closed(closed_with.set_day, now));
+        let told = self.with_host(|host, now| host.day_picker_closed(closed_with.day_set, now));
         if told.is_none() {
             untold.set(Some(closed_with));
             self.wake_for_shown_over_app();

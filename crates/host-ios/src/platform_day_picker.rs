@@ -12,9 +12,9 @@ use objc2_ui_kit::{
     NSLayoutConstraint, NSObjectUIAccessibility as _, UIAction,
     UIAdaptivePresentationControllerDelegate, UIBarButtonItem, UIBarButtonItemStyle, UIColor,
     UIDatePicker, UIDatePickerMode, UIDatePickerStyle, UILayoutFittingCompressedSize,
-    UINavigationController, UIPresentationController, UISheetPresentationControllerDelegate,
-    UISheetPresentationControllerDetent, UISheetPresentationControllerDetentResolutionContext,
-    UIViewController,
+    UINavigationController, UIPresentationController, UIScrollView,
+    UISheetPresentationControllerDelegate, UISheetPresentationControllerDetent,
+    UISheetPresentationControllerDetentResolutionContext, UIViewController,
 };
 
 use crate::day_in_zone::{day_at, noon_of_day};
@@ -41,27 +41,39 @@ define_class!(
     unsafe impl UISheetPresentationControllerDelegate for DayPickerDelegate {}
 );
 
+/// A button of the day picker's sheet.
+#[derive(Clone, Copy)]
+pub enum DayPickerButton {
+    /// Lowers the sheet and sets nothing.
+    Cancel,
+    /// Lowers the sheet and sets the day it shows.
+    Done,
+}
+
 /// `UIKit`'s own calendar in a small sheet with Cancel and Done, which tells `scroll_view` which of them is pressed and
 /// when the person drags the sheet away.
+///
+/// Where the screen is too low for the whole calendar, as on an iPhone on its side, the calendar scrolls in the sheet.
 ///
 /// It keeps to the zone the system is set to as it opens, so that the day it shows is the day it gives.
 pub struct DayPickerOnScreen {
     controller: Retained<UINavigationController>,
     calendar: Retained<UIDatePicker>,
     zone: Retained<NSTimeZone>,
-    set_day: Cell<Option<DaysSinceEpoch>>,
+    day_set: Cell<Option<DaysSinceEpoch>>,
     _delegate: Retained<DayPickerDelegate>,
 }
 
 impl DayPickerOnScreen {
-    /// The day picker for `scroll_view`'s app, which [`Self::present`] shows. It is `None` where `UIKit` gives no sheet.
+    /// The day picker for `scroll_view`'s app, which [`Self::present`] shows. It is `None` where `UIKit` gives no page or no
+    /// sheet.
     pub fn new(scroll_view: &HostScrollView, described: &PlatformDayPicker) -> Option<Self> {
         let mtm = scroll_view.mtm();
         let label = NSString::from_str(&described.label);
         let zone = NSTimeZone::systemTimeZone();
         let calendar = calendar_on(described.day, &zone, mtm);
         calendar.setAccessibilityLabel(Some(&label), mtm);
-        let page = page_with(&calendar, mtm);
+        let page = page_with(&calendar, mtm)?;
         page.setTitle(Some(&label));
         put_buttons_on(&page, scroll_view, mtm);
         let controller = UINavigationController::initWithRootViewController(
@@ -82,7 +94,7 @@ impl DayPickerOnScreen {
             controller,
             calendar,
             zone,
-            set_day: Cell::new(None),
+            day_set: Cell::new(None),
             _delegate: delegate,
         })
     }
@@ -101,19 +113,20 @@ impl DayPickerOnScreen {
     /// Takes the day the calendar shows as the one the person set with Done.
     pub fn set_the_day_shown(&self) {
         let shown = self.calendar.date().timeIntervalSince1970();
-        self.set_day.set(Some(day_at(shown, offset_in(&self.zone))));
+        self.day_set.set(Some(day_at(shown, offset_in(&self.zone))));
     }
 
     /// The day the person set, or `None` before they press Done.
-    pub const fn set_day(&self) -> Option<DaysSinceEpoch> {
-        self.set_day.get()
+    pub const fn day_set(&self) -> Option<DaysSinceEpoch> {
+        self.day_set.get()
     }
 }
 
 fn offset_in(zone: &NSTimeZone) -> impl Fn(f64) -> i32 {
     |since_1970| {
         let date = NSDate::dateWithTimeIntervalSince1970(since_1970);
-        i32::try_from(zone.secondsFromGMTForDate(&date)).unwrap_or(0)
+        i32::try_from(zone.secondsFromGMTForDate(&date))
+            .expect("a time zone lies within a day of UTC")
     }
 }
 
@@ -131,32 +144,39 @@ fn calendar_on(
     calendar
 }
 
-fn page_with(calendar: &UIDatePicker, mtm: MainThreadMarker) -> Retained<UIViewController> {
+fn page_with(calendar: &UIDatePicker, mtm: MainThreadMarker) -> Option<Retained<UIViewController>> {
     let page = UIViewController::new(mtm);
-    let Some(view) = page.view() else {
-        return page;
-    };
+    let view = page.view()?;
     view.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
-    view.addSubview(calendar);
+    let scroller = UIScrollView::new(mtm);
+    view.addSubview(&scroller);
+    scroller.addSubview(calendar);
+    scroller.setTranslatesAutoresizingMaskIntoConstraints(false);
     calendar.setTranslatesAutoresizingMaskIntoConstraints(false);
-    let (margins, safe_area) = (view.layoutMarginsGuide(), view.safeAreaLayoutGuide());
+    let (margins, content) = (view.layoutMarginsGuide(), scroller.contentLayoutGuide());
     NSLayoutConstraint::activateConstraints(
         &NSArray::from_retained_slice(&[
-            (calendar.topAnchor()).constraintEqualToAnchor(&safe_area.topAnchor()),
+            (scroller.topAnchor()).constraintEqualToAnchor(&view.topAnchor()),
+            (scroller.bottomAnchor()).constraintEqualToAnchor(&view.bottomAnchor()),
+            (scroller.leadingAnchor()).constraintEqualToAnchor(&view.leadingAnchor()),
+            (scroller.trailingAnchor()).constraintEqualToAnchor(&view.trailingAnchor()),
+            (content.widthAnchor()).constraintEqualToAnchor(&scroller.widthAnchor()),
+            (calendar.topAnchor()).constraintEqualToAnchor(&content.topAnchor()),
+            (calendar.bottomAnchor()).constraintEqualToAnchor(&content.bottomAnchor()),
             (calendar.leadingAnchor()).constraintEqualToAnchor(&margins.leadingAnchor()),
             (calendar.trailingAnchor()).constraintEqualToAnchor(&margins.trailingAnchor()),
         ]),
         mtm,
     );
-    page
+    Some(page)
 }
 
 fn put_buttons_on(page: &UIViewController, scroll_view: &HostScrollView, mtm: MainThreadMarker) {
-    let button = |title: &str, sets_the_day: bool| {
+    let button = |title: &str, pressed: DayPickerButton| {
         let scroll_view = Weak::from(scroll_view);
         let press = RcBlock::new(move |_action: NonNull<UIAction>| {
             if let Some(scroll_view) = scroll_view.load() {
-                scroll_view.platform_day_picker_button_pressed(sets_the_day);
+                scroll_view.platform_day_picker_button_pressed(pressed);
             }
         });
         // SAFETY: the handler is called on the main thread with the action, as `UIAction` says, and takes nothing else.
@@ -171,7 +191,10 @@ fn put_buttons_on(page: &UIViewController, scroll_view: &HostScrollView, mtm: Ma
         };
         UIBarButtonItem::initWithPrimaryAction(UIBarButtonItem::alloc(mtm), Some(&action))
     };
-    let (cancel, done) = (button("Cancel", false), button("Done", true));
+    let (cancel, done) = (
+        button("Cancel", DayPickerButton::Cancel),
+        button("Done", DayPickerButton::Done),
+    );
     done.setStyle(UIBarButtonItemStyle::Prominent);
     let bar = page.navigationItem();
     bar.setLeftBarButtonItem(Some(&cancel));

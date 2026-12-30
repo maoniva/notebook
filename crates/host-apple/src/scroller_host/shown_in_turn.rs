@@ -7,6 +7,7 @@ pub(super) struct ShownInTurn<T> {
     waiting: VecDeque<(RequestId, T)>,
     open: Option<RequestId>,
     close_open: bool,
+    app_closed_open: bool,
 }
 
 impl<T> Default for ShownInTurn<T> {
@@ -15,6 +16,7 @@ impl<T> Default for ShownInTurn<T> {
             waiting: VecDeque::new(),
             open: None,
             close_open: false,
+            app_closed_open: false,
         }
     }
 }
@@ -25,7 +27,9 @@ impl<T> ShownInTurn<T> {
     }
 
     pub(super) fn close_and_say_if_it_still_waited(&mut self, id: RequestId) -> bool {
-        self.close_open |= self.open == Some(id);
+        let closes_open = self.open == Some(id);
+        self.close_open |= closes_open;
+        self.app_closed_open |= closes_open;
         let waiting_before = self.waiting.len();
         self.waiting.retain(|(waiting, _)| *waiting != id);
         self.waiting.len() < waiting_before
@@ -42,11 +46,16 @@ impl<T> ShownInTurn<T> {
         let (id, shown) = self.waiting.pop_front()?;
         self.open = Some(id);
         self.close_open = false;
+        self.app_closed_open = false;
         Some(shown)
     }
 
     pub(super) const fn open(&self) -> Option<RequestId> {
         self.open
+    }
+
+    pub(super) const fn app_closed_open(&self) -> bool {
+        self.app_closed_open
     }
 
     pub(super) const fn take_open_to_close(&mut self) -> bool {

@@ -2,7 +2,7 @@
 # Set Written Date opens iOS's own calendar in a small sheet with Cancel and Done (#1152), on the day the note was
 # created, or the day set before, with the keyboard down. A day tapped is not set until Done: Cancel, a drag down and a
 # press outside the sheet leave the note as it was, and keys of a hardware keyboard under it write nothing. A swipe and
-# iOS's own wheels change the month, a month of six weeks fits, and with the app set to dark while iOS is in light the
+# iOS's own wheels change the month, a month of six weeks fits, or scrolls with the iPhone on its side, and with the app set to dark while iOS is in light the
 # sheet is dark. The day tapped is the day set in zones 25 hours apart, one of which is always in another day than UTC,
 # and on the day whose midnight the clocks skip in Santiago. In a German region the week starts on Monday. Another app
 # in front for 2 seconds leaves the sheet as it was, and for 301 seconds closes it, after which the app opens at a new
@@ -26,15 +26,16 @@ days_written() {
 }
 to_info_sidebar="timeddrag:0.02,0.15,0,330,128,30,128"
 open_picker=("tap:380,96" sleep:1.5 "label:Set Written Date" sleep:2)
-cancel="tap:64,408"
-done="tap:343,408"
+cancel="tap:64,457"
+done="tap:343,457"
 under_the_picker="tap:200,250"
-month_and_year="tap:93,472"
-next_month="drag:0.05,0.2,0.1,330,650,60,650"
-wheel_up="drag:0.05,0.3,0.2,120,680,120,600"
-last_day_of_six_weeks="tap:100,754"
+month_and_year="tap:93,521"
+next_month="drag:0.05,0.2,0.1,330,697,60,697"
+wheel_up="drag:0.05,0.3,0.2,120,729,120,649"
+last_day_of_six_weeks="tap:100,803"
+last_day_on_its_side="tap:325,349"
 day() {
-  python3 -I -c 'import sys; week, column = map(int, sys.argv[1:]); print(f"tap:{49 + 50.6 * column:.0f},{547 + 50.6 * week:.0f}")' "$1" "$2"
+  python3 -I -c 'import sys; week, column = map(int, sys.argv[1:]); print(f"tap:{49 + 50.6 * column:.0f},{596 + 50.6 * week:.0f}")' "$1" "$2"
 }
 picker_on() {
   local written="$1" name="$2"
@@ -48,7 +49,7 @@ picker_on() {
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 dump:before keyson:before "${open_picker[@]}" \
   everylabel:open keyson:open shot:open "$(day 1 4)" sleep:0.5 "hw:jam" sleep:0.5 away:2 everylabel:back shot:back "$cancel" sleep:1.5 \
   everylabel:cancelled dump:cancelled keyson:cancelled \
-  "${open_picker[@]}" "$(day 1 4)" sleep:0.5 "drag:0.05,0.2,0.05,200,385,200,840" sleep:1.5 everylabel:dragged \
+  "${open_picker[@]}" "$(day 1 4)" sleep:0.5 "drag:0.05,0.2,0.05,200,434,200,860" sleep:1.5 everylabel:dragged \
   "${open_picker[@]}" "$(day 1 4)" sleep:0.5 "$under_the_picker" sleep:1.5 everylabel:pressed-outside dump:pressed-outside away:2 >/dev/null
 days_written cancelled
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "${open_picker[@]}" "$(day 1 4)" sleep:0.5 shot:tapped \
@@ -60,10 +61,25 @@ days_written swiped
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "${open_picker[@]}" "$month_and_year" sleep:1 shot:wheels \
   "$wheel_up" sleep:1.5 "$month_and_year" sleep:1 shot:wheeled "$done" sleep:1.5 away:2 >/dev/null
 days_written wheeled
+picker_on 2026-07-01 swiped-to-six-weeks "$next_month" sleep:1 shot:swiped-to-six-weeks "$last_day_of_six_weeks" sleep:0.5 "$done" sleep:1.5
 picker_on 2026-08-01 six-weeks shot:six-weeks "$last_day_of_six_weeks" sleep:0.5 "$done" sleep:1.5
+upright="$out/upright.app"
+on_its_side="$out/on-its-side.app"
+cp -R "$(xcrun simctl get_app_container "$SCENARIO_UDID" "$SCENARIO_BUNDLE" app)" "$upright"
+cp -R "$upright" "$on_its_side"
+plutil -replace UISupportedInterfaceOrientations -json '["UIInterfaceOrientationLandscapeRight"]' "$on_its_side/Info.plist"
+codesign --force --sign - "$on_its_side" 2>/dev/null
+bash "$here/scenario.sh" install "$on_its_side"
+SCENARIO_LIBRARY="$out/six-weeks.sqlite" bash "$here/drive.sh" "$out" app sleep:1 "timeddrag:0.02,0.15,0,700,274,200,274" sleep:2 \
+  "tap:852,34" sleep:1.5 "label:Set Written Date" sleep:2 shot:on-its-side "timeddrag:0.05,0.3,0.1,437,330,437,130" sleep:1.5 \
+  shot:on-its-side-scrolled "$last_day_on_its_side" sleep:0.5 shot:on-its-side-tapped "tap:737,40" sleep:1.5 away:2 >/dev/null
+days_written on-its-side
+bash "$here/scenario.sh" install "$upright"
+rm -rf "$upright" "$on_its_side"
 for zone in Pacific/Kiritimati Pacific/Pago_Pago; do
   export SIMCTL_CHILD_TZ="$zone"
-  picker_on "$(TZ="$zone" date +%Y-%m-01)" "today-in-${zone#*/}" shot:"today-in-${zone#*/}" "$done" sleep:1.5
+  TZ="$zone" date +%Y-%m-01 > "$out/opened-in-${zone#*/}.txt"
+  picker_on "$(cat "$out/opened-in-${zone#*/}.txt")" "today-in-${zone#*/}" shot:"today-in-${zone#*/}" "$done" sleep:1.5
   picker_on 2026-01-15 "tapped-in-${zone#*/}" "$(day 1 4)" sleep:0.5 "$done" sleep:1.5
 done
 export SIMCTL_CHILD_TZ=America/Santiago
@@ -106,8 +122,10 @@ checks = [
     ("a swipe shows the next month", written("swiped") == ["2026-02-01"], written("swiped")),
     ("the wheels change the month", len(written("wheeled")) == 1 and written("wheeled") != ["2026-01-01"], written("wheeled")),
     ("the last day of a month of six weeks can be tapped", "2026-08-31" in written("six-weeks"), written("six-weeks")),
-    ("a day opened on is the day set in Kiritimati", len(written("today-in-Kiritimati")) == 1, written("today-in-Kiritimati")),
-    ("and in Pago Pago", len(written("today-in-Pago_Pago")) == 1, written("today-in-Pago_Pago")),
+    ("and after a swipe from a month of five weeks", "2026-08-31" in written("swiped-to-six-weeks"), written("swiped-to-six-weeks")),
+    ("and with the iPhone on its side, where the calendar scrolls", "2026-08-31" in written("on-its-side"), written("on-its-side")),
+    ("a day opened on is the day set in Kiritimati", written("today-in-Kiritimati") == [read("opened-in-Kiritimati.txt")], written("today-in-Kiritimati")),
+    ("and in Pago Pago", written("today-in-Pago_Pago") == [read("opened-in-Pago_Pago.txt")], written("today-in-Pago_Pago")),
     ("a day tapped is the day set in Kiritimati", "2026-01-08" in written("tapped-in-Kiritimati"), written("tapped-in-Kiritimati")),
     ("and in Pago Pago", "2026-01-08" in written("tapped-in-Pago_Pago"), written("tapped-in-Pago_Pago")),
     ("so is a day whose midnight the clocks skip, opened on", written("clocks-change-kept") == ["2026-09-06"], written("clocks-change-kept")),

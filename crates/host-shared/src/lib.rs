@@ -28,7 +28,7 @@ mod platform_clipboard;
 mod platform_input;
 mod platform_key_store;
 mod platform_spell_checker;
-mod presses_under_menus_and_alerts;
+mod presses_under_shown_by_platform;
 /// The files of the platform's own font, on macOS and iOS.
 pub mod system_font;
 mod thread_wakes;
@@ -57,7 +57,7 @@ pub use platform_spell_checker::{
     MisspelledWordsFound, PlatformSpellChecker, PlatformSpellingSuggester, ReplacementsAskedFor,
     SpellingsSuggested, TypedTextReplaced,
 };
-pub use presses_under_menus_and_alerts::PressesUnderMenusAndAlerts;
+pub use presses_under_shown_by_platform::PressesUnderShownByPlatform;
 pub use thread_wakes::ThreadWakes;
 pub use thread_working_time::{offer_thread_working_time_to_time_limit, thread_working_time};
 pub use typed_text_replacements::{

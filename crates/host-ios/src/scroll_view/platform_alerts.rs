@@ -44,7 +44,7 @@ impl HostScrollView {
         let is_open = move |scroll_view: &Self| {
             (scroll_view.open_alert()).is_some_and(|open| Rc::ptr_eq(&open, &closing))
         };
-        self.close_for_app(alert.controller(), is_open, |scroll_view| {
+        self.close_for_app("alert", alert.controller(), is_open, |scroll_view| {
             scroll_view.platform_alert_closed(None);
         });
     }

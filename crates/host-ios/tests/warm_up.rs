@@ -105,8 +105,8 @@ fn the_ios_host_takes_no_warm_up_step_while_a_frame_is_owed_or_wanted() {
 }
 
 #[test]
-fn the_ios_host_takes_no_warm_up_step_while_a_menu_or_an_alert_of_the_platform_s_waits_or_is_open()
-{
+fn the_ios_host_takes_no_warm_up_step_while_a_menu_an_alert_or_a_day_picker_of_the_platform_s_waits_or_is_open()
+ {
     let warm_up = warm_up_after_its_first_frame();
 
     assert!(

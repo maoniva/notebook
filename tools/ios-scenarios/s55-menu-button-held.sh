@@ -70,7 +70,7 @@ written_date="$(place_of actions-held "Set Written Date")"
 labels actions-before-the-slide
 film "$out/actions-slid" "timeddrag:0.6,0.3,0.1,380,96,$written_date"
 labels actions-slid
-steps "tap:64,408" wait:1.5
+steps "tap:64,457" wait:1.5
 labels actions-after-the-slide
 launch_past_the_keyboards_tip
 steps "$info_sidebar_from_note" wait:1.5

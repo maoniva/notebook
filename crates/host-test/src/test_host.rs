@@ -12,7 +12,7 @@ use host_contract::{
     can_be_typed,
 };
 
-use host_shared::{PressesUnderMenusAndAlerts, offer_thread_working_time_to_time_limit};
+use host_shared::{PressesUnderShownByPlatform, offer_thread_working_time_to_time_limit};
 
 use crate::TestKeyStore;
 
@@ -90,7 +90,7 @@ pub struct TestHost<A: App> {
     platform_menus: ShownInTurn<PlatformMenu>,
     platform_alerts: PlatformAlerts,
     platform_day_pickers: ShownInTurn<PlatformDayPicker>,
-    presses: PressesUnderMenusAndAlerts,
+    presses: PressesUnderShownByPlatform,
     held_row_gesture: HeldRowGesture,
     fingers_passed_on: Option<bool>,
     selection_drag: PlatformSelectionDrag,
@@ -143,7 +143,7 @@ impl<A: App> TestHost<A> {
             platform_menus: ShownInTurn::default(),
             platform_alerts: PlatformAlerts::default(),
             platform_day_pickers: ShownInTurn::default(),
-            presses: PressesUnderMenusAndAlerts::default(),
+            presses: PressesUnderShownByPlatform::default(),
             held_row_gesture: HeldRowGesture::default(),
             fingers_passed_on: None,
             selection_drag: PlatformSelectionDrag::Ended,

@@ -40,7 +40,7 @@ show_note_dates_in_a_copy_at "$out/note-dates-shown.sqlite"
 to_info_sidebar="timeddrag:0.02,0.15,0,330,128,30,128"
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 kinds:info-sidebar \
   "tap:380,96" sleep:1.5 everylabel:actions shot:actions \
-  "label:Set Written Date" sleep:1.5 everylabel:actions-chosen kinds:written-date shot:written-date "tap:64,408" sleep:1 >/dev/null
+  "label:Set Written Date" sleep:1.5 everylabel:actions-chosen kinds:written-date shot:written-date "tap:64,457" sleep:1 >/dev/null
 to_the_settings_end="drag:0.05,0.4,0.2,90,830,90,570"
 today="$(date +%F)"
 today_in_words="$(date "+%B %-d, %Y")"

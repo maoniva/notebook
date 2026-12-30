@@ -14,7 +14,7 @@ use host_contract::{AlertAnswer, PlatformDayPicker, PlatformMenu, ServiceResult}
 
 use host_shared::{
     PlatformClipboard, PlatformHaptics, PlatformKeyStore, PlatformServices, PlatformSpellChecker,
-    PlatformSpellingSuggester, PressesUnderMenusAndAlerts, ReplacementsAskedFor,
+    PlatformSpellingSuggester, PressesUnderShownByPlatform, ReplacementsAskedFor,
     capital_at_sentence_start, service_result,
 };
 
@@ -29,7 +29,7 @@ pub(super) struct PlatformRequests {
     pub(super) menus: ShownInTurn<PlatformMenu>,
     pub(super) alerts: PlatformAlerts,
     pub(super) day_pickers: ShownInTurn<PlatformDayPicker>,
-    pub(super) presses: PressesUnderMenusAndAlerts,
+    pub(super) presses: PressesUnderShownByPlatform,
     pub(super) wake_at: Option<HostTime>,
     pub(super) pointer_shape: Option<PointerShape>,
     pub(super) edit_menu_wanted: bool,

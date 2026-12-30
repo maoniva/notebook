@@ -1,7 +1,6 @@
 use host_contract::DaysSinceEpoch;
 use host_ios::{day_at, noon_of_day};
 
-const HOUR: f64 = 3600.0;
 const THE_28_OF_DECEMBER_2026: DaysSinceEpoch = DaysSinceEpoch(20_815);
 const THE_28_OF_DECEMBER_2026_AT_NOON_IN_LONDON: f64 = 1_798_459_200.0;
 
@@ -19,8 +18,11 @@ const fn baker_island(_at: f64) -> i32 {
 
 const CLOCKS_FORWARD_AT_MIDNIGHT_IN_SANTIAGO: f64 = 1_788_667_200.0;
 
-const fn santiago_in_2026(at: f64) -> i32 {
-    if at < CLOCKS_FORWARD_AT_MIDNIGHT_IN_SANTIAGO {
+const CLOCKS_BACK_AT_MIDNIGHT_IN_SANTIAGO: f64 = 1_775_358_000.0;
+const MIDNIGHT_AN_HOUR_AFTER_THE_CLOCKS_WENT_BACK: f64 = 1_775_361_600.0;
+
+fn santiago_in_2026(at: f64) -> i32 {
+    if (CLOCKS_BACK_AT_MIDNIGHT_IN_SANTIAGO..CLOCKS_FORWARD_AT_MIDNIGHT_IN_SANTIAGO).contains(&at) {
         -4 * 3600
     } else {
         -3 * 3600
@@ -42,21 +44,13 @@ fn a_day_opens_at_its_own_noon_in_the_person_s_zone() {
         london_in_winter,
         THE_28_OF_DECEMBER_2026_AT_NOON_IN_LONDON,
     );
-    assert_noon(
-        THE_28_OF_DECEMBER_2026,
-        kiritimati,
-        14.0_f64.mul_add(-HOUR, THE_28_OF_DECEMBER_2026_AT_NOON_IN_LONDON),
-    );
-    assert_noon(
-        THE_28_OF_DECEMBER_2026,
-        baker_island,
-        12.0_f64.mul_add(HOUR, THE_28_OF_DECEMBER_2026_AT_NOON_IN_LONDON),
-    );
+    assert_noon(THE_28_OF_DECEMBER_2026, kiritimati, 1_798_408_800.0);
+    assert_noon(THE_28_OF_DECEMBER_2026, baker_island, 1_798_502_400.0);
 }
 
 #[test]
 fn a_time_just_before_midnight_and_one_at_midnight_are_the_days_the_person_s_zone_says() {
-    let midnight_in_kiritimati = 26.0_f64.mul_add(-HOUR, THE_28_OF_DECEMBER_2026_AT_NOON_IN_LONDON);
+    let midnight_in_kiritimati = 1_798_365_600.0;
 
     assert_eq!(
         day_at(midnight_in_kiritimati - 1.0, kiritimati),
@@ -81,11 +75,30 @@ fn a_day_whose_midnight_the_clocks_skip_begins_as_they_change() {
         day_at(CLOCKS_FORWARD_AT_MIDNIGHT_IN_SANTIAGO, santiago_in_2026),
         THE_6_OF_SEPTEMBER_2026
     );
-    assert_noon(
-        THE_6_OF_SEPTEMBER_2026,
-        santiago_in_2026,
-        11.0_f64.mul_add(HOUR, CLOCKS_FORWARD_AT_MIDNIGHT_IN_SANTIAGO),
+    assert_noon(THE_6_OF_SEPTEMBER_2026, santiago_in_2026, 1_788_706_800.0);
+}
+
+#[test]
+fn a_day_of_25_hours_ends_at_its_second_midnight() {
+    let the_4_of_april_2026 = DaysSinceEpoch(20_547);
+    let the_5_of_april_2026 = DaysSinceEpoch(20_548);
+
+    assert_eq!(
+        day_at(
+            MIDNIGHT_AN_HOUR_AFTER_THE_CLOCKS_WENT_BACK - 1.0,
+            santiago_in_2026
+        ),
+        the_4_of_april_2026
     );
+    assert_eq!(
+        day_at(
+            MIDNIGHT_AN_HOUR_AFTER_THE_CLOCKS_WENT_BACK,
+            santiago_in_2026
+        ),
+        the_5_of_april_2026
+    );
+    assert_noon(the_4_of_april_2026, santiago_in_2026, 1_775_314_800.0);
+    assert_noon(the_5_of_april_2026, santiago_in_2026, 1_775_404_800.0);
 }
 
 #[test]

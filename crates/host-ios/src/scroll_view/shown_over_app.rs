@@ -88,6 +88,7 @@ impl HostScrollView {
 
     pub(super) fn close_for_app(
         &self,
+        name: &'static str,
         shown: &UIViewController,
         is_open: impl Fn(&Self) -> bool + Clone + 'static,
         closed: impl Fn(&Self) + Clone + 'static,
@@ -101,7 +102,7 @@ impl HostScrollView {
                     && shown.presentingViewController().is_some()
                     && is_open(&scroll_view)
                 {
-                    scroll_view.close_for_app(&shown, is_open.clone(), closed.clone());
+                    scroll_view.close_for_app(name, &shown, is_open.clone(), closed.clone());
                 }
             });
             if closes_once_settled {
@@ -109,7 +110,7 @@ impl HostScrollView {
             }
         }
         if shown.isBeingDismissed() {
-            self.note_happening("closes by the person's hand", "");
+            self.note_happening("closes by the person's hand", name);
             return;
         }
         let gone = RcBlock::new(move || {

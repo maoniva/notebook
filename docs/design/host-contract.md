@@ -1185,7 +1185,7 @@ HostRequest::CloseDayPicker(RequestId)
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
-| `day_pickers` | `Drawn` | `Drawn`: the owner chose the kit's calendar beside the note | `Platform`: a `UIDatePicker` in its inline style in a sheet as tall as six weeks need, under a bar with the label, Cancel and Done. The month and the year change by a swipe, the arrows or the platform's wheels. `CloseDayPicker` closes it with no animation, as an alert | either; a script's host line says which |
+| `day_pickers` | `Drawn` | `Drawn`: the owner chose the kit's calendar beside the note | `Platform`: a `UIDatePicker` in its inline style in a sheet as tall as six weeks need, in which the calendar scrolls where the screen is lower, as with the iPhone on its side, under a bar with the label, Cancel and Done. The month and the year change by a swipe, the arrows or the platform's wheels. `CloseDayPicker` closes it with no animation, as an alert | either; a script's host line says which |
 
 ### Requests that are not services
 

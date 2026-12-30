@@ -241,6 +241,19 @@ fn the_app_closes_a_day_picker_that_is_open_and_one_that_waits_never_opens() {
 }
 
 #[test]
+fn a_day_picker_the_app_closed_is_answered_with_no_day_though_done_was_pressed_before() {
+    let mut host =
+        asking_at_the_start_and_as_the_focus_goes(vec![show(1, "Written Date")], vec![close(1)]);
+    host.take_day_picker_to_open(LATER);
+
+    host.set_focus(false, LATER);
+    assert!(host.take_day_pickers_to_follow().closes_open);
+    host.day_picker_closed(Some(THE_3_OF_JANUARY_2027), LATER);
+
+    assert_eq!(host.app().event_kinds()[2..], [answered(1, None)]);
+}
+
+#[test]
 fn a_day_picker_the_app_closes_as_its_press_ends_is_answered_and_never_opened() {
     let mut host = asking(|kind| match kind {
         HostEventKind::Pointer(pointer) if pointer.phase == PointerPhase::Down => {
