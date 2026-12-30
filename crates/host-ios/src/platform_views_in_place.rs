@@ -46,7 +46,7 @@ impl PlatformViewsInPlace {
     }
 
     /// Lays a view for each of `laid`, from back to front, in the root view's coordinates, and hides those whose slot is
-    /// gone.
+    /// gone. Once the root is gone it does nothing, as every view lay in it.
     pub fn place(&self, laid: &[LaidPlatformView]) {
         let Some(root) = self.root.load() else {
             return;

@@ -1,15 +1,15 @@
 #!/bin/bash
 # iOS's own segmented controls in the settings pane's sheet (#1166). In `chosen` a tap chooses Dark, and a slanted drag
 # down across Weight moves it to Light while the sheet stays. A drag up that starts on Weight then scrolls the settings
-# and leaves the choices as they were, and so does one that starts beside a control. In `reset`, after Light was chosen,
-# Reset Appearance puts the controls back as they were at first. In `under` the settings scroll until Mode lies under
-# the tick, which shows over it as it did before, and a tap there closes the sheet and chooses nothing. In `closed` a
-# drag down that starts on Font closes the sheet and leaves the font, and the first frame of the settings there has the
-# controls at iOS's sizes already. In `dates`, with note dates shown, Space below and Show are iOS's own and choose too.
-# Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 20 times, in the simulator
-# of an iPhone 17 Pro, whose places the taps are. Each move is a launch of its own. The last line says whether every
-# check is as expected. For looking at: opened.png and dark.png in `chosen`, iOS's own look in light and dark, and
-# under.png.
+# and leaves the choices as they were, and so does one that starts beside a control, which may end a few points off as
+# the played finger's last move differs. In `reset`, after Light was chosen, Reset Appearance puts the controls back as
+# they were at first. In `under` the settings scroll until Mode lies under the tick, which shows over it as it did
+# before, and a tap there closes the sheet and chooses nothing. In `closed` a drag down that starts on Font's other
+# segment closes the sheet and leaves the font, and the first frame of the settings there has the controls at iOS's
+# sizes already. In `dates`, with note dates shown, Space below and Show are iOS's own and choose too. Only the app runs
+# it, on a library made by `generate-library` with `--text note.txt` given 20 times, in the simulator of an iPhone 17
+# Pro, whose places the taps are. Each move is a launch of its own. The last line says whether every check is as
+# expected. For looking at: opened.png and dark.png in `chosen`, iOS's own look in light and dark, and under.png.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -39,7 +39,7 @@ run chosen $(read_as opened) tap:342,660 sleep:1 $(read_as dark) timeddrag:0.05,
 run reset $(read_as opened) tap:278,660 sleep:1 $(read_as light) $to_the_end tap:90,810 sleep:1.5 button:Reset sleep:1.5 \
   $to_the_top $(read_as reset) $close
 run under $(read_as opened) timeddrag:0.05,0.6,0.5,60,780,60,683 sleep:1 $(read_as under) tap:366,573 sleep:1.5 $(read_as closed) away:1
-run closed timeddrag:0.05,0.3,0,250,707,250,868 sleep:1.5 $(read_as closed) $close
+run closed timeddrag:0.05,0.3,0,320,707,320,868 sleep:1.5 $(read_as closed) $close
 show_note_dates_in_a_copy_at "$out/note-dates-shown.sqlite"
 run dates $to_the_end $to_the_end $to_the_end $to_the_end $(read_as at-the-end) tap:329,764 sleep:1 $(read_as two-below) \
   tap:221,580 sleep:1.5 $(read_as no-dates) $close
@@ -72,10 +72,11 @@ def grey(moment, name):
                           capture_output=True, check=True).stdout
 
 
-def differing(one, other, area, by=24):
-    """How many of the points of `area` differ by more than `by` of 255 between two pictures."""
+def differing(one, other, area, by=24, down=0):
+    """How many of the points of `area` differ by more than `by` of 255 between two pictures, the other's area
+    `down` points further down."""
     left, top, right, bottom = area
-    return sum(abs(one[y * WIDTH + x] - other[y * WIDTH + x]) > by for y in range(top, bottom) for x in range(left, right))
+    return sum(abs(one[y * WIDTH + x] - other[(y + down) * WIDTH + x]) > by for y in range(top, bottom) for x in range(left, right))
 
 
 def settings(moment):
@@ -103,6 +104,9 @@ check("a drag up from a control scrolls the settings", "Weight" in scrolled and 
 back = places("chosen", "from-beside")
 check("a drag down from beside a control scrolls them back", list(back) == list(CONTROLS) and all(abs(back[control] - opened[control]) <= 5 for control in CONTROLS), back)
 at_first, light, reset = (grey("reset", name) for name in ("opened", "light", "reset"))
+shift = back.get("Weight", 0) - opened["Weight"]
+kept = differing(grey("chosen", "light-weight"), grey("chosen", "from-beside"), WEIGHT, down=shift)
+check("and Weight still shows Light", kept < 600, kept)
 check("a tap on Light moves Mode's choice", differing(at_first, light, MODE) > 200, differing(at_first, light, MODE))
 check("Reset Appearance puts it back", places("reset", "reset") == opened and differing(at_first, reset, MODE) < 20,
       (places("reset", "reset"), differing(at_first, reset, MODE)))
@@ -115,7 +119,7 @@ check("and chooses nothing", "appearance_mode" not in settings("under"), setting
 check("a drag down from a control closes the sheet", not sheet_shows("closed", "closed"), labelled("closed", "closed"))
 check("and leaves the font", "font" not in settings("closed"), settings("closed"))
 with open(os.path.join(out, "closed", "app-logged-opened.txt"), errors="replace") as file:
-    sizes = re.findall(r"^sheet drawn: .* segmented_controls=(\S*)", file.read(), re.M)
+    sizes = re.findall(r"^sheet drawn: .* segmented_controls=(.*)$", file.read(), re.M)
 check("the first frame has the controls at iOS's sizes", sizes[:1] == [IOS_SIZES], sizes)
 at_the_end = [label for label, _, _ in labelled("dates", "at-the-end")]
 check("Show and Space below are iOS's own", "Show" in at_the_end and "Space below" in at_the_end, at_the_end)

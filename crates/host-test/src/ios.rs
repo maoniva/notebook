@@ -11,7 +11,8 @@ use host_contract::{
 ///
 /// The host owns its scroller, so the app is sent where the scroller is instead of scrolling input. It reports that
 /// it plays haptics, as the iOS column of the host contract says, though the iOS host itself reports that it plays
-/// none so far (`docs/not-yet.md`), and that it has segmented controls of the platform's. It shows sheets, and none shows yet.
+/// none so far (`docs/not-yet.md`), and that it has segmented controls of the platform's. It shows sheets, and none
+/// shows yet.
 #[must_use]
 pub fn ios_state(size: Size) -> HostState {
     HostState {
