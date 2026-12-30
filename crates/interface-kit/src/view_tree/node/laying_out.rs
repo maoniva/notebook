@@ -1,7 +1,5 @@
-use std::rc::Rc;
-
 use geometry::{Point, Rect, Size};
-use host_contract::{AppArea, HostRequest, HostState};
+use host_contract::HostRequest;
 use reactive_values::{Readable, set_up_in_scope_for_kit};
 use taffy::NodeId;
 
@@ -11,14 +9,14 @@ use crate::kit_scroller::axis::AlongAxis;
 use crate::view_tree::layer::MovingGroupNumbers;
 
 use crate::view_tree::layer::child_path;
-use crate::view_tree::node::{Layouts, Mounting, Node};
+use crate::view_tree::node::{HostStateSeen, Layouts, Mounting, Node};
 
 /// Where a view's parent lies, which its own place is read from: its corner in the app area, the place its children
 /// are laid out from in their layer, where that layer is drawn in the app area, the part of the app area that shows,
-/// the part of it that stays in sight wherever the scroll views around are scrolled to, as if each had no end along its
-/// axis, and wherever a motion or a drag has the views around, as if each lay where it comes to rest, the device
-/// pixels' scale, the host's state, once the host has started the app, and whether a view around it is out of the
-/// person's reach.
+/// the part of it that stays in sight, above what covers the foot of the sheet area, wherever the scroll views around
+/// are scrolled to, as if each had no end along its axis, and wherever a motion or a drag has the views around, as if
+/// each lay where it comes to rest, the device pixels' scale, the host's state, once the host has started the app, and
+/// whether a view around it is out of the person's reach.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParentPlace {
     pub origin: Point,
@@ -31,40 +29,21 @@ pub struct ParentPlace {
     pub out_of_reach: bool,
 }
 
-/// The host's state, once the host has started the app, and how many times it has changed, which tells two apart.
-#[derive(Clone, Debug, Default)]
-pub struct HostStateSeen {
-    state: Option<Rc<HostState>>,
-    changes: u64,
-}
-
-impl PartialEq for HostStateSeen {
-    fn eq(&self, other: &Self) -> bool {
-        self.changes == other.changes
-    }
-}
-
-impl HostStateSeen {
-    pub fn state(&self) -> Option<&HostState> {
-        self.state.as_deref()
-    }
-
-    pub fn area(&self) -> Option<AppArea> {
-        self.state().map(|state| state.area)
-    }
-
-    /// The state, shared, for a caller to hold.
-    pub fn kept_state(&self) -> Option<Rc<HostState>> {
-        self.state.clone()
-    }
-
-    pub fn follow(&mut self, state: HostState) {
-        self.state = Some(Rc::new(state));
-        self.changes += 1;
-    }
-}
-
 impl ParentPlace {
+    /// The place of a tree of views laid out over a whole area: the app area or the sheet area, `area`.
+    pub fn of_area(area: Rect, scale: f32, host_state: HostStateSeen) -> Self {
+        Self {
+            origin: area.origin,
+            in_layer: Point::new(0.0, 0.0),
+            layer_drawn: area.origin,
+            shown: area,
+            in_sight: host_state.above_covered_foot(area),
+            scale,
+            host_state,
+            out_of_reach: false,
+        }
+    }
+
     /// The place `by` further along, for a view placed by its parent rather than by the layout, as a list's row.
     pub fn moved_by(&self, by: Point) -> Self {
         Self {
@@ -89,18 +68,19 @@ impl<A: Clone + 'static> Node<A> {
             let view = set_up_in_scope_for_kit(self.scope, || (shown_when.set_up)());
             let mut child = Self::mount(view, mounting.frame, child_path(self.path, 0));
             child.set_part(self.part);
-            if let Some(state) = &mounting.host_state {
-                child.follow_host(state);
-            }
+            child.follow_host(&mounting.host_state);
             self.children.push(child);
         } else if !shown && let Some(child) = self.children.pop() {
-            child.forget_layout(layouts, &mut self.removed_scroller_requests);
+            child.forget_layout(layouts, &mut self.requests_of_views_gone);
         }
     }
 
     pub(super) fn forget_layout(mut self, layouts: &mut Layouts, requests: &mut Vec<HostRequest>) {
         self.forget_overlays(layouts, requests);
-        requests.append(&mut self.removed_scroller_requests);
+        if let Some(leaf) = &self.leaf {
+            leaf.unmount(requests);
+        }
+        requests.append(&mut self.requests_of_views_gone);
         for child in std::mem::take(&mut self.children) {
             child.forget_layout(layouts, requests);
         }
@@ -225,7 +205,7 @@ impl<A: Clone + 'static> Node<A> {
         );
         self.write_drawn_rect();
         let children_in_layer = self.layering.read_laid_out_in_layer(in_layer);
-        let out_of_reach = self.hide_views_of_hovered_row_if_out_of_reach() || parent.out_of_reach;
+        let out_of_reach = self.reach.is_out_of_reach() || parent.out_of_reach;
         let in_sight = self.part_in_sight(parent.in_sight.moved_by(numbers.offset_from_rest));
         self.lay_out_scroller(layouts, parent, in_sight, out_of_reach);
         let inside = ParentPlace {
@@ -295,7 +275,7 @@ impl<A: Clone + 'static> Node<A> {
             .expect("a mounted view's layout node is in the layout tree");
         self.place_scroller(
             Size::new(laid_out.size.width, laid_out.size.height),
-            parent.host_state.state(),
+            &parent.host_state,
             if out_of_reach {
                 Rect::default()
             } else {

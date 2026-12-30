@@ -5,7 +5,7 @@
 # comes with Rust against the SDK that tools/setup-apple-linux.sh copied from the Mac, compiles the bundled SQLite
 # with clang, and records the SDK's version in the binary with -platform_version, as Apple's linker does on the Mac:
 # iOS and AppKit decide from that version which of their older behaviours the app gets. The lowest system version is
-# the one a build on the Mac records: 17.0 for iOS, which tools/bundle-ios.sh builds with, and Rust's own default for
+# the one a build on the Mac records: 17.4 for iOS, which tools/bundle-ios.sh builds with, and Rust's own default for
 # macOS, since the Mac's build sets none. For iOS it names Foundation to the linker, which Skia's Metal code calls
 # and rust-skia names only for macOS. A second argument names another program of the workspace to build for the
 # platform in place of the app, such as notebook-script-driver for macOS, at the same place under its own name; one of
@@ -79,7 +79,7 @@ host_target=$(rustc -vV | sed -n 's/^host: //p')
 linker=$(rustc --print sysroot)/lib/rustlib/$host_target/bin/rust-lld
 
 if [ "$apple_platform" = ios ]; then
-    minimum_ios=17.0
+    minimum_ios=17.4
     IPHONEOS_DEPLOYMENT_TARGET=$minimum_ios SDKROOT=$sdk \
         CC_aarch64_apple_ios=clang AR_aarch64_apple_ios=llvm-ar \
         CARGO_TARGET_AARCH64_APPLE_IOS_LINKER=$linker \

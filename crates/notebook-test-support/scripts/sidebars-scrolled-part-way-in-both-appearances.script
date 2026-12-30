@@ -1,0 +1,104 @@
+# Scrolled part way, both sidebars run from the window's top to its bottom with no fade: a note row and a note info
+# header lie behind the buttons at the top, which have no background of their own, and behind the controls at the foot,
+# which read over them on fills of their own.
+note
+  body "Groceries for week 1"
+note
+  body "Groceries for week 2"
+note
+  body "Groceries for week 3"
+note
+  body "Groceries for week 4"
+note
+  body "Groceries for week 5"
+note
+  body "Groceries for week 6"
+note
+  body "Groceries for week 7"
+note
+  body "Groceries for week 8"
+note
+  body "Groceries for week 9"
+note
+  body "Groceries for week 10"
+note
+  body "Groceries for week 11"
+note
+  body "Groceries for week 12"
+note
+  body "Groceries for week 13"
+note
+  body "Groceries for week 14"
+note
+  body "Groceries for week 15"
+note
+  body "Groceries for week 16"
+note
+  body "Monday line 1"
+  body "Monday line 2"
+  body "Monday line 3"
+  body "Monday line 4"
+  body "Monday line 5"
+  body "Monday line 6"
+  body "Monday line 7"
+  body "Monday line 8"
+  body "Monday line 9"
+  body "Monday line 10"
+  body "Monday line 11"
+  body "Monday line 12"
+note
+  body "Tuesday line 1"
+  body "Tuesday line 2"
+  body "Tuesday line 3"
+  body "Tuesday line 4"
+  body "Tuesday line 5"
+  body "Tuesday line 6"
+  body "Tuesday line 7"
+  body "Tuesday line 8"
+  body "Tuesday line 9"
+  body "Tuesday line 10"
+  body "Tuesday line 11"
+  body "Tuesday line 12"
+note
+  body "Wednesday line 1"
+  body "Wednesday line 2"
+  body "Wednesday line 3"
+  body "Wednesday line 4"
+  body "Wednesday line 5"
+  body "Wednesday line 6"
+  body "Wednesday line 7"
+  body "Wednesday line 8"
+  body "Wednesday line 9"
+  body "Wednesday line 10"
+  body "Wednesday line 11"
+  body "Wednesday line 12"
+test host only
+host linux desktop
+app area 1104 by 500
+launched at 2026-11-22 09:00:00
+sidebars at first launch of the app
+
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+scroll 600 pixels up at 500 300
+refresh
+scroll 37 pixels down at 500 300
+refresh
+wait 400 ms
+refresh
+scroll 35 pixels up at 100 300
+refresh
+move pointer to 550 480
+wait 400 ms
+refresh
+expect drawn in 12 12 28 by 26 fill paper 0 0 1104 by 500, fill paper 0 0 250 by 500, text ink 18.77 20.1 132.09 by 10.05 "Inter Regular" size 13 baseline 30, stroke #37342c4d 18.59 19.09 14.81 by 11.81 width 1.31 and no others
+expect drawn in 890 462 28 by 28 fill paper 0 0 1104 by 500, fill paper 874 0 230 by 500, text #37342c42 890.6 464.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 472, text #37342c42 890.88 482.72 34.27 by 7.28 "Inter Regular" opsz 14 wght 500 size 10 baseline 490, shadow row shadow 890 462 28 by 28 radius 14 drop 6 blur 16, rounded rect floating control fill 890 462 28 by 28 radius 14, stroke ink 898.08 470.75 11.83 by 10.5 width 1.17 and no others
+expect frame like sidebars-scrolled-part-way-in-the-light-appearance
+
+appearance changes to dark
+refresh
+expect drawn in 12 12 28 by 26 fill paper 0 0 1104 by 500, fill paper 0 0 250 by 500, text ink 18.77 20.1 132.09 by 10.05 "Inter Regular" size 13 baseline 30, stroke #e0e0e04d 18.59 19.09 14.81 by 11.81 width 1.31 and no others
+expect drawn in 890 462 28 by 28 fill paper 0 0 1104 by 500, fill paper 874 0 230 by 500, text #e0e0e042 890.6 464.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 472, text #e0e0e042 890.88 482.72 34.27 by 7.28 "Inter Regular" opsz 14 wght 500 size 10 baseline 490, shadow row shadow 890 462 28 by 28 radius 14 drop 6 blur 16, rounded rect floating control fill 890 462 28 by 28 radius 14, stroke ink 898.08 470.75 11.83 by 10.5 width 1.17 and no others
+expect frame like sidebars-scrolled-part-way-in-the-dark-appearance

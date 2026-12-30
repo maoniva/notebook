@@ -2,15 +2,14 @@ use std::time::Duration;
 
 use geometry::Point;
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent, PointerId, PointerKind,
+    HeldRowId, HostEvent, HostEventKind, HostTime, PointerEvent, PointerId, PointerKind,
     PointerPhase,
 };
 use reactive_values::Reactive;
 
-use crate::kit_scroller::FINGER_DRAG_DISTANCE;
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::kit_app::held_presses::show_held;
-use crate::view_tree::kit_app::routing::cancelled;
+use crate::view_tree::kit_app::held_presses::{FingerHeldStill, show_held};
+use crate::view_tree::kit_app::routing::{cancelled, ends_press};
 use crate::view_tree::row_swipe::RowSwiping;
 
 const FINGER_HELD_FOR_MENU: Duration = Duration::from_millis(500);
@@ -26,7 +25,7 @@ pub struct RowHold {
     target: Option<u64>,
     over: bool,
     held_action: Option<Reactive<bool>>,
-    finger_still: Option<(Point, HostTime)>,
+    finger_still: Option<FingerHeldStill>,
 }
 
 impl RowHold {
@@ -84,9 +83,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .and_then(|target| target.held);
         let target = target.map(|target| target.path);
         let finger = pointer.kind == PointerKind::Finger;
+        let may_swipe = finger && on_the_row_itself && !self.tree.panes_are_leaving(point);
         if let Some(node_list) = self.tree.list_of_path(list) {
             node_list.swiping().forget_unstarted();
-            if finger && on_the_row_itself {
+            if may_swipe {
                 node_list.begin_swipe(key, pointer);
             }
         }
@@ -98,14 +98,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             target,
             over: true,
             held_action,
-            finger_still: finger.then_some((point, time)),
+            finger_still: finger.then(|| FingerHeldStill {
+                went_down_at: point,
+                opens_menu_at: HostTime(time.0 + FINGER_HELD_FOR_MENU),
+            }),
         };
         hold.show_action_held(true);
         self.row_hold = Some(hold);
-        if finger {
-            self.requests
-                .request(HostRequest::WakeAt(HostTime(time.0 + FINGER_HELD_FOR_MENU)));
-        }
         true
     }
 
@@ -135,12 +134,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     && self.tree.list_row_at(pointer.position) == Some((hold.list, hold.key))
                     && target == hold.target;
                 hold.show_action_held(hold.over);
-                hold.finger_still = hold.finger_still.filter(|(down_at, _)| {
-                    down_at.distance_to(pointer.position) <= FINGER_DRAG_DISTANCE
-                });
+                hold.finger_still =
+                    (hold.finger_still).filter(|finger| finger.is_still_at(pointer.position));
                 self.row_hold = Some(hold);
                 true
             }
+            PointerPhase::Up if !ends_press(pointer) => false,
             PointerPhase::Up | PointerPhase::Cancel => {
                 self.end_row_hold(&hold, pointer, time);
                 true
@@ -186,26 +185,54 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn cancel_row_hold_whose_pointer_lifts(&mut self, event: &HostEvent) {
         if let HostEventKind::Pointer(pointer) = &event.kind
-            && matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel)
+            && ends_press(pointer)
         {
             self.follow_row_hold(&cancelled(pointer), event.time);
         }
+    }
+
+    pub(super) fn finger_waiting_for_a_row_s_menu(&self) -> Option<FingerHeldStill> {
+        self.row_hold?
+            .finger_still
+            .filter(|_| !self.platform_lifts_held_rows())
+    }
+
+    pub(super) fn row_under_a_still_finger(&self) -> Option<HeldRowId> {
+        let hold = self.row_hold?;
+        let finger = hold.finger_still?;
+        let list = self.tree.list_of_path(hold.list)?;
+        list.menu(hold.key, finger.went_down_at)?;
+        Some(HeldRowId {
+            list: hold.list,
+            row: hold.key,
+        })
+    }
+
+    pub(super) fn let_go_of_row_hold(&mut self) {
+        let Some(hold) = self.row_hold else {
+            return;
+        };
+        self.take_row_hold();
+        if let Some(list) = self.tree.list_of_path(hold.list) {
+            list.swiping().forget_unstarted();
+        }
+        self.let_panes_go_of_unpanned_touch(hold.pointer);
     }
 
     pub(super) fn take_finger_held(&mut self, time: HostTime) {
         let Some(hold) = self.row_hold else {
             return;
         };
-        let Some((at, since)) = hold.finger_still else {
+        let Some(finger) = self
+            .finger_waiting_for_a_row_s_menu()
+            .filter(|finger| finger.opens_menu_at <= time)
+        else {
             return;
         };
-        if since.0 + FINGER_HELD_FOR_MENU > time.0 {
-            return;
-        }
         self.take_row_hold();
         if let Some(list) = self.tree.list_of_path(hold.list) {
             list.swiping().forget_unstarted();
-            if let Some(action) = list.menu(hold.key, at) {
+            if let Some(action) = list.menu(hold.key, finger.went_down_at) {
                 self.requests.send(action);
                 self.let_panes_go_of_unpanned_touch(hold.pointer);
             }

@@ -3,7 +3,7 @@ use std::time::Duration;
 use geometry::{Insets, Scale, Size};
 use host_contract::{
     AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
-    Preferences, Scrolling, SpellChecker, TimeZoneOffsets,
+    Preferences, Scrolling, Sheets, SpellChecker, TimeZoneOffsets,
 };
 
 /// What the Linux desktop host reports for a window whose inside is `size`, at a scale of 1, with nothing covered,
@@ -27,11 +27,17 @@ pub fn linux_desktop_state(size: Size) -> HostState {
             key_conventions: KeyConventions::ControlKey,
             haptics: Haptics::NotPlayed,
             edit_menu: EditMenu::None,
+            menus: host_contract::Menus::Drawn,
+            alerts: host_contract::Alerts::Drawn,
+            day_pickers: host_contract::DayPickers::Drawn,
             paste_control: host_contract::PasteControl::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::DeviceOnly,
             window_growth: host_contract::WindowGrowth::EitherSide,
             spell_checker: SpellChecker::None,
+            sheets: Sheets::NotShown,
+            held_rows: host_contract::HeldRows::TimedByApp,
+            text_look_up: host_contract::TextLookUp::None,
             settings_platform: "linux",
         },
         preferences: Preferences {
@@ -44,5 +50,6 @@ pub fn linux_desktop_state(size: Size) -> HostState {
             replaces_misspelled_words: false,
             capitalizes_sentences: false,
         },
+        sheet: None,
     }
 }

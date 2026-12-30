@@ -1,7 +1,8 @@
 //! The host for iOS, written in Rust on `UIKit`.
 //!
 //! [`run`] runs an app in the app's one scene, in a `UIScrollView` that the host owns and whose place it reports to
-//! the app through a `host_apple::ScrollerHost`.
+//! the app through a `host_apple::ScrollerHost`. Views the app asks to show in a sheet lie in `UIKit`'s own, over that
+//! scroll view.
 //!
 //! The crate is built on every platform, not only on iOS, so that its logic is compiled and tested on Linux with the
 //! rest of the workspace; only the parts that talk to `UIKit` are built for iOS alone. That is a decision, and its
@@ -15,6 +16,7 @@ mod capitals_switch;
 mod caret_tap;
 #[cfg(target_os = "ios")]
 mod commit_ends;
+mod day_in_zone;
 mod edge_scrolling;
 mod floating_caret;
 #[cfg(target_os = "ios")]
@@ -22,6 +24,8 @@ mod frame_drawing;
 mod frame_watcher;
 #[cfg(target_os = "ios")]
 mod gesture_ending;
+#[cfg(target_os = "ios")]
+mod held_row_lifting;
 #[cfg(target_os = "ios")]
 mod key_presses;
 mod key_store_check;
@@ -31,19 +35,34 @@ mod keyboard_tops;
 mod layout_pass_work;
 #[cfg(target_os = "ios")]
 mod line_tokenizer;
+#[cfg(target_os = "ios")]
+mod menu_button;
+mod menu_shape;
 mod misspelled_in_every_language;
 mod one_present_per_commit;
 #[cfg(target_os = "ios")]
 mod paste_control;
 #[cfg(target_os = "ios")]
+mod platform_alert;
+#[cfg(target_os = "ios")]
+mod platform_day_picker;
+#[cfg(target_os = "ios")]
+mod platform_menu;
+#[cfg(target_os = "ios")]
 mod platform_services;
+#[cfg(target_os = "ios")]
+mod platform_sheet;
 mod refresh_rate;
 mod scene_watcher;
 #[cfg(target_os = "ios")]
 mod scroll_view;
 mod scroll_view_activity;
+mod sheet_fingers;
+mod sheet_presence;
+mod spring_move;
 #[cfg(target_os = "ios")]
 mod system_text_checker;
+mod text_input_place;
 #[cfg(target_os = "ios")]
 mod text_input_view;
 
@@ -58,6 +77,7 @@ pub use caret_tap::{
     CARET_TAP_ABOVE_AND_BELOW, CARET_TAP_MOVEMENT, CARET_TAP_SIDEWAYS, CaretPlace, CaretTap,
     DOUBLE_TAP_INTERVAL, FingerPoint,
 };
+pub use day_in_zone::{day_at, noon_of_day};
 pub use edge_scrolling::{
     EdgeScrollRules, EdgeScrolling, FLOATING_CARET_BOTTOM_BAND, FLOATING_CARET_EDGE_RULES,
     FLOATING_CARET_TOP_BAND, HANDLE_BOTTOM_REACH, HANDLE_EDGE_RULES, HANDLE_EDGE_SCROLL_SPEEDS,
@@ -67,11 +87,14 @@ pub use floating_caret::{
     CaretBox, FLOATING_CARET_WIDTH, FloatingCaret, GHOST_CARET_DISTANCE, GHOST_CARET_FADE_SECONDS,
     TEXT_CARET_LAYER_NAME, TextCaretLook, TextShown,
 };
-pub use frame_watcher::{FrameCause, FrameTimes, FrameWatcher, watch_frames};
+pub use frame_watcher::{FrameCause, FrameTimes, FrameWatcher, stop_watching_frames, watch_frames};
 pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_store_check::check_key_store;
-pub use keyboard_tops::KeyboardTops;
+pub use keyboard_tops::{KeyboardTops, height_covered, height_covered_of_moving_view};
 pub use layout_pass_work::LayoutPassWork;
+pub use menu_shape::{
+    MenuButtonPlace, MenuGroup, MenuLine, Placed, menu_button_place, menu_groups, spoken_label,
+};
 pub use misspelled_in_every_language::{
     languages_checked, misspelled_in_every_language, spellings_in_turn,
 };
@@ -82,13 +105,18 @@ pub use refresh_rate::{MOVING_REFRESH_RATES, RefreshRates};
 #[cfg(target_os = "ios")]
 pub use scene_watcher::AppScene;
 pub use scene_watcher::SceneWatcher;
-pub use scroll_view_activity::{ScrollViewActivity, ScrollViewMotion};
+pub use scroll_view_activity::{ScrollViewActivity, ScrollViewMotion, ShownByPlatformPresence};
+pub use sheet_fingers::SheetFingers;
+pub use sheet_presence::{SheetPresence, SheetStep};
+pub use spring_move::{Refresh, SpringMove};
 use std::path::PathBuf;
 use std::time::Instant;
+pub use text_input_place::{TextInputAnswering, TextInputHandover, TextInputPlace, ViewOffset};
 pub use typing_turn::TypingTurn;
 
 use host_contract::{
-    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, SpellChecker,
+    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, Sheets,
+    SpellChecker,
 };
 
 /// What the iOS host does itself: the platform draws the caret and the selection and runs the selection gestures,
@@ -102,11 +130,17 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     key_conventions: KeyConventions::CommandKey,
     haptics: Haptics::Played,
     edit_menu: EditMenu::OnRequest("Open iOS Menu"),
+    menus: host_contract::Menus::PlatformWithButtonRows,
+    alerts: host_contract::Alerts::Platform,
+    day_pickers: host_contract::DayPickers::Platform,
     paste_control: host_contract::PasteControl::Platform,
     covered_top: host_contract::CoveredTop::TextOnly,
     secrets: host_contract::Secrets::Shared,
     window_growth: host_contract::WindowGrowth::Never,
     spell_checker: SpellChecker::FindsAndSuggests,
+    sheets: Sheets::Shown,
+    held_rows: host_contract::HeldRows::LiftedByPlatform,
+    text_look_up: host_contract::TextLookUp::None,
     settings_platform: "ios",
 };
 

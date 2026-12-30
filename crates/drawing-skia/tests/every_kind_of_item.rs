@@ -45,10 +45,6 @@ fn push_shapes(display_list: &mut DisplayList) {
         rect: rect(0.0, 0.0, 48.0, 8.0),
         colour: INK,
     });
-    display_list.push(DisplayItem::FillRectFadingUp {
-        rect: rect(0.0, 40.0, 48.0, 8.0),
-        colour: INK,
-    });
     display_list.push(DisplayItem::RoundedRectShadow(RoundedRectShadow {
         rect: rect(4.0, 4.0, 20.0, 12.0),
         corner_radius: 6.0,
@@ -59,6 +55,12 @@ fn push_shapes(display_list: &mut DisplayList) {
     display_list.push(DisplayItem::FillRoundedRect {
         rect: rect(4.0, 4.0, 20.0, 12.0),
         corner_radius: 6.0,
+        colour: INK,
+    });
+    display_list.push(DisplayItem::StrokeRoundedRect {
+        rect: rect(28.0, 28.0, 16.0, 8.0),
+        corner_radius: 4.0,
+        width: 1.0,
         colour: INK,
     });
     display_list.push(DisplayItem::StrokePath {
@@ -149,10 +151,10 @@ enum Held {
 struct KindsOfItem {
     fill_rect: Held,
     fill_rect_fading_down: Held,
-    fill_rect_fading_up: Held,
     fill_rounded_rect: Held,
     rounded_rect_shadow: Held,
     glyph_run: Held,
+    stroke_rounded_rect: Held,
     stroke_path: Held,
     fill_path: Held,
     clip: Held,
@@ -166,10 +168,10 @@ impl KindsOfItem {
             match item {
                 DisplayItem::FillRect { .. } => self.fill_rect = Held::Yes,
                 DisplayItem::FillRectFadingDown { .. } => self.fill_rect_fading_down = Held::Yes,
-                DisplayItem::FillRectFadingUp { .. } => self.fill_rect_fading_up = Held::Yes,
                 DisplayItem::FillRoundedRect { .. } => self.fill_rounded_rect = Held::Yes,
                 DisplayItem::RoundedRectShadow(_) => self.rounded_rect_shadow = Held::Yes,
                 DisplayItem::GlyphRun(_) => self.glyph_run = Held::Yes,
+                DisplayItem::StrokeRoundedRect { .. } => self.stroke_rounded_rect = Held::Yes,
                 DisplayItem::StrokePath { .. } => self.stroke_path = Held::Yes,
                 DisplayItem::FillPath { .. } => self.fill_path = Held::Yes,
                 DisplayItem::Clip { items, .. } => {
@@ -200,10 +202,10 @@ fn the_frame_holds_every_kind_of_display_item() {
         KindsOfItem {
             fill_rect: Held::Yes,
             fill_rect_fading_down: Held::Yes,
-            fill_rect_fading_up: Held::Yes,
             fill_rounded_rect: Held::Yes,
             rounded_rect_shadow: Held::Yes,
             glyph_run: Held::Yes,
+            stroke_rounded_rect: Held::Yes,
             stroke_path: Held::Yes,
             fill_path: Held::Yes,
             clip: Held::Yes,

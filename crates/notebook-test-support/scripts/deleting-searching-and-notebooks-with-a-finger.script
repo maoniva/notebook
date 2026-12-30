@@ -42,7 +42,7 @@ refresh
 tap menu item "Recently Deleted"
 refresh
 expect list "Note List" holds list row "Plan the launch"
-expect menu button "Journal" reads "1 deleted note"
+expect menu button "Journal" is plain
 wait 300 ms
 refresh
 tap button "Restore" in list row "Plan the launch"
@@ -55,7 +55,7 @@ finger pans 300 pixels right at 50 400
 wait 1000 ms
 refresh
 expect list "Note List" holds list row "Groceries", list row "Plan the launch" marked, list row "Call the printer"
-expect menu button "Journal" reads "3 notes"
+expect menu button "Journal" is plain
 
 # Searching from the foot.
 tap button "Search"
@@ -65,7 +65,7 @@ keyboard shows 300 pixels tall
 type "print"
 refresh
 expect list "Note List" holds list row "Call the printer"
-expect text "1 result" is plain
+expect list "Note List" counts 1 rows
 tap list row "Call the printer"
 keyboard hides
 wait 1000 ms
@@ -82,7 +82,8 @@ expect text field "Search" reads ""
 tap button "Close Search"
 wait 250 ms
 refresh
-expect menu button "Journal" reads "3 notes"
+expect menu button "Journal" is plain
+expect list "Note List" counts 3 rows
 
 # Making, renaming, switching and deleting notebooks from the switcher's menu.
 tap menu button "Journal"
@@ -93,7 +94,8 @@ type "Travel"
 tap button "Create"
 refresh
 expect no dialog "New Notebook"
-expect menu button "Travel" reads "1 note"
+expect menu button "Travel" is plain
+expect list "Note List" counts 1 rows
 wait 1000 ms
 refresh
 finger pans 300 pixels right at 50 400
@@ -106,7 +108,8 @@ refresh
 type "Travel Plans"
 tap button "Rename"
 refresh
-expect menu button "Travel Plans" reads "1 note"
+expect menu button "Travel Plans" is plain
+expect list "Note List" counts 1 rows
 wait 300 ms
 refresh
 tap menu button "Travel Plans"
@@ -114,7 +117,7 @@ refresh
 tap menu item "Work"
 refresh
 expect strip offset 400
-expect menu button "Work" reads "1 note"
+expect menu button "Work" is plain
 expect list "Note List" holds list row "Order paper" marked
 wait 300 ms
 refresh

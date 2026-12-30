@@ -8,7 +8,7 @@ use interface_kit::{
     TextFieldLook, TextFieldShape, View, ViewsSeen, button, column, leaf, shown_when, text_field,
 };
 
-use crate::support::{NoProps, WHOLE_AREA, click, text_input_requests};
+use crate::support::{NoProps, click, text_input_requests};
 use crate::view_tree::logged_app::{
     Log, Logged, Model, Values, described_button, focused, log_view, press_key,
     started_with_window_focus, tab,
@@ -40,7 +40,7 @@ fn field(name: &'static str) -> View<Logged> {
 }
 
 fn overlay_with_a_field(_: NoProps) -> View<Logged> {
-    column((field("overlay field"),)).style(WHOLE_AREA)
+    column((field("overlay field"),)).style(Style::WHOLE_AREA)
 }
 
 const fn open_from_the_first_action_to_the_second(log: &Log) -> bool {
@@ -236,7 +236,7 @@ fn lower_overlay(_: Values) -> View<Logged> {
         field("lower field"),
         described_button("to upper", "open upper", FIELD),
     ))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn has_not_opened_the_upper(log: &Log) -> bool {
@@ -253,11 +253,11 @@ fn lower_overlay_whose_button_is_disabled_as_the_upper_opens(values: Values) -> 
         field("lower field"),
         button_to_the_upper_disabled_once_it_opened(values),
     ))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn lower_overlay_left_with_no_stop_as_the_upper_opens(values: Values) -> View<Logged> {
-    column((button_to_the_upper_disabled_once_it_opened(values),)).style(WHOLE_AREA)
+    column((button_to_the_upper_disabled_once_it_opened(values),)).style(Style::WHOLE_AREA)
 }
 
 fn lower_overlay_whose_field_goes_as_the_upper_opens(values: Values) -> View<Logged> {
@@ -270,7 +270,7 @@ fn lower_overlay_whose_field_goes_as_the_upper_opens(values: Values) -> View<Log
             |_| field("lower field"),
         ),
     ))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn upper_overlay(_: NoProps) -> View<Logged> {
@@ -279,7 +279,7 @@ fn upper_overlay(_: NoProps) -> View<Logged> {
         described_button("both", "shut both", FIELD),
         described_button("lower alone", "shut lower", FIELD),
     ))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn page_whose_overlays_lie_over_each_other(values: &Values) -> View<Logged> {

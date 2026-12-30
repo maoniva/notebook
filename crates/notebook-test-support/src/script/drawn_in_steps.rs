@@ -36,7 +36,6 @@ pub enum ColourWords {
 enum ShapeWords {
     Fill,
     FillFadingDown,
-    FillFadingUp,
     RoundedRect,
     Shadow,
     Stroke,
@@ -47,7 +46,6 @@ enum ShapeWords {
 const SHAPE_WORDS: &[(&str, ShapeWords)] = &[
     ("fill", ShapeWords::Fill),
     ("fill fading down", ShapeWords::FillFadingDown),
-    ("fill fading up", ShapeWords::FillFadingUp),
     ("rounded rect", ShapeWords::RoundedRect),
     ("shadow", ShapeWords::Shadow),
     ("stroke", ShapeWords::Stroke),
@@ -68,6 +66,7 @@ const COLOUR_NAMES_IN_THE_ORDER_A_FAILURE_PREFERS: &[(&str, ThemeColour)] = &[
     ("misspelled word", |notebook, _| notebook.misspelled_word),
     ("row edge", |_, kit| kit.row_edge),
     ("row fill", |_, kit| kit.row_fill),
+    ("floating control fill", |_, kit| kit.floating_control_fill),
     ("row shadow", |_, kit| kit.row_shadow),
     ("menu highlight fill", |_, kit| kit.menu_highlight_fill),
     ("on fill", |_, kit| kit.on_fill),
@@ -80,6 +79,7 @@ const COLOUR_NAMES_IN_THE_ORDER_A_FAILURE_PREFERS: &[(&str, ThemeColour)] = &[
     ("disabled ink", |_, kit| kit.disabled_ink),
     ("label highlight", |_, kit| kit.label_highlight),
     ("marked row fill", |_, kit| kit.marked_row_fill),
+    ("list row outline", |_, kit| kit.list_row_outline),
     ("secondary ink", |_, kit| kit.secondary_ink),
     ("panel fill", |_, kit| kit.panel_fill),
     ("destructive", |_, kit| kit.destructive),
@@ -223,7 +223,6 @@ fn alike_shapes(a: &DrawnShape, b: &DrawnShape) -> bool {
     match (a, b) {
         (DrawnShape::Fill, DrawnShape::Fill)
         | (DrawnShape::FillFadingDown, DrawnShape::FillFadingDown)
-        | (DrawnShape::FillFadingUp, DrawnShape::FillFadingUp)
         | (DrawnShape::FilledPath, DrawnShape::FilledPath) => true,
         (
             DrawnShape::RoundedRect { corner_radius: a },
@@ -275,7 +274,6 @@ fn written_shape(shape: &DrawnShape, colour: &str, bounds: Rect) -> String {
     match shape {
         DrawnShape::Fill => format!("fill {colour} {rect}"),
         DrawnShape::FillFadingDown => format!("fill fading down {colour} {rect}"),
-        DrawnShape::FillFadingUp => format!("fill fading up {colour} {rect}"),
         DrawnShape::RoundedRect { corner_radius } => {
             format!(
                 "rounded rect {colour} {rect} radius {}",
@@ -376,7 +374,7 @@ fn channels(word: &str) -> Result<Colour, String> {
 
 fn read_item(values: &mut Values) -> Result<ExpectedItem, String> {
     let shape_words = values.one_of(
-        "fill, fill fading down, fill fading up, rounded rect, shadow, stroke, filled path or text",
+        "fill, fill fading down, rounded rect, shadow, stroke, filled path or text",
         SHAPE_WORDS,
     )?;
     let colour = read_colour(values)?;
@@ -384,7 +382,6 @@ fn read_item(values: &mut Values) -> Result<ExpectedItem, String> {
     let shape = match shape_words {
         ShapeWords::Fill => DrawnShape::Fill,
         ShapeWords::FillFadingDown => DrawnShape::FillFadingDown,
-        ShapeWords::FillFadingUp => DrawnShape::FillFadingUp,
         ShapeWords::RoundedRect => DrawnShape::RoundedRect {
             corner_radius: measure(values, "radius")?,
         },

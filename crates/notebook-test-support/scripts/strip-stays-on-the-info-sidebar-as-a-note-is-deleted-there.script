@@ -1,0 +1,26 @@
+# On the iPhone a note deleted from its Note Actions in the info sidebar leaves the info sidebar showing, with the caret in
+# the next note.
+note
+  body "Eggs"
+note
+  body "Milk"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+expect strip offset -240
+tap menu button "Note Actions" in group 2 "Note Dates"
+refresh
+tap menu item "Delete Note"
+refresh
+tap button "Delete"
+refresh
+wait 1000 ms
+refresh
+expect strip offset -240
+expect note count 1
+expect caret at note 1 block 1 offset 0

@@ -73,7 +73,7 @@ processor's clock speed ("What made a save slower", below).
 | Going to a note from the note list: a press and release on a row of the large generated library's note list every four rows down it, 60 presses, each with the read of the note's first screen it waits for and the frame after it, the app's part on the test host (`measure-note-list`, ticket #127) | `GOING_TO_A_NOTE` | 95 in 100 within 7.85 to 9.03 ms over three runs, the median 4.24 to 4.33 ms, the slowest 16.9 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 8.12 to 9.97 ms over three runs; it presents nothing | 95 in 100 within 9.39, 8.79 and 10.76 ms over three runs |
 | Switching notebooks: a press on the other notebook in the notebook switcher's menu, between the large generated library's notebook and the small one written beside it, 40 times, each with the save and the read of the other notebook's first screen it waits for and the frame after it, the app's part on the test host (`measure-notebook-switching`, ticket #129) | `SWITCHING_NOTEBOOKS` | 95 in 100 within 20.20 to 36.35 ms over three runs, the median 13.58 to 16.72 ms, the slowest 39.6 ms: about 7 ms into the small notebook and 16 to 34 ms into the large one; it presents nothing | not measured | not measured | not measured | 95 in 100 within 22.36 to 44.41 ms over seven runs, the median 19.4 to 21.4 ms: about 7 ms into the small notebook and 20 ms into the large one, with some switches 14 to 27 ms slower at random, the same in `main` before Skia at one sitting (20.24 to 42.40 ms); it presents nothing. #301's 1.17 to 1.34 ms timed no switch: since the note order menu came (#131) the first menu button was its button, so the program changed the note order 40 times; it now presses the notebook switcher and fails when a switch does not land. The budget is 55 ms, about a quarter above the slowest, 44.41 ms | 95 in 100 within 21.73, 20.74 and 43.76 ms over three runs |
 | Changing a setting the notes are laid out at: in the settings pane, over the large generated library in a 1200 by 900 window, the font and the weight each chosen 20 times and the sliders of the line height, the text width, the paragraph spacing, the first line indent and the list item spacing each dragged 20 times between a quarter and three quarters of their way, each change with the frame that lays the notes out at it, the app's part on the test host (`measure-layout-settings`, tickets #201 and #202) | `CHANGING_A_LAYOUT_SETTING` | not measured | not measured | not measured | not measured | not measured | On 24 December 2026, over three runs, 95 in 100 within: the weight 7.50, 12.70 and 20.54 ms; the line height 6.50, 11.34 and 12.90 ms; the text width 7.64, 8.77 and 8.27 ms; the paragraph spacing 7.29, 6.95 and 9.91 ms; the first line indent 7.29, 7.29 and 7.19 ms; the list item spacing 7.06, 11.63 and 7.30 ms. The medians are 5.78 to 7.59 ms and the slowest change took 21.12 ms. The budget holds each setting on its own, and is about a fifth above the slowest, 20.54 ms. The font, added by #202 the same day, 8.27 ms in one run, its median 7.07 ms |
-| Dragging a slider over the appearance preview: a finger drags the line height 20 times between a quarter and three quarters of its way in the settings pane of an iPhone, 390 by 844, over the large generated library, each move with the frame that lays out the notes and the appearance preview at it, the app's part on the test host (`measure-layout-settings`, #710) | `DRAGGING_OVER_THE_APPEARANCE_PREVIEW` | not measured | not measured | not measured | not measured | not measured | On 25 December 2026, over three runs with other work on the machine, 95 in 100 within 5.97, 4.91 and 4.07 ms; the medians 3.15, 3.15 and 3.18 ms, and the slowest move 7.97 ms. The budget was 8 ms, about a third above the slowest. With the processor kept busy between the moves (#319), 2.88, 2.91 and 2.76 ms over three runs on the branch `phase-3.3-frame-layers`, and the budget tightened to 4 ms; one run on `main` took 2.77 ms ("What helps without frame layers", below) |
+| Dragging a slider in the settings pane's sheet: a finger drags the line height 20 times between a quarter and three quarters of its way in the settings pane of an iPhone, 390 by 844, over the large generated library, each move with the frame that lays out the notes over the platform sheet at it, the app's part on the test host (`measure-layout-settings`, #710, #973) | `DRAGGING_A_SLIDER_IN_THE_SHEET` | not measured | not measured | not measured | not measured | not measured | Until #973 a sample of notes, the appearance preview, was laid out and drawn too, and the budget was called Dragging a slider over the appearance preview. On 25 December 2026, over three runs with other work on the machine, 95 in 100 within 5.97, 4.91 and 4.07 ms; the medians 3.15, 3.15 and 3.18 ms, and the slowest move 7.97 ms. The budget was 8 ms, about a third above the slowest. With the processor kept busy between the moves (#319), 2.88, 2.91 and 2.76 ms over three runs on the branch `phase-3.3-frame-layers`, and the budget tightened to 4 ms; one run on `main` took 2.77 ms ("What helps without frame layers", below). In the sheet, on 28 December 2026 with other work on the machine, 2.58 ms, the median 2.52 and the slowest move 3.55 ms, and the budget stays. The margin dragged in the same way (#1103), in place of the line height and by a change of the program made for the runs alone, on 29 December 2026 under the quiet lease: 2.95, 2.94 and 2.89 ms over three runs, the medians 2.70 to 2.83 and the slowest move 3.66 ms, beside 2.53, 2.59 and 2.56 ms for the line height |
 | Searching: each letter typed into the notes sidebar's search field, to the frame that shows the answer to its search, typing `rendezvous`, `a`, `the`, `garden kept` and `resume` a letter at a time four times over in the large generated library, 124 letters, with the search on the storage thread, which the app does not wait for, and the frames drawn while it is out, on the test host (`measure-search`, ticket #136) | `SEARCHING` | 95 in 100 within 25.40 to 34.64 ms over three runs, the median 14.25 to 14.69 ms, the slowest 53.1 ms; it presents nothing | not measured | not measured | not measured | 95 in 100 within 21.83 to 23.58 ms over three runs; it presents nothing | 95 in 100 within 22.89, 23.19 and 27.49 ms over three runs |
 | Opening and closing a sidebar: Ctrl+2 and Ctrl+1 opening and closing the info sidebar and the notes sidebar over the large generated library in a 1200 by 900 window, 20 times each, each frame while a sidebar slides, 2,800 frames, the app's part on the test host (`measure-sidebars`, the Phase 2 review) | `SIDEBARS` | 99 in 100 within 0.37 to 0.39 ms over three runs, the median 0.14 ms, the slowest 5.5 to 8.4 ms; it presents nothing | not measured | not measured | not measured | 99 in 100 within 0.34 to 0.36 ms over three runs; it presents nothing | 99 in 100 within 0.92, 1.04 and 1.03 ms over three runs, the median 0.14 ms |
 | A frame with one animation running: the kit's animation page of the test app in a 400 by 360 app area, "Spring" pressed 40 times, each moving its box 200 pixels on the theme's spring until it rests, each frame of it, 1,760 frames at #345, the app's part on the test host (`measure-animation`, ticket #345) | `ANIMATION_FRAME` | not measured | not measured | not measured | not measured | 99 in 100 within 0.018, 0.032 and 0.033 ms over three runs on 5 December 2026 under the quiet lease, the median 0.010 ms, the slowest 0.049 to 0.133 ms; it presents nothing, and the budget, 0.05 ms, is half above the slowest run | Before ticket #675, **over the budget**: 99 in 100 within 0.094, 0.100 and 0.114 ms over three runs, of 1,720 frames, the median 0.021 to 0.024 ms. After it, 99 in 100 within 0.013 to 0.052 ms over thirteen runs, two of them over the budget, 0.051 and 0.052 ms, the median 0.005 to 0.006 ms, or 0.010 to 0.019 ms in a run that starts slow; 99 in 100 within 0.049 ms in #343's closing run ("A frame with one animation running within its budget again", below) |
@@ -1331,14 +1331,14 @@ checkpoint of the log, 30 to 40 ms long, as with 59b4dba4.
 
 ### The drag's slow moves
 
-Dragging a slider over the appearance preview had a budget of 8 ms for 95 in 100 of its 20 moves, and some runs went
-over it. Since then the measurement keeps the processor busy between the moves in place of sleeping, which the owner
-chose (#319), and the budget is 4 ms. **The processor's clock speed makes those moves slow, and not the work they do**
-(#918, 26 December 2026, under the quiet lease). 444f3174 is a commit of `main` and 59b4dba4 one of the branch
-`phase-3.3-frame-layers`, which grew from it, and the comparison looked for what the branch had made slower. The
-processor's counters were read around each move. Two sets of turns were taken: 13 of 444f3174 in turn with 59b4dba4,
-which the table holds, with the counters alone, and later 13 of 59b4dba4 as it is, in turn with a busy wait and with
-100 moves.
+Dragging a slider over the appearance preview, which #973 took out and whose budget the drag in the settings pane's
+sheet now keeps, had a budget of 8 ms for 95 in 100 of its 20 moves, and some runs went over it. Since then the
+measurement keeps the processor busy between the moves in place of sleeping, which the owner chose (#319), and the
+budget is 4 ms. **The processor's clock speed makes those moves slow, and not the work they do** (#918, 26 December
+2026, under the quiet lease). 444f3174 is a commit of `main` and 59b4dba4 one of the branch `phase-3.3-frame-layers`,
+which grew from it, and the comparison looked for what the branch had made slower. The processor's counters were read
+around each move. Two sets of turns were taken: 13 of 444f3174 in turn with 59b4dba4, which the table holds, with the
+counters alone, and later 13 of 59b4dba4 as it is, in turn with a busy wait and with 100 moves.
 
 To run it again, from the root of this checkout, `git worktree add --detach <folder> 59b4dba4`, then in `<folder>`:
 
@@ -1469,7 +1469,8 @@ in the checks' image, four scripts at once. The spread is the most minus the lea
 `typing-a-key-in-a-long-note` came later the same day (#560; "A typed key within its budget" above).
 `typing-in-an-overlay-of-views` (#759) is the budget of a letter typed into a text field of an overlay: its count held
 to its baseline, since `TYPING_WORK` and `KEY_TO_FRAME` time the notebook's own text alone.
-`dragging-a-slider-over-the-appearance-preview` (#710) is three moves of a finger on the line height.
+`dragging-a-slider-in-the-iphones-sheet` (#973) is three moves of a finger on the line height, with the notebook laid
+out anew behind the sheet. Until #973 it was `dragging-a-slider-over-the-appearance-preview` (#710).
 
 Until #642 the counts also held the runner's check of derived values, which works each one out again on every frame
 and the app that ships never runs. That check made #595, which made the note list's look and rows derived values, look
@@ -1647,6 +1648,15 @@ in a narrower room too. With it the check found 3 scripts compiling after the wa
 bytes. A `first-use` run with the 24 views held every budget. The slowest frame after the first was
 22.3 ms (20.5 to 25.5) after an install and 21.9 ms (20.2 to 26.9) later, and the cold open after an install
 174.7 ms.
+
+On 30 December 2026 (#1199) the check still named `Quad + Porter Duff` in both scripts of search it was run on. It is a
+program compiled in a frame of use, the first with the search field open, and the warm-up never readied it. It draws the
+circle of the magnifying glass in the field: at a scale of 1 on the desktop its pen is 0.8 of a device pixel wide, and
+for a curve with a pen under one pixel Skia uses this program. Without the glass the check named nothing in
+`search-shows-the-notes-found-and-clears`. The same circle drawn alone at a scale of 2, as on the Mac, or at the
+iPhone's size and scale of 3 needs only programs that other pictures need too. So it concerns a screen at a scale of 1.
+How long it takes on a graphics card was not measured: on the software driver that frame took 12.9 ms to draw, and 10.3
+ms without the glass, one run of each (`docs/not-yet.md`, the row on every view in the warm-up).
 
 ## On the Mac
 
@@ -2006,6 +2016,25 @@ drawn. The host's change of the window comes on top
 and is in no budget: 217 of 221 changes in that run took under 2 ms and 208 of 221 in the second, so 96 in 100 of the
 two together, which would miss a budget of 99 in 100 within 2 ms. The edge fades all the same, because the gaps between
 frames in the table were no longer with the changes than without, but for 0.1 ms in the first fade.
+
+### The platform's menus beside the kit's
+
+One run of `tools/menu-openings-mac.sh` on 28 December 2026 (#970), on macOS 26.6.2, with five launches of each way and
+eleven openings in each, at 60 Hz and a load of 2.0 to 2.5. The times are to a menu's first sight after the click, with
+the least and the most.
+
+| | The platform's menu | The kit's |
+|---|---|---|
+| First sight, a launch's first opening | 81.8 ms (70.7 to 98.2) | 16.5 ms (14.0 to 18.2) |
+| First sight, the 50 later openings | 53.4 ms (38.9 to 77.6) | 6.5 ms (3.6 to 8.7) |
+
+It is one run, not repeated, with two cautions:
+
+- It measured one menu, the note list filter's.
+- The Mac was not quiet: another agent's simulator scenarios started at about its last launches.
+
+The owner saw these figures and decided on 28 December 2026 that native menus are used and their speed is not measured
+further (#1078).
 
 ## In the iOS simulator
 
@@ -2531,6 +2560,145 @@ Where runs differ, the worst is given.
   2. It does not open #870 again, which held that budget, since the Mac was on battery and in use; #1047 measures it
   again and opens #870 if it is missed there. Every budget had held in three runs at `39cd512e2` the day before.
 - `tools/compare-scrolling-mac.sh` held but in a drag of the scroll bar ("Scrolling on the Mac", below).
+
+### A finger on the info sidebar's buttons, a checkbox, the toolbar and New Note in the simulator
+
+On 29 December 2026 (#1089), on the M1 Mac in the iOS 26.5 simulator's iPhone 17 Pro, `s56-finger-answers` of
+`tools/ios-scenarios/` on the large generated library, one finger held 0.3 s on each, on the same build with and
+without the app's taking its fingers from the platform's gestures over the text. New Note, whose answer felt right, lies
+over the note list, and the toolbar's buttons on its row, where those gestures are not. "Told" is from the platform's
+window hearing of the lift to the app hearing of it, and "next" from there to the next frame, or to the host turning to
+open the menu.
+
+| | Told of the lift, before | Next | Told of the lift, after | Next |
+|---|---|---|---|---|
+| Spell Check | 300.8 ms | 6.0 ms | 0.3 ms | 6.0 ms |
+| Auto-Caps | 301.8 ms | 3.6 ms | 0.5 ms | 6.1 ms |
+| Note Actions, its menu | 301.4 ms | 9.6 ms | 0.5 ms | 6.4 ms |
+| A checkbox in a note | 300.5 ms | no frame | 0.5 ms | 8.5 ms |
+| A button of the toolbar | 0.4 ms | 6.6 ms | 0.6 ms | 7.2 ms |
+| New Note | 1.0 ms | 11.6 ms | 0.8 ms | 8.1 ms |
+
+- The finger going down was never late: the app was told within 2.1 ms, and a button drawn held within 8.4 ms more.
+- The wait for a second tap was the whole delay. Whatever a switch sets going, such as saving it or checking the text,
+  its frame came within 6.1 ms of the app hearing of the lift.
+- The app asks for Note Actions' menu as it is told of the lift. (Since #1086 a finger that has rested on it for 300 ms
+  opens it before the lift, so the scenario now holds it for 0.1 s.) The host opens it from a later turn of the main
+  loop, since iOS may call the app as it opens one, and the frame with the button let go is drawn first, 5.9 ms after
+  the app is told. In an earlier run of the build without the change it opened 1.2 ms after, before a frame. iOS showed
+  it 98 ms after the app was told, and 107 ms before the change, by when `performPrimaryAction` had returned.
+- A finger held 0.3 s on a checkbox did nothing before: with the wait it counted as held for more than the 400 ms that
+  take hold of a list item.
+- A tap on a checkbox within 0.15 s of a tap on the text leaves the caret where it was, before the change and after it.
+- A simulator is not a phone. The wait is that of UIKit's own gestures, so a real iPhone is expected to have had it too.
+  The time from the glass to the app and from the frame to the glass was not measured on one, nor how soon iOS shows
+  the menu it is asked for.
+
+### A slider dragged in the settings pane's sheet in the simulator
+
+On 30 December 2026 (#1202), on the M1 Mac in the iOS 26.5 simulator's iPhone 17 Pro, 60 refreshes a second, with the
+app as at `bcf4a65f0`, and for the fourth runs as at `ddd8def00`: in `s64-line-height-dragged-in-the-sheet` of
+`tools/ios-scenarios/` a finger drags the line height back and forth for four seconds in the settings pane's sheet, with
+the notebook laid out anew behind it. Each move is further than a step of the slider, so each wants a frame. Every drag
+is a launch of its own. The known bad case is the same drag with the whole app stopped 15 or 16 times in the counted
+part, for 50 ms at a time, and for 35 ms in the fourth runs.
+
+A refresh without a frame had a touch in time when the simulator made the next touch as long before it as the touches
+the same drag's frames showed, or 8 ms before where those took longer. The app missed it, or what hands the app its
+touches did: the two look alike here. In the others the played finger itself was late, and there was nothing to draw.
+Refreshes without a frame, and in brackets those with a touch in time, of about 228 in each drag:
+
+| | Load average before and after | Three drags | The app stopped now and then |
+|---|---|---|---|
+| Large generated library, first run | 7.7, 19.0 | 7 (0), 1 (0), 0 (0) | 48 (48) |
+| Large generated library, second run | 9.4, 9.7 | 13 (0), 22 (1), 0 (0) | 51 (51) |
+| Large generated library, third run | 272.0, 73.3 | 0 (0), 2 (1), 0 (0) | 56 (56) |
+| Large generated library, fourth run | 3.8, 2.5 | 0 (0), 0 (0), 0 (0) | 41 (41) |
+| Small one, first run | 24.0, 20.1 | 0 (0), 0 (0), 6 (4) | 47 (47) |
+| Small one, second run | 10.2, 4.1 | 0 (0), 0 (0), 0 (0) | 51 (51) |
+| Small one, third run | 5.6, 6.6 | 65 (51), 0 (0), 2 (1) | 53 (53) |
+| Small one, fourth run | 3.1, 3.2 | 0 (0), 0 (0), 0 (0) | 43 (39) |
+
+- **Over the large library two of twelve drags missed one refresh each with a touch in time**, so laying out the
+  notebook held up no frame for longer than that. Both were gaps of 25 to 30 ms, which may be one frame drawn late and
+  no refresh missed. The next frame came 5.0 to 5.5 ms after the app was told of a move, at the median. One more drag
+  over the small library, the third of its third run, missed a single refresh with a touch in time, in a gap of 34 ms.
+- **Two of the twelve drags over the small library stalled** (#1214): one for 83 ms, and one three times, for 278, 293
+  and 106 ms, with a frame that came up to 265 ms after the app was told of a move. The second was the first drag after
+  an install. The load average was 5.6 at its start, but 32.7 and 51.9 over the 5 and 15 minutes before, and the played
+  finger stalled in that drag too, so the Mac's load is not ruled out. It does not look like the whole cause, since no
+  drag stalled in the run that began at a load average of 272 and ended at 73. That the large library had none does not
+  show that it cannot. What the main thread did is not known.
+- The long gaps of the second run over the large library, 228 and 306 ms, were the finger's: the simulator made no
+  touch for 217 and 282 ms, then several at once. A touch told late does not show this by itself, since a stopped app
+  is told late as well.
+- A single missed refresh is the hardest to sort, as a touch made a millisecond or two later belongs to the next one.
+  Taking one drawn frame at a time out of the recordings of the 24 drags left a refresh with a touch in time in all
+  but about 33 of 5237 cases. Each of the 122 stops in the counted parts left one too.
+- All the runs were counted again from their recordings with the script as it is now (#974). The fourth ran on a Mac with
+  little else to do, and missed nothing. In the others, other agents worked on the Mac.
+- An earlier path of the drag turned round at the line height's default, where the slider holds its value for a few
+  points. Each of its three drags counted 3 refreshes, 2 of them there, where no frame was wanted.
+- A simulator is not a phone. It draws with the Mac's processor and graphics card, its refreshes are the Mac's 60 a
+  second and not an iPhone's 120, and a frame counts once the app has handed it over, whenever it reached the glass.
+
+### The first Close Search as the keyboard sinks
+
+On 29 December 2026 (#1121), on the M1 Mac in the iOS 26.5 simulator's iPhone 17 Pro, `scenarios.app` in release on 40
+notes of `note.txt`: the app installed afresh, then launched twice, each time opening search and closing it twice at
+full speed while the screen was recorded. The frame log now says how long each part of a frame's drawing took
+(`frame N drawing:`): waiting for a drawable, Skia making its commands, and waiting until they were scheduled.
+
+**The part that waits is Skia making its commands, where Metal compiles a program on the main thread.** The longest
+stall seen, 397.7 ms, was in an earlier launch with no warm-up, as search opened a second time: that part took 396.3 ms,
+the wait for a drawable 0.03 ms and the wait for the scheduling 1.3 ms. Every frame over 25 ms in a move of the keyboard
+was so. The longest frame drawn in a move, in milliseconds, for each install:
+
+| Build | First launch | Second launch |
+|---|---|---|
+| Before, with the app's warm-up | 34.9, 53.4, 34.8, 37.6 | 8.2, 7.0, 248.2, 7.1 |
+| The warm-up's new view, and the plus turned as a group | 40.9, 53.6, 38.6, 36.1, 38.2, 36.8, 58.8, 37.2, 51.9, 37.7 | 8.4, 8.6, 9.8, 226.5, 7.9, 8.1, 9.2, 6.1, 6.7, 6.1 |
+| And hairlines and clips as below | 5.2, 5.5, 7.4, 6.6, 5.2, 5.1, 4.8, 5.2 | 5.3, 4.9, 5.4, 5.4, 5.1, 6.7, 4.8, 5.1 |
+
+A build that named the programs compiled after the warm-up found three causes, each a program that a first launch may
+not have needed and a later one then compiles, for about 220 to 240 ms where a first launch took 33 to 40. That the later
+one is longer because Metal's compiler has to start again is a guess.
+
+- **The hairline of a capsule was a path.** The notebook switcher and the search field change their width in every
+  frame, so each frame had a new path. Skia draws a path 163 to 324 device pixels wide from a distance field it keeps in
+  an atlas, with a program nothing else needs, and the new paths filled the atlas until it took a second page, for which
+  every program that reads it is compiled again. The hairline is now `StrokeRoundedRect`, which needs no path. The
+  controls over a sidebar have since lost their hairline (#1102), but a search field that marks a problem, and the
+  bars, keep it.
+- **The switcher's name was cut by a clip whose corners were not all alike.** On some frames rounding left two corners'
+  radii longer than their side, Skia shortened them, and Ganesh compiled another program for the clip. The corners are
+  now a thousandth of a point shorter than half the side.
+- **The turning plus was a new path in every frame.** It is now one path in a turned group.
+
+With them the only program compiled after the warm-up, in six launches, was one of 4 to 9 ms before the first search.
+After an install the first two frames of a launch still take about 400 and 60 to 80 ms, before the warm-up
+(`docs/not-yet.md`, the shaders kept compiled across an install).
+
+The new view alone took no stall away, as the table shows. It stays because no other view of a finger's warm-up draws
+the notes sidebar's controls or a turned group. The build with all the changes was not measured without it. Its step
+took 9.7 to 12.4 ms on the main thread, of 95 to 109 ms for all 29 steps.
+
+Three runs of `s58-search-field-on-the-keyboard` at `18dffbee8`, each after an install, kept to every bound on the
+drawing. The app was not run again for the script's last change to its checks, `c17e5d47e`, which read the recordings
+and logs once more and printed these numbers: the longest frame from the first rise of the keyboard to the last took
+36.4, 36.1 and 36.0 ms at full speed, and every other at most 7.8 ms.
+
+Three more runs at `38272b2ef`, after the controls over the sidebars lost their hairline (#1102), each after an
+install, were read with the script as #1121 leaves it. The longest frame took 38.2, 37.3 and 46.9 ms, drawn once in
+each run as a hit was opened and begun before the keyboard's sinking was announced; every other took at most 7.7 ms.
+What that frame waits for is not known (`docs/not-yet.md`, the row on every view in the warm-up). The field was at
+most 18.0, 51.7 and 40.4 points off its place in the first Close Search, against 162.7 with the stall and 60 allowed,
+and at most 53.0 as the keyboard sank in any move.
+
+All three failed one check: at full speed the rising keyboard covered part of the field in some frames, by at most
+2.0, 26.7 and 23.7 points (#1144). The script had taken the foot of the cross in Close Search for the field's when
+that was covered, so the "never covered" of earlier runs at full speed does not show that it was not. At a tenth of
+the speed it was never covered.
 
 ## Frame layers
 

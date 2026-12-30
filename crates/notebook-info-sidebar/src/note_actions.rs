@@ -1,14 +1,12 @@
 use geometry::Rect;
 use interface_kit::{
-    CalendarContent, CalendarDay, CalendarShown, CalendarWords, ControlId, DialogBody,
-    DialogButton, DialogButtonKind, DialogContent, MenuContent, MenuFrom, MenuItem, MenuOpenedBy,
-    MenuShown, Weekday,
+    CalendarContent, CalendarDay, CalendarShown, CalendarWords, ControlId, DayPickerShown,
+    DialogContent, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Weekday,
 };
 use notebook_model::{NoteId, Time, TimeZone, date_with_year_words, written_day_with_year_words};
 
 const NOTE_ACTIONS_MENU: ControlId = ControlId::new("note actions menu", 0);
 const WRITTEN_DATE_CALENDAR: ControlId = ControlId::new("written date calendar", 0);
-const WRITTEN_DATE_DIALOG: ControlId = ControlId::new("written date dialog", 0);
 const NOTE_ACTIONS_LABEL: &str = "Note Actions";
 const WRITTEN_DATE_LABEL: &str = "Written Date";
 const CALENDAR_WORDS: CalendarWords = CalendarWords {
@@ -72,25 +70,25 @@ pub enum NoteActionsItem {
     Date,
 }
 
-/// What shows over a note header's Note Actions button: its menu, the calendar of its written day, or a dialog.
-///
-/// The dialog is the one that sets the written day as a finger shows it, or the one that asks before the note is
-/// deleted.
+/// What shows over a note header's Note Actions button: its menu, the calendar or the platform's day picker of its
+/// written day, or the dialog that asks before the note is deleted.
 #[derive(Clone, Debug, PartialEq)]
 pub enum NoteActionsShows {
     /// The menu.
     Menu(MenuShown<NoteActionsItem>),
     /// The calendar beside the button.
     Calendar(Box<CalendarShown>),
+    /// The platform's day picker over everything.
+    DayPicker(DayPickerShown),
     /// A dialog over everything.
     Dialog(DialogContent),
 }
 
 impl NoteActionsShows {
-    /// Whether a dialog shows, not the menu or the calendar.
+    /// Whether a dialog or the platform's day picker shows, which lie over everything, not the menu or the calendar.
     #[must_use]
-    pub const fn is_dialog(&self) -> bool {
-        matches!(self, Self::Dialog(_))
+    pub const fn is_over_everything(&self) -> bool {
+        matches!(self, Self::Dialog(_) | Self::DayPicker(_))
     }
 }
 
@@ -167,43 +165,19 @@ impl NoteActionsOverlay {
         }
     }
 
-    /// The calendar of the note `opening` names in a dialog titled "Written Date", with Cancel and Set, as a finger
-    /// shows it.
+    /// The platform's day picker of the note `opening` names, labelled "Written Date", on the day its calendar opens
+    /// at.
     #[must_use]
-    pub fn written_date_dialog(opening: &NoteActionsOpening, dates: NoteDates) -> Self {
-        let content = DialogContent {
-            id: WRITTEN_DATE_DIALOG,
-            title: WRITTEN_DATE_LABEL.to_owned(),
-            message: None,
-            body: DialogBody::Calendar(Box::new(written_date_calendar(
-                dates,
-                opening.now,
-                &opening.time_zone,
-            ))),
-            buttons: vec![
-                DialogButton {
-                    key: WRITTEN_DATE_CANCEL,
-                    label: "Cancel".to_owned(),
-                    kind: DialogButtonKind::Cancel,
-                },
-                DialogButton {
-                    key: WRITTEN_DATE_SET,
-                    label: "Set".to_owned(),
-                    kind: DialogButtonKind::Default,
-                },
-            ],
-        };
+    pub fn day_picker(opening: &NoteActionsOpening, dates: NoteDates) -> Self {
         Self {
             note: opening.note,
-            shows: NoteActionsShows::Dialog(content),
+            shows: NoteActionsShows::DayPicker(DayPickerShown {
+                label: WRITTEN_DATE_LABEL.to_owned(),
+                day: day_opened_at(dates, &opening.time_zone),
+            }),
         }
     }
 }
-
-/// The key of the written date dialog's Cancel button.
-pub const WRITTEN_DATE_CANCEL: u32 = 0;
-/// The key of the written date dialog's Set button.
-pub const WRITTEN_DATE_SET: u32 = 1;
 
 /// The calendar of a note's written day, titled "Written Date".
 ///
@@ -211,12 +185,16 @@ pub const WRITTEN_DATE_SET: u32 = 1;
 /// in English with weeks from Sunday (`docs/not-yet.md`).
 #[must_use]
 pub fn written_date_calendar(dates: NoteDates, now: Time, zone: &TimeZone) -> CalendarContent {
-    let chosen = dates.written.unwrap_or_else(|| zone.day_of(dates.created));
     CalendarContent {
         id: WRITTEN_DATE_CALENDAR,
         label: WRITTEN_DATE_LABEL.to_owned(),
-        chosen: CalendarDay::from_days_since_epoch(chosen),
+        chosen: day_opened_at(dates, zone),
         today: CalendarDay::from_days_since_epoch(zone.day_of(now)),
         words: CALENDAR_WORDS,
     }
+}
+
+fn day_opened_at(dates: NoteDates, zone: &TimeZone) -> CalendarDay {
+    let days = dates.written.unwrap_or_else(|| zone.day_of(dates.created));
+    CalendarDay::from_days_since_epoch(days)
 }

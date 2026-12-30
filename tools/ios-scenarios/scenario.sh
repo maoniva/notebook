@@ -1,6 +1,7 @@
 #!/bin/bash
-# One step of a scenario against the app in the simulator: install, launch, notify, dump or shot. With SCENARIO_LANGUAGES
+# One step of a scenario against the app in the simulator: install, launch, notify, move-clock-on, dump or shot. With SCENARIO_LANGUAGES
 # set, such as "en-US de-DE", the app is launched as for a person who prefers those languages, in that order.
+# keyboards sets AppleKeyboardsExpanded too: a simulator just made lacks it, and iOS then ignores the list of keyboards.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 step="$1"
@@ -17,10 +18,12 @@ case "$step" in
     ;;
   keyboards)
     xcrun simctl spawn "$SCENARIO_UDID" defaults write -g AppleKeyboards -array "$@"
+    xcrun simctl spawn "$SCENARIO_UDID" defaults write -g AppleKeyboardsExpanded -int 1
     ;;
   launch)
     mode="$1"
     idb connect "$SCENARIO_UDID" >/dev/null
+    idb set hardware-keyboard disable --udid "$SCENARIO_UDID" >/dev/null
     xcrun simctl terminate "$SCENARIO_UDID" "$SCENARIO_BUNDLE" 2>/dev/null || true
     keyboard="$HOME/Library/Developer/CoreSimulator/Devices/$SCENARIO_UDID/data/Library/Keyboard"
     xcrun simctl spawn "$SCENARIO_UDID" launchctl kill TERM system/com.apple.TextInput.kbd 2>/dev/null || true
@@ -41,7 +44,7 @@ case "$step" in
     # holds no text size of the person's, so the copy holds 13. The scenario library must be of version 16 or later,
     # which holds device_settings: generate it with the current build.
     sqlite3 "$documents/scenario.sqlite" "DELETE FROM device_settings WHERE notebook_row IS NULL AND setting = 'text_size'; INSERT INTO device_settings (notebook_row, setting, value) VALUES (NULL, 'text_size', 13)"
-    environment=(SIMCTL_CHILD_NOTEBOOK_SCENARIO=1)
+    environment=(SIMCTL_CHILD_NOTEBOOK_SCENARIO=1 "SIMCTL_CHILD_NOTEBOOK_SCENARIO_CLOCK_MOVED_ON=$documents/clock-moved-on.txt")
     [ "$mode" = ref ] && environment+=("SIMCTL_CHILD_NOTEBOOK_TEXT_VIEW_REFERENCE=$documents/note.txt")
     [ "$mode" = ref ] && [ -n "${SCENARIO_REFERENCE_ABOVE_KEYBOARD:-}" ] &&
       environment+=(SIMCTL_CHILD_NOTEBOOK_TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD=1)
@@ -51,6 +54,11 @@ case "$step" in
   notify)
     printf '%s' "${2:-}" > "$(data)/Documents/scenario-argument.txt"
     xcrun simctl spawn "$SCENARIO_UDID" notifyutil -p "com.maoniva.notebook.scenario.$1"
+    ;;
+  move-clock-on)
+    moved_on="$(data)/Documents/clock-moved-on.txt"
+    before="$(cat "$moved_on" 2>/dev/null || echo 0)"
+    printf '%s' "$((before + $1))" > "$moved_on"
     ;;
   dump)
     rm -f "$(data)/Documents/state.json"

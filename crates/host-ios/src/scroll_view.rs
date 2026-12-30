@@ -12,7 +12,7 @@ use objc2_quartz_core::CADisplayLink;
 use objc2_ui_kit::{
     UIColor, UIGestureRecognizer, UIKeyboardWillChangeFrameNotification, UIResponder, UIScrollView,
     UIScrollViewContentInsetAdjustmentBehavior, UIScrollViewDelegate,
-    UIScrollViewKeyboardDismissMode, UIView, UIViewAutoresizing,
+    UIScrollViewKeyboardDismissMode, UITextField, UIView, UIViewAutoresizing,
 };
 
 mod child_scroll_views;
@@ -20,19 +20,29 @@ mod held_frames;
 mod layout_pass;
 mod moving_refreshes;
 mod notebook_pan;
+mod over_selection_view;
+mod platform_alerts;
+mod platform_day_pickers;
 mod platform_following;
+mod platform_menus;
 mod root_view;
 mod scroller_applying;
+mod sheet_showing;
+mod shown_over_app;
+mod text_input_answering;
+mod text_scrolling;
 mod warming_up;
 
 use super::IOS_ABILITIES;
 use super::commit_ends::CommitEnds;
 use super::frame_drawing::FrameDrawing;
 use super::frame_watcher::{FrameCause, tell_frame_watcher};
+use super::held_row_lifting::HeldRowLifting;
 use super::keyboard_following::KeyboardFollowing;
 use super::paste_control::PasteControlView;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::system_text_checker::SystemTextChecker;
+use super::text_input_place::TextInputAnswering;
 use super::text_input_view::TextInputView;
 use super::typing_turn::TypingTurn;
 use child_scroll_views::{ChildScrollViews, UiKitChildScrollViews};
@@ -41,9 +51,13 @@ use host_apple::{
 };
 use host_shared::{FirstUse, FrameLog, WarmUp};
 use moving_refreshes::MovingRefreshes;
-pub use notebook_pan::pan_is_across;
+pub use notebook_pan::{is_pan_of_the_window, pan_is_across};
 use platform_following::SystemPreferences;
+pub use platform_following::{insets, moved_rect};
+use platform_menus::MenuShowing;
 use root_view::HostRootView;
+use sheet_showing::SheetShowing;
+use shown_over_app::ShownOverApp;
 
 /// The app, waiting for the scroll view's first layout pass, and what the host needs to start it.
 pub struct Launch {
@@ -68,8 +82,13 @@ pub struct Running {
 
 pub struct ScrollViewIvars {
     running: RefCell<Running>,
+    over_selection_view: Retained<UIView>,
     text_input_view: OnceCell<Retained<TextInputView>>,
+    text_input_answering: Cell<TextInputAnswering>,
     paste_control: OnceCell<PasteControlView>,
+    menu: MenuShowing,
+    held_row_lifting: OnceCell<Retained<HeldRowLifting>>,
+    shown_over_app: ShownOverApp,
     keyboard: KeyboardFollowing,
     wake_timer: RefCell<WakeTimer>,
     scroller: Cell<Option<ScrollerName>>,
@@ -81,6 +100,7 @@ pub struct ScrollViewIvars {
     before_commits: OnceCell<CommitEnds>,
     warm_up_step: OnceCell<MainThreadWake>,
     system_preferences: RefCell<SystemPreferences>,
+    sheet: RefCell<SheetShowing>,
 }
 
 define_class!(
@@ -91,6 +111,13 @@ define_class!(
     pub struct HostScrollView;
 
     impl HostScrollView {
+        #[unsafe(method(layoutSubviews))]
+        fn layout_subviews(&self) {
+            // SAFETY: `layoutSubviews` takes no arguments and returns nothing, on UIScrollView as here.
+            let () = unsafe { msg_send![super(self), layoutSubviews] };
+            self.keep_over_selection_view_on_screen();
+        }
+
         #[unsafe(method(gestureRecognizerShouldBegin:))]
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
             self.lets_pan_begin_where_the_notebook_takes_it(recognizer)
@@ -107,14 +134,19 @@ define_class!(
             self.start_following_keyboard();
         }
 
+        #[unsafe(method(alertFieldChanged:))]
+        fn alert_field_changed(&self, _field: &UITextField) {
+            self.tell_of_alert_text();
+        }
+
         #[unsafe(method(wakeTimerFired:))]
         fn wake_timer_fired(&self, _timer: &NSTimer) {
             self.wake_app();
         }
 
         #[unsafe(method(followKeyboard:))]
-        fn follow_keyboard(&self, _display_link: &CADisplayLink) {
-            self.report_keyboard();
+        fn follow_keyboard(&self, display_link: &CADisplayLink) {
+            self.report_keyboard(display_link);
         }
 
         #[unsafe(method(keepMovingRefreshRate:))]
@@ -176,7 +208,6 @@ impl HostScrollView {
         drawing_view.setAutoresizingMask(filling);
         let over_selection_view = UIView::initWithFrame(UIView::alloc(mtm), frame);
         over_selection_view.setUserInteractionEnabled(false);
-        over_selection_view.setAutoresizingMask(filling);
         let running = Running {
             waiting_app: Some(launch.app),
             host: None,
@@ -187,8 +218,13 @@ impl HostScrollView {
         let keyboard = KeyboardFollowing::install(&root);
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
             running: RefCell::new(running),
+            over_selection_view,
             text_input_view: OnceCell::new(),
+            text_input_answering: Cell::new(TextInputAnswering::default()),
             paste_control: OnceCell::new(),
+            menu: MenuShowing::default(),
+            held_row_lifting: OnceCell::new(),
+            shown_over_app: ShownOverApp::default(),
             keyboard,
             wake_timer: RefCell::new(WakeTimer::default()),
             scroller: Cell::new(None),
@@ -200,40 +236,59 @@ impl HostScrollView {
             before_commits: OnceCell::new(),
             warm_up_step: OnceCell::new(),
             system_preferences: RefCell::new(SystemPreferences::read()),
+            sheet: RefCell::new(SheetShowing::default()),
         });
         // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
         let scroll_view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
         scroll_view.setAutoresizingMask(filling);
         scroll_view.setBackgroundColor(Some(&UIColor::clearColor()));
-        scroll_view.setAlwaysBounceVertical(true);
-        scroll_view.setDelaysContentTouches(false);
-        scroll_view.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::Interactive);
-        scroll_view
-            .setContentInsetAdjustmentBehavior(UIScrollViewContentInsetAdjustmentBehavior::Never);
+        scroll_view.scroll_as_the_app_expects();
         // SAFETY: the scroll view holds its delegate weakly, so the delegate must live as long as the scroll view
         // uses it. Here the delegate is the scroll view itself, so the two are one object and live exactly as long.
         unsafe { scroll_view.setDelegate(Some(ProtocolObject::from_ref(&*scroll_view))) };
         let text_input_view = TextInputView::new(mtm, &scroll_view);
         scroll_view.addSubview(&text_input_view);
+        scroll_view.addSubview(&scroll_view.ivars().over_selection_view);
         root.insertSubview_atIndex(&drawing_view, 0);
         root.insertSubview_atIndex(&scroll_view, 1);
-        root.insertSubview_aboveSubview(&over_selection_view, &scroll_view);
         root.lay_out_with(&scroll_view);
-        let paste_control = PasteControlView::on(&root, &text_input_view, mtm);
-        let _ = scroll_view.ivars().paste_control.set(paste_control);
-        let _ = scroll_view.ivars().text_input_view.set(text_input_view);
+        let ivars = scroll_view.ivars();
+        let _ = (ivars.paste_control).set(PasteControlView::on(&root, &text_input_view, mtm));
+        let _ = (ivars.held_row_lifting).set(HeldRowLifting::on(&root, &scroll_view, mtm));
+        scroll_view.install_wakes_for_shown_by_platform();
+        let _ = ivars.text_input_view.set(text_input_view);
         scroll_view.install_warm_up_step_wake();
         scroll_view.present_frames_held_at_commit_ends(mtm);
         scroll_view.lay_out_typing_turns_before_commit(mtm);
+        scroll_view.follow_system_changes();
+        (Retained::into_super(root), scroll_view)
+    }
+
+    fn install_wakes_for_shown_by_platform(&self) {
+        self.install_next_menu_wake();
+        self.install_wake_for_shown_over_app();
+    }
+
+    fn scroll_as_the_app_expects(&self) {
+        self.setAlwaysBounceVertical(true);
+        self.setDelaysContentTouches(false);
+        self.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::Interactive);
+        self.setContentInsetAdjustmentBehavior(UIScrollViewContentInsetAdjustmentBehavior::Never);
+    }
+
+    fn follow_system_changes(&self) {
+        self.hear_of_keyboard_moves();
+        self.follow_system_time_zone_changes();
+    }
+
+    fn hear_of_keyboard_moves(&self) {
         let center = NSNotificationCenter::defaultCenter();
-        let (observer, selector) = (&*scroll_view, sel!(keyboardWillChangeFrame:));
+        let (observer, selector) = (self, sel!(keyboardWillChangeFrame:));
         // SAFETY: the name is a constant string that UIKit defines and never frees.
         let name = unsafe { UIKeyboardWillChangeFrameNotification };
         // SAFETY: the notification centre holds its observer weakly and stops calling it once it is freed, and the
         // scroll view defines `keyboardWillChangeFrame:`, taking the notification as its one argument.
         unsafe { center.addObserver_selector_name_object(observer, selector, Some(name), None) };
-        scroll_view.follow_system_time_zone_changes();
-        (Retained::into_super(root), scroll_view)
     }
 
     /// Writes `happening` with `details` to the frame log, if there is one.
@@ -286,6 +341,9 @@ impl HostScrollView {
             if host.wants_layout() {
                 self.need_layout();
             }
+            let to_follow = host.take_shown_by_platform_to_follow();
+            drop(running);
+            self.follow_shown_by_platform(to_follow);
         }
     }
 
@@ -323,6 +381,9 @@ impl HostScrollView {
             if host.wants_layout() {
                 self.need_layout();
             }
+            let to_follow = host.take_shown_by_platform_to_follow();
+            drop(running);
+            self.follow_shown_by_platform(to_follow);
         }
     }
 
@@ -353,8 +414,10 @@ impl HostScrollView {
             self.need_layout();
         }
         let wake_at = host.wake_at();
+        let to_follow = host.take_shown_by_platform_to_follow();
         drop(running);
         self.set_wake_timer(wake_at, now);
+        self.follow_shown_by_platform(to_follow);
         Some(answer)
     }
 

@@ -9,10 +9,11 @@ use objc2_core_graphics::{CGEvent, CGEventField, CGScrollEventUnit};
 use objc2_foundation::{NSObjectProtocol, NSPoint, NSString};
 use objc2_quartz_core::CACurrentMediaTime;
 
-use host_contract::NamedKey;
+use host_contract::{Menus, NamedKey};
 use host_macos::{ScrollEventPhase, key_code_of};
 
 const NOTE_LIST_MIDDLE_FROM_THE_LEFT: f64 = 120.0;
+const ESCAPE_CHARACTER: &str = "\u{1B}";
 const RIGHT_ARROW_CHARACTER: &str = "\u{F703}";
 
 pub fn knob_middle(scroller: &NSScroller) -> f64 {
@@ -192,25 +193,39 @@ pub fn press_shift_and_right_arrow(window: &NSWindow) {
     }
 }
 
+/// Gives Escape to an open menu: to the window's first responder for a menu the kit draws, and otherwise to the
+/// program's queue, where the loop of an open `NSMenu` takes the press. The release would come after the menu closed,
+/// so that menu gets none.
+pub fn press_escape(window: &NSWindow, menus: Menus) {
+    let Some(key_code) = key_code_of(NamedKey::Escape) else {
+        eprintln!("input not given: Escape has no key code");
+        return;
+    };
+    let flags = NSEventModifierFlags::empty();
+    if menus == Menus::Drawn {
+        give_key(window, key_code, ESCAPE_CHARACTER, flags);
+        return;
+    }
+    let press = key_event(
+        window,
+        NSEventType::KeyDown,
+        key_code,
+        ESCAPE_CHARACTER,
+        flags,
+    );
+    if let Some(press) = press {
+        NSApplication::sharedApplication(MainThreadMarker::from(window))
+            .postEvent_atStart(&press, false);
+    }
+}
+
 fn give_key(window: &NSWindow, key_code: u16, text: &str, flags: NSEventModifierFlags) {
     let Some(responder) = window.firstResponder() else {
         eprintln!("input not given: nothing in the window takes keys");
         return;
     };
-    let characters = NSString::from_str(text);
     for kind in [NSEventType::KeyDown, NSEventType::KeyUp] {
-        let Some(event) = NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(
-            kind,
-            NSPoint::ZERO,
-            flags,
-            CACurrentMediaTime(),
-            window.windowNumber(),
-            None,
-            &characters,
-            &characters,
-            false,
-            key_code,
-        ) else {
+        let Some(event) = key_event(window, kind, key_code, text, flags) else {
             eprintln!("input not given: no key event was made");
             return;
         };
@@ -220,6 +235,28 @@ fn give_key(window: &NSWindow, key_code: u16, text: &str, flags: NSEventModifier
             responder.keyUp(&event);
         }
     }
+}
+
+fn key_event(
+    window: &NSWindow,
+    kind: NSEventType,
+    key_code: u16,
+    text: &str,
+    flags: NSEventModifierFlags,
+) -> Option<Retained<NSEvent>> {
+    let characters = NSString::from_str(text);
+    NSEvent::keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode(
+        kind,
+        NSPoint::ZERO,
+        flags,
+        CACurrentMediaTime(),
+        window.windowNumber(),
+        None,
+        &characters,
+        &characters,
+        false,
+        key_code,
+    )
 }
 
 /// The scroll view under the middle of the note list, where the notes sidebar shows it, other than `scroll_view`.

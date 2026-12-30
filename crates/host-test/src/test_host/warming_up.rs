@@ -1,6 +1,6 @@
 use drawing::DisplayList;
 use host_contract::App;
-use host_shared::{FirstUse, WarmUp};
+use host_shared::{AppActivity, FirstUse, WarmUp};
 
 use crate::TestHost;
 
@@ -8,6 +8,7 @@ impl<A: App> TestHost<A> {
     /// Runs a warm-up as a real host does once its first frame is presented and the app is idle
     /// (`host_shared::WarmUp`), drawing a frame first if none was drawn yet, and gives the display lists the app warms
     /// up with, in order. The test host has no renderer to warm up, so they are only given back.
+    /// While a menu, an alert or a day picker of the platform's is open it takes no step.
     pub fn warm_up(&mut self) -> Vec<DisplayList> {
         self.warm_up_seeing_the_app_after_each_view(|_| {})
     }
@@ -27,6 +28,14 @@ impl<A: App> TestHost<A> {
         });
         warm_up.frame_presented();
         let mut display_lists = Vec::new();
+        let steps = warm_up.steps_now(AppActivity {
+            frame_or_layout_wanted: false,
+            wake_due: false,
+            shown_by_platform_open: self.has_open_shown_by_platform(),
+        });
+        if !steps {
+            return Vec::new();
+        }
         while let Some((_, display_list)) = warm_up.next_display_list(&mut self.app) {
             display_lists.push(display_list);
             see(&self.app);

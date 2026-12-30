@@ -1,8 +1,6 @@
 use geometry::{Point, Rect, Size, pixels_from_whole_u32, whole_pixels_at_most};
 use text_layout::{Fonts, Paragraph};
 
-use crate::calendar::Calendar;
-
 use super::{Dialog, Placed, PlacedButton};
 
 fn width_for_layout(width: f32) -> u16 {
@@ -34,8 +32,8 @@ pub fn place(dialog: &mut Dialog, area: Rect, room: Rect, fonts: &mut Fonts) {
     let field_top = height + f32::from(sizes.dialog_message_gap);
     let field_height = f32::from(sizes.text_field_height);
     let problem_top = field_top + field_height + f32::from(sizes.dialog_problem_gap);
-    if let Some(body_bottom) = body_bottom(dialog, problem_top, field_top) {
-        height = body_bottom;
+    if dialog.field.is_some() {
+        height = problem_top + f32::from(sizes.problem_line.line_height);
     }
     let buttons_top = height + f32::from(sizes.dialog_buttons_gap);
     let button_height = f32::from(sizes.dialog_button_height);
@@ -50,7 +48,6 @@ pub fn place(dialog: &mut Dialog, area: Rect, room: Rect, fonts: &mut Fonts) {
         field.place(body);
         field.lay_out(fonts);
     }
-    place_calendar(dialog, fonts, body);
     place_buttons(dialog, fonts, panel, panel.origin.y + buttons_top);
     lay_out_problem(dialog, fonts, layout_width);
     dialog.placed = Some(Placed {
@@ -65,29 +62,6 @@ pub fn place(dialog: &mut Dialog, area: Rect, room: Rect, fonts: &mut Fonts) {
         }),
         problem_top: panel.origin.y + problem_top,
     });
-}
-
-fn body_bottom(dialog: &Dialog, problem_top: f32, field_top: f32) -> Option<f32> {
-    let sizes = &dialog.theme.sizes;
-    if dialog.field.is_some() {
-        return Some(problem_top + f32::from(sizes.problem_line.line_height));
-    }
-    dialog
-        .calendar
-        .as_ref()
-        .map(|_| field_top + Calendar::size(&dialog.theme).height)
-}
-
-fn place_calendar(dialog: &mut Dialog, fonts: &mut Fonts, body: Rect) {
-    let theme = dialog.theme;
-    if let Some(calendar) = dialog.calendar.as_mut() {
-        let width = Calendar::size(&theme).width;
-        calendar.place(Point::new(
-            crate::centring::centred_start(body.origin.x, body.size.width, width),
-            body.origin.y,
-        ));
-        calendar.lay_out_words(fonts);
-    }
 }
 
 fn centred_in(room: Rect, size: Size) -> Rect {

@@ -1,7 +1,10 @@
 use drawing::DisplayList;
-use geometry::{Point, Scale, Size};
+use geometry::{Point, Rect, Scale, Size};
 
-use crate::{HostEvent, HostRequest, HostTime, TextInputDocument, ThreadWaker, WindowPlace};
+use crate::{
+    HeldRow, HeldRowId, HostEvent, HostRequest, HostTime, SheetFrame, TextInputDocument,
+    ThreadWaker, WindowPlace,
+};
 
 /// The app's side of the contract, which a host runs.
 ///
@@ -45,6 +48,27 @@ pub trait App {
     /// [`HitKind::Background`].
     fn is_bare_paper(&self, point: Point) -> bool {
         self.hit_kind(point) == HitKind::Background
+    }
+
+    /// The row the platform may lift from its list, on a host whose [`HostAbilities::held_rows`] is
+    /// [`HeldRows::LiftedByPlatform`]: the one a finger rests on, whose menu opens if the finger stays. `None` when
+    /// there is none, as once the finger has moved away, and by default. The host follows it with
+    /// [`Self::place_of_row`] and tells of it with [`HostEventKind::HeldRowLifted`] and
+    /// [`HostEventKind::LiftedRowBack`].
+    ///
+    /// [`HostAbilities::held_rows`]: crate::HostAbilities::held_rows
+    /// [`HeldRows::LiftedByPlatform`]: crate::HeldRows::LiftedByPlatform
+    /// [`HostEventKind::HeldRowLifted`]: crate::HostEventKind::HeldRowLifted
+    /// [`HostEventKind::LiftedRowBack`]: crate::HostEventKind::LiftedRowBack
+    fn held_row(&self) -> Option<HeldRow> {
+        None
+    }
+
+    /// Where a row that [`Self::held_row`] gave lies in the app area as of the last frame, whether or not the frame
+    /// drew it, or `None` once it has left its list or lies so far out of sight that the list keeps no view of it, and
+    /// by default.
+    fn place_of_row(&self, _row: HeldRowId) -> Option<Rect> {
+        None
     }
 
     /// Moves every request the app queued since the last drain onto the end of `requests`, oldest first.
@@ -101,6 +125,14 @@ impl<T: App + ?Sized> App for Box<T> {
         (**self).is_bare_paper(point)
     }
 
+    fn held_row(&self) -> Option<HeldRow> {
+        (**self).held_row()
+    }
+
+    fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
+        (**self).place_of_row(row)
+    }
+
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         (**self).drain_requests(requests);
     }
@@ -137,8 +169,9 @@ pub enum HitKind {
     /// text may take a finger there as on [`HitKind::Text`]. The app is sent the touch as it is one there.
     TextTakingTaps,
     /// A selection handle of the platform's, or near one, wherever it lies: over the text, the paper or a list marker.
-    /// The platform's selection gestures may take a finger there, and nothing else does: no scroller's pan begins there.
-    /// The app is still sent the touch, as it is one on [`HitKind::Text`], so that what a press elsewhere closes closes.
+    /// The platform's selection gestures may take a finger there, and nothing else does: no scroller's pan begins
+    /// there. The app is still sent the touch, as it is one on [`HitKind::Text`], so that what a press elsewhere closes
+    /// closes.
     SelectionHandle,
     /// A control of the app, such as a list marker. While the app holds a finger whose press it took there, the pan of
     /// the window's first scroller, the notebook's, does not begin. On the platform a child scroller's pan, such
@@ -148,8 +181,8 @@ pub enum HitKind {
     /// keeps no finger from its scroller: a finger's pan that starts there scrolls as one from the content beside it
     /// does, and the press the control had taken is cancelled.
     ControlLettingPans,
-    /// The toolbar, which the platform's text gestures leave alone, and from which a finger's pan scrolls only a
-    /// scroller laid over it, such as its row's, along its axis: never the notebook's under it.
+    /// The toolbar, or the spelling bar, which the platform's text gestures leave alone, and from which a finger's pan
+    /// scrolls only a scroller laid over it, such as its row's, along its axis: never the notebook's under it.
     Toolbar,
     /// A surface of the app that lies over scrollers and scrolls none of them, such as the header of a sheet that a
     /// finger drags down by: no scroller's pan begins there, so no scroller takes the finger from the app and its moves
@@ -193,4 +226,7 @@ pub struct Frame {
     pub scale: Scale,
     /// What to draw, starting with the background over the whole app area, with the slots of the platform's views.
     pub display_list: DisplayList,
+    /// What to draw in the sheet area while a platform sheet shows, with the slots of the platform's views that lie
+    /// there. `None` leaves the sheet the picture and the slots it has.
+    pub sheet: Option<SheetFrame>,
 }

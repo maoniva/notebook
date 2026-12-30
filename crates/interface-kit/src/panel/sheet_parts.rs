@@ -8,6 +8,7 @@ use super::placing::PanelHost;
 use crate::animation::{DragAxis, DragRelease};
 use crate::bar_button_content::BarButtonContent;
 use crate::bar_views::bar_button;
+use crate::describing::Role;
 use crate::theme::Theme;
 use crate::themed_words::themed_words;
 use crate::view_tree::{
@@ -52,6 +53,15 @@ fn draw_line_at(top: f32, theme: &Theme, context: &DrawContext, display_list: &m
         ),
         colour: theme.row_edge,
     });
+}
+
+/// A panel's title as one line of words, described as a heading, for a page that lays it out itself.
+///
+/// Its view is named by the words, as a [`crate::form_row`]'s label is.
+pub fn panel_title<A>(title: &'static str, theme: Derived<Theme>) -> View<A> {
+    themed_words(title, title_look, theme)
+        .named(title)
+        .describe(Role::Heading, title)
 }
 
 /// A sheet's header: `title` in its middle and Done at its trailing end, which sends `close` as it is let go, over a
@@ -113,19 +123,4 @@ fn closing_when_let_go<A: Clone>(
             .sheet_closes_when_let_go(release)
             .then(|| close.clone())
     }
-}
-
-/// A sheet's foot: its user's `foot`, under a hairline. It keeps every pan that starts on it from scrollers, so `foot`
-/// holds no scroll view and no text field.
-pub fn sheet_foot<A>(foot: View<A>, theme: Derived<Theme>) -> View<A> {
-    column((foot,))
-        .style(Style {
-            shrink: 0.0,
-            ..Style::COLUMN
-        })
-        .draw_from(theme, |theme, context, display_list| {
-            draw_line_at(0.0, theme, context, display_list);
-        })
-        .hit_kind(HitKind::KeepsPans)
-        .hit_kind_throughout(HitKind::KeepsPans)
 }

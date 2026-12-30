@@ -16,11 +16,16 @@
 //! <generated-library> <trace-file>` does the same for the platform's own text view showing that generated library's
 //! text. The scroll `by-hand` plays nothing and ends when the person closes the window. With `NOTEBOOK_FRAME_LOG` set,
 //! a trace of the app also writes the desktop program's frame log to standard error, and with `NOTEBOOK_FIRST_USE`
-//! naming an arrangement for a first use, as the desktop program reads it, the host follows it.
+//! naming an arrangement for a first use, as the desktop program reads it, the host follows it. With
+//! `NOTEBOOK_TRACED_MENUS` set to `kit`, the kit draws the app's menus and not the platform, to compare the two with
+//! the scroll `menu-openings`.
 //! `notebook-script-driver compare <app-trace> <native-trace> <budget>=<limit>...` prints where two traces of one
 //! scroll differ, against the Mac's budgets for a scroll, each named as `cargo xtask speed-budget` prints it.
 //! `notebook-script-driver frames <trace-file> <budget>=<limit>...` prints how a trace's frames stand against the
 //! Mac's two budgets for a frame, named the same way, and fails when it is over either.
+//! `notebook-script-driver menus <trace-file>...` prints over several traces of `menu-openings` how long the menu took
+//! from the click to its first sight and from Escape until it had gone, and the refreshes of the display missed
+//! meanwhile, the first opening of each trace apart.
 //! `notebook-script-driver type <library-file> <log-file>` types 200 keys and then Select All into the program on the
 //! library file through the host's driven window, on the wall clock, and writes the frame log that
 //! `cargo xtask speed typing --logs` reports, for measuring typing where no keys can be posted to the program.
@@ -55,14 +60,16 @@ use notebook_test_support::{
     why_a_driven_window_does_not_run,
 };
 
-use crate::driven_host::{DrivenScript, HOST_ABILITIES, open_driven_host};
+use crate::driven_host::{DrivenScript, open_driven_host};
 use crate::frame_budgets::print_frame_budgets;
-use crate::scroll_traces::{Traced, print_comparison, trace};
+use crate::scroll_traces::{Traced, print_comparison, print_menu_openings, trace};
 use crate::timed_typing::type_into;
+use host_driving::driven::HOST_ABILITIES;
 
 const USAGE: &str = "usage: notebook-script-driver <script> <output-folder>, or trace <scroll> app <library-file> \
                      <trace-file>, or trace <scroll> native <generated-library> <trace-file>, or compare <app-trace> \
-                     <native-trace> <budget>=<limit>..., or frames <trace-file> <budget>=<limit>..., or type <library-file> \
+                     <native-trace> <budget>=<limit>..., or frames <trace-file> <budget>=<limit>..., or menus \
+                     <trace-file>..., or type <library-file> \
                      <log-file>, or places <script>...";
 const NOT_RUN: u8 = 3;
 const NOT_RUN_ON_SEVERAL_DEVICES: u8 = 4;
@@ -89,13 +96,14 @@ fn main() -> ExitCode {
             print_comparison(Path::new(app_trace), Path::new(native_trace), budgets)
         }
         ["frames", trace_file, budgets @ ..] => print_frame_budgets(Path::new(trace_file), budgets),
+        ["menus", trace_files @ ..] if !trace_files.is_empty() => print_menu_openings(trace_files),
         ["type", library_file, log_file] => type_into(Path::new(library_file), Path::new(log_file)),
         ["places", _, ..] => print_places(&arguments[1..]),
         _ => match arguments.as_slice() {
             [script, output_folder]
                 if !matches!(
                     words.first(),
-                    Some(&"trace" | &"compare" | &"frames" | &"type" | &"places")
+                    Some(&"trace" | &"compare" | &"frames" | &"menus" | &"type" | &"places")
                 ) =>
             {
                 drive(Path::new(script), &PathBuf::from(output_folder))

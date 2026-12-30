@@ -7,6 +7,7 @@ use host_contract::{
 use notebook_editor::{MisspelledWords, TypedText};
 use notebook_model::{BlockId, NoteBlock};
 use notebook_settings::CapitalsInEffect;
+use notebook_toolbar::HeldMouseButtons;
 use notebook_view::{NotebookView, PlacedBlock};
 
 use super::NotebookShell;
@@ -23,6 +24,7 @@ pub(super) struct Spelling {
     loaded_blocks_revision: Option<u64>,
     frame_advanced: bool,
     pub(super) menu: Option<SpellingMenu>,
+    pub(super) held_mouse_buttons: HeldMouseButtons,
     pub(super) finger_on_word: Option<FingerOnMisspelledWord>,
     pub(super) typed_text: TypedText,
     pub(super) changed_texts: Vec<ChangedText>,
@@ -60,9 +62,7 @@ impl Spelling {
 
 impl NotebookShell {
     pub(super) fn has_spell_checker(&self) -> bool {
-        self.host_state
-            .as_ref()
-            .is_some_and(|state| state.abilities.spell_checker != SpellChecker::None)
+        self.host_state_is(|host| host.abilities.spell_checker != SpellChecker::None)
     }
 
     pub(super) fn checks_spelling(&self) -> bool {
@@ -74,15 +74,13 @@ impl NotebookShell {
     }
 
     pub(super) fn checker_finds_and_replaces(&self) -> bool {
-        self.host_state
-            .as_ref()
-            .is_some_and(|state| state.abilities.spell_checker == SpellChecker::FindsAndReplaces)
+        self.host_state_is(|host| host.abilities.spell_checker == SpellChecker::FindsAndReplaces)
     }
 
     pub(super) fn taps_open_spelling_menu(&self) -> bool {
         self.platform_runs_selection_gestures()
-            && self.host_state.as_ref().is_some_and(|state| {
-                state.abilities.spell_checker == SpellChecker::FindsAndSuggests
+            && self.host_state_is(|host| {
+                host.abilities.spell_checker == SpellChecker::FindsAndSuggests
             })
     }
 
@@ -156,6 +154,7 @@ impl NotebookShell {
     }
 
     pub(super) fn forget_spelling(&mut self) {
+        self.forget_menus_over_text();
         self.spelling = Spelling::default();
         self.wakes.spelling_pause = None;
     }
@@ -165,7 +164,9 @@ impl NotebookShell {
         self.spelling.unanswered.clear();
         self.spelling.text_changed_at.clear();
         self.wakes.spelling_pause = None;
-        self.forget_spelling_menu();
+        if self.spelling.menu.is_some() {
+            self.forget_menus_over_text();
+        }
     }
 
     pub(super) fn ask_about_spelling_near_viewport(&mut self) {

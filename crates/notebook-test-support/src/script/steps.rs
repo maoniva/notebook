@@ -2,14 +2,13 @@ use std::fmt;
 use std::time::Duration;
 
 use geometry::{Point, Size, Vector};
-use host_contract::{
-    EventOutcome, KeyEvent, Lifecycle, PointerShape, ScrollDelta, ScrollPhase, WindowPlace,
-};
+use host_contract::{EventOutcome, KeyEvent, Lifecycle, ScrollDelta, ScrollPhase, WindowPlace};
 
 use notebook_editor::ActionRow;
 
 use crate::script::block_lines::{quoted, read_expect_note};
 use crate::script::clipboard_steps::{CLIPBOARD_STEPS, ClipboardStep};
+use crate::script::day_picker_steps::{DAY_PICKER_STEPS, DayPickerStep};
 use crate::script::described_steps::{
     DESCRIBED_STEPS, DescribedStep, read_move_pointer_to_control,
 };
@@ -23,16 +22,20 @@ use crate::script::input_method_steps::{
     read_keyboard_corrects, read_platform_suggests, read_replaces,
 };
 use crate::script::list_drag_steps::LIST_DRAG_STEPS;
+use crate::script::looked_up_steps::LOOKED_UP_STEPS;
 use crate::script::menu_bar_steps::{MENU_BAR_STEPS, MenuBarStep};
 use crate::script::mouse_button_steps::MOUSE_BUTTON_STEPS;
 use crate::script::mouse_leave_and_cancel_steps::{
     MOUSE_LEAVE_AND_CANCEL_STEPS, MouseLeaveOrCancel,
 };
-use crate::script::pointer_place::{CONTROL_STEPS, PointerPlace, PointerStep, action_row};
+use crate::script::pointer_place::{
+    CONTROL_STEPS, POINTER_SHAPES, PointerPlace, PointerStep, action_row,
+};
 use crate::script::repeat_steps::{read_repeat, read_repeat_rounds};
 use crate::script::saving_steps::{SAVING_STEPS, StorageStep, WallClockStep, saved_anchor};
 use crate::script::scroller_steps::{SCROLLER_STEPS, ScrollerStep};
 use crate::script::setting_steps::{SETTING_STEPS, appearance_asked, light_or_dark};
+use crate::script::sheet_steps::{SHEET_STEPS, SheetStep};
 use crate::script::sidebar_steps::{SIDEBAR_STEPS, SidebarStep};
 use crate::script::slot_steps::SLOT_STEPS;
 use crate::script::spelling_steps::{SPELLING_STEPS, SpellingStep};
@@ -67,6 +70,10 @@ pub enum Step {
     MenuBar(MenuBarStep),
     /// A step that names a control by its role and label: input or an expectation.
     Described(DescribedStep),
+    /// A step about a platform sheet: the person dismissing it, or an expectation.
+    Sheet(SheetStep),
+    /// A step about a day picker of the platform's: what the person does in it, or an expectation.
+    DayPicker(DayPickerStep),
     /// A step about spelling: the checker answering or an expectation.
     Spelling(SpellingStep),
     /// Steps taken again and again until a refresh among them draws no frame.
@@ -351,16 +358,6 @@ const STEPS: &[(&str, ReadStep)] = &[
     }),
 ];
 
-/// The words for each pointer shape.
-pub const POINTER_SHAPES: &[(&str, PointerShape)] = &[
-    ("arrow", PointerShape::Arrow),
-    ("text", PointerShape::Text),
-    ("hand", PointerShape::Hand),
-    ("grab", PointerShape::Grab),
-    ("grabbing", PointerShape::Grabbing),
-    ("resize sideways", PointerShape::ResizeSideways),
-];
-
 type ScrollDistance = fn(Vector) -> ScrollDelta;
 
 const SCROLL_UNITS: &[(&str, ScrollDistance)] = &[
@@ -396,11 +393,14 @@ pub fn read_step(words: &[Word]) -> Option<Result<Step, String>> {
         TOOLBAR_STEPS,
         SLOT_STEPS,
         HAPTIC_STEPS,
+        LOOKED_UP_STEPS,
         TOUCH_STEPS,
         SCROLLER_STEPS,
         SIDEBAR_STEPS,
         MENU_BAR_STEPS,
         SPELLING_STEPS,
+        SHEET_STEPS,
+        DAY_PICKER_STEPS,
         DESCRIBED_STEPS,
     ];
     let (read, rest) = tables.iter().find_map(|table| match_phrase(table, words))?;

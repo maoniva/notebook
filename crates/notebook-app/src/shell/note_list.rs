@@ -1,12 +1,13 @@
-use host_contract::{HostRequest, HostTime};
-use interface_kit::{RowReveal, SidebarSide};
+use geometry::Insets;
+use host_contract::{HostRequest, HostState, HostTime};
+use interface_kit::{RevealPace, RowReveal, SidebarSide};
 use notebook_editor::{NamedAction, NoteListShows};
 use notebook_library::OpenLibrary;
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{
     FoundNote, NoteList, NoteListBands, NoteListLook, NoteListPlace, NoteListRows, NoteRow,
     NoteRowMenu, NoteRowPress, NotesSidebarButton, NotesSidebarDialog, NotesSidebarHeader,
-    NotesSidebarHeaderPlace, NotesSidebarMenu, strip_room_above_rows,
+    NotesSidebarHeaderPlace, NotesSidebarMenu,
 };
 use notebook_store::NoteSummary;
 use reactive_values::{Reactive, Readable};
@@ -14,6 +15,13 @@ use reactive_values::{Reactive, Readable};
 use super::NotebookShell;
 
 use super::toolbar::theme_for;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum NoteListAwaits {
+    #[default]
+    Nothing,
+    FirstCoveredParts,
+}
 
 impl NotebookShell {
     /// The note list's scrolled place, or `None` while the notes sidebar shows none of it.
@@ -84,10 +92,21 @@ impl NotebookShell {
 
     fn place_note_list(&mut self, time: HostTime, sample_notes: Option<&[NoteSummary]>) -> bool {
         let marked_row_moved = self.place_note_list_and_its_rows(time, sample_notes);
+        self.head_note_list();
         self.give_a_search_its_own_offset();
         self.write_note_list_revisions();
         self.write_placed_notes_sidebar();
         marked_row_moved
+    }
+
+    fn head_note_list(&mut self) {
+        let notebook = self.library.notebook();
+        if let Some(note_list) = self.sidebars.note_list.as_mut() {
+            note_list.head_with(
+                notebook.map(|notebook| notebook.name.as_str()),
+                &mut self.fonts,
+            );
+        }
     }
 
     fn give_a_search_its_own_offset(&mut self) {
@@ -128,7 +147,7 @@ impl NotebookShell {
         self.place_notes_header(place, shows);
         let bands = self.note_list_bands();
         let now = self.wall_time(self.last_event_time);
-        let note_read = self.note_read();
+        let row_read = self.row_of_note_being_read();
         let search_found = self.search_found();
         let rows = sample_notes.map_or_else(
             || {
@@ -165,14 +184,29 @@ impl NotebookShell {
             &self.sidebars.time_zone,
             &mut self.fonts,
         );
-        note_list.follow_note_read(note_read, rows)
+        note_list.follow_note_read(row_read, rows)
+    }
+
+    pub(super) fn keep_marked_row_clear_of_the_first_covered_parts(
+        &mut self,
+        state: &HostState,
+        time: HostTime,
+    ) {
+        if state.area.covered == Insets::ZERO {
+            return;
+        }
+        let awaited = std::mem::take(&mut self.sidebars.note_list_awaits);
+        if awaited != NoteListAwaits::FirstCoveredParts {
+            return;
+        }
+        self.keep_note_list_in_place(time);
+        if let Some(note_list) = self.sidebars.note_list.as_mut() {
+            note_list.reveal_marked_row(RevealPace::AtOnce);
+        }
     }
 
     fn notebook_scroller_comes_first(&self) -> bool {
-        self.view.is_none()
-            && self.host_state.as_ref().is_some_and(|state| {
-                state.abilities.scrolling == host_contract::Scrolling::HostScroller
-            })
+        self.view.is_none() && self.owns_scroller()
     }
 
     /// Takes a press on the note list, which its views sent: going to a note, or what a row's action, swipe or menu
@@ -313,17 +347,11 @@ impl NotebookShell {
             .sidebars
             .controls
             .map_or(0.0, |controls| controls.room_below_rows());
-        let covered_top = self.covered_top_on_strip();
-        covered_top.map_or(NoteListBands::Beside { below }, |covered_top| {
-            NoteListBands::Strip {
-                above: strip_room_above_rows(covered_top),
-                below,
-            }
-        })
+        NoteListBands::on_strip_or_beside(self.covered_top_on_strip(), below)
     }
 
     fn place_notes_header(&mut self, place: interface_kit::SidebarPlace, shows: bool) {
-        let buttons_top = self
+        let sidebar_button_top = self
             .sidebars
             .started_side_panels()
             .map(|panels| panels.button_place(SidebarSide::Left).origin.y);
@@ -331,16 +359,18 @@ impl NotebookShell {
         let Some(header) = self.sidebars.notes_header.as_mut() else {
             return;
         };
-        match (covered_top, buttons_top) {
+        match (covered_top, sidebar_button_top) {
             _ if !shows => header.hide(),
             (Some(covered_top), _) => {
                 header.place_on_strip(place.content, place.shown, covered_top);
             }
-            (None, Some(buttons_top)) => header.place(NotesSidebarHeaderPlace {
-                content: place.content,
-                shown: place.shown,
-                buttons_top,
-            }),
+            (None, Some(sidebar_button_top)) => {
+                header.place(NotesSidebarHeaderPlace {
+                    content: place.content,
+                    shown: place.shown,
+                    sidebar_button_top,
+                });
+            }
             (None, None) => header.hide(),
         }
     }
@@ -350,14 +380,9 @@ impl NotebookShell {
             .is_some_and(|place| place.shows())
     }
 
-    fn note_read(&self) -> Option<usize> {
-        let anchor = self.view.as_ref()?.viewport_anchor()?;
-        let note = self.library.loaded_note_block(anchor.block)?.note;
-        self.library
-            .notebook()?
-            .notes
-            .iter()
-            .position(|summary| summary.id == note)
+    fn row_of_note_being_read(&self) -> Option<usize> {
+        let note = self.note_being_read()?;
+        self.library.place_of_note(note)
     }
 }
 

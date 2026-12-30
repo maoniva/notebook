@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use drawing::DisplayList;
 use geometry::{Scale, Size};
-use host_contract::Frame;
+use host_contract::{Frame, PointerPhase};
 use host_ios::{FrameCause, FrameTimes, FrameWatcher};
 use notebook_measuring_build::{FrameRecords, PostFacts, PostScope, SectionKind};
 
@@ -82,7 +82,7 @@ fn a_section_holds_its_ticks_and_touches_and_only_the_frames_presented() {
     let records = clock.records();
     records.begin_section("pan to the notes sidebar", SectionKind::App);
     records.note_tick(10.0, 10.016);
-    records.touch_arrived(10.001);
+    records.touch_arrived(10.001, PointerPhase::Down);
     records.frame_asked(FrameCause::Touch);
     records.events_passed(Duration::from_micros(250));
     clock.set(100);
@@ -325,6 +325,7 @@ fn the_frame_watcher_gives_a_frame_in_place_of_the_app_s_once_and_counts_frames_
         size: Size::default(),
         scale: Scale(2.0),
         display_list: DisplayList::default(),
+        sheet: None,
     };
     records.begin_section("Skia: full redraw", SectionKind::TestDraw);
 

@@ -24,8 +24,8 @@
 //! triple clicks that select by word and by block. [`DragScrolling`] scrolls while a selection is dragged past the
 //! viewport, [`NoteDateHold`] selects a note date a finger holds, and [`ListDragging`] drags a list item with its child
 //! blocks to another place in its list. [`NewNotePull`] follows a finger's pull of the notebook view past its end, from
-//! the moves of the scroller a host owns, which arms the new note action and runs it when the finger lets go. [`EasingText`]
-//! eases the text into place as an on-screen keyboard goes down.
+//! the moves of the scroller a host owns, which arms the new note action and runs it when the finger lets go.
+//! [`EasingText`] eases the text into place as an on-screen keyboard goes down.
 //!
 //! [`TypedText`] follows the text just typed, for the platform to replace, and [`MisspelledWords`] the misspelled words
 //! of a block as its text changes; [`carried_over`] says which of them still stand.
@@ -78,11 +78,12 @@ pub use formatting::{format_toggled, formats_throughout};
 pub use input_text::InputText;
 pub use interface_model::{
     Action, Applied, Ask, BlockInNote, CaretAfterReplacements, ChromeLevel, ChromeRegion,
-    ChromeRegionSight, ChromeShowing, Composition, ContentChange, DatesRead, InterfaceFields,
-    InterfaceModel, LoadedNotebook, NamedActionReads, NoteBlockCount, NoteListShows, OpenSidebars,
-    PasteStyle, Pasted, PlatformSelectionDrag, ReadFirst, Replacement, SearchHitPlace, SearchMode,
-    SelectionShowing, SettingsPaneShowing, SidebarArrangement, StepPatch, TextInputChange,
-    TextRange, ToolbarShowing, TypingFormat, WindowFocus, offset_kept_in_text,
+    ChromeRegionSight, ChromeShowing, Composition, ContentChange, DatesRead, GoesToNote,
+    InterfaceFields, InterfaceModel, LoadedNotebook, NamedActionReads, NoteBlockCount,
+    NoteListShows, OpenSidebars, PasteStyle, Pasted, PlatformSelectionDrag, ReadFirst, Replacement,
+    SearchHitPlace, SearchMode, SelectionShowing, SettingsPaneShowing, SidebarArrangement,
+    StepPatch, TextInputChange, TextRange, ToolbarShowing, TypingFormat, WindowFocus,
+    offset_kept_in_text,
 };
 pub use key_chords::{ChordKey, KeyChord};
 pub use kinds::{indent_edit, kind_edit, move_edit};
@@ -97,7 +98,7 @@ pub use list_marker_reach::{LIST_MARKER_REACH_FOR_FINGER, list_marker_hit_area};
 pub use misspelled_words::{MisspelledWords, carried_over};
 pub use new_note_pull::{NewNotePull, PullChange};
 pub use note_date_hold::{NOTE_DATE_HOLD, NOTE_DATE_HOLD_SLOP, NoteDateHold};
-pub use pointer_selecting::{PointerSelecting, SelectingPress, TextUnitsAt};
+pub use pointer_selecting::{PointerSelecting, RightClicked, SelectingPress, TextUnitsAt};
 pub use text_commands::action_for_text_command;
 pub use typed_text::{ReplaceablePlace, StretchOfBlock, TypedChange, TypedText};
 pub use typing::{TypedPiece, deletion, typed_pieces, typing_formats};

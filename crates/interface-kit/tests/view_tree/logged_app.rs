@@ -9,7 +9,8 @@ use host_contract::{
 };
 use interface_kit::{
     ControlDescriptions, ControlId, ControlState, DescribesControls, DrawContext, KitApp, KitParts,
-    Leaf, Role, Style, View, button, column, leaf,
+    Leaf, Role, Style, TextFieldEvents, TextFieldLook, TextFieldShape, View, button, column, leaf,
+    text_field,
 };
 use reactive_values::{Reactive, Readable, set_time_limit_clock};
 
@@ -256,6 +257,22 @@ fn log_words(log: &Log) -> String {
         .map(|logged| format!("{logged:?}"))
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+pub fn rounded_field(name: &'static str, label: &'static str) -> View<Logged> {
+    text_field(
+        name,
+        label,
+        TextFieldLook {
+            shape: TextFieldShape::Rounded,
+            leading: None,
+            placeholder: String::new(),
+        },
+        TextFieldEvents {
+            edited: |_| Logged::App,
+            finished: |_| Logged::App,
+        },
+    )
 }
 
 pub fn log_view(values: &Values) -> View<Logged> {

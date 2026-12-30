@@ -7,7 +7,7 @@ use interface_kit::{
 };
 use reactive_values::{Reactive, Readable, derived, set_time_limit_clock};
 
-use crate::support::{WHOLE_AREA, click};
+use crate::support::click;
 use crate::view_tree::{BUTTON_STYLE, at, frame_at, never_kept, state, stopped_clock};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -139,7 +139,7 @@ fn button_and_items(values: &Values) -> View<Action> {
                 on_menu: None,
             },
         )
-        .style(WHOLE_AREA),
+        .style(Style::WHOLE_AREA),
     ])
     .named("root")
 }

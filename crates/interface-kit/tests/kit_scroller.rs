@@ -5,7 +5,7 @@ use host_contract::{
     AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostEvent, HostEventKind, HostRequest,
     HostState, HostTime, KeyConventions, Modifiers, PasteControl, PointerKind, PointerPhase,
     Preferences, ScrollAxis, ScrollBar, ScrollDelta, ScrollEvent, ScrollPhase, Scroller,
-    ScrollerMotion, ScrollerMove, ScrollerName, Scrolling, SpellChecker,
+    ScrollerMotion, ScrollerMove, ScrollerName, Scrolling, Sheets, SpellChecker,
 };
 use interface_kit::{KitScroller, KitScrollerPlace, KitScrollerResponse};
 
@@ -34,11 +34,17 @@ fn state(scrolling: Scrolling) -> HostState {
             key_conventions: KeyConventions::ControlKey,
             haptics: Haptics::NotPlayed,
             edit_menu: EditMenu::None,
+            menus: host_contract::Menus::Drawn,
+            alerts: host_contract::Alerts::Drawn,
+            day_pickers: host_contract::DayPickers::Drawn,
             paste_control: PasteControl::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,
             window_growth: host_contract::WindowGrowth::EitherSide,
             spell_checker: SpellChecker::None,
+            sheets: Sheets::NotShown,
+            held_rows: host_contract::HeldRows::TimedByApp,
+            text_look_up: host_contract::TextLookUp::None,
             settings_platform: "linux",
         },
         preferences: Preferences {
@@ -51,6 +57,7 @@ fn state(scrolling: Scrolling) -> HostState {
             replaces_misspelled_words: false,
             capitalizes_sentences: false,
         },
+        sheet: None,
     }
 }
 

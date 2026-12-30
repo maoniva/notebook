@@ -1,11 +1,11 @@
-use geometry::Point;
+use geometry::{Point, Rect};
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostTime, TextInputDocument,
+    App, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind, HostEvent, HostEventKind,
+    HostRequest, HostTime, TextInputDocument,
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
-    RowReveal, SliderChange, View,
+    RevealPace, RowReveal, SliderChange, View,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 use std::collections::BTreeMap;
@@ -25,12 +25,12 @@ use crate::overlay_page::{
     MenuAndDialogValues, OverlayAction, OverlayPageModel, OverlayPageValues, overlay_page,
 };
 use crate::panel_page::{PanelAction, PanelPageModel, PanelPageValues, panel_page};
+use crate::sheet_page::{SheetAction, SheetPageModel, SheetPageValues, sheet_page};
 use crate::store_page::store_page;
 use crate::views_page::{PANE_MOVE, ViewsButton, layer_page, views_page};
 use applying_overlay_pages::apply_to_overlay_pages;
 
-/// Every how many rows of the list page a row has an action that always shows, beside the one that shows under the
-/// mouse.
+/// Every how many rows of the list page a row has an action that always shows.
 pub const LIST_PAGE_ROWS_PINNED_EVERY: usize = 5;
 
 /// How many rows the list page's list has.
@@ -46,7 +46,7 @@ pub const LIST_PAGE_ROOM: f32 = 8.0;
 ///
 /// Each page is made of views: the page of views, the layer page, the field page, the list page, the animation page,
 /// the store page, the menu page, the dialog page, the calendar page, the bar page, the form page,
-/// the overlay page and the panel page.
+/// the overlay page, the panel page and the sheet page.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ControlsAction {
     /// A button of the page of views was pressed.
@@ -106,6 +106,8 @@ pub enum ControlsAction {
     Overlay(OverlayAction),
     /// Something on the panel page.
     Panel(PanelAction),
+    /// Something on the sheet page.
+    Sheet(SheetAction),
     /// The app area is this tall.
     AreaSized(f32),
     /// The store page's form was done with this name and step, as its store sent up.
@@ -140,6 +142,7 @@ struct ControlsModel {
     bar: BarPageModel,
     overlay: OverlayPageModel,
     panel: PanelPageModel,
+    sheet: SheetPageModel,
     form: FormPageModel,
 }
 
@@ -162,6 +165,7 @@ struct ControlsValues {
     bar: BarPageValues,
     overlay: OverlayPageValues,
     panel: PanelPageValues,
+    sheet: SheetPageValues,
     form: FormPageValues,
 }
 
@@ -201,6 +205,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         bar: BarPageValues::new(model.bar),
         overlay: OverlayPageValues::new(&model.overlay),
         panel: PanelPageValues::new(model.panel),
+        sheet: SheetPageValues::new(model.sheet),
         form: FormPageValues::new(&model.form),
     }
 }
@@ -248,6 +253,10 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
             values.panel.stamp(model.panel);
             values.marked_row.set(model.marked_row);
         }
+        ControlsPage::Sheet => {
+            values.sheet.stamp(model.sheet);
+            values.marked_row.set(model.marked_row);
+        }
         ControlsPage::Form => values.form.stamp(&model.form),
     }
 }
@@ -264,12 +273,15 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
         ControlsAction::RowPressed(key) => {
             model.marked_row = Some(key);
             let asked = model.revealed_row.map_or(0, |revealed| revealed.asked + 1);
-            model.revealed_row = Some(RowReveal { key, asked });
+            model.revealed_row = Some(RowReveal {
+                key,
+                asked,
+                pace: RevealPace::Eased,
+            });
         }
         ControlsAction::RowActionPressed(key, action) => {
             let label = match action {
                 ListPageRowAction::Pin => "Pin",
-                ListPageRowAction::Remove => "Remove",
                 ListPageRowAction::Swipe => "Swipe",
             };
             model
@@ -335,6 +347,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
             values.marked_row,
         ),
         ControlsPage::Panel => panel_page(values.panel, values.rows, values.marked_row),
+        ControlsPage::Sheet => sheet_page(values.sheet, values.rows, values.marked_row),
         ControlsPage::Form => form_page(values.form),
     }
 }
@@ -378,6 +391,7 @@ impl ControlsApp {
                     bar: BarPageModel::default(),
                     overlay: OverlayPageModel::default(),
                     panel: PanelPageModel::default(),
+                    sheet: SheetPageModel::default(),
                     form: FormPageModel::default(),
                 },
                 make_values,
@@ -439,6 +453,14 @@ impl App for ControlsApp {
 
     fn is_bare_paper(&self, point: geometry::Point) -> bool {
         self.kit.is_bare_paper(point)
+    }
+
+    fn held_row(&self) -> Option<HeldRow> {
+        self.kit.held_row()
+    }
+
+    fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
+        self.kit.place_of_row(row)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

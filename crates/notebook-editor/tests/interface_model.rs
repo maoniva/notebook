@@ -13,6 +13,7 @@ use notebook_model::{
 use notebook_settings::Settings;
 use text_layout::{FontFamily, Fonts, Paragraph, ParagraphLayout, ParagraphStyle};
 
+mod did_something;
 mod notebooks;
 mod spelling;
 mod text_input;
@@ -65,6 +66,7 @@ pub struct FixedNotebook {
     reads_made: Vec<ReadFirst>,
     new_ids: u8,
     settings: Option<Settings>,
+    note_date_words: Option<&'static str>,
 }
 
 impl FixedNotebook {
@@ -110,11 +112,17 @@ impl FixedNotebook {
             reads_made: Vec::new(),
             new_ids: 50,
             settings: None,
+            note_date_words: None,
         }
     }
 }
 
 impl FixedNotebook {
+    pub const fn with_note_date_words(mut self, words: &'static str) -> Self {
+        self.note_date_words = Some(words);
+        self
+    }
+
     pub fn with_settings(mut self, settings: Settings) -> Self {
         self.settings = Some(settings);
         self
@@ -222,7 +230,7 @@ impl LoadedNotebook for FixedNotebook {
     }
 
     fn note_date_words(&self, _: NoteId) -> Option<String> {
-        None
+        self.note_date_words.map(str::to_owned)
     }
 
     fn new_block_id(&mut self) -> BlockId {

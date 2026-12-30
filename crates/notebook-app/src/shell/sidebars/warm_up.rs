@@ -9,6 +9,7 @@ use notebook_model::{Id, NoteId, Time};
 use notebook_store::NoteSummary;
 
 mod dialogs;
+mod notes_sidebar_controls;
 mod toolbar_row_and_written_day;
 
 use super::{ShownSidebars, sides_of};
@@ -40,7 +41,6 @@ enum Opened {
 
 const OPENED_OVER_THE_OPEN_NOTES_SIDEBAR: [Opened; 2] =
     [Opened::NoteListFilterMenu, Opened::NoteDialog];
-const OPENED_LAST: [Opened; 1] = [Opened::WrittenDayCalendar];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pressed {
@@ -60,6 +60,7 @@ enum ControlLook {
         pressed: Pressed,
     },
     ToolbarRowScrolledByAControlAndByPartOfOne,
+    SearchButtonHalfGrownIntoTheField,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,7 +116,7 @@ const fn toolbar(width: ToolbarWidth, pressed: Pressed) -> ControlLook {
     ControlLook::Toolbar { width, pressed }
 }
 
-const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 8] = [
+const CONTROL_LOOKS: [(ControlLook, ShownWith); 9] = [
     (
         new_note_control(u8::MAX, Switched::Off, Pressed::Unpressed),
         ShownWith::APointerNotAFinger,
@@ -145,6 +146,10 @@ const CONTROL_LOOKS_CHEAPEST_FIRST: [(ControlLook, ShownWith); 8] = [
         ControlLook::ToolbarRowScrolledByAControlAndByPartOfOne,
         ShownWith::AnyPointer,
     ),
+    (
+        ControlLook::SearchButtonHalfGrownIntoTheField,
+        ShownWith::AnyPointer,
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -167,11 +172,13 @@ fn shown_over_an_open_sidebar(primary_pointer: PointerKind) -> impl Iterator<Ite
     let opened = OPENED_OVER_THE_OPEN_NOTES_SIDEBAR
         .into_iter()
         .map(Shown::Opened);
-    let looks = CONTROL_LOOKS_CHEAPEST_FIRST
+    let looks = CONTROL_LOOKS
         .into_iter()
         .filter(move |(_, shown_with)| shown_with.holds_for(primary_pointer))
         .map(|(look, _)| Shown::ControlLook(look));
-    let opened_last = OPENED_LAST.into_iter().map(Shown::Opened);
+    let opened_last = ShownWith::APointerNotAFinger
+        .holds_for(primary_pointer)
+        .then_some(Shown::Opened(Opened::WrittenDayCalendar));
     opened.chain(looks).chain(opened_last)
 }
 
@@ -374,6 +381,9 @@ impl NotebookShell {
             }
             ControlLook::ToolbarRowScrolledByAControlAndByPartOfOne => {
                 self.draw_toolbar_row_scrolled(state, display_list);
+            }
+            ControlLook::SearchButtonHalfGrownIntoTheField => {
+                self.draw_search_button_half_grown(state, display_list);
             }
         }
     }

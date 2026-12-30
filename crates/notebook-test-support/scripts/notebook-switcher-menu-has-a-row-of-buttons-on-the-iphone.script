@@ -1,0 +1,54 @@
+# On a host whose menus show rows of buttons, as the iPhone's does, New, Rename and Delete of the notebook switcher's menu
+# are one row, each a picture over a word, with its full label for a screen reader. Each does what its item does in a
+# list. Delete is greyed while there is one notebook, so that the row keeps its three.
+notebook "Journal"
+note
+  body "Monday"
+# `drive` skips it, since the script driver's window draws the kit's menus.
+host ios showing the platform's menus
+app area 400 by 800
+launched at 2026-01-06 12:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+tap menu button "Journal"
+refresh
+expect menu "Journal" holds menu item "Journal" on, group "Button Row"
+expect group "Button Row" holds menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…" disabled destructive
+expect menu item "New Notebook…" reads "plus over New"
+expect menu item "Rename Notebook…" reads "pencil over Rename"
+expect menu item "Delete Notebook…" reads "trash can over Delete"
+tap menu item "Delete Notebook…"
+expect menu "Journal" holds menu item "Journal" on, group "Button Row"
+tap menu item "New Notebook…"
+wait 400 ms
+refresh
+expect no menu "Journal"
+expect dialog "New Notebook" is modal
+type "Work"
+tap button "Create"
+wait 1000 ms
+refresh
+
+tap menu button "Work"
+refresh
+expect menu "Work" holds menu item "Journal", menu item "Work" on, group "Button Row"
+expect group "Button Row" holds menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…" destructive
+tap menu item "Rename Notebook…"
+wait 400 ms
+refresh
+expect dialog "Rename Notebook" is modal
+tap button "Cancel"
+wait 400 ms
+refresh
+tap menu button "Work"
+refresh
+tap menu item "Delete Notebook…"
+wait 400 ms
+refresh
+tap button "Delete"
+wait 1000 ms
+refresh
+expect menu button "Journal" is plain

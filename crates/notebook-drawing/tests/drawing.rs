@@ -21,6 +21,7 @@ use crate::blocks::{block, block_with_spans};
 
 const ENVIRONMENT: TextLayoutEnvironment = TextLayoutEnvironment {
     text_width: 360,
+    narrow_room_beside_text: None,
     type_settings: TypeSettings::at_text_size(17),
 };
 
@@ -137,11 +138,11 @@ fn drawn_block_with(
             },
             DisplayItem::FillRoundedRect { .. }
             | DisplayItem::RoundedRectShadow(_)
+            | DisplayItem::StrokeRoundedRect { .. }
             | DisplayItem::StrokePath { .. }
             | DisplayItem::FillPath { .. }
             | DisplayItem::Clip { .. }
             | DisplayItem::FillRectFadingDown { .. }
-            | DisplayItem::FillRectFadingUp { .. }
             | DisplayItem::Group(_)
             | DisplayItem::PlatformViewSlot(_) => {
                 panic!("a block draws no rounded shape, line, clip or fade")

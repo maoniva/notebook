@@ -192,6 +192,13 @@ impl PanesPlace {
             .is_some_and(|touch| touch.pan.is_some())
     }
 
+    pub(crate) fn are_leaving_the_pane_at(self, x_in_the_panes: f32) -> bool {
+        let shown = self.shown();
+        let point = Point::new(x_in_the_panes, 0.0);
+        let on_the_shown_pane = self.places()[shown].shown.contains(point);
+        !on_the_shown_pane && !same_place(self.shift(), self.resting_shift(shown))
+    }
+
     pub(crate) fn let_go_of_unpanned_touch(self, pointer: host_contract::PointerId) -> bool {
         let unpanned = self
             .touch_of(pointer)
@@ -483,12 +490,7 @@ pub fn panes<A: 'static>(place: PanesPlace, panes: Vec<Pane<A>>) -> View<A> {
                 .layer(LayerKind::Pane)
         })
         .collect::<Vec<_>>();
-    let mut view = column(children).named("panes").style(Style {
-        width: Length::Fill,
-        height: Length::Fill,
-        placing: Placing::At(Point::new(0.0, 0.0)),
-        ..Style::COLUMN
-    });
+    let mut view = column(children).named("panes").style(Style::WHOLE_AREA);
     view.panes = Some(PanesParts {
         place,
         finger_pan: None,

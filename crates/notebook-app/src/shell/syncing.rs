@@ -59,10 +59,8 @@ impl NotebookShell {
     }
 
     pub(super) fn close_engine_where_no_secrets_are_kept(&mut self) {
-        let keeps_no_secrets = self
-            .host_state
-            .as_ref()
-            .is_some_and(|state| state.abilities.secrets == Secrets::Unavailable);
+        let keeps_no_secrets =
+            self.host_state_is(|host| host.abilities.secrets == Secrets::Unavailable);
         if keeps_no_secrets {
             self.tell_engine(ToEngine::Close);
             self.sync.engine = None;
@@ -156,11 +154,11 @@ impl NotebookShell {
         self.read_where_no_block_is_loaded(shown);
         self.bring_view_up_to_date();
         self.let_go_of_note_dates_pressed_above_moved_blocks();
-        let mouse_buttons_held = self.mouse_buttons_held;
+        let mouse_buttons_held = self.pointers_down.mouse_buttons;
         self.move_note_date_ends_to_their_notes_first_blocks(notes_of_note_date_ends, time);
         self.select_word_carried_under_spelling_menu(time);
         self.keep_selection_within_its_blocks(time);
-        self.mouse_buttons_held = mouse_buttons_held;
+        self.pointers_down.mouse_buttons = mouse_buttons_held;
         self.requests.push(HostRequest::Frame);
         self.tell_engine(ToEngine::ChangeApplied {
             change,
@@ -196,7 +194,7 @@ impl NotebookShell {
             head: within(selection.head),
         };
         if kept != selection {
-            self.apply_action(Action::SelectFromPlatform(kept), time);
+            self.apply_action_keeping_note_gone_to(Action::SelectFromPlatform(kept), time);
         }
     }
 

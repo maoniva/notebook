@@ -13,17 +13,17 @@ launched at 2026-01-01 12:00:00
 sidebars at first launch of the app
 
 refresh
-move pointer to list row "Groceries"
+right click list row "Groceries"
 refresh
-click button "Delete Note" in list row "Groceries"
+click menu item "Delete"
 refresh
 click button "Delete"
 refresh
 wait 300 ms
 refresh
-move pointer to list row "Plan the launch"
+right click list row "Plan the launch"
 refresh
-click button "Delete Note" in list row "Plan the launch"
+click menu item "Delete"
 refresh
 click button "Delete"
 refresh
@@ -49,7 +49,6 @@ refresh
 click menu item "Recently Deleted"
 refresh
 expect list "Note List" holds list row "Plan the launch", list row "Groceries"
-expect menu button "Notebook written in a script" reads "2 deleted notes"
 expect note count 1
 
 # The chrome finishes fading, so that the script ends with the app at rest.

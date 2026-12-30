@@ -11,17 +11,14 @@ use interface_kit::FocusRequestWithRaise;
 use notebook_drawing::{BlockLayout, TextLayoutEnvironment};
 use notebook_editor::{CaretBlink, EasingText, InterfaceModel, NoteDateHold, PointerSelecting};
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, Time};
+use notebook_model::{BlockId, NewIds, Time};
 use notebook_store::{LaunchRequest, Storage};
-use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock};
+use notebook_view::{EstimatedPlace, NotebookView, PlacedBlock, ScrollSpeed};
 use text_layout::Fonts;
 
-use crate::new_ids::NewIds;
-use crate::scroll_speed::ScrollSpeed;
 use crate::service_ids::ServiceIds;
 use crate::settings::BLOCKS_LAID_OUT_IN_A_FRAME;
 use crate::wakes::Wakes;
-use pointer::FingerInMargin;
 
 mod advancing;
 mod applying;
@@ -29,6 +26,7 @@ mod around_viewport;
 mod caret;
 mod chrome_fading;
 mod clipboard;
+mod context_menu;
 mod controls_by_key;
 mod custom_note_date_format;
 mod drawing;
@@ -43,11 +41,13 @@ mod kept_frame;
 mod keys;
 mod kinds;
 mod list_dragging;
+mod looking_up;
 mod menu_bar;
 mod new_note;
 mod new_note_control;
 mod new_note_pull;
 mod note_actions;
+mod note_being_read;
 mod note_copying;
 mod note_date_selecting;
 mod note_dates;
@@ -57,7 +57,7 @@ mod note_order;
 mod notebook_view_events;
 mod notebook_view_scrolling;
 mod notes_sidebar_controls;
-mod openers_gone;
+mod outdated_overlays;
 mod placed_notes_sidebar;
 mod platform_replacements;
 mod pointer;
@@ -87,6 +87,7 @@ mod view_up_to_date;
 mod window_place;
 
 use clipboard::ClipboardRequests;
+pub use context_menu::ContextMenuItem;
 pub use controls_by_key::ControlUsedByKey;
 pub use drawing::CoveredTopFade;
 use drawing::{LastFrame, NotebookViewDrawing};
@@ -101,11 +102,10 @@ pub use notebook_view_events::is_taken_by_the_app;
 use notebook_view_scrolling::NotebookViewScrolling;
 pub use search::{SearchAsked, SearchRequestWaiting, ask_for_search};
 use selection_reading::SelectionHeadNote;
-pub use settings_in_effect::{note_separator_look_in, note_spacing_in, type_settings_in};
-pub use sidebar_strip::{STRIP_SHARES, StripBottomFade};
+pub use settings_in_effect::type_settings_in;
+pub use sidebar_strip::{STRIP_SHARES, strip_bottom_fade};
 use sidebars::ShownSidebars;
 pub use sidebars::{side_of, side_panels_sizes};
-pub use spelling_menu::SpellingMenuItem;
 use text_input::InputStretch;
 pub use toolbar::DrawnToolbarControl;
 use toolbar::ShownToolbar;
@@ -141,8 +141,7 @@ pub struct NotebookShell {
     frame_time: HostTime,
     selection_head_note: Option<SelectionHeadNote>,
     pointer_selecting: PointerSelecting,
-    mouse_buttons_held: pointer::MouseButtonsHeld,
-    finger_in_margin: Option<FingerInMargin>,
+    pointers_down: pointer::PointersDown,
     note_date_hold: NoteDateHold,
     scroller_move: Option<ScrollerMove>,
     caret_blink: CaretBlink,
@@ -168,6 +167,7 @@ pub struct NotebookShell {
     wakes: Wakes,
     time_away: time_away::TimeAway,
     clipboard: ClipboardRequests,
+    context_menu: Option<context_menu::ContextMenu>,
     spelling: spelling::Spelling,
     menu_bar: menu_bar::ShownMenuBar,
     service_ids: ServiceIds,
@@ -176,8 +176,8 @@ pub struct NotebookShell {
 }
 
 impl NotebookShell {
-    /// The shell of an app that opens the library file at `library_path` through `storage`, launched at `launch_time`, making
-    /// the random part of new ids from `random_seed`.
+    /// The shell of an app that opens the library file at `library_path` through `storage`, launched at `launch_time`,
+    /// making the random part of new ids from `random_seed`.
     ///
     /// It asks storage to open the file at once, without waiting, so the file opens while the host opens its window.
     #[must_use]
@@ -214,8 +214,7 @@ impl NotebookShell {
             frame_time: HostTime::default(),
             selection_head_note: None,
             pointer_selecting: PointerSelecting::default(),
-            mouse_buttons_held: pointer::MouseButtonsHeld::default(),
-            finger_in_margin: None,
+            pointers_down: pointer::PointersDown::default(),
             note_date_hold: NoteDateHold::default(),
             scroller_move: None,
             caret_blink: CaretBlink::new(None),
@@ -241,6 +240,7 @@ impl NotebookShell {
             wakes: Wakes::default(),
             time_away: time_away::TimeAway::default(),
             clipboard: ClipboardRequests::default(),
+            context_menu: None,
             spelling: spelling::Spelling::default(),
             menu_bar: menu_bar::ShownMenuBar::default(),
             service_ids: ServiceIds::default(),
@@ -305,6 +305,8 @@ impl NotebookShell {
         self.host_state = Some(Rc::new(state.clone()));
         self.caret_blink = CaretBlink::new(state.preferences.caret_blink_interval);
         self.follow_time_zone(None, state);
+        let now = self.wall_time(self.last_event_time);
+        let opens_at = self.choose_launch_place(now);
         self.open_sidebars(state, HostTime::default());
         self.take_dates_read_at_open();
         self.take_note_order_at_open();
@@ -314,8 +316,6 @@ impl NotebookShell {
         self.open_new_note_control(state);
         self.open_new_note_pull(state);
         let blocks_per_screen = self.blocks_per_screen();
-        let now = self.wall_time(self.last_event_time);
-        let opens_at = self.choose_launch_place(now);
         self.library.read_at_launch(LaunchRequest {
             opens_at,
             notebook: None,
@@ -340,6 +340,7 @@ impl NotebookShell {
             .set_interval(state.preferences.caret_blink_interval);
         self.follow_time_zone(before.as_deref(), state);
         self.follow_room_with_sidebars(state, time);
+        self.keep_marked_row_clear_of_the_first_covered_parts(state, time);
         if before.as_ref().map(|before| before.area.size) == Some(state.area.size) {
             self.follow_text_column();
         } else {
@@ -349,6 +350,7 @@ impl NotebookShell {
         }
         self.follow_appearance(before.as_deref(), state);
         self.follow_keyboard(before.as_deref(), state, time);
+        self.follow_sheet(before.as_deref(), state, time);
         self.follow_platforms_typing_switches(state);
         self.requests.push(HostRequest::Frame);
     }
@@ -357,6 +359,10 @@ impl NotebookShell {
     #[must_use]
     pub fn host_state(&self) -> Option<&HostState> {
         self.host_state.as_deref()
+    }
+
+    fn host_state_is(&self, holds: impl FnOnce(&HostState) -> bool) -> bool {
+        self.host_state().is_some_and(holds)
     }
 
     fn viewport_height(&self) -> u32 {

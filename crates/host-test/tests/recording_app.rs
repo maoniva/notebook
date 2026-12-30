@@ -1,10 +1,10 @@
 use drawing::DisplayList;
 use geometry::{Point, Rect};
 use host_contract::{
-    App, AppArea, ComposingClause, Composition, EventOutcome, Frame, FrameRequest, HitKind,
-    HostEvent, HostEventKind, HostRequest, InputChanges, InputOffset, InputRange, InputSelection,
-    RangeRect, TextDirection, TextInputDocument, TextInputRequest, TextUnit, ThreadWaker,
-    WritingDirection,
+    App, AppArea, ComposingClause, Composition, EventOutcome, Frame, FrameRequest, HeldRow,
+    HitKind, HostEvent, HostEventKind, HostRequest, InputChanges, InputOffset, InputRange,
+    InputSelection, RangeRect, TextDirection, TextInputDocument, TextInputRequest, TextUnit,
+    ThreadWaker, WritingDirection,
 };
 
 type Response = Box<dyn FnMut(&HostEventKind) -> Vec<HostRequest>>;
@@ -16,6 +16,8 @@ pub struct RecordingApp {
     pub requests_from_draw_frame: Vec<HostRequest>,
     pub thread_waker: Option<ThreadWaker>,
     pub wakes_in_event: Option<fn(&HostEventKind) -> bool>,
+    pub hit_kind_everywhere: Option<HitKind>,
+    pub held_row: Option<HeldRow>,
     started_area: Option<AppArea>,
     response: Response,
     queued: Vec<HostRequest>,
@@ -34,6 +36,8 @@ impl RecordingApp {
             requests_from_draw_frame: Vec::new(),
             thread_waker: None,
             wakes_in_event: None,
+            hit_kind_everywhere: None,
+            held_row: None,
             started_area: None,
             response: Box::new(response),
             queued: Vec::new(),
@@ -91,6 +95,7 @@ impl App for RecordingApp {
             size: area.size,
             scale: area.scale,
             display_list: DisplayList::new(),
+            sheet: None,
         }
     }
 
@@ -101,11 +106,18 @@ impl App for RecordingApp {
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
+        if let Some(kind) = self.hit_kind_everywhere {
+            return kind;
+        }
         if point.y < 20.0 {
             HitKind::Control
         } else {
             HitKind::Text
         }
+    }
+
+    fn held_row(&self) -> Option<HeldRow> {
+        self.held_row.clone()
     }
 
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {

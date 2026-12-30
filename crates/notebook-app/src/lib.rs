@@ -13,8 +13,8 @@
 //! the library file the program opens: the one it names, or the one in the app's own data folder, and never one
 //! inside another app's data folder. [`place_starter_library`] copies a starter library that a program brings with it
 //! into place when there is no library yet. [`program_words`] refuses a word starting `--` that a program does not
-//! take, so that no program takes `--help` for a file. [`ProgramApp`] opens the app from a program's arguments and environment, so that
-//! a program holds only its `main`.
+//! take, so that no program takes `--help` for a file. [`ProgramApp`] opens the app from a program's arguments and
+//! environment, so that a program holds only its `main`.
 //!
 //! With part timing's switch on, as in the speed measurement's build or through its own feature `part-timing`, which
 //! only `livetree task verify`'s run of its tests turns on, drawing the notebook view inside each stamp is timed as
@@ -27,11 +27,9 @@ mod drift_log;
 mod environment;
 mod interface_values;
 mod key_store_services;
-mod new_ids;
 mod notebook_app;
 mod program;
 mod program_words;
-mod scroll_speed;
 mod service_ids;
 mod settings;
 mod shell;
@@ -40,7 +38,7 @@ mod theme;
 mod time_zone;
 mod wakes;
 
-pub use drift_log::{DriftLog, sync_status_name};
+pub use drift_log::DriftLog;
 pub use key_store_services::{KeyStoreServices, key_store_answer};
 pub use notebook_app::{KeptValuesChangedAt, NotebookApp};
 pub use notebook_library::{

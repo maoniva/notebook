@@ -28,9 +28,9 @@ lock_hash=$(sha256sum Cargo.lock | cut -d ' ' -f 1)
 if [ "$(ssh "$mac_host" "cat $mac_vendor_folder/.cargo-lock-sha256 2>/dev/null" || true)" != "$lock_hash" ]; then
     echo "Vendoring the crates of this Cargo.lock for the Mac, which cannot reach crates.io"
     livetree task --light -- cargo vendor --locked --quiet "$linux_vendor_folder" >/dev/null
-    printf '%s\n' "$lock_hash" >"$linux_vendor_folder/.cargo-lock-sha256"
-    ssh "$mac_host" "mkdir -p $mac_vendor_folder $shared_folder/.cargo"
-    rsync -a --checksum --delete "$linux_vendor_folder/" "$mac_host:$mac_vendor_folder/"
+    ssh "$mac_host" "mkdir -p $mac_vendor_folder $shared_folder/.cargo && rm -f $mac_vendor_folder/.cargo-lock-sha256"
+    rsync -a --checksum --delete --exclude=/.cargo-lock-sha256 "$linux_vendor_folder/" "$mac_host:$mac_vendor_folder/"
+    ssh "$mac_host" "echo $lock_hash >$mac_vendor_folder/.cargo-lock-sha256"
 fi
 
 fetch_skia_binaries
@@ -64,6 +64,7 @@ else
     mkdir -p "$shared_folder"
     bundle_file=$(mktemp "$shared_folder/sync-mac.XXXXXX")
     trap 'rm -f "$bundle_file"' EXIT
+    trap 'exit 143' TERM INT
     git bundle create --quiet "$bundle_file" "$branch"
     scp -q "$bundle_file" "$mac_host:$mac_checkout.bundle"
     ssh "$mac_host" "set -e

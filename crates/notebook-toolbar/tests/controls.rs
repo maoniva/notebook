@@ -1,6 +1,6 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    EditMenu, Haptics, HostAbilities, KeyConventions, PasteControl, PointerKind, Scrolling,
+    EditMenu, Haptics, HostAbilities, KeyConventions, PasteControl, PointerKind, Scrolling, Sheets,
     SpellChecker,
 };
 use interface_kit::Theme;
@@ -22,11 +22,17 @@ fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolba
         key_conventions: KeyConventions::ControlKey,
         haptics: Haptics::NotPlayed,
         edit_menu,
+        menus: host_contract::Menus::Drawn,
+        alerts: host_contract::Alerts::Drawn,
+        day_pickers: host_contract::DayPickers::Drawn,
         paste_control: PasteControl::Drawn,
         covered_top: host_contract::CoveredTop::Backed,
         secrets: host_contract::Secrets::Unavailable,
         window_growth: host_contract::WindowGrowth::EitherSide,
         spell_checker: SpellChecker::None,
+        sheets: Sheets::NotShown,
+        held_rows: host_contract::HeldRows::TimedByApp,
+        text_look_up: host_contract::TextLookUp::None,
         settings_platform: "linux",
     };
     let mut toolbar = Toolbar::new(&mut fonts, Theme::LIGHT, abilities);

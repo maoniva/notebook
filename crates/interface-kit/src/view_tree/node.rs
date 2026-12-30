@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use drawing::DisplayList;
 use geometry::{Point, Rect, Size};
-use host_contract::{HostRequest, HostState, HostTime};
+use host_contract::{HostRequest, HostTime};
 use part_timing::{time_part_and_its_steps, time_step};
 use reactive_values::{
     Derived, Reactive, Readable, ScopeId, ScopeOwner, derived_for_kit, set_up_in_scope_for_kit,
@@ -28,16 +28,18 @@ mod drag_handles;
 mod focus_and_keys;
 mod following;
 mod hit_kinds;
-mod hovering;
+mod host_state_seen;
 mod kept_branches;
 mod keyed_views;
 mod layering;
 mod laying_out;
 mod leaf_input;
 mod leaf_requests;
+mod overlay_text_input;
 mod overlays;
 mod panned_panes;
 mod paste_control;
+mod platform_sheet;
 mod pointer_takers;
 mod pressing;
 mod reach;
@@ -55,12 +57,15 @@ mod views_held;
 
 use focus_and_keys::ShownFocus;
 pub use focus_and_keys::{KeyTaken, KeyboardAndWindowFocus, ShownFocusRing};
+pub use host_state_seen::HostStateSeen;
 use kept_branches::{KeptBranch, keeps_branch};
 use layering::{NodeLayering, draw_view};
 use laying_out::with_glide;
-pub use laying_out::{HostStateSeen, ParentPlace, compute_layout};
+pub use laying_out::{ParentPlace, compute_layout};
+pub use overlay_text_input::OverlayTextInput;
 use overlays::NodeOverlay;
 pub use overlays::OverlayWithFocus;
+pub use platform_sheet::SheetWanted;
 use reach::NodeReach;
 pub use rows::NodeList;
 use rows::NodeRows;
@@ -68,12 +73,13 @@ use views_held::ViewsHeld;
 
 pub type Layouts = TaffyTree<Size>;
 
-/// What a view set up after the app started is given when the kit mounts it: the frame's values, the time, and the host's state.
+/// What a view set up after the app started is given when the kit mounts it: the frame's values, the time, and the
+/// host's state.
 #[derive(Clone, Debug)]
 pub struct Mounting {
     pub frame: FrameValues,
     pub time: HostTime,
-    pub host_state: Option<Rc<HostState>>,
+    pub host_state: HostStateSeen,
 }
 
 /// The kit's side of one mounted view, kept between frames.
@@ -107,6 +113,7 @@ pub struct Node<A> {
     paste_control_look: Option<Derived<Option<PasteControlLook>>>,
     shown_when: Option<ShownWhen<A>>,
     overlays: Vec<NodeOverlay<A>>,
+    lies_in_sheet: bool,
     motion: ViewMotion<A>,
     scroller: Option<NodeScroller>,
     panes: Option<PanesParts<A>>,
@@ -115,12 +122,11 @@ pub struct Node<A> {
     keyed: Option<KeyedParts<A>>,
     row_key: Option<u64>,
     part: u64,
-    hover_shown: Option<Reactive<bool>>,
     root_size: Option<Size>,
     focused_at_start: bool,
     described_focus: DescribedFocus,
     clipping: Clipping,
-    removed_scroller_requests: Vec<HostRequest>,
+    requests_of_views_gone: Vec<HostRequest>,
     scope: ScopeId,
     layout_id: Option<NodeId>,
     layout_children: Vec<NodeId>,
@@ -135,14 +141,12 @@ pub struct Node<A> {
 #[derive(Default)]
 struct LastWalk {
     focus: Cell<ShownFocus>,
-    left_by_pointer: Cell<bool>,
     drawing_runs: u64,
     measured_size: Option<Size>,
     shown_area: Rect,
 }
 
 struct NodeValues {
-    hover_shown: Option<Reactive<bool>>,
     size: Reactive<Size>,
     held: Option<Reactive<bool>>,
     focused: Reactive<bool>,
@@ -160,7 +164,6 @@ struct ValuesOf<'view, A> {
     leaf: Option<&'view Rc<dyn Leaf<A>>>,
     rows: Option<&'view NodeRows<A>>,
     drawn_looks: Rc<Vec<Look>>,
-    shown_while_row_hovered: bool,
     takes_press: bool,
     style_from: Option<Box<dyn Fn() -> Style>>,
     group_numbers: Option<Box<dyn Fn() -> MovingGroupNumbers>>,
@@ -178,7 +181,6 @@ impl<'view, A> ValuesOf<'view, A> {
             frame,
             name: view.name,
             drawn_looks: Rc::clone(looks),
-            shown_while_row_hovered: view.shown_while_row_hovered,
             takes_press: view.press.is_some(),
             style_from: view.style_from.take(),
             group_numbers: with_glide(view.group_numbers.take(), view.motion.glide),
@@ -200,14 +202,11 @@ impl NodeValues {
             leaf,
             rows,
             drawn_looks,
-            shown_while_row_hovered,
             takes_press,
             style_from,
             group_numbers,
             ..
         } = view;
-        let hover_shown = shown_while_row_hovered
-            .then(|| Reactive::new_for_kit("view shown on its row's hover", false));
         let size = Reactive::new_for_kit("view size", Size::new(0.0, 0.0));
         let held = takes_press.then(|| Reactive::new_for_kit("view held", false));
         let focused = Reactive::new_for_kit("view focused", false);
@@ -221,9 +220,6 @@ impl NodeValues {
             });
         let drawn_leaf = leaf.cloned();
         let drawing = derived_for_kit(name, move || {
-            if hover_shown.is_some_and(|shown| !shown.get()) {
-                return DisplayList::new();
-            }
             let context = DrawContext {
                 size: size.get(),
                 held,
@@ -238,7 +234,6 @@ impl NodeValues {
             )
         });
         Self {
-            hover_shown,
             size,
             held,
             focused,
@@ -296,7 +291,8 @@ impl<A: Clone + 'static> Node<A> {
             reach: NodeReach::new(view.out_of_reach),
             paste_control_look: view.paste_control_look,
             shown_when: view.shown_when,
-            overlays: view.overlays.into_iter().map(NodeOverlay::new).collect(),
+            overlays: NodeOverlay::all_of(view.overlays, path),
+            lies_in_sheet: false,
             scroller: view.scroller.map(NodeScroller::new),
             panes: view.panes.filter(|panes| panes.finger_pan.is_some()),
             list: view.list.map(NodeList::new),
@@ -304,13 +300,12 @@ impl<A: Clone + 'static> Node<A> {
             keyed: view.keyed,
             row_key: None,
             part: 0,
-            hover_shown: values.hover_shown,
             root_size: None,
             focused_at_start: view.focused_at_start,
             described_focus: view.described_focus,
             clipping: view.clipping,
             motion: view.motion,
-            removed_scroller_requests: Vec::new(),
+            requests_of_views_gone: Vec::new(),
             scope: view.scope,
             layout_id: None,
             layout_children: Vec::new(),
@@ -370,15 +365,6 @@ impl<A: Clone + 'static> Node<A> {
             Clipping::ToOwnCapsule => self.rect.size.height / 2.0,
             Clipping::ToOwnRect | Clipping::Free => 0.0,
         }
-    }
-
-    fn is_hidden(&self) -> bool {
-        self.is_hidden_until_its_row_is_hovered() || self.reach.is_out_of_reach()
-    }
-
-    fn is_hidden_until_its_row_is_hovered(&self) -> bool {
-        self.hover_shown
-            .is_some_and(|shown| !shown.get_untracked_for_kit())
     }
 
     const fn in_own_coordinates(&self, point: Point) -> Point {

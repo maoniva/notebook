@@ -1,6 +1,6 @@
-use drawing::{DisplayItem, DisplayList, Group, PlatformViewSlot};
+use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect};
-use host_contract::{Frame, FrameRequest, HostTime, PasteControl};
+use host_contract::{Frame, FrameRequest, HostTime, PasteControl, SheetFrame};
 use part_timing::{time_part, time_part_and_its_steps, time_step};
 use reactive_values::{CheckSwitch, check_derived_values, check_switch};
 
@@ -25,7 +25,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             && let Some(last) = &self.last_frame
         {
             self.drawn_again.clear();
-            return time_part(HAND_OUT_KEPT_FRAME, || last.clone());
+            return time_part(HAND_OUT_KEPT_FRAME, || self.kept_frame_for_this_sheet(last));
         }
         self.focus.set_event_scrolls_to_focus(true);
         self.lay_out_and_start_focus(area);
@@ -51,11 +51,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let root_group = self.root_group_with_overlays(&frame, abilities.paste_control);
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::Group(root_group));
+        let sheet = self.draw_sheet(&frame, abilities.paste_control);
         self.drawn_again.clear();
         time_part(GATHER_DRAWN_AGAIN, || {
             self.tree.gather_drawn_again(&mut self.drawn_again);
         });
-        time_part(CHECK_FRAME, || self.check_frame(&display_list));
+        time_part(CHECK_FRAME, || {
+            self.check_frame(&display_list, sheet.as_ref());
+        });
         time_part(WANT_FRAME_UNLESS_STILL, || {
             if !self.tree.is_still() {
                 self.want_frame();
@@ -65,6 +68,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             size: area.size,
             scale: area.scale,
             display_list,
+            sheet,
         };
         time_part(KEEP_FRAME_COPY, || self.last_frame = Some(frame.clone()));
         frame
@@ -105,23 +109,22 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     ) -> Group {
         let mut root_group = self.tree.root_group(frame);
         self.tree.visit_mounted_overlays_mut(&mut |overlay| {
-            root_group
-                .items
-                .push(DisplayItem::Group(overlay.overlay_group(frame)));
+            if !overlay.lies_in_sheet() {
+                root_group
+                    .items
+                    .push(DisplayItem::Group(overlay.overlay_group(frame)));
+            }
         });
-        if paste_control == PasteControl::Platform
-            && let Some(control) = self.tree.paste_control()
-        {
-            root_group.items.push(DisplayItem::PlatformViewSlot(
-                PlatformViewSlot::PasteControl(control),
-            ));
+        if let Some(slot) = self.tree.paste_control_slot(paste_control) {
+            root_group.items.push(DisplayItem::PlatformViewSlot(slot));
         }
         root_group
     }
 
-    fn check_frame(&mut self, display_list: &DisplayList) {
+    fn check_frame(&mut self, display_list: &DisplayList, sheet: Option<&SheetFrame>) {
         if check_switch() == CheckSwitch::On
             && let Err(failure) = check_layer_keys(display_list)
+                .and_then(|()| sheet.map_or(Ok(()), |sheet| check_layer_keys(&sheet.display_list)))
                 .and_then(|()| self.tree.check_layer_items(None))
                 .and_then(|()| {
                     let mut checked = Ok(());

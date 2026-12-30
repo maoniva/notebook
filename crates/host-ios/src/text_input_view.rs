@@ -4,14 +4,18 @@ mod edge_scrolling;
 mod edit_menu;
 mod floating;
 mod following;
+mod in_sheet;
 mod ivars;
 mod presses;
 mod suggestion_choice;
 mod tap_watch;
+mod text_gestures;
 mod touches;
 mod undo_manager;
 
-use host_contract::{TextCommand, TextDirection, TextUnit};
+pub use touches::{finger_event, tell_watcher_of_touch, touch_id};
+
+use host_contract::{PointerPhase, TextCommand, TextDirection, TextUnit};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send};
@@ -52,6 +56,7 @@ define_class!(
             // SAFETY: `becomeFirstResponder` takes no arguments and returns whether the view became first responder.
             let became: bool = unsafe { msg_send![super(self), becomeFirstResponder] };
             if became {
+                self.tell_keyboard_came_up();
                 self.with_document_at(|document, _| document.set_caret_anew());
                 self.show_selection();
             }
@@ -64,7 +69,7 @@ define_class!(
             // SAFETY: `resignFirstResponder` takes no arguments and returns whether the view gave up first responder.
             let resigned: bool = unsafe { msg_send![super(self), resignFirstResponder] };
             if was_first && resigned && !self.app_stopped_text_input() {
-                self.tell_text_input_ended();
+                self.tell_text_input_ended_unless_the_sheet_moves_away();
             }
             resigned
         }
@@ -125,13 +130,23 @@ define_class!(
             _range: &UITextRange,
             _suggested: &NSArray<UIMenuElement>,
         ) -> Option<Retained<UIMenu>> {
-            self.tell_edit_menu_wanted();
-            Some(self.menu_shown_by_itself())
+            self.menu_beside_selection()
         }
 
         #[unsafe(method(gestureRecognizerShouldBegin:))]
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
             self.lets_gesture_begin(recognizer)
+        }
+
+        #[unsafe(method_id(hitTest:withEvent:))]
+        fn hit_test(&self, point: CGPoint, event: Option<&UIEvent>) -> Option<Retained<UIView>> {
+            if self.leaves_finger_to_sheet(point) {
+                None
+            } else {
+                // SAFETY: `hitTest:withEvent:` takes a point and an optional event and returns an optional view, on
+                // UIView as here, and is called with the arguments UIKit passed.
+                unsafe { msg_send![super(self), hitTest: point, withEvent: event] }
+            }
         }
 
         #[unsafe(method(touchesBegan:withEvent:))]
@@ -146,12 +161,12 @@ define_class!(
 
         #[unsafe(method(touchesEnded:withEvent:))]
         fn touches_ended(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
-            self.touches_up(touches, event, false);
+            self.send_ends_then_tell_sheet_they_lifted(touches, event, PointerPhase::Up);
         }
 
         #[unsafe(method(touchesCancelled:withEvent:))]
         fn touches_cancelled(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
-            self.touches_up(touches, event, true);
+            self.send_ends_then_tell_sheet_they_lifted(touches, event, PointerPhase::Cancel);
         }
 
         #[unsafe(method(showPlatformCaret:))]

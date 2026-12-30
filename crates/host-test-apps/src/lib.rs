@@ -12,12 +12,14 @@ mod controls_page;
 mod dialog_page;
 mod document_app;
 mod field_page;
+mod finger_tap;
 mod form_page;
 mod list_page;
 mod menu_page;
 mod overlay_page;
 mod panel_page;
 mod recording_app;
+mod sheet_page;
 mod store_page;
 mod views_page;
 
@@ -31,6 +33,7 @@ pub use controls_page::ControlsPage;
 pub use dialog_page::{RENAME_BUTTON, THROW_AWAY_BUTTON};
 pub use document_app::DocumentApp;
 pub use field_page::{FIELD_ORIGIN, FIELD_WIDTH};
+pub use finger_tap::finger_tap;
 pub use form_page::{FORM_FIELD_WIDTH, FORM_WIDE_VIEW_WIDTH};
 pub use menu_page::{LOW_MENU_BUTTON_ABOVE_BOTTOM, MENU_BUTTON};
 pub use overlay_page::{
@@ -40,5 +43,10 @@ pub use overlay_page::{
 };
 pub use panel_page::{OPEN_PANEL_BUTTON, PANEL_BODY_HEIGHT, PANEL_PAGE_LIST_TOP, PanelAction};
 pub use recording_app::RecordingApp;
-
+pub use sheet_page::{
+    OPEN_SHEET_BUTTON, POINT_IN_SHEET_CLOSE_BUTTON, POINT_IN_SHEET_FIELD, SHEET_CLOSE_BUTTON,
+    SHEET_CONTENT_HEIGHT, SHEET_FIELD_ORIGIN, SHEET_FIELD_WIDTH, SHEET_FIRST_BUTTON, SHEET_HEIGHT,
+    SHEET_PAGE_FIELD_ORIGIN, SHEET_PAGE_LIST_TOP, SHEET_SLIDER_ORIGIN, SHEET_SLIDER_WIDTH,
+    SheetAction,
+};
 pub use views_page::{PANE_MOVE, ViewsButton};

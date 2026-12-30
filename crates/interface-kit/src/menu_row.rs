@@ -11,7 +11,7 @@ use crate::keyboard_focus::opens_menu;
 use crate::menu::{
     MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpenedBy, MenuShown, menu,
 };
-use crate::view_tree::{Property, Sent, SentMap, View, column, with_kit_fonts};
+use crate::view_tree::{FingerRestForMenu, Property, Sent, SentMap, View, column, with_kit_fonts};
 
 /// One value of a [`menu_row`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,12 +28,13 @@ pub struct MenuRowValue<K> {
 /// is drawn, or above it where only there it fits. It is a [`bar_button`] at the form's sizes,
 /// [`crate::ControlSizes::choice_height`] tall and as wide as its words, in the host's theme. A mouse's press opens the
 /// menu as it goes down, and a finger's when it is let go over the button, so that a pan of a scroll view around it
-/// opens nothing. The keys of [`opens_menu`] open it too while the button has the focus, the menu then starting with
-/// its first item highlighted. The menu's check mark is on the value chosen, and choosing an item sends the action
-/// `choose` gives for its key. It is described as a menu button labelled `label`, the row's label, with the chosen
-/// value's words as its value, and expanded while its menu is open; its view is named `name`, and its menu is labelled
-/// `label` too. A `chosen` that names none of `values` shows no words. Its words follow `values` as they change, and a
-/// menu that is open keeps the items it opened with.
+/// opens nothing. Where the platform shows the menus, a finger that rests on the button opens it too
+/// ([`View::opens_menu_under_a_resting_finger`]). The keys of [`opens_menu`] open it too while the button has the
+/// focus, the menu then starting with its first item highlighted. The menu's check mark is on the value chosen, and
+/// choosing an item sends the action `choose` gives for its key. It is described as a menu button labelled `label`, the
+/// row's label, with the chosen value's words as its value, and expanded while its menu is open; its view is named
+/// `name`, and its menu is labelled `label` too. A `chosen` that names none of `values` shows no words. Its words
+/// follow `values` as they change, and a menu that is open keeps the items it opened with.
 #[must_use]
 pub fn menu_row<K: MenuItemKey + 'static, A: Clone + 'static>(
     name: &'static str,
@@ -47,16 +48,7 @@ pub fn menu_row<K: MenuItemKey + 'static, A: Clone + 'static>(
         chosen.read_with(|chosen| *chosen)
     });
     let values = derived_for_kit("menu row values", move || values.read_with(Clone::clone));
-    let words = derived_for_kit("menu row words", move || {
-        let chosen = chosen.get();
-        values.with(|values| {
-            values
-                .iter()
-                .find(|value| value.key == chosen)
-                .map(|value| value.words.clone())
-                .unwrap_or_default()
-        })
-    });
+    let words = words_of_the_chosen(chosen, values);
     let content = derived_for_kit("menu row content", move || {
         theme.with(|theme| {
             words.with(|words| {
@@ -79,6 +71,7 @@ pub fn menu_row<K: MenuItemKey + 'static, A: Clone + 'static>(
             set_menu_opened_by(menu_opened_by, Some(MenuOpenedBy::Press)),
             set_menu_opened_by(menu_opened_by, Some(MenuOpenedBy::Release)),
         )
+        .opens_menu_under_a_resting_finger(FingerRestForMenu::OnAScrolledButton)
         .on_keys_sent(
             opens_menu,
             set_menu_opened_by(menu_opened_by, Some(MenuOpenedBy::Key)),
@@ -102,6 +95,22 @@ pub fn menu_row<K: MenuItemKey + 'static, A: Clone + 'static>(
             menu_row_menu_view,
         ),
     ))
+}
+
+fn words_of_the_chosen<K: MenuItemKey + 'static>(
+    chosen: Derived<K>,
+    values: Derived<Vec<MenuRowValue<K>>>,
+) -> Derived<String> {
+    derived_for_kit("menu row words", move || {
+        let chosen = chosen.get();
+        values.with(|values| {
+            values
+                .iter()
+                .find(|value| value.key == chosen)
+                .map(|value| value.words.clone())
+                .unwrap_or_default()
+        })
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,0 +1,18 @@
+# Where the primary pointer is a mouse the settings pane shows no Margin, and a stored side margin leaves the text column
+# where it is by default.
+note
+  body "Milk from the farm at the end of the lane, and bread from the baker on the corner by the station, before the rain"
+host linux desktop
+app area 400 by 600
+launched at 2026-12-24 09:00:00
+setting side_margin 4
+
+refresh
+press keys for select all
+refresh
+expect selection drawn 24 245 352 by 26, 24 271 352 by 26, 24 297 211.59521 by 26
+press keys for appearance
+wait 400 ms
+refresh
+expect slider "Note width" reads "544"
+expect no slider "Margin"

@@ -9,14 +9,13 @@ use notebook_editor::{
     NoteBlockCount, NotebookEnd, ReadFirst, StepPatch, TextInputChange, ToolbarShowing,
 };
 use notebook_library::OpenLibrary;
-use notebook_model::{BlockId, ListNumbering, NoteId, TextSelection, Time};
+use notebook_model::{BlockId, ListNumbering, NewIds, NoteId, TextSelection, Time};
 use notebook_settings::Settings;
 use notebook_store::NotePart;
 use notebook_view::ViewportAnchor;
 
 use super::NotebookShell;
 use super::note_dates::NoteDateWording;
-use crate::new_ids::NewIds;
 
 struct AppNotebook<'a> {
     library: &'a OpenLibrary,
@@ -87,8 +86,7 @@ impl LoadedNotebook for AppNotebook<'_> {
     }
 
     fn note_date_words(&self, note: NoteId) -> Option<String> {
-        let notes = &self.library.notebook()?.notes;
-        let summary = notes.iter().find(|summary| summary.id == note)?;
+        let summary = self.library.note_summary(note)?;
         self.note_date_wording?.words(summary)
     }
 
@@ -299,7 +297,8 @@ impl NotebookShell {
             .flatten()
             .collect();
         self.let_go_of_found_word_edited(&put);
-        let asked_anything = !applied.changes.is_empty() || !applied.asks.is_empty();
+        let did_something = applied.did_something(&before.model, &self.model);
+        let changed_or_asked_anything = !applied.changes.is_empty() || !applied.asks.is_empty();
         let reveals = applied.asks.iter().any(|ask| matches!(ask, Ask::Reveal(_)));
         for change in applied.changes {
             self.make_change(change, before, time);
@@ -307,22 +306,20 @@ impl NotebookShell {
         if self.model.settings_pane_open() != before.model.settings_pane_open() {
             self.forget_settings_pane_after_slide();
         }
-        if self.model.settings_pane_open() && !before.model.settings_pane_open() {
-            self.show_first_part_in_appearance_preview();
-        }
         self.change_settings(applied.setting_changes, before.place_to_keep, time);
         self.follow_composition(before.model.composition(), &put);
         self.follow_typed_text(before);
         self.follow_model(before, time);
         if before.action.comes_from_text_input() {
             self.follow_text_input(before, reveals, time);
-            if asked_anything || self.model != before.model {
+            if changed_or_asked_anything || self.model != before.model {
                 self.requests.push(HostRequest::Frame);
             }
         }
         for ask in applied.asks {
             self.carry_out_ask(ask, time);
         }
+        self.mark_note_acted_in(&before.action, did_something);
         if applied.taken {
             EventOutcome::Handled
         } else {
@@ -372,8 +369,9 @@ impl NotebookShell {
     fn follow_model(&mut self, before: &Watched, time: HostTime) {
         let action = &before.action;
         if self.model.selection() != before.model.selection() {
-            self.mouse_buttons_held.follow_changed_selection();
-            self.forget_spelling_menu();
+            self.pointers_down.mouse_buttons.follow_changed_selection();
+            self.forget_menus_over_text();
+            self.let_toolbar_show_over_changed_selection();
         }
         let toolbar = self.model.toolbar();
         let toolbar_before = before.model.toolbar();
@@ -416,15 +414,7 @@ impl NotebookShell {
                 }
                 self.jumped();
             }
-            Ask::JumpToNoteView(note) => {
-                let covered_top = self.covered_top();
-                if let Some(view) = self.view.as_mut()
-                    && let Some(offset) = view.viewport_offset_at_note(note, covered_top)
-                {
-                    view.scroll_to(offset);
-                    self.scroller_move = Some(ScrollerMove::Jump);
-                }
-            }
+            Ask::JumpToNoteView(note) => self.jump_to_note_view(note),
             Ask::WriteClipboard { content, cut } => self.write_clipboard(content, cut),
             Ask::ReadClipboard(style) => self.read_clipboard(style),
             Ask::ShowEditMenu => self.requests.push(HostRequest::ShowEditMenu),
@@ -471,7 +461,7 @@ impl NotebookShell {
         }
     }
 
-    const fn jumped(&mut self) {
+    pub(super) const fn jumped(&mut self) {
         self.scroller_move = Some(ScrollerMove::Jump);
     }
 

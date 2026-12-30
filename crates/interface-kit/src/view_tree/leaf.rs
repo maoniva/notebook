@@ -6,7 +6,7 @@ use geometry::{Point, Scale, Size, pixels_from_whole_u32};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostRequest, HostState, HostTime, InputChanges,
     InputContentType, KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent,
-    ServiceResult, SystemFontFiles, TextCommand, TextInputDocument,
+    ServiceRequest, ServiceResult, SystemFontFiles, TextCommand, TextInputDocument,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours};
@@ -31,6 +31,16 @@ pub struct DrawContext {
 pub struct FrameValues {
     pub time: Reactive<HostTime>,
     pub device_scale: Reactive<f32>,
+}
+
+impl FrameValues {
+    /// The values before the first frame, held by the scope being set up.
+    pub fn before_the_first_frame() -> Self {
+        Self {
+            time: Reactive::new_for_kit("frame time", HostTime::default()),
+            device_scale: Reactive::new_for_kit("device pixel scale", 1.0_f32),
+        }
+    }
 }
 
 impl DrawContext {
@@ -143,7 +153,7 @@ pub trait Leaf<A>: 'static {
     /// overlay's leaf, when the overlay is one leaf, is offered the edit menu and the paste control; every kind that no
     /// overlay settled is offered to the focused leaf of an open overlay of views that holds a text input document,
     /// then to the leaf outside the overlays that the kit lends the host's text input, or would while no overlay holds
-    /// it.
+    /// it. The text changed in an alert of the platform's goes to the leaf that asked for the alert.
     fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (event, context);
         EventOutcome::Ignored
@@ -194,6 +204,18 @@ pub trait Leaf<A>: 'static {
         let _ = requests;
     }
 
+    /// Asks the host, through `ask`, for services no event led it to ask for, such as an overlay's for a menu of the
+    /// platform's as it is mounted. Each reply comes to [`Leaf::reply`]. The kit calls it each time it takes the
+    /// leaves' requests.
+    fn ask_unprompted(&self, ask: &mut dyn FnMut(ServiceRequest) -> RequestId) {
+        let _ = ask;
+    }
+
+    /// Moves onto `requests` what ends anything it still has the host do, as the kit drops it.
+    fn unmount(&self, requests: &mut Vec<HostRequest>) {
+        let _ = requests;
+    }
+
     /// Follows the host's state when the host starts the app and whenever its state changes.
     fn follow_host(&self, state: &HostState) {
         let _ = state;
@@ -216,6 +238,13 @@ pub trait Leaf<A>: 'static {
     /// while the leaf has the keyboard's focus.
     fn text_input_content_type(&self) -> Option<InputContentType> {
         None
+    }
+
+    /// Whether the focused field under it holds no text input while this leaf is the topmost open overlay, as while the
+    /// platform shows it as an alert, whose field is the platform's. The field takes it again once that is over. A leaf
+    /// that holds its own text input ([`Leaf::holds_own_text_input`]) stops and starts it itself.
+    fn stops_text_input_under_it(&self) -> bool {
+        false
     }
 
     /// Whether it holds the host's text input without the keyboard's focus, starting and stopping the host's text

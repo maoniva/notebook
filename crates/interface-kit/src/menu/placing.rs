@@ -75,14 +75,15 @@ fn widest_words<K: MenuItemKey>(items: &[MenuItem<K>], theme: &Theme, fonts: &mu
         .fold(0.0, f32::max)
 }
 
-/// Lays out a panel of `items` at the width its widest item asks, within its limits and `room`, and as tall as its
-/// items or `room`, with its corner at the room's corner until it is placed.
+/// Lays out a panel of those of `items` a list holds, at the width its widest item asks, within its limits and `room`,
+/// and as tall as its items or `room`, with its corner at the room's corner until it is placed.
 pub fn lay_out_panel<K: MenuItemKey>(
     items: Vec<MenuItem<K>>,
     theme: &Theme,
     fonts: &mut Fonts,
     room: Rect,
 ) -> Panel<K> {
+    let items: Vec<_> = items.into_iter().filter(MenuItem::is_in_a_list).collect();
     let sizes = theme.sizes;
     let padding = f32::from(sizes.menu_padding);
     let (checks, columns) = columns(&items, theme);
@@ -171,7 +172,7 @@ pub fn place_panel<K: MenuItemKey>(
     let size = panel.rect.size;
     let room_bottom = bottom(room);
     let origin = match from {
-        MenuFrom::Control(control) => {
+        MenuFrom::Control(control) | MenuFrom::Text(control) => {
             let gap = f32::from(theme.sizes.menu_gap);
             let below = bottom(control) + gap;
             let above = control.origin.y - gap - size.height;
@@ -189,8 +190,14 @@ pub fn place_panel<K: MenuItemKey>(
                 Point::new(control.origin.x, room.origin.y)
             }
         }
-        MenuFrom::Point(point) if point.y + size.height <= room_bottom => point,
-        MenuFrom::Point(point) => Point::new(point.x, point.y - size.height),
+        MenuFrom::Point(point) | MenuFrom::PointOverText(point)
+            if point.y + size.height <= room_bottom =>
+        {
+            point
+        }
+        MenuFrom::Point(point) | MenuFrom::PointOverText(point) => {
+            Point::new(point.x, point.y - size.height)
+        }
     };
     panel.rect = kept_inside(Rect::new(origin, panel.rect.size), room);
 }
@@ -223,11 +230,11 @@ pub fn place_submenu<K: MenuItemKey>(
 /// The point of `rect`'s edge nearest what it opened from, which a finger's menu grows from.
 pub fn nearest_edge_point(rect: Rect, from: MenuFrom) -> Point {
     let toward = match from {
-        MenuFrom::Control(control) => Point::new(
+        MenuFrom::Control(control) | MenuFrom::Text(control) => Point::new(
             control.origin.x + control.size.width / 2.0,
             control.origin.y + control.size.height / 2.0,
         ),
-        MenuFrom::Point(point) => point,
+        MenuFrom::Point(point) | MenuFrom::PointOverText(point) => point,
     };
     Point::new(
         toward

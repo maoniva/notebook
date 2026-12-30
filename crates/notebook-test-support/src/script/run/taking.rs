@@ -69,6 +69,8 @@ impl ScriptRun {
             Step::RepeatUntilNoFrame(steps) => repeating::repeat_until_no_frame(self, steps),
             Step::Spelling(spelling_step) => self.take_spelling_step(spelling_step),
             Step::Sync(sync_step) => self.take_sync_step(sync_step),
+            Step::Sheet(sheet_step) => self.take_sheet_step(*sheet_step),
+            Step::DayPicker(day_picker_step) => self.take_day_picker_step(day_picker_step),
             Step::On { .. } => {
                 Err("the step names a device, and the scene names no devices".to_owned())
             }

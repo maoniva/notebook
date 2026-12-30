@@ -207,7 +207,7 @@ own result. It holds exactly what its view shows.
   tree follow, hit by place, followed for hovering, held while pressed and scrolled by its scroll views, and one
   anywhere else goes to the topmost of the open overlays of views under it with a view at that point (#760), and to the
   tree when none has one, but for a primary press outside one that names its closing action. Its views lie over the
-  tree's: where they lie, no row of the tree is hovered or held, no panes take a finger and a scroll no view of the
+  tree's: where they lie, no row of the tree is held, no panes take a finger and a scroll no view of the
   overlay takes is taken by nothing. Its scroll views are offered the events about the app and the host's scrollers
   beside the tree's, and moved on and drained with them, and a finger one of them follows stays its own when it leaves
   the overlay's views. A press on a view of it that is a drag handle starts its drag, which is followed and let go as
@@ -221,8 +221,8 @@ own result. It holds exactly what its view shows.
   it the platform's events first, and those it does not take go straight to the tree's leaf that holds a text input
   document; a text command goes first to the overlay's focused leaf, or to the leaves inside its focused view, as in the
   tree. A text command they do not take goes to the open overlays of views under it, from the topmost down, and then to
-  the tree (#796, #760), but for Escape where the overlay names its closing action. `overlay_of_views`, beside
-  `overlay`, opens one with the action that closes it, since the app owns the value that shows it (#782): Escape that
+  the tree (#796, #760), but for Escape where the overlay names its closing action. `platform_sheet` opens one
+  in a sheet of the platform's (`docs/design/platform-sheet.md`). `overlay_of_views`, beside `overlay`, opens one with the action that closes it, since the app owns the value that shows it (#782): Escape that
   none of the topmost one's views takes, and a primary press at a point where none of its views lies, send that action,
   before anything under it is offered either, so the press reaches nothing under it; one opened by `overlay` names no
   such action, and both go on to the open overlays of views under it and then to the tree, as any other key or press
@@ -263,9 +263,10 @@ own result. It holds exactly what its view shows.
   unless the app turned that value false.
 - Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
   dialogs over the switcher, the note list filter menu and Delete All over the note list filter button, a row's menu and its
-  Delete dialogs over the row, and the note actions menu, the written day's calendar or its dialog, and Delete Note's
+  Delete dialogs over the row, and the note actions menu, the written day's calendar or day picker, and Delete Note's
   dialog over the Note Actions button of the note's header. The shell keeps which one is open, and forgets it once its
-  opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view.
+  opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view. A dialog that
+  goes so gives the notebook view its text input back, as an answered one does.
 - No script switches the notebook while a row's menu is open, as #339 asked, since nothing can switch it then. A
   press anywhere outside an open menu closes the menu and reaches nothing under it, and no key or menu bar item
   switches notebooks. Another device deleting the open notebook does not switch it either, menu or not
@@ -443,7 +444,7 @@ side panels' middle part is still empty, it is set up under the sidebars and the
 own coordinates: the host scroller's fraction of a pixel is its group's offset, a value of its own, so a scroll that moves
 by less than a pixel draws it again no more. The paper is an item of its own, a view at the root under the strip that
 fills the app area, so a pan shows paper wherever no pane is. The strip's fade at the bottom is a view after the leaf in
-the middle pane, named `strip bottom fade`, so a pan moves it with the pane and draws it again no more; the fade under a
+the middle pane, named `bottom fade`, so a pan moves it with the pane and draws it again no more; the fade under a
 covered top is a view at the end of the root, named `covered top fade` (#342), which fills the app area, so the fade
 spans the app area's width rather than the notebook view's. On a host that draws the selection, the slot of its selection views follows the leaf's content
 layer (#341), so everything drawn after the leaf, the strip's fade, the toolbar and the pane after the middle one among
@@ -487,34 +488,34 @@ not the leaf around it, takes a scroll over a desktop sidebar that the sidebar's
 offered a scroll before these leaves; a wheel and a gesture's start test a scroll view's region, so none of them takes a
 scroll over the notebook view, and where the app scrolls its own views a gesture a sidebar's list took stays with the
 list to its end even once its later events lie over the notebook view.
-It takes a mouse's primary press through `pointer` (#576), with the list drag's, since
-it says it takes the pointer (`Leaf::takes_pointer`): the kit offers it a primary press on its rectangle that no view
-over it takes, and once it uses the press every pointer event of the primary button up to and including the release or a
-cancel, so a selection drag that leaves the notebook view, or scrolls it past the viewport, stays with it. It takes the
-secondary press the same way, which shows the toolbar and gives it the focus over note text (#577), but only the press:
-once it used one, the views hold the pointer, so the moves with the secondary button held and its release reach nothing,
-and show no pointer shape. The kit offers a secondary press only to a leaf that takes the pointer, never to one that
-only takes the focus, such as a text field's, and none while a press of a view, a row or a leaf, or a drag, is held: a
-right click then shows no toolbar and moves no focus, though its release ends a row's hold and a view's held press, and
-during a view's drag the drag keeps it. Only a primary or a secondary press on note text gives the notebook view the
-focus; another button's press, such as the middle one, moves none. A leaf that takes the pointer says itself whether it
-used a press, so a press it does not use, as where the platform runs the selection gestures, is ignored. A finger's or a
-pen's press reaches it the same way (#578), with the toolbar hidden by a finger's press, the list drag's, and the tap in
-the margin, which the leaf uses so that its lift reaches it; the kit's hold of a leaf is of the pointer that pressed, so
-another finger's moves and lift do not reach the leaf. Another finger's press that reaches something else, such as a
-sidebar's row, but no view that follows the pointer, ends the hold with a cancel to the leaf, so a lifted list item goes
-back; one on the leaf is given to it with no cancel, and the shell drops the list drag or the tap in the margin for it
-itself, and it takes the hold if the leaf uses it. The strip's panes are offered a finger's press before the leaf, so a
-finger that pans the strip from the notebook view still pans it, and the pan's start cancels the leaf's hold, of that
-finger or another, so the tap in the margin places no caret. `scroll around the notebook view` takes the pointer too,
-for a press in the band along the bottom, which no view takes; the strip's sidebar panes take the pointer themselves. A
-mouse's move without a press reaches the leaf that takes the pointer under it, passing over the views that follow the
-pointer with every view inside them, such as a sidebar's edge, and a leave reaches that leaf when a later move goes off
-it, or the mouse leaves the window or is cancelled (#579); a move no hold takes counts, so the moves after a press
-nothing holds hover too, as with the middle button held or after a primary press the leaf did not use, since the kit
-knows a button only through what holds its press (#582). So the notebook view's leaf, or `scroll around the notebook
-view` in the band, shapes the pointer, shows the toolbar for the move, by the rule in `docs/design/toolbar.md`, "When it
-shows with a mouse", and shows the list marker's grab, and where the
+It takes a mouse's primary press through `pointer` (#576), with the list drag's, since it says it takes the pointer
+(`Leaf::takes_pointer`): the kit offers it a primary press on its rectangle that no view over it takes, and once it uses
+the press every pointer event of the primary button up to and including the release or a cancel, so a selection drag
+that leaves the notebook view, or scrolls it past the viewport, stays with it. It takes the secondary press the same
+way, which opens the context menu and gives it the focus over note text (#577), but only the press: once it used one,
+the views hold the pointer, so the moves with the secondary button held and its release reach nothing, and show no
+pointer shape. The kit offers a secondary press only to a leaf that takes the pointer, never to one that only takes the
+focus, such as a text field's, and none while a press of a view, a row or a leaf, or a drag, is held: a right click on
+note text then opens no menu and moves no focus, and its release leaves the press going, since only the primary button's
+release or a cancel ends it, and during a view's drag the drag keeps it. Only a primary or a secondary press on note
+text gives the notebook view the focus; another button's press, such as the middle one, moves none. A leaf that takes
+the pointer says itself whether it used a press, so a press it does not use, as where the platform runs the selection
+gestures, is ignored. A finger's or a pen's press reaches it the same way (#578), with the toolbar hidden by a finger's
+press, the list drag's, and the tap in the margin, which the leaf uses so that its lift reaches it; the kit's hold of a
+leaf is of the pointer that pressed, so another finger's moves and lift do not reach the leaf. Another finger's press
+that reaches something else, such as a sidebar's row, but no view that follows the pointer, ends the hold with a cancel
+to the leaf, so a lifted list item goes back; one on the leaf is given to it with no cancel, and the shell drops the
+list drag or the tap in the margin for it itself, and it takes the hold if the leaf uses it. The strip's panes are
+offered a finger's press before the leaf, so a finger that pans the strip from the notebook view still pans it, and the
+pan's start cancels the leaf's hold, of that finger or another, so the tap in the margin places no caret. `scroll around
+the notebook view` takes the pointer too, for a press in the band along the bottom, which no view takes; the strip's
+sidebar panes take the pointer themselves. A mouse's move without a press reaches the leaf that takes the pointer under
+it, passing over the views that follow the pointer with every view inside them, such as a sidebar's edge, and a leave
+reaches that leaf when a later move goes off it, or the mouse leaves the window or is cancelled (#579); a move no hold
+takes counts, so the moves after a press nothing holds hover too, as with the middle button held or after a primary
+press the leaf did not use, since the kit knows a button only through what holds its press (#582). So the notebook
+view's leaf, or `scroll around the notebook view` in the band, shapes the pointer, shows the toolbar for the move, by
+the rule in `docs/design/toolbar.md`, "When it shows with a mouse", and shows the list marker's grab, and where the
 notebook view lies under a sidebar's edge at the root it shows the edge's resize shape and holds the toolbar back. While
 a leaf holds any pointer, or a view or a row holds the mouse's press, no such move reaches a leaf, nor a leave, and the
 hover stays as it was, so a mouse moved over the notebook view or a desktop sidebar during a finger's hold of the
@@ -539,39 +540,40 @@ of every pointer ends a selection still going, while when a leaf holds the point
 the shell does not remember the selection's note for a cancel with no hold on, which changes no selection. A press of
 another button than the primary and the secondary, and a release of any button with no hold on, as the secondary's after
 a press no view used or the primary's after a press the leaf did not use, reach nothing and answer the host `Ignored`
-(#582). The root's news of every pointer ends a selection still going for a mouse's primary release, which matters only
-for a hold the kit dropped with no cancel to the leaf, as when an open overlay takes an event of the held pointer. So a
-right click during the leaf's hold of the primary press reaches nothing, its release too, and leaves the drag to the
-primary button. A finger's drag over the toolbar's row, where the app scrolls its own views, goes to the toolbar's bar,
-whose scroll view hears only the presses on it, so a second finger's press over the notebook view leaves a first
-finger's drag on the row going. A host scroller's moves, with the new note pull that follows the notebook view's
-scroller, go to the app's other events, which offer them to the notebook view's scroller (#583); a script sees one
-applied as the app's own action, `expect actions applied`. The notebook view describes itself since #568: a column named
-`notebook view` around its component, whose name is the shell's `NOTEBOOK_VIEW`, is described as a text area labelled
-"Notebook" at its own place. The column is a view of its own because a component adds none, so a description on the
-component would sit on the leaf's node and move with the group offset the leaf takes from the scroller's fraction, half
-a point at a scale of 2 on the Mac. At the root that is the app area. On the strip it is the middle pane's place, in
-tree order after the notes sidebar's pane, because a described view is described where it is laid out and in the tree's
-order, as the strip's sidebar panes are (#564). Unlike those panes it is not described only where it shows: with the
-notes sidebar open across a phone's strip it is described wholly off the screen's right edge, so that it stays a control
-the kit's focus rests on and returns to, as the control the focus starts on. It is described from the start, before the
-library opens and while a notebook switch or a change of text size has no notebook open, and the kit's focus starts on
-it then. The new note control is a bar of one button, the view `new note`, which describes itself after the notebook
-view at the root and at the end of the middle pane on the strip, and takes its presses and keys (#603). The info
-sidebar's views describe its headers themselves since #565. The column is marked `focused_at_start` and
-`described_focused_with_window`, so the kit's focus starts on the notebook view, and the notebook view is described
-focused only while the window has the keyboard's focus too. The shell keeps no focus of its own (#526): the kit offers
-its leaf a key only while the kit's focus is on the notebook view, after the focus's own keys, and the shell leaves
-Ctrl+Tab to the kit. As the kit's focus moves onto or off the notebook view, the shell focuses or unfocuses the notebook
-view in its model and starts or stops its text input, or hands it to the search field. A press on note text, Escape in
-search, search text changed outside the field and the New Notebook dialog's answer ask the kit to move the focus through
-the leaf's `take_focus_request`, as search opening asks for its field. A dialog opening asks for nothing: the dialog is
-an overlay that draws its own focus and holds the text input for its field, while the kit's focus stays on the control
-that opened it (`docs/not-yet.md`, "Dialogs and an app of views alone moving the keyboard's focus"). A raise of the
-keyboard asked while the shell's request for the notebook view is asked or under way is sent once its text input starts.
-The kit's `FocusRequestWithRaise` holds the request with its raise (#551): an ask for another control drops the raise,
-and the first views after the take that describe the notebook view settle it, raising the keyboard only when they show
-the focus there.
+(#582). A mouse's button pressed while the spelling bar is open and no other is held goes down and is let go as the
+primary one (`docs/design/spelling.md`). The root's news of every pointer ends a selection still going for a mouse's
+primary release, which matters only for a hold the kit dropped with no cancel to the leaf, as when an open overlay takes
+an event of the held pointer. So a right click during the leaf's hold of the primary press reaches nothing, its release
+too, and leaves the drag to the primary button. A finger's drag over the toolbar's row, where the app scrolls its own
+views, goes to the toolbar's bar, whose scroll view hears only the presses on it, so a second finger's press over the
+notebook view leaves a first finger's drag on the row going. A host scroller's moves, with the new note pull that
+follows the notebook view's scroller, go to the app's other events, which offer them to the notebook view's scroller
+(#583); a script sees one applied as the app's own action, `expect actions applied`. The notebook view describes itself
+since #568: a column named `notebook view` around its component, whose name is the shell's `NOTEBOOK_VIEW`, is described
+as a text area labelled "Notebook" at its own place. The column is a view of its own because a component adds none, so a
+description on the component would sit on the leaf's node and move with the group offset the leaf takes from the
+scroller's fraction, half a point at a scale of 2 on the Mac. At the root that is the app area. On the strip it is the
+middle pane's place, in tree order after the notes sidebar's pane, because a described view is described where it is
+laid out and in the tree's order, as the strip's sidebar panes are (#564). Unlike those panes it is not described only
+where it shows: with the notes sidebar open across a phone's strip it is described wholly off the screen's right edge,
+so that it stays a control the kit's focus rests on and returns to, as the control the focus starts on. It is described
+from the start, before the library opens and while a notebook switch or a change of text size has no notebook open, and
+the kit's focus starts on it then. The new note control is a bar of one button, the view `new note`, which describes
+itself after the notebook view at the root and at the end of the middle pane on the strip, and takes its presses and
+keys (#603). The info sidebar's views describe its headers themselves since #565. The column is marked
+`focused_at_start` and `described_focused_with_window`, so the kit's focus starts on the notebook view, and the notebook
+view is described focused only while the window has the keyboard's focus too. The shell keeps no focus of its own
+(#526): the kit offers its leaf a key only while the kit's focus is on the notebook view, after the focus's own keys,
+and the shell leaves Ctrl+Tab to the kit. As the kit's focus moves onto or off the notebook view, the shell focuses or
+unfocuses the notebook view in its model and starts or stops its text input, or hands it to the search field. A press on
+note text, Escape in search, search text changed outside the field and the New Notebook dialog's answer ask the kit to
+move the focus through the leaf's `take_focus_request`, as search opening asks for its field. A dialog opening asks for
+nothing: the dialog is an overlay that draws its own focus and holds the text input for its field, while the kit's focus
+stays on the control that opened it (`docs/not-yet.md`, "Dialogs and an app of views alone moving the keyboard's
+focus"). A raise of the keyboard asked while the shell's request for the notebook view is asked or under way is sent
+once its text input starts. The kit's `FocusRequestWithRaise` holds the request with its raise (#551): an ask for
+another control drops the raise, and the first views after the take that describe the notebook view settle it, raising
+the keyboard only when they show the focus there.
 
 ## The node
 
@@ -660,11 +662,7 @@ content where there is room, and scrolls in what room there is where there is no
 - As built (#327): an event that tells of the app as a whole (started, its state changed, its lifecycle, the window's
   focus or place, a wake) is offered to every scroll view, and the host's state to every leaf through `follow_host`;
   any other event goes to the scroll views, the topmost first until one takes it. A wheel's scroll that one takes
-  stops there; every other event, one a scroll view takes too, then goes to the views. Every pointer
-  event, taken or not, says which list's row the pointer is over, for the views shown while their row is hovered: at
-  each level it is over the topmost child that takes the pointer there
-  (it or a view inside it has a press or a hit kind, follows the pointer, or is a leaf that takes the pointer or the
-  focus), or the topmost child under it where none does; a press of the primary
+  stops there; every other event, one a scroll view takes too, then goes to the views. A press of the primary
   button sends the action of the topmost view under it that has one, and the hit kind is the topmost one given. A view
   whose hit kind is the background lets the pointer through, it and the views under it among its siblings, to what
   lies under the view around it. A mouse's press, either button, on a view that takes the pointer is taken even when
@@ -705,7 +703,8 @@ drawing, group numbers or shown-when value read, and after a frame while any lea
 view keeps is moving (#345), or when a worker value took in an answer on the host's wake. A value nothing in the tree reads, such as a field of the model that only a
 leaf that shares it uses, asks for no frame; the leaf asks for its own. The frame's time is a reactive value,
 written before each frame, that a view's drawing reads through its context. `drain_requests` gives the kit's requests,
-the leaves' and the scroll views'.
+the leaves' and the scroll views'. A leaf that needs a service no event led it to ask for, such as a menu the platform
+shows, asks through `ask_unprompted` as the requests are taken, and ends it in `unmount` when the kit drops the leaf.
 
 **Running the app (#331).** The notebook's model is state that its views and the notebook view's leaf share, in an
 `Rc<RefCell<..>>`, which the leaf holds through `LeafSharedState`, a value whose handle a set-up passes in its props
@@ -813,13 +812,15 @@ while it still draws over the siblings before it in the tree: the notes sidebar'
 the note list's rows on a phone's strip, and comes before the list in the focus order.
 
 As built (#564): `.described_where_shown()` describes a described view at the part of its rectangle that the views
-around it leave showing, the app area cut by each clipping view and scroll view around it, its drawn rectangle, placed
-on a whole device pixel, cut by that area as laid out (so not for a view inside a layer drawn elsewhere, such as a
-scroll view's content), and not at all while that part has no width or height. The strip's sidebar panes are each a view
-described so, a group with the id and label the shell gave them before, so a pane panned partly out of sight is
-described where it shows. On the strip the views inside a sidebar's pane are now parts of its group, such as the info
-sidebar's Note Actions menu, calendar and dialog, which beside the notebook view are parts of nothing; and the info
-sidebar's group is described at its pane's place in tree order, after the notebook view's pane.
+around it leave showing, the app area cut by each clipping view and scroll view around it, and not at all while that
+part has no width or height. Its drawn rectangle is cut by that area as laid out. An offset, a scroll's among them,
+moves a view's drawn rectangle with its laid-out one, so the cut holds in a scroll view's content too, as for the note
+list's heading (#1099): the two rectangles differ only by rounding, at most half a device pixel for the view and for
+each layer around it. A group that is scaled or turned is described and cut as if it were neither. The strip's sidebar
+panes are each a view described so, a group with the id and label the shell gave them before, so a pane panned partly
+out of sight is described where it shows. On the strip the views inside a sidebar's pane are now parts of its group,
+such as the info sidebar's Note Actions menu, calendar and dialog, which beside the notebook view are parts of nothing;
+and the info sidebar's group is described at its pane's place in tree order, after the notebook view's pane.
 
 As built (#565): `.describe_place_in_set_from(source, place_in_set)` describes a view's place in a set of controls, the
 `PlaceInSet` a plain function gives of a property's value, for a set that is not the view's list, such as the info
@@ -880,6 +881,7 @@ pub struct ControlDescriptions(Vec<ControlDescription>);
 | `Dialog` | `dialog` | A dialog | `Modal` |
 | `Calendar` | `calendar` | A calendar's month | `Focused` |
 | `Day` | `day` | One day of a calendar, labelled in full, as "22 November 2026" | `Marked` for the chosen day, `On` for today, `Focused` |
+| `Heading` | `heading` | The title of what lies below it, such as "Appearance" over the settings in the iPhone's sheet or the notebook's name over the iPhone's note list | |
 | `Text` | `text` | Words a person reads and cannot press: a count line, a dialog's message, a field's problem line | |
 | `TextArea` | `text area` | Text of many lines that a person edits: the notebook view | `Focused` |
 
@@ -981,11 +983,15 @@ opener of an overlay a press shut or the control an overlay a press opened start
 for the move decides, so a leaf's focus request made in a press scrolls nothing when it is carried out in a later event
 or frame, and one made in a key's event scrolls though the pointer moved since. The kit scrolls once the views are laid
 out (`view_tree/node/scrolling_to_focus.rs`), and lays them out again where one scrolled, all within the event that moved
-the focus, or within the frame when the focus moves in the frame's own layout.
+the focus, or within the frame when the focus moves in the frame's own layout. Only a scroll view that a finger drags, on
+the screen or on a trackpad, holds that scroll back, so that it stays where the finger has it (#972): it goes on in the
+first frame after the finger lets go.
 
 An on-screen keyboard that comes up or moves while a text field has the focus scrolls to the field in the same way,
 since a scroll view that makes room for the keyboard, as a sheet's body does, may no longer show it (#710). One that goes
-away scrolls nothing, and neither does one that comes while no field has the focus.
+away scrolls nothing, and neither does one that comes while no field has the focus. In a platform sheet every change of
+the sheet's size or of what covers it scrolls to its focused field (#1059, `docs/design/platform-sheet.md`), once no
+finger drags the sheet's scroll view.
 
 **Which keys move it.**
 
@@ -1141,17 +1147,20 @@ by the ticket that builds it.
     touch before a view laid over them that holds no panes, where the app's `may_pan`, the toolbar's hit kind and a
     view's press that takes the touch are what refuse a pan.
   - A touch going down on it may become a pan where the property `may_pan`, a value the app writes, says so and the
-    hit kind at the point is neither `Toolbar` nor `SelectionHandle`, unless the views give the touch to a view's press,
-    which sends its action as the touch goes down and stays held until the finger lifts: the panes then let go of the
-    touch (#567). A row of a list, or a view that sends its action on the release, is held, not pressed, as the touch
-    goes down, so a pan may start from it. A touch while the panes settle holds them, and a touch a press takes holds
-    them only until the panes let go of it. A pan starts once the finger has gone 12 from where it went down, further
-    sideways than up or down. A finger that leans into a list row's swipe before the pan starts is the row's: the panes
-    let go of its touch. So is a finger held still on a row until the row's menu opens: the panes let go of its touch as
-    the menu's action is sent, and its later moves pan nothing (#564). Panes that were settling when the touch went down
-    settle on under the menu, as after a lift without a pan. Once the host says the platform drags the selection
-    (`PlatformSelectionDragStarted`), the panes let go of the finger, whichever way it has moved: panes it had panned go
-    back to the pane they showed, sending `on_settled` of it, and its later moves pan nothing (#947).
+    hit kind at the point is neither `Toolbar` nor `SelectionHandle`, unless the views give the touch to a view's
+    press, which sends its action as the touch goes down and stays held until the finger lifts: the panes then let go
+    of the touch (#567). A row of a list, or a view that sends its action on the release, is held, not pressed, as
+    the touch goes down, so a pan may start from it. A touch while the panes settle holds them, and a touch a press
+    takes holds them only until the panes let go of it. A pan starts once the finger has gone 12 from where it went
+    down, further sideways than up or down. A finger that leans into a list row's swipe before the pan starts is the
+    row's: the panes let go of its touch. A row on a pane the panes are leaving never swipes, so there the finger may
+    pan (#1201). A finger is the row's too when it is held still on a row, or on a button that opens a menu, until
+    the menu opens: the panes let go of its touch as the menu's action is sent, and its later moves pan nothing
+    (#564, #1086). Where the platform lifts a held row it takes the touch, which comes to the panes as a cancel.
+    Panes that were settling when the touch went down settle on under the menu, as after a lift without a pan. Once
+    the host says the platform drags the selection (`PlatformSelectionDragStarted`), the panes let go of the finger,
+    whichever way it has moved: panes it had panned go back to the pane they showed, sending `on_settled` of it, and
+    its later moves pan nothing (#947).
   - From a pan's start the view takes the finger's events, and the kit cancels the finger for everything under it: a
     pointer a view holds or follows, a row held or swiped, and the finger of every scroll view in
     the tree, under the panes or not. Since the panes move under every finger on them, a leaf holding
@@ -1189,11 +1198,17 @@ by the ticket that builds it.
     a list whose rows in view break either panics naming the list and the key.
   - **The marked row** comes from the app, through `.marked_row(property)`: it is described as marked and is where
     the keys start. How it looks is the row's set-up, which reads the marked key through its props.
-  - **Revealing a row**, through `.revealed_row(property)` of a `RowReveal { key, asked }`: each change of the value
-    scrolls the row whole into view, as little as it must, over the theme's reveal ease, once the row is among the
-    rows and the list has been laid out; asking again for the same row counts up `asked`. A scroll by the person
+  - **Revealing a row**, through `.revealed_row(property)` of a `RowReveal { key, asked, pace }`: each change of
+    the value scrolls the row whole into view, as little as it must, over the theme's reveal ease, or in the next frame
+    when `pace` is `RevealPace::AtOnce`, once the row is among the rows and the list has been laid out; asking again for the same row counts up `asked`. A scroll by the person
     ends a reveal where it is. A list set up again, as under `shown_when`, takes the value it is given as newly asked
     for, so it opens eased to that row, unless it opens where it was left, below.
+  - **Its rooms**, through `.rooms_from(property)`, may change while it shows. A list at rest at its end, and not at its
+    start too, moves to its new end as the room below them grows, so its last rows go up by that room (#1090). Anywhere
+    else, and under a finger, it stays where it is.
+  - **A heading**, through `.headed_by(view)` (#1099): a view that scrolls with the rows and is described before them,
+    such as the notebook's name over the note list. It is placed by its own style in the content that scrolls and takes no
+    room of its own, so it goes in the room the list keeps above its first row.
   - **A drag of its content**, through `.on_drag_begun(action)` (#957): the person beginning to drag the rows, with a
     finger or on a trackpad, sends `action` once, whether the host's scroller or the kit's own scrolling follows the drag.
     Momentum, a wheel that clicks and the app's own moves send nothing.
@@ -1210,7 +1225,10 @@ by the ticket that builds it.
     secondary press sends `on_menu(key, point)`. A press of the primary button or a finger on a row is held until it is
     let go, and goes to the view it went down on, the row or an action in it, only when it is let go over that view
     (#334). A finger held still on a row, within 10 of where it went down, for 500 ms sends `on_menu(key, point)` where
-    it went down, and lifting it then presses nothing. A view that lies over the list and takes the pointer, such as a
+    it went down, and lifting it then presses nothing. On a host whose `held_rows` is `LiftedByPlatform` the platform
+    times a finger's hold instead: the list tells the row a finger rests on when asked (`App::held_row`), sends
+    `on_menu` as the host says the row is lifted, and leaves the row out of what it draws until the host says it is back
+    (#1092). A view that lies over the list and takes the pointer, such as a
     floating control, keeps every press on it from the row under it (#956).
   - **A swipe** (#334), through `.row_swipe(RowSwipe { label, picture, action }, swipes)`, while the property `swipes`
     is true: a finger down on a row, not on an action in it, that moves 12 to the right, further sideways than up or
@@ -1219,8 +1237,7 @@ by the ticket that builds it.
     `label`, the control `list swipe` with the row's key as its part; past 92 it turns destructive, a host that plays
     haptics is asked for `Armed`, and `Disarmed` when it comes back, and the row follows only 0.35 of the finger's
     further distance. Lifted past 92 it sends `action(key)`; either way the row springs back on the theme's row return
-    spring. A row moved by a swipe is placed at a whole device pixel, as every view is. A view in a row built with `.shown_while_row_hovered()` is drawn,
-    described and pressed only while the pointer is over its row, and keeps its room either way.
+    spring. A row moved by a swipe is placed at a whole device pixel, as every view is.
   - **Keys**, while the list has the focus: the keys move a row of the list's own, starting at the marked row or the
     first row in view, scrolled whole into view at once and ringed; Down and Up, Home and End, and Page Down and
     Page Up by the rows that fit whole, less one. Return or Space sends `on_press` for it.
@@ -1303,7 +1320,7 @@ by the ticket that builds it.
     "Toolbar")` describes it as a group that holds its buttons and segments, which Tab stops at once and whose
     buttons the left and right arrows move among.
   - **A secondary press passed on** (#603): `passes_secondary_presses()`, on a bar or any view, has a secondary press on
-    it go to what lies under it, so a right click on the new note control shows the toolbar as one on the notebook view
+    it go to what lies under it, so a right click on the new note control opens the context menu as one on the notebook view
     does. The toolbar's bar keeps its own.
   - **Hidden while mounted** (#653): `out_of_reach_while(property)`, on a bar or any view, puts it and the views inside
     it out of the person's reach while the property is true. They take no press, scroll or key and show no view for the
@@ -1342,9 +1359,11 @@ by the ticket that builds it.
   problem, events)` asks `problem` what is wrong with its field's text against a property it reads, so a name already
   taken is refused as it is typed. It takes every press, and every key but one that types text, which it leaves for
   the host's text input to bring to its field, so a shortcut does nothing under it. It holds the host's text input
-  while it has a field, and sends `answered` with the button pressed, the field's text and the day.
+  while it has a field, and sends `answered` with the button pressed, the field's text.
 - **The calendar** (#339): `calendar(shown, CalendarEvents { set, cancelled })` shows a calendar in a panel from a
   property of a `CalendarShown`, opened once when mounted, and sends `set(day)` or `cancelled()`.
+- **The day picker** (#1097): `day_picker(shown, DayPickerEvents { set, cancelled })` hands a `DayPickerShown`, what the
+  day is for and the day it opens on, to a host whose `day_pickers` is `Platform`, and sends the same.
 
 ## The list
 
@@ -1360,9 +1379,14 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
   then the second line, at 11 on 14 / 13 on 16 in the secondary ink. Each line is one line, cut with an ellipsis at
   the room it has. A row with no second line keeps its height.
 - **The marked row** is drawn with its first line at weight 500 / 600, on a fill over the whole row in
-  `marked_row_fill`, with no outline and continuous corners of radius 7 / 9. The room around a row, 6 above and below
+  `marked_row_fill`, with no outline of its own and continuous corners of radius 12 / 16 (#1095). The room around a row, 6 above and below
   and 8 / 12 at its sides, keeps the fill clear of the list's edges and of the other rows. Marking is the user's: a
-  press marks nothing by itself.
+  press marks nothing by itself. A corner reaches 18.3 / 24.5 along each edge and cuts little of it there, so the lines,
+  which start 10 / 12 in and 9 / 13 down, stay clear of it.
+- **The outlined row** (#1095, `ListRowLook::outlined`) is the one a menu was opened on: a line 2 wide in
+  `list_row_outline` along the inside of the marked row's rounded rectangle, over the marked row's fill where the row has
+  one and with no fill where it has none. Its outer edge is the row's, so it moves nothing and covers no other row. When
+  a row has it is `docs/design/sidebars.md`'s. No row has a fill or anything else of its own under the mouse.
 - **A continuous corner** bends little by little along each edge, as `UIKit` draws its rounded rectangles.
   `continuous_corner_path(rect, radius)` makes the outline of a rectangle with four of them, for the display list's
   `FillPath` or `StrokePath`, on the curve PaintCode measured
@@ -1373,15 +1397,16 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
 - **Actions.** A row's actions are square buttons at its trailing end, 20 / 36, with a picture of 11 / 15 and 6
   between them, views of their own in the row at `list_row_action_places`, drawn by `draw_list_row_action`, filled
   round while a press on one is over it. The last action's trailing edge lies as far in from the row's as its lines
-  start. An action that shows on hover is 18 square with a picture of 9, shown only under a mouse while it is over
-  the row (`shown_while_row_hovered`); with a finger it is not shown and cannot be pressed. Both lines give up the
-  room of every action, shown or not, so that a row's lines do not move or lay out again as the mouse comes and goes;
-  the hover action shows at once, with no fade (`docs/not-yet.md`). Each is described as a `Button` inside its row.
+  start. They always show, and both lines give up their room, so nothing in a row moves as the mouse comes and goes;
+  the lines of a row with no actions reach the room at its trailing end. Each is described as a `Button` inside its row.
+  The note list's rows of a notebook's notes have none since #1095: the row's menu deletes.
 - **A swiped row** springs back on `Theme::row_return_spring`, and letting go asks for the spring's first frame. One
   row swipes at a time, and the list does not scroll while one does: a press on any list's row while a finger swipes
   one is taken and does nothing, and a second finger pans no panes, so the swipe stays with its finger. Before the
   first finger has moved far enough to swipe, a second finger's press on a row takes the hold from it. A finger that
-  leans into a swipe keeps a pan under the list, such as the strip's, from starting (`docs/design/sidebars.md`).
+  leans into a swipe keeps a pan under the list, such as the strip's, from starting (`docs/design/sidebars.md`). No row
+  swipes for a finger that goes down on a list the panes are leaving (#1201): the panes are away from the pane they
+  rest on or head for, and the list is on another. While a finger pans them, that is the pane the pan began on.
 - **Keys**, while the list has the focus. The row the keys are on is the list's own, apart from the marked row, and
   ringed.
 
@@ -1399,17 +1424,22 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
 A floating control (#958) is a button over a sidebar's foot, such as one of the info sidebar controls or, since #956,
 the search and New Note buttons of the notes sidebar controls. It is round, or a capsule with its picture in the round
 part at its leading end where it is wider than tall, as the search button is while it shrinks back from the field. The
-notebook switcher beside them is none: it is a capsule of two lines that draws itself with the same `draw_glass`.
-`FloatingControlDrawing` draws it from its view's corner: a bar's shadow, fill and hairline (`draw_glass`), the on
-fill while it is a switch that is on or the held fill while a press holds it, and its picture, turned by an angle
-where the control turns into another, as New Note's + does into an X. `FloatingControlSizes`, a part of the theme's
-sizes, holds its size, picture, gap and rooms for a finger and for a mouse. How far above it the fade begins and the
-padding of a label are the same for both, so they are its constants, which a comparison of two themes does not read.
-Where the controls lie is the sidebar's (`docs/design/sidebars.md`, "The notes sidebar controls" and "The info sidebar
-controls").
+notebook switcher beside them is none: it is a capsule with a name that draws itself with the same
+`draw_floating_glass`. `FloatingControlDrawing` draws it from its view's corner: a bar's shadow round the
+theme's `floating_control_fill` (`draw_floating_glass`), with no hairline, the on fill while it is a switch that is on or
+the held fill while a press holds it, and its picture, turned by an angle where the control turns into another, as New
+Note's + does into an X. `FloatingControlSizes`, a part of the theme's sizes, holds its size, picture, gap and rooms for
+a finger and for a mouse.
 
-`ControlsFade` is the paper what lies under the controls fades into, from clear above them to whole at their foot, and
-`draw_floating_label` a capsule of words over them, such as the count of the search hits.
+It has no hairline as a trial the owner asked for (#1102): its fill and its shadow alone set it off from what scrolls
+under it. The theme's `floating_control_has_hairline` says so for all of them, the switcher and the search field too;
+`true` puts the hairline back. The settings pane's tick is no control of a sidebar and keeps its hairline,
+by `draw_with_hairline` (`docs/design/settings.md`), as a bar, a menu, a dialog and a panel do.
+
+Where the controls lie, and the room kept for what is scrolled clear above them, are the sidebar's: the note list keeps
+24 below its last row, and the info sidebar a note info header's height (`docs/design/sidebars.md`, "The notes
+sidebar controls" and "The info sidebar controls"). What lies under the controls does not fade there, but over the
+screen's bottom on a phone's strip, by the `BottomFade` the notebook view has too.
 
 ## A header button
 
@@ -1419,28 +1449,49 @@ while what it stands for is on (`HeaderButtonLook`), as that button's is while R
 radius 6, the same as the buttons that open the sidebars, which draw through the same code (`HeaderButtonDrawing`). The
 sidebars' views place it as a `ShownHeaderButton`, clipped to the part of the app area that shows, and take its presses.
 
+Beside the notebook view the buttons at the top of a sidebar lie over a `header_band` (#1093), 42 tall. It draws
+nothing (#1154), so the rows and headers that scroll under the buttons are seen whole, and takes every press beside them
+(`docs/design/sidebars.md`, "The desktop: three parts side by side").
+
 ## The menu
 
 The `menu` view shows a column of items in a panel that floats over everything but a dialog.
 
+On a host whose menus are the platform's, the Mac's and the iPhone's, the view draws and describes nothing, and keeps the pointer from
+what lies under it: it hands its content to the host with `ShowMenu` as it is mounted, and sends `chosen` and `closed`
+when the host answers
+(`docs/design/host-contract.md`, "Menus the platform shows"). It sends `CloseMenu` when it goes before the answer. So
+whoever shows a menu says the same on every host, and what follows is of the menu the kit draws. A menu from text is
+the kit's on every host: iOS opens its own over what it opens from, which would hide the word the menu is about. The
+iPhone's choices for a misspelled word are no menu of the kit's but a bar (`docs/design/spelling.md`, "The iPhone").
+
 ```rust
 pub enum MenuItem<K> {
-    Item { key: K, label: String, second_line: Option<String>, checked: bool, enabled: bool, destructive: bool },
+    Item { key: K, label: String, second_line: Option<String>, picture: Option<MenuPicture>, button: Option<MenuButton>,
+           checked: bool, enabled: bool, destructive: bool },
     Submenu { label: String, items: Vec<MenuItem<K>> },    // one level: a submenu's items hold no submenu
     Section,                                            // a line between two sections
 }
+
+MenuButton::new(short_label)                            // .destructive_in_a_row(), .left_out_of_a_list()
 
 pub struct MenuContent<K> { pub id: ControlId, pub label: String, pub items: Vec<MenuItem<K>> }
 pub struct MenuShown<K> { pub content: MenuContent<K>, pub from: MenuFrom, pub opened_by: MenuOpenedBy }
 pub struct MenuEvents<K, A> { pub chosen: fn(K) -> A, pub closed: fn() -> A }
 
-pub enum MenuFrom { Control(Rect), Point(Point) }
+pub enum MenuFrom { Control(Rect), Text(Rect), Point(Point), PointOverText(Point) }
 pub enum MenuOpenedBy { Key, Press, Release }    // only a press still down may be let go on an item to choose it
 ```
 
 Items are made with `MenuItem::item(key, label)` and `checked`, `enabled`, `destructive` and `with_second_line`. A
 menu's user tells its items apart by a key of its own type, any `Copy + Eq + Debug` type (`MenuItemKey`), such as an
 enum of its choices, so that no two items can share a key by arithmetic.
+
+An item may also have a picture (`with_picture`) and say how it shows as a button (`as_button`), with a short word to go
+under the picture (#1105). Buttons next to each other are one row on a host whose `menus` is `PlatformWithButtonRows`.
+Everywhere else, in the menu the kit draws too, each is an item of the list where it stands, by its whole label. A button
+`left_out_of_a_list` is not there, for one that is greyed only so that its row keeps its shape. The lines beside it stay, so
+a section, or a submenu, needs an item that a list keeps. `destructive_in_a_row` of a button is its look in a row alone. The kit draws no picture (`docs/not-yet.md`).
 
 - **Items.** An item is 26 / 44 tall, and 40 / 58 with a second line. Its label is at 13 on 18 / 17 on 22, its
   second line at 11 on 14 / 13 on 16 in the secondary ink. From its leading side: 8 / 12, a column 16 / 20 wide for
@@ -1457,7 +1508,7 @@ enum of its choices, so that no two items can share a key by arithmetic.
   and never chosen, and the keys still stop on it, so that its second line can be read. A destructive item's label
   is in the destructive colour.
 - **Where it opens.** The room is the app area less 8 on every side.
-  - From a control: 4 below it, its leading edge at the control's; 4 above it when it does not fit below and fits
+  - From a control or from text: 4 below it, its leading edge at the control's; 4 above it when it does not fit below and fits
     above; otherwise on the side with more room, as tall as that room.
   - At a point, as a context menu: its top leading corner at the point; when it does not fit below the point, its
     bottom corner there.
@@ -1523,9 +1574,10 @@ pub enum TextFieldShape { Capsule, Rounded }
   the leading picture if it has one, 11 / 15 across, then 5, the text, and at the trailing side the clear button
   and 6, or 10 when no clear button shows. `Capsule` has fully rounded ends, for a field that stands alone, such as
   search; `Rounded` has corners of radius 6, for a field in a dialog.
-- **Its look.** `Capsule` takes the toolbar's look: the paper's colour at 92%, its hairline and its shadow.
+- **Its look.** `Capsule` takes a floating control's look: `floating_control_fill` and the toolbar's shadow, with a
+  hairline only where the theme's `floating_control_has_hairline` gives floating controls one.
   `Rounded` is `field_fill` with the hairline and no shadow. A field with a problem (below, in a dialog, and a marked
-  text field in a form) draws its hairline in the destructive colour.
+  text field in a form) draws its hairline in the destructive colour, whatever its shape.
 - **The text** is one line and holds no line break: a line break in typed, composed or pasted text becomes a space.
   Text wider than its room scrolls sideways inside the field, by as little as keeps the selection head in view with
   the caret's width beside it, and is clipped to the room. The field has no scroller: no gesture scrolls it.
@@ -1569,7 +1621,7 @@ pub struct DialogContent {
     pub id: ControlId,
     pub title: String,                    // its label
     pub message: Option<String>,
-    pub body: DialogBody,                 // Nothing, TextField { text, placeholder, label } or Calendar(CalendarContent)
+    pub body: DialogBody,                 // Nothing or TextField { text, placeholder, label }
     pub buttons: Vec<DialogButton>,       // from the leading side; the last is the one Return presses
 }
 pub struct DialogButton { pub key: u32, pub label: String, pub kind: DialogButtonKind }   // Cancel, Default, Destructive
@@ -1616,6 +1668,14 @@ pub struct DialogEvents<A> { pub answered: fn(DialogAnswer) -> A }
   problem line as the field's `problem`, and its buttons. While one shows, the script runner and a later screen
   reader take only its parts as reachable.
 
+**On a host whose alerts are the platform's** (`HostAbilities::alerts`, ADR 0024) the view draws and describes nothing,
+and holds no text input. It hands the host its title, message, field and buttons as an alert and sends `answered` with
+what the host answers, by the same `DialogAnswer` (`docs/design/host-contract.md`, "Alerts the platform shows"). It
+checks the field's text with the same `problem` function each time the host says it changed, and shows the problem from
+the first change on. While it is open it is still modal: it takes every event the host may send. No view under it
+takes the host's text input then, and the one that had it, such as the search field, takes it again afterwards. A dialog
+with no `Cancel` button is the kit's on every host.
+
 A wheel or a trackpad over the scrim still scrolls the notebook on a host that owns its scrollers
 (`docs/open-questions/0004-scrolling-behind-a-dialog.md`).
 
@@ -1634,7 +1694,6 @@ pub struct PanelContent<A> {
     pub line_length: f32,         // one line of a wheel
     pub close: A,                 // what a sheet's Done and its drag send: the overlay's closing action
     pub body: View<A>,
-    pub foot: Option<PanelFoot<A>>, // what a sheet shows under its body
 }
 ```
 
@@ -1653,9 +1712,8 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
 - **The sheet** (#810) lies over the whole app area below what the platform covers at the top, its top corners a dialog's
   and its other edges past the area's. Its header, `panel_header_height`, 44 / 52, tall, holds the title in its middle
   and Done at its trailing end, `panel_header_side_room`, 6 / 10, from it, over a hairline. Its body scrolls in the room
-  left, and its foot, under a hairline, stays in place. All three keep clear of what the platform covers at the sides
-  and the bottom and of an on-screen keyboard. The foot is a `PanelFoot`, a set-up function and its props, since only a
-  sheet sets it up: a floating panel has neither header nor foot, and no view of either.
+  left. Both keep clear of what the platform covers at the sides and the bottom and of an on-screen keyboard. A floating
+  panel has no header, and no view of one.
 - **A leaf held as its overlay closes**, such as a slider dragged as the app's value closes the panel, is sent a cancel
   before the overlay goes, so that the slider settles where it had got to (#199).
 - **Closing.** Escape that nothing inside took sends the overlay's closing action. So does a sheet's Done, as it is let
@@ -1666,7 +1724,7 @@ the first's alone, "The sheet" is the second's, and the rest is both's.
   as it leaves every overlay of views, and goes to what lies there.
 - **The sheet's drag** (#811, #812). Its header is a handle that waits for the pointer to move ("Animation", "A gesture
   drives it"), so a press let go on Done presses it, and one that first goes 10 pixels up or down holds the sheet and
-  presses nothing. The header and the foot, with every control in them, and the view behind the sheet, which shows above
+  presses nothing. The header, with every control in it, and the view behind the sheet, which shows above
   it and where a drag has moved it down from, answer `HitKind::KeepsPans`, so no scroller of the page behind the sheet
   takes the finger (`docs/design/host-contract.md`, "What lies under a point"). The sheet then lies as far below its
   place as the finger went down from where it touched, and never above its place. Let go past a third of its height, or
@@ -1796,6 +1854,18 @@ opened with.
 - **Its button** is a `bar_button` showing the chosen value's words, as a worded button is drawn, at the theme of a
   form row's sizes it shares with the choice (`host_theme_at_form_row_sizes` in `form.rs`), so `choice_height`,
   28 / 36, tall, in the host's theme.
+- **A finger that rests** on a button whose press opens a menu opens it while it is still down, on a host whose `menus`
+  are the platform's (`opens_menu_under_a_resting_finger`, #1086): after 150 ms on a button that stays where it is, the
+  note list filter button and the notebook switcher, and after 300 ms on one that scrolls with what is around it, this
+  row and Note Actions, as iOS's own menu buttons do (`docs/research/ios-native-menus.md`, "How long iOS's own buttons
+  wait"). The platform then follows the finger into the menu, and its lift sends nothing. A finger that moves further
+  than 10 first, or off the button, opens nothing by resting, also where the app is told of it only after the wait. A
+  second finger elsewhere leaves the first resting, but a held row opens no menu once a button's is open. Where the kit
+  draws the menus, the lift opens them. The switcher shows it is held under a finger only
+  (`shown_held_by_a_finger_only`): a mouse's press opens its menu at once.
+- **The waits do not displace each other.** The host keeps only the last `WakeAt`, so the kit asks for the earliest of
+  the wake its leaves and scrollers asked for last, a held row's and a resting finger's, and asks again for what is
+  left after each `Wake` (`kit_app/hold_wakes.rs`).
 - **Its menu** is the kit's `menu`, an overlay of the button set up in the row's scope, labelled by the row's label,
   its check mark on the value chosen. It opens from where the button is drawn, below it or above it where there is no
   room below, also in the body of a scroll view that has scrolled (#831). A mouse's press on the button opens it as the
@@ -1897,8 +1967,8 @@ it.
 
 ## The calendar
 
-A calendar shows one month of days and lets a person choose one. It is shown with Cancel and Set: with a finger in a
-dialog, as its body, and with a mouse in a panel beside the control that opened it, by the `calendar` view.
+A calendar shows one month of days and lets a person choose one. It is shown with Cancel and Set in a
+panel beside the control that opened it, by the `calendar` view. The iPhone shows its platform's own in its place.
 
 ```rust
 pub struct CalendarDay { pub year: i32, pub month: u8, pub day: u8 }
@@ -1916,8 +1986,7 @@ pub struct CalendarContent {
 }
 ```
 
-- **The month.** Seven columns of days, each 28 square under a mouse. With a finger each is 40 square, or a seventh
-  of the dialog's inner width where that is less. There are always six rows of weeks, so every month is the same
+- **The month.** Seven columns of days, each 28 square under a mouse and 40 with a finger. There are always six rows of weeks, so every month is the same
   height: 168 / 240. Days of the months before and after are not drawn and cannot be chosen.
 - **Above the days**: a header 28 / 44 tall with the month and the year, as "November 2026", at 13 on 18 / 17 on 22,
   weight 600, at its leading side, and at its trailing side two square buttons with chevrons, labelled "Previous
@@ -1938,11 +2007,11 @@ pub struct CalendarContent {
 | Home, End | The first or the last day of the week |
 | Page Up, Page Down | The same day a month before or after, or that month's last day when it has no such day |
 
-- **With a finger** it is a dialog's body (`DialogBody::Calendar`): the dialog's title names what the day is for,
-  its buttons are Cancel and Set, Return presses Set and Escape Cancel, and the focus starts on the calendar.
-- **With a mouse** it is the calendar, then 12, then Cancel and Set as a dialog's buttons, in a
-  panel with the menu's fill, hairline, shadow and corners of radius 14, with 12 between its edge and what it
-  holds, 220 wide. It opens from a control and is placed as a menu is. It dims nothing. Like a menu it is offered
+- **On a host whose day pickers are the platform's** (`HostAbilities::day_pickers`) the calendar is not shown: the opener
+  opens a `day_picker` view in its place, which draws and describes nothing and holds no text input. While it is open it is
+  modal, as a dialog the platform shows is (`docs/design/host-contract.md`, "Day pickers the platform shows").
+- **The panel** holds the calendar, then 12, then Cancel and Set as a dialog's buttons. It has the menu's fill,
+  hairline, shadow and corners of radius 14, with 12 between its edge and what it holds, and is 220 / 304 wide. It opens from a control and is placed as a menu is. It dims nothing. Like a menu it is offered
   every key while it shows without taking the focus, with a dialog's keys and the calendar's; a press outside it is
   taken and cancels it. It comes and goes as a menu does.
 - **Described** as a `Calendar` labelled by what the day is for, with its days as `Day`s, each labelled in full, the
@@ -2145,6 +2214,8 @@ The colours of the panels and fields, with the ink and the paper those of the to
 |---|---|---|---|
 | `panel_fill` | 255, 254, 252 | 28, 27, 24 | A menu, a dialog and the calendar's panel: the paper, opaque |
 | `marked_row_fill` | 248, 247, 245 | 22, 21, 19 | A list's marked row: about halfway between the paper and `menu_highlight_fill`, opaque |
+| `floating_control_fill` | the row's fill, at 98% in place of 92% | the same | A floating control, wherever it lies: those over a sidebar's foot, the note list filter button on a phone's strip and the settings sheet's Done, and a `Capsule` text field |
+| `list_row_outline` | 55, 52, 44 | 240, 239, 236 | The line around the list row a menu was opened on, opaque: the ink in the light, near white in the dark |
 | `secondary_ink` | the ink at 50% | the ink at 50% | A second line, a placeholder, a message, weekdays, a picture that is not pressed |
 | `destructive` | 201, 52, 37 | 255, 105, 97 | A destructive item's label, a destructive button's fill, a problem line, a swipe past its threshold |
 | `on_destructive` | 255, 255, 255 | 28, 27, 24 | The word on a destructive button |
@@ -2210,8 +2281,8 @@ A screen reads values and returns views. It clones no handle, and nothing in it 
 - **Tab leaves the notebook view.** Tab indents there, and a person who writes lists presses it often.
 - **A hidden platform text field for the kit's field.** ADR 0007 rejected it for the notebook view, and the field is
   on the same path so that an input method works in it as in a note.
-- **The calendar always in a dialog.** One way to show it, but under a mouse a dimmed window for a day's choice is
-  heavier than the choice is.
+- **The calendar in a dialog.** Under a mouse a dimmed window for a day's choice is heavier than the choice is. With a
+  finger the kit had one until the iPhone showed its platform's own calendar (#1152), and no other host has a finger.
 - **Roles and labels only on what a script presses.** Cheaper now, but a screen reader needs every control, and
   the first one left out would be found only then.
 - **The Solid rewrite's sizes for the menu and the dialog under a mouse** (items 36 tall, a dialog 340 wide with a

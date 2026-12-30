@@ -1,0 +1,20 @@
+# On the desktop a note info header near the foot of the info sidebar shows whole under the round buttons, whose own
+# fill sets them off, with no paper fading in over it.
+note
+  body "Milk"
+  body "Eggs"
+  body "Flour"
+note
+  body "Bread"
+host linux desktop
+app area 1104 by 400
+launched at 2026-12-27 09:00:00
+
+refresh
+press keys for show or hide info sidebar
+wait 600 ms
+refresh
+scroll 180 pixels up
+refresh
+expect group 2 "Note Dates" at 874 346, 230 by 44
+expect drawn in 874 338 230 by 62 fill paper 0 0 1104 by 400, fill paper 874 0 230 by 400, text #37342c42 890.6 355.63 44.65 by 7.47 "Inter Regular" opsz 14 wght 500 size 10 baseline 363, text #37342c7f 944.54 354.89 73.42 by 10.04 "Inter Regular" size 11 baseline 363, text #37342c42 890.88 373.72 34.27 by 7.28 "Inter Regular" opsz 14 wght 500 size 10 baseline 381, text #37342c7f 944.54 372.89 73.42 by 10.04 "Inter Regular" size 11 baseline 381, rounded rect ink 1075.93 366.8 2.4 by 2.4 radius 1.2, rounded rect ink 1080.8 366.8 2.4 by 2.4 radius 1.2, rounded rect ink 1085.68 366.8 2.4 by 2.4 radius 1.2, shadow row shadow 890 362 28 by 28 radius 14 drop 6 blur 16, rounded rect floating control fill 890 362 28 by 28 radius 14, stroke ink 898.08 370.75 11.83 by 10.5 width 1.17 and no others

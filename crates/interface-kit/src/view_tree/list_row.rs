@@ -20,24 +20,13 @@ pub struct ListRow {
     pub actions: Vec<RowAction>,
 }
 
-/// When a row's action shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RowActionShows {
-    /// Always, at the full size.
-    Always,
-    /// Only under a mouse while it is over the row, smaller; with a finger never.
-    OnHover,
-}
-
-/// A button at a row's trailing end, such as the note list's delete.
+/// A button at a row's trailing end, such as Restore in Recently Deleted.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RowAction {
     /// What it does, its label.
     pub label: String,
     /// What it shows.
     pub picture: Picture,
-    /// When it shows.
-    pub shows: RowActionShows,
     /// Whether it destroys something, so that its picture is in the destructive colour.
     pub destructive: bool,
 }
@@ -92,13 +81,16 @@ pub struct ListRowLook<'a> {
     pub lines: &'a ListRowLines,
     /// Whether it is the marked row, which lies on a fill with continuous corners and has its first line in bold.
     pub marked: bool,
+    /// Whether it has an outline, as the row a menu was opened on has: the marked row's rounded rectangle, inside the
+    /// row, with no fill.
+    pub outlined: bool,
     /// The theme.
     pub theme: &'a Theme,
 }
 
 impl ListRowLook<'_> {
-    /// Adds the row, of `size`, to a display list at its own origin: the marked row's fill, then its lines. The
-    /// actions are left to views of their own, at [`list_row_action_places`].
+    /// Adds the row, of `size`, to a display list at its own origin: the marked row's fill, its outline, then its
+    /// lines. The actions are left to views of their own, at [`list_row_action_places`].
     pub fn draw(&self, size: Size, display_list: &mut DisplayList) {
         let theme = self.theme;
         let sizes = theme.sizes;
@@ -109,6 +101,9 @@ impl ListRowLook<'_> {
                 path: continuous_corner_path(rect, radius),
                 colour: theme.marked_row_fill,
             });
+        }
+        if self.outlined {
+            display_list.push(outline_inside(rect, theme));
         }
         let colours = |ink| TextColours {
             ink,
@@ -139,20 +134,23 @@ impl ListRowLook<'_> {
     }
 }
 
-fn action_side(action: &RowAction, sizes: &ControlSizes) -> f32 {
-    f32::from(match action.shows {
-        RowActionShows::Always => sizes.list_action_size,
-        RowActionShows::OnHover => sizes.list_hover_action_size,
-    })
+fn outline_inside(row: Rect, theme: &Theme) -> DisplayItem {
+    let width = f32::from(theme.sizes.list_row_outline_width);
+    let middle_of_the_line = Rect::new(
+        Point::new(row.origin.x + width / 2.0, row.origin.y + width / 2.0),
+        Size::new(row.size.width - width, row.size.height - width),
+    );
+    let corner_radius = f32::from(theme.sizes.list_marked_corner_radius) - width / 2.0;
+    DisplayItem::StrokePath {
+        path: continuous_corner_path(middle_of_the_line, corner_radius),
+        width,
+        colour: theme.list_row_outline,
+    }
 }
 
 fn actions_room(actions: &[RowAction], sizes: &ControlSizes) -> u16 {
-    let gap = f32::from(sizes.list_action_gap);
-    let room: f32 = actions
-        .iter()
-        .map(|action| action_side(action, sizes) + gap)
-        .sum();
-    u16::try_from(geometry::whole_pixels_at_most(room).max(0)).unwrap_or(u16::MAX)
+    let count = u16::try_from(actions.len()).unwrap_or(u16::MAX);
+    count.saturating_mul(sizes.list_action_size + sizes.list_action_gap)
 }
 
 /// Where each of a row's actions lies in a row of `size`, from its own origin, in the order of `actions`: at its
@@ -168,8 +166,8 @@ pub fn list_row_action_places(
     let mut places: Vec<Rect> = actions
         .iter()
         .rev()
-        .map(|action| {
-            let length = action_side(action, sizes);
+        .map(|_| {
+            let length = f32::from(sizes.list_action_size);
             let left = trailing - length;
             trailing = left - f32::from(sizes.list_action_gap);
             Rect::new(
@@ -198,10 +196,7 @@ pub fn draw_list_row_action(
             colour: theme.held_fill,
         });
     }
-    let picture_side = f32::from(match action.shows {
-        RowActionShows::Always => theme.sizes.list_action_picture_size,
-        RowActionShows::OnHover => theme.sizes.list_hover_action_picture_size,
-    });
+    let picture_side = f32::from(theme.sizes.list_action_picture_size);
     let inset = (size.width - picture_side) / 2.0;
     let colour = if action.destructive {
         theme.destructive

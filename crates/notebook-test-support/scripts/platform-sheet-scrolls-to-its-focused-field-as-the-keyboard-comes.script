@@ -1,0 +1,47 @@
+# A keyboard over a sheet of the platform's covers the sheet's foot, and may make the sheet taller. While the sheet's
+# field has the focus the sheet's scroller moves until the whole field shows above the keyboard, and again when the
+# keyboard grows, but not for a keyboard that leaves it in sight. The end of what the sheet scrolls comes above the
+# keyboard too. The page behind stays where it was.
+controls sheet
+host ios
+app area 390 by 600
+
+refresh
+scroll 100 pixels down at 200 300
+refresh
+click button "Open Sheet"
+refresh
+keyboard covers 120 pixels of sheet
+refresh
+expect text field "Word" at 20 156, 240 by 36 in sheet
+keyboard uncovers sheet
+refresh
+finger down at 100 174 in sheet
+finger up at 100 174 in sheet
+refresh
+expect text field "Word" at 20 156, 240 by 36 in sheet
+
+expect list row "Row 4" at 8 186, 374 by 52
+keyboard covers 340 pixels of sheet and makes it 340 pixels taller
+refresh
+expect sheet 390 by 540
+expect text field "Word" at 20 156, 240 by 36 in sheet
+keyboard covers 340 pixels of sheet and makes it 260 pixels taller
+refresh
+expect sheet 390 by 460
+expect text field "Word" at 20 84, 240 by 36 in sheet
+expect caret rect at 0 answered at 29 8283 2 by 22
+keyboard covers 380 pixels of sheet and makes it 260 pixels taller
+refresh
+expect text field "Word" at 20 44, 240 by 36 in sheet
+expect list row "Row 4" at 8 186, 374 by 52
+expect text field "Page Word" at 20 20, 240 by 36
+
+finger pans 300 pixels up at 320 70 in sheet
+refresh
+expect scroller "page sheet" at 340 of 800
+expect text "The End" is plain
+keyboard uncovers sheet
+refresh
+expect sheet 390 by 200
+expect scroller "page sheet" at 156 of 420

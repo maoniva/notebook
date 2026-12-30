@@ -16,6 +16,11 @@ pub trait TextUnitsAt {
     /// The stretch of text a press or a drag at `point` of the viewport selects, `by` character, word or block. On the
     /// words of a note date it is that note date, from its start to its note's first text position.
     fn text_unit_at(&self, point: Point, by: SelectingBy) -> Option<Range<SelectionEnd>>;
+    /// The word whose characters are drawn at `point` of the viewport, or the note date whose words are, and `None` on
+    /// a space and on paper, also beside the text.
+    fn word_drawn_at(&self, point: Point) -> Option<Range<SelectionEnd>>;
+    /// Whether characters of `text` are drawn at `point` of the viewport, in the block at its height.
+    fn text_is_drawn_at(&self, point: Point, text: &Range<SelectionEnd>) -> bool;
     /// Whether `one` comes before `other` in the notebook.
     fn comes_before(&self, one: SelectionEnd, other: SelectionEnd) -> bool;
 }
@@ -33,12 +38,35 @@ pub struct SelectingPress {
     pub double_click_interval: Duration,
 }
 
+/// Where a right-click on text lay, which says whether the selection stays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RightClicked {
+    /// On the selection, which stays.
+    OnSelection,
+    /// Elsewhere, with what it selects.
+    Elsewhere(Selection),
+}
+
+impl RightClicked {
+    /// What it does: [`Action::HideToolbar`] alone on the selection, and elsewhere a secondary [`Action::Press`].
+    #[must_use]
+    pub const fn action(self) -> Action {
+        match self {
+            Self::OnSelection => Action::HideToolbar,
+            Self::Elsewhere(selection) => Action::Press {
+                selection,
+                button: PointerButton::Secondary,
+            },
+        }
+    }
+}
+
 /// Selecting with the pointer, from a press and the drag after it.
 ///
 /// It counts presses into single, double and triple clicks, and drags by characters, words or blocks from the unit
-/// it first pressed on, or on from a selection it extends with Shift. It keeps what is private to the gesture and gives back the actions that change the selection: [`Action::Press`]
-/// for a press, [`Action::DragSelection`] as the drag moves the selection head and [`Action::ReleasePress`] as it is
-/// released.
+/// it first pressed on, or on from a selection it extends with Shift. It keeps what is private to the gesture and gives
+/// back the actions that change the selection: [`Action::Press`] for a press, [`Action::DragSelection`] as the drag
+/// moves the selection head and [`Action::ReleasePress`] as it is released.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PointerSelecting {
     click_counting: ClickCounting,
@@ -52,6 +80,7 @@ struct Pressed {
     pointer: Point,
     scrolling: DragScrolling,
     clicked_note_date_at: Option<Point>,
+    dragged: bool,
 }
 
 impl PointerSelecting {
@@ -103,6 +132,7 @@ impl PointerSelecting {
             pointer: press.point,
             scrolling: DragScrolling::new(SELECTION_DRAG_SCROLL_SPEED),
             clicked_note_date_at: clicks_a_note_date.then_some(press.point),
+            dragged: false,
         });
         (!clicks_a_note_date).then_some(Action::Press {
             selection,
@@ -132,17 +162,18 @@ impl PointerSelecting {
     /// The action that puts the selection head under the pointer, held within the viewport of `viewport_height`,
     /// while a press is down: from the first unit's end to the unit under the pointer when it comes before the first
     /// unit, and from the first unit's start to its end otherwise. It gives `None` when that is `selection`, and while
-    /// the press is a click on a note date.
+    /// the press is a click on a note date. When it gives an action it records that the press dragged, which its
+    /// [`Self::release`] then says.
     #[must_use]
     pub fn selection_under_pointer(
-        &self,
+        &mut self,
         selection: Option<Selection>,
         units: &impl TextUnitsAt,
         viewport_height: u32,
     ) -> Option<Action> {
         let pressed = self
             .pressed
-            .as_ref()
+            .as_mut()
             .filter(|pressed| pressed.clicked_note_date_at.is_none())?;
         let bottom = pixels_from_whole_u32(viewport_height.saturating_sub(1));
         let point = Point::new(pressed.pointer.x, pressed.pointer.y.clamp(0.0, bottom));
@@ -158,7 +189,9 @@ impl PointerSelecting {
                 head: unit.end,
             }
         };
-        (selection != Some(under_pointer)).then_some(Action::DragSelection(under_pointer))
+        let moves = selection != Some(under_pointer);
+        pressed.dragged |= moves;
+        moves.then_some(Action::DragSelection(under_pointer))
     }
 
     /// Scrolls the viewport of `view` toward the pointer at `time` while it is past an edge with a press down.
@@ -180,30 +213,26 @@ impl PointerSelecting {
         })
     }
 
-    /// A press of the secondary button, a right-click, at `point` while the selection is `selection`. Inside a
-    /// selection that holds characters it gives [`Action::ShowToolbar`], keeping the selection; elsewhere a
-    /// secondary [`Action::Press`] of a caret there, or nothing on a note date, whose words the toolbar of a pointer
-    /// has no control for. It forgets the clicks counted, and gives `None` where there is no text under the pointer.
+    /// A press of the secondary button, a right-click, at `point` while the selection is `selection`. On a selection
+    /// that holds characters or a note date it keeps the selection; elsewhere it selects the word or the note date
+    /// there, or puts a caret where neither is. It forgets the clicks counted, and gives `None` where there is no text
+    /// under the pointer.
     pub fn press_secondary(
         &mut self,
         point: Point,
         selection: Option<Selection>,
         units: &impl TextUnitsAt,
-    ) -> Option<Action> {
-        let position = units.text_unit_at(point, SelectingBy::Character)?.start;
+    ) -> Option<RightClicked> {
+        let caret = units.text_unit_at(point, SelectingBy::Character)?;
         self.click_counting.forget();
-        if selection.is_some_and(|selection| {
-            !selection.holds_a_note_date_alone() && holds_position(selection, position, units)
-        }) {
-            return Some(Action::ShowToolbar);
+        if selection.is_some_and(|selection| lies_at(selection, caret.start, point, units)) {
+            return Some(RightClicked::OnSelection);
         }
-        match position {
-            SelectionEnd::Text(position) => Some(Action::Press {
-                selection: Selection::caret(position),
-                button: PointerButton::Secondary,
-            }),
-            SelectionEnd::NoteDateStart(_) => None,
-        }
+        let pressed = units.word_drawn_at(point).unwrap_or(caret);
+        Some(RightClicked::Elsewhere(Selection {
+            anchor: pressed.start,
+            head: pressed.end,
+        }))
     }
 
     /// Forgets the clicks counted, so that the next press is a single click.
@@ -214,7 +243,9 @@ impl PointerSelecting {
     /// The press is released, and gives [`Action::ReleasePress`] when one was down that selected something.
     pub const fn release(&mut self) -> Option<Action> {
         match self.pressed.take() {
-            Some(pressed) if pressed.clicked_note_date_at.is_none() => Some(Action::ReleasePress),
+            Some(pressed) if pressed.clicked_note_date_at.is_none() => Some(Action::ReleasePress {
+                after_drag: pressed.dragged,
+            }),
             _ => None,
         }
     }
@@ -235,7 +266,12 @@ impl PointerSelecting {
     }
 }
 
-fn holds_position(selection: Selection, position: SelectionEnd, units: &impl TextUnitsAt) -> bool {
+fn lies_at(
+    selection: Selection,
+    position: SelectionEnd,
+    point: Point,
+    units: &impl TextUnitsAt,
+) -> bool {
     if selection.is_caret() {
         return false;
     }
@@ -244,7 +280,13 @@ fn holds_position(selection: Selection, position: SelectionEnd, units: &impl Tex
     } else {
         (selection.anchor, selection.head)
     };
-    !units.comes_before(position, start) && !units.comes_before(end, position)
+    if units.comes_before(position, start) || units.comes_before(end, position) {
+        return false;
+    }
+    let between_its_ends = units.comes_before(start, position) && units.comes_before(position, end);
+    between_its_ends
+        || position.is_note_date_start()
+        || units.text_is_drawn_at(point, &(start..end))
 }
 
 fn distance_past_viewport(pointer: Point, viewport_height: u32) -> f32 {

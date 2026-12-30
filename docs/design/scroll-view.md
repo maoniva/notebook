@@ -93,6 +93,16 @@ What the prototype ran is in `docs/research/scroll-view-prototype.md`. Each poin
   on a sideways child to the parent: in the prototype, pans straight up and slanted up that started on the row scrolled
   the notebook, with no code of ours, and sideways pans scrolled the row. A scroller laid beside the notebook's,
   not inside it, swallowed every up-and-down pan that started on it.
+- **The notebook's bar lies at the right edge of its region, over the app's frame** (#1088). The notebook's scroll view
+  fills the window whatever its region is, so the host moves its indicator by `verticalScrollIndicatorInsets`, to beside
+  the screen while the note list fills it. `UIKit` keeps a scroll view's indicators over its subviews, so the view with
+  the part of the frame drawn over the selection lies in the notebook's scroll view, over the text input view and the
+  child scroll views, and is put back over the screen in the scroll view's own `layoutSubviews` as it moves. Laid over
+  the whole scroll view, as it was until then, it hid the bar behind the info sidebar, which the frame draws after the
+  notebook view. The bar now lies over everything else the frame draws there too, such as a dialog of the kit's that
+  opens before the bar has faded. An alert of iOS's lies over the notebook's bar and dims it, and the bar then fades as
+  it does without one (seen in the simulator, #1200). The toolbar ends short of the bar. `s57-notebook-scroll-bar` in
+  `tools/ios-scenarios/` shows the bar on the strip and over the info sidebar.
 - **A new `contentSize` leaves the scroll view where it is.** `setContentSize:` puts a `UIScrollView` that is past an
   end back at that end at once, even while it decelerates, which cut the bounce at the top of a notebook short by its
   last 10 points as the margins of a short note were given up (#949). The host sets the offset again after the size, for
@@ -286,8 +296,10 @@ own tests in `interface-kit`'s test program feed it events and read its requests
 The shell (`NotebookShell`) holds one `KitScroller` for the notebook view's leaf, which shares the shell
 (`LeafSharedState`), and places, advances and drains it. The leaf does not hold it itself because the leaf is set up
 again whenever the sidebars move between the desktop's places and the strip, and the scroller's motion and place
-outlive it. It is named `notebook`, vertical, with its scroll bar shown; its region is the app area and its content
-length the notebook height with its margins. On top of it, the notebook's own:
+outlive it. It is named `notebook`, vertical, with its scroll bar shown. Its region is the app area, and on a phone's
+strip one of that size from the notebook view's left edge, never left of the screen's (the table in
+`docs/design/sidebars.md`). Its content length is the notebook height with its margins. On top of it, the
+notebook's own:
 
 - **The viewport anchor.** `notebook-view` still keeps the viewport offset and the anchor, and `notebook-app` turns
   the kit scroller's offset into the viewport offset and back (`notebook_view_scrolling.rs`): a change of the viewport
@@ -303,10 +315,14 @@ length the notebook height with its margins. On top of it, the notebook's own:
   (`EasingText` in `notebook-editor`), each frame moving the kit scroller with `KeepMotion`. While any
   finger is down, wherever it is and whatever takes its touch, or one drags the notebook, nothing eases, so that the
   text follows the finger alone; what is left goes on from there once the last has lifted.
+- **Room for a platform sheet.** While one shows, the notebook view keeps as much room below the last note as the sheet
+  is tall, so the last lines can be scrolled above it. Its coming moves no text, and as it goes the room goes as it does
+  for the keyboard. The info sidebar open on a phone's strip keeps room for its last note info header the same way
+  (`docs/design/sidebars.md`, "The info sidebar controls").
 - **Why it moves the scroller.** Keeping the anchor, revealing the caret and jumping to a place stay the notebook's
   reasons, which `notebook-app` maps onto `KeepMotion`, `Animate` and `Jump` when it calls `move_to`.
-- **Reading ahead by scroll speed** (`scroll_speed.rs`) and **a far place** (`far_viewport.rs`, ADR 0013) read the
-  kit scroller's offset and motion.
+- **Reading ahead by scroll speed** (`notebook-view`'s `ScrollSpeed`) and **a far place** (`far_viewport.rs`, ADR 0013)
+  read the kit scroller's offset and motion.
 - **The pull past the end** that makes a new note reads the kit scroller's motion and how far it bounces.
 - **Hiding the toolbar on a scroll**, for a mouse, follows a move of the notebook's kit scroller only: scrolling the
   row does not hide the toolbar it is in.

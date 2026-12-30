@@ -5,10 +5,10 @@ use host_contract::{KeyState, ModifierKey, Modifiers};
 use host_test::TestHost;
 use interface_kit::{ControlId, DescribesControls, Role};
 use notebook_app::NotebookApp;
-use notebook_editor::OpenSidebars;
 
 use crate::support::{
     WIDE_WINDOW, character_key, described_control, open_small_library_on, open_small_library_with,
+    sidebars_open,
 };
 
 const PHONE_SCREEN: Size = Size::new(390.0, 844.0);
@@ -27,10 +27,7 @@ fn described_controls_in_order(descriptions: &interface_kit::ControlDescriptions
 #[test]
 fn the_screen_beside_the_sidebars_is_described_in_tree_order_with_each_control_once() {
     let (mut host, _library_folder) = open_small_library_with(WIDE_WINDOW, |app| {
-        app.with_sidebars_at_first_launch(OpenSidebars {
-            notes: true,
-            info: true,
-        })
+        app.with_sidebars_at_first_launch(sidebars_open(true, true))
     });
     host.set_window_focus(true);
     host.refresh();
@@ -90,6 +87,8 @@ fn the_strip_describes_the_notebook_view_plain_at_its_pane_after_the_notes_sideb
         vec![
             "notes sidebar",
             "notes sidebar note list filter",
+            "note list",
+            "note list heading",
             "note list",
             "notes sidebar search",
             "notebook switcher",
@@ -203,10 +202,7 @@ const fn desktop_rect(x: f32, width: f32) -> Rect {
 fn the_desktop_describes_each_sidebar_and_the_info_sidebar_s_header_where_they_show_as_they_slide_shut()
  {
     let (mut host, _library_folder) = open_small_library_with(WIDE_WINDOW, |app| {
-        app.with_sidebars_at_first_launch(OpenSidebars {
-            notes: true,
-            info: true,
-        })
+        app.with_sidebars_at_first_launch(sidebars_open(true, true))
     });
     host.refresh();
     assert_eq!(

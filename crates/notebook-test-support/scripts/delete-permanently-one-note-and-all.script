@@ -9,7 +9,7 @@ note
   body "Book the hall"
 note
   body "Call the printer"
-host linux desktop, macos desktop
+host linux desktop, macos desktop, macos desktop showing the platform's menus
 app area 1200 by 800
 launched at 2026-01-01 12:00:00
 sidebars at first launch of the app
@@ -46,7 +46,6 @@ refresh
 click menu item "Recently Deleted"
 refresh
 expect list "Note List" holds list row "Groceries", list row "Plan the launch", list row "Book the hall"
-expect menu button "Notebook written in a script" reads "3 deleted notes"
 click button "Delete Permanently" in list row "Book the hall"
 expect handled
 refresh
@@ -55,7 +54,6 @@ click button "Delete Permanently"
 refresh
 expect no dialog "Permanently Delete “Book the hall”?"
 expect list "Note List" holds list row "Groceries", list row "Plan the launch"
-expect menu button "Notebook written in a script" reads "2 deleted notes"
 wait 300 ms
 refresh
 
@@ -73,7 +71,6 @@ expect dialog "Permanently Delete All?" holds text "This cannot be undone.", but
 click button "Delete All"
 refresh
 expect list "Note List" counts 0 rows
-expect menu button "Notebook written in a script" reads "0 deleted notes"
 wait 300 ms
 refresh
 

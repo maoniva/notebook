@@ -1,10 +1,11 @@
 use geometry::Point;
 use host_contract::{
-    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostTime, InputChanges, KeyEvent,
-    PointerEvent, ScrollerName, TextCommand, TextInputRequest,
+    App, EventOutcome, HitKind, HostEvent, HostEventKind, HostTime, InputChanges, InputOffset,
+    KeyEvent, ScrollAxis, Scroller, ScrollerName, SheetArea, TextCommand, TextInputRequest,
 };
 
 use super::{ScrollerChange, ScrollerHost};
+use crate::Utf16Document;
 
 mod undo_and_redo;
 
@@ -13,8 +14,15 @@ pub(super) struct TextInputFollowing {
     requests: Vec<TextInputRequest>,
     from_platform: bool,
     scroller: Option<ScrollerName>,
+    started_in_sheet: bool,
+    kept_scroller_name_in_sheet: Option<ScrollerName>,
 }
-use crate::Utf16Document;
+
+impl TextInputFollowing {
+    pub(super) const fn started_in_sheet(&self) -> bool {
+        self.started_in_sheet
+    }
+}
 
 impl<A: App> ScrollerHost<A> {
     /// Whether the app asked something of text input that the platform has not yet been told.
@@ -22,9 +30,73 @@ impl<A: App> ScrollerHost<A> {
         !self.text_input.requests.is_empty()
     }
 
-    /// What the app asked of text input since the last call, in order, with changes in a row merged into one.
+    /// What the app asked of text input since the last call, in order, with changes in a row merged into one. The
+    /// caller asks once the app has drawn the frame it wanted, so that text input just started has its place.
     pub fn take_text_input_requests(&mut self) -> Vec<TextInputRequest> {
-        std::mem::take(&mut self.text_input.requests)
+        let requests = std::mem::take(&mut self.text_input.requests);
+        let started =
+            |request: &TextInputRequest| matches!(request, TextInputRequest::Start { .. });
+        if requests.iter().any(started) {
+            self.text_input.started_in_sheet = self.state.sheet.is_some()
+                && self.app.text_input().is_some_and(|document| {
+                    SheetArea::is_place_of(document.caret_rect(InputOffset(0)).origin)
+                });
+            self.text_input.kept_scroller_name_in_sheet = None;
+            if self.text_input_lies_in_sheet() {
+                self.keep_scroller_of_text_input_in_sheet();
+            }
+        }
+        requests
+    }
+
+    /// Whether the text the app takes input for lay in the sheet area as the last requests were taken, and the sheet
+    /// still shows.
+    pub const fn text_input_lies_in_sheet(&self) -> bool {
+        self.text_input.started_in_sheet && self.state.sheet.is_some()
+    }
+
+    /// The scroller in the platform sheet that scrolls the text up and down that the app takes input for there: the
+    /// innermost whose region held the middle of the caret when text input started. It stays that one wherever it
+    /// scrolls the caret. Where none held the caret then, or the one kept has gone, it is the innermost that holds the
+    /// caret when next asked, kept from then on. It is `None` for text that lies in none, such as a field in a header
+    /// of the sheet that stays in place, and once nothing takes text.
+    pub fn scroller_of_text_input_in_sheet(&mut self) -> Option<Scroller> {
+        self.app.text_input()?;
+        if !self.text_input_lies_in_sheet() {
+            return None;
+        }
+        self.keep_scroller_of_text_input_in_sheet();
+        self.kept_scroller_in_sheet()
+    }
+
+    fn keep_scroller_of_text_input_in_sheet(&mut self) {
+        if self.kept_scroller_in_sheet().is_some() {
+            return;
+        }
+        let caret =
+            (self.app.text_input()).map(|document| document.caret_rect(document.selection().head));
+        self.text_input.kept_scroller_name_in_sheet = caret.and_then(|caret| {
+            let middle = Point::new(
+                caret.origin.x + caret.size.width / 2.0,
+                caret.origin.y + caret.size.height / 2.0,
+            );
+            (self.scrollers_up_and_down_in_sheet().into_iter())
+                .rfind(|scroller| scroller.region.contains(middle))
+                .map(|scroller| scroller.name)
+        });
+    }
+
+    fn kept_scroller_in_sheet(&self) -> Option<Scroller> {
+        let kept = self.text_input.kept_scroller_name_in_sheet?;
+        (self.scrollers_up_and_down_in_sheet().into_iter()).find(|scroller| scroller.name == kept)
+    }
+
+    fn scrollers_up_and_down_in_sheet(&self) -> Vec<Scroller> {
+        let mut scrollers = self.scrollers();
+        scrollers.retain(|scroller| {
+            scroller.lies_in_sheet_area() && scroller.axis == ScrollAxis::Vertical
+        });
+        scrollers
     }
 
     /// Lets the platform read and change the app's text input document, counted in UTF-16 code units, at `now`: a
@@ -111,11 +183,6 @@ impl<A: App> ScrollerHost<A> {
     /// Sends the app a key going down or up.
     pub fn send_key(&mut self, key: KeyEvent, now: HostTime) -> EventOutcome {
         self.deliver(now, HostEventKind::Key(key))
-    }
-
-    /// Sends the app what a finger, a mouse or a pen did.
-    pub fn send_pointer(&mut self, pointer: PointerEvent, now: HostTime) -> EventOutcome {
-        self.deliver(now, HostEventKind::Pointer(pointer))
     }
 
     /// What lies under a point of the app area, as the app last drew it.

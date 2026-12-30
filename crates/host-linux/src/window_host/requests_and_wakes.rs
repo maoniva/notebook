@@ -60,9 +60,16 @@ impl<A: App> WindowHost<A> {
                 | HostRequest::SetScroller(_)
                 | HostRequest::RemoveScroller(_)
                 | HostRequest::SetMenuBar(_)
+                | HostRequest::CloseMenu(_)
+                | HostRequest::CloseAlert(_)
+                | HostRequest::CloseDayPicker(_)
+                | HostRequest::AlertFieldChecked(..)
                 | HostRequest::SetWindowButtonsOpacity(_)
                 | HostRequest::SetWindowEdgeOpacity(_)
-                | HostRequest::ShowEditMenu => {}
+                | HostRequest::ShowEditMenu
+                | HostRequest::LookUp(_)
+                | HostRequest::ShowSheet { .. }
+                | HostRequest::CloseSheet => {}
             }
         }
         if end_composing {

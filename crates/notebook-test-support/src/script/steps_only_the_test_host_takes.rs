@@ -3,6 +3,7 @@ use host_test::PlatformReplacementKind;
 use crate::script::described_steps::DescribedStep;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::menu_bar_steps::MenuBarStep;
+use crate::script::sheet_steps::SheetStep;
 use crate::script::sidebar_steps::SidebarStep;
 use crate::script::spelling_steps::SpellingStep;
 use crate::script::steps::{InputStep, Step};
@@ -27,6 +28,8 @@ impl Step {
     ///   `platform suggests`. There is no driven window on iOS.
     /// - It is a finger's touch: `finger` and `second finger`, `tap at`, `tap <control>` and
     ///   `finger down on <control>`. No driven window passes a touch.
+    /// - It is the person dismissing a platform sheet, or a keyboard over one. No driven window shows one.
+    /// - It is what the person does in a day picker of the platform's. No driven window shows one.
     ///
     /// A repeat of steps, or a step on one device, is one only the test host takes when a step inside it is.
     pub fn only_the_test_host_takes(&self) -> bool {
@@ -47,6 +50,7 @@ impl Step {
                 | SidebarStep::LeaveFullScreen,
             )
             | Self::MenuBar(MenuBarStep::Choose(_))
+            | Self::Sheet(SheetStep::PersonDismisses | SheetStep::Keyboard(_))
             | Self::Spelling(SpellingStep::PlatformReplacementSwitch(
                 PlatformReplacementKind::CorrectedWords | PlatformReplacementKind::Capitals,
                 _,
@@ -62,6 +66,7 @@ impl Step {
             Self::RepeatUntilNoFrame(steps) | Self::RepeatRounds(_, steps) => {
                 steps.iter().any(Self::only_the_test_host_takes)
             }
+            Self::DayPicker(step) => !step.is_expectation(),
             Self::On { step, .. } => step.only_the_test_host_takes(),
             Self::Touch(step) => match step {
                 TouchStep::Finger { .. } | TouchStep::Tap(_) => true,

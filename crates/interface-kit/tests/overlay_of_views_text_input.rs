@@ -8,12 +8,12 @@ use host_contract::{
 };
 use interface_kit::{
     ControlDescription, ControlDescriptions, ControlId, ControlStates, DrawContext, KitApp, Leaf,
-    LeafContext, OverlayOfViews, Role, View, button, column, leaf,
+    LeafContext, OverlayOfViews, Role, Style, View, button, column, leaf,
 };
 use reactive_values::Reactive;
 
 use crate::own_text_input::OneWord;
-use crate::support::{NoProps, WHOLE_AREA, click, press_key_with_text};
+use crate::support::{NoProps, click, press_key_with_text};
 use crate::view_tree::at;
 use crate::view_tree::logged_app::{
     BUTTON, Logged, Model, Values, focused, letter, log_view, logged, press_key,
@@ -146,7 +146,7 @@ fn overlay_with_a_field_first(_: NoProps) -> View<Logged> {
             .describe(Role::Button, "Press")
             .on_press(Logged::Pressed("press")),
     ))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn page_with_text_input_under_the_overlay(values: &Values) -> View<Logged> {
@@ -223,7 +223,7 @@ fn overlay_with_a_leaf_inside_a_described_view(_: NoProps) -> View<Logged> {
             .named("text area")
             .describe(Role::TextArea, "Notes"),
     ))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn page_under_a_leaf_inside_a_described_view(values: &Values) -> View<Logged> {
@@ -251,7 +251,7 @@ fn a_text_command_on_a_focused_view_of_an_overlay_reaches_the_leaf_inside_it() {
 
 fn overlay_that_keeps_keys(_: NoProps) -> View<Logged> {
     column((leaf("overlay field", TextTaker::field_of_the_overlay()).focused_at_start(),))
-        .style(WHOLE_AREA)
+        .style(Style::WHOLE_AREA)
 }
 
 fn page_under_an_overlay_that_keeps_keys(values: &Values) -> View<Logged> {

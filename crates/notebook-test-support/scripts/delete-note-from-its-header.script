@@ -1,11 +1,12 @@
-# A note header's Note Actions menu deletes its note, asking first as the note list does.
+# A note header's Note Actions menu deletes its note, asking first as the note list does. Its row has no outline
+# under the dialog, since no menu of the row opened it.
 note
   body "Alpha"
 note
   body "Bravo"
 note
   body "Charlie"
-host linux desktop, macos desktop
+host linux desktop, macos desktop, macos desktop showing the platform's menus
 app area 1200 by 800
 launched at 2026-01-06 12:00:00
 sidebars at first launch of the app
@@ -22,6 +23,7 @@ click menu item "Delete Note"
 expect handled
 refresh
 expect dialog "Delete “Bravo”?" holds text "You can restore it from Recently Deleted.", button "Cancel" focused, button "Delete" destructive
+expect drawn in 8 118 4 by 4 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, filled path marked row fill 8 104 234 by 52 and no others
 click button "Delete"
 refresh
 expect list "Note List" holds list row "Alpha", list row "Charlie" marked

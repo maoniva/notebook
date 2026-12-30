@@ -26,13 +26,17 @@ mod key_views;
 mod motion_views;
 mod overlay_views;
 
-pub use overlay_views::{OnSecondaryPress, OverlayOfViews, OverlayOpening, ShownWhen};
+pub use overlay_views::{
+    OnSecondaryPress, OverlayOfViews, OverlayOpening, PageBehindSheet, PlatformSheet, SheetOpening,
+    ShownWhen,
+};
 mod paste_control_views;
 mod press_views;
 mod reach_views;
 
 pub use press_views::{
-    Clipping, FingerPresses, PressSends, PressTaking, SecondaryPresses, ViewPressParts,
+    Clipping, FingerPresses, FingerRestForMenu, PressSends, PressTaking, SecondaryPresses,
+    ViewPressParts,
 };
 mod timed_views;
 
@@ -132,7 +136,6 @@ pub struct View<A> {
     pub(crate) list: Option<ListParts<A>>,
     pub(crate) rows: Option<RowsParts<A>>,
     pub(crate) keyed: Option<KeyedParts<A>>,
-    pub(crate) shown_while_row_hovered: bool,
     pub(crate) focused_at_start: bool,
     pub(crate) described_focus: DescribedFocus,
     pub(crate) clipping: Clipping,
@@ -186,7 +189,6 @@ impl<A> View<A> {
             list: None,
             rows: None,
             keyed: None,
-            shown_while_row_hovered: false,
             focused_at_start: false,
             described_focus: DescribedFocus::WithTheKeyboardFocus,
             clipping: Clipping::Free,
@@ -326,9 +328,9 @@ impl<A> View<A> {
         self
     }
 
-    /// What the host is told lies under a point of the view, unless a view over it says otherwise. [`HitKind::Background`]
-    /// lets the pointer through, it and the views under it among its siblings, to what lies under the view around it;
-    /// any other kind takes a mouse's press there, though nothing in the view acts on it.
+    /// What the host is told lies under a point of the view, unless a view over it says otherwise.
+    /// [`HitKind::Background`] lets the pointer through, it and the views under it among its siblings, to what lies
+    /// under the view around it; any other kind takes a mouse's press there, though nothing in the view acts on it.
     #[must_use]
     pub const fn hit_kind(mut self, kind: HitKind) -> Self {
         self.hit.kind = Some(kind);

@@ -286,6 +286,24 @@ names, with a bundle made from `notebook-ios-scenarios`.
 
 - **s39** presses Auto-Caps by its place, since the app's own controls have no accessibility labels in the simulator.
 
+## The search field on the keyboard's top, 29 December 2026
+
+#1090 recorded the keyboard's moves with the notes sidebar open, on 40 notes of `note.txt`. The distances are from the
+field's foot to the keyboard's top, 13 points at rest with the field's edge.
+
+| Scenario | Result |
+|---|---|
+| s58 at a tenth of the speed, also with Reduce Motion | never covered; the middle distance of each move at rest's, the farthest within 10 points of it |
+| s58, the emoji keyboard and back | at its place in the first frame |
+| s58 at full speed, rising | 6.0 to 24.3, within a point in about 16 of 23 frames. Read as never covered, but the measure could not see a covered foot: #1121 found up to 27 points covered (#1144) |
+| s58 at full speed, a scroll of the list | 1.0 to 30.7, by the same measure |
+| s58 at full speed, the first Close Search | up to 175.7, as drawing one frame took 389 ms. #1121 took that wait away (`docs/speed-measurements.md`, "The first Close Search as the keyboard sinks") |
+
+Two losses of the app's own were found in its frame log and mended. UIKit laid the view out in a refresh before the
+keyboard's display link called and then left the link out of it, so a frame showed the field where the keyboard was a
+refresh ago. And a height that changes with no animation was reported a refresh late. What is left is the simulator's:
+two recorded frames 5 ms apart hold the same frame of the app's while the keyboard went 22 points between them.
+
 ## Versions
 
 | Part | Version |

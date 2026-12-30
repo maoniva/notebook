@@ -7,7 +7,7 @@ use host_contract::{
     App, AppArea, Appearance, EditMenu, EventOutcome, Frame, FrameRequest, Haptics, HitKind,
     HostAbilities, HostEvent, HostEventKind, HostRequest, HostState, HostTime, KeyConventions,
     PasteControl, PointerEvent, PointerId, PointerKind, PointerPhase, Preferences, Scrolling,
-    SpellChecker,
+    Sheets, SpellChecker,
 };
 use interface_kit::{
     Alignment, DrawContext, KitApp, KitParts, Leaf, Length, Placing, Style, View, button, column,
@@ -37,11 +37,17 @@ pub fn state(size: Size, scale: f32) -> HostState {
             key_conventions: KeyConventions::ControlKey,
             haptics: Haptics::NotPlayed,
             edit_menu: EditMenu::None,
+            menus: host_contract::Menus::Drawn,
+            alerts: host_contract::Alerts::Drawn,
+            day_pickers: host_contract::DayPickers::Drawn,
             paste_control: PasteControl::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,
             window_growth: host_contract::WindowGrowth::EitherSide,
             spell_checker: SpellChecker::None,
+            sheets: Sheets::NotShown,
+            held_rows: host_contract::HeldRows::TimedByApp,
+            text_look_up: host_contract::TextLookUp::None,
             settings_platform: "linux",
         },
         preferences: Preferences {
@@ -54,6 +60,7 @@ pub fn state(size: Size, scale: f32) -> HostState {
             replaces_misspelled_words: false,
             capitalizes_sentences: false,
         },
+        sheet: None,
     }
 }
 

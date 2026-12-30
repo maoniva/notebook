@@ -25,6 +25,7 @@ pub fn apply_to_overlay_pages(mut model: ControlsModel, action: ControlsAction) 
         ControlsAction::AreaSized(height) => model.area_height = height,
         ControlsAction::Overlay(action) => model.overlay = model.overlay.apply(action),
         ControlsAction::Panel(action) => model.panel = model.panel.apply(action),
+        ControlsAction::Sheet(action) => model.sheet = model.sheet.apply(action),
         _ => {}
     }
     model

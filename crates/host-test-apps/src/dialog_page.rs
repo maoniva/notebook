@@ -6,7 +6,7 @@ use interface_kit::{
 use reactive_values::{Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
-use crate::menu_page::{WHOLE_AREA, fill_paper, page_button, page_line};
+use crate::menu_page::{FILLS_ITS_PARENT, fill_paper, page_button, page_line};
 
 /// Where the dialog page's Rename… button lies.
 pub const RENAME_BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::new(120.0, 28.0));
@@ -166,6 +166,6 @@ pub fn dialog_page(values: DialogPageValues) -> View<ControlsAction> {
         page_line("fruit name", line, NAME_LINE, 200.0),
     ))
     .named("dialog page")
-    .style(WHOLE_AREA)
+    .style(FILLS_ITS_PARENT)
     .draw(fill_paper)
 }

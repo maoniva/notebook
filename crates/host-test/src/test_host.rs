@@ -3,34 +3,49 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use geometry::{Point, Size};
+use geometry::Point;
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PointerEvent,
-    RequestId, ScrollEvent, Scroller, Scrolling, ServiceRequest, ServiceResult, TextCommand,
-    TextInputRequest, ThreadWaker, WindowPlace, can_be_typed,
+    HostState, HostTime, InputContentType, Key, KeyEvent, KeyState, Lifecycle, PlatformDayPicker,
+    PlatformMenu, PointerEvent, RequestId, ScrollEvent, Scroller, Scrolling, ServiceRequest,
+    ServiceResult, SheetArea, TextCommand, TextInputRequest, ThreadWaker, WindowPlace,
+    can_be_typed,
 };
 
-use host_shared::offer_thread_working_time_to_time_limit;
+use host_shared::{PressesUnderShownByPlatform, offer_thread_working_time_to_time_limit};
 
 use crate::TestKeyStore;
 
+mod edit_menu;
 mod full_screen;
+mod held_rows;
 mod key_store;
 mod menu_bar;
+mod platform_alerts;
+mod platform_day_pickers;
+mod platform_editing;
+mod platform_menus;
+mod platform_presses;
 mod scrollers;
 mod selection_drags;
+mod sheet;
+mod shown_in_turn;
 mod slots_laid;
+mod time_passing;
 mod warming_up;
 mod window_sizing;
 
+use held_rows::HeldRowGesture;
+use platform_alerts::PlatformAlerts;
 pub use scrollers::PLATFORM_WHEEL_LINE;
 use selection_drags::PlatformSelectionDrag;
+pub use sheet::KeyboardOverSheet;
+use sheet::{SheetHeightAndKeyboard, check_sheet_drawn};
+use shown_in_turn::ShownInTurn;
 use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
 use window_sizing::{WindowSizing, check_window_chrome_opacity};
 
-const WAKES_AT_ONE_TIME_LIMIT: usize = 100;
 const THREAD_WAKES_IN_A_ROW_LIMIT: usize = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,8 +83,15 @@ pub struct TestHost<A: App> {
     key_store: Option<TestKeyStore>,
     key_store_requests: Vec<(RequestId, ServiceRequest)>,
     window_size: WindowSizing,
+    sheet_reported: Option<SheetArea>,
+    sheet_height_and_keyboard: SheetHeightAndKeyboard,
     state_before_full_screen: Option<HostState>,
     menu_bar: host_contract::MenuBar,
+    platform_menus: ShownInTurn<PlatformMenu>,
+    platform_alerts: PlatformAlerts,
+    platform_day_pickers: ShownInTurn<PlatformDayPicker>,
+    presses: PressesUnderShownByPlatform,
+    held_row_gesture: HeldRowGesture,
     fingers_passed_on: Option<bool>,
     selection_drag: PlatformSelectionDrag,
     fingers_at: Point,
@@ -114,8 +136,15 @@ impl<A: App> TestHost<A> {
             key_store: None,
             key_store_requests: Vec::new(),
             window_size: WindowSizing::default(),
+            sheet_reported: state.sheet,
+            sheet_height_and_keyboard: SheetHeightAndKeyboard::default(),
             state_before_full_screen: None,
             menu_bar: host_contract::MenuBar::default(),
+            platform_menus: ShownInTurn::default(),
+            platform_alerts: PlatformAlerts::default(),
+            platform_day_pickers: ShownInTurn::default(),
+            presses: PressesUnderShownByPlatform::default(),
+            held_row_gesture: HeldRowGesture::default(),
             fingers_passed_on: None,
             selection_drag: PlatformSelectionDrag::Ended,
             fingers_at: Point::new(0.0, 0.0),
@@ -134,40 +163,9 @@ impl<A: App> TestHost<A> {
         self.time
     }
 
-    /// How many times the app asked to show the platform's edit menu.
-    pub const fn edit_menus_shown(&self) -> usize {
-        self.edit_menus_shown
-    }
-
     /// The state last sent to the app.
     pub const fn state(&self) -> &HostState {
         &self.state
-    }
-
-    /// Moves the clock on by `duration`, delivering a [`HostEventKind::Wake`] at each time the app asked for on the
-    /// way, the last one included.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the app asks to be woken at one time again and again, which would never let the clock move.
-    pub fn advance_time(&mut self, duration: Duration) {
-        let target = HostTime(self.time.0 + duration);
-        let mut wakes_at_one_time = 0;
-        while let Some(wake_at) = self.wake_at.filter(|wake_at| *wake_at <= target) {
-            self.wake_at = None;
-            if wake_at > self.time {
-                self.time = wake_at;
-                wakes_at_one_time = 0;
-            }
-            wakes_at_one_time += 1;
-            assert!(
-                wakes_at_one_time <= WAKES_AT_ONE_TIME_LIMIT,
-                "the app asked to be woken at {:?} more than {WAKES_AT_ONE_TIME_LIMIT} times",
-                self.time
-            );
-            self.deliver(HostEventKind::Wake);
-        }
-        self.time = target;
     }
 
     /// Sends a new state, as when the window is resized or an ability changes.
@@ -177,23 +175,8 @@ impl<A: App> TestHost<A> {
     }
 
     fn deliver_state(&mut self) -> EventOutcome {
+        self.sheet_reported = self.state.sheet;
         self.deliver(HostEventKind::StateChanged(self.state.clone()))
-    }
-
-    /// The least size of the window's inside the app last asked for, or `None` before it asked for one.
-    pub const fn least_window_size(&self) -> Option<Size> {
-        self.window_size.least
-    }
-
-    /// Every growth of the window the app asked for since the last call, in order.
-    pub fn take_window_growths(&mut self) -> Vec<WindowGrowthAsked> {
-        std::mem::take(&mut self.window_size.growths)
-    }
-
-    /// The widest the app area may grow to when the app asks, as the screen's width bounds a window's, or `None`
-    /// for no bound. It changes nothing now: a growth or a least size is cut to it from the next.
-    pub const fn set_widest_area(&mut self, widest: Option<f32>) {
-        self.window_size.widest = widest;
     }
 
     /// What the app answered when asked where to open its window.
@@ -219,17 +202,28 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::WindowFocus(focused))
     }
 
-    /// Sends a pointer event.
+    /// Sends a pointer event, unless a menu, an alert or a day picker of the platform's takes it.
     pub fn send_pointer(&mut self, pointer: PointerEvent) -> EventOutcome {
+        if self.shown_by_platform_takes_pointer(&pointer) {
+            return EventOutcome::Handled;
+        }
+        self.follow_finger_on_a_row(&pointer);
         self.deliver(HostEventKind::Pointer(pointer))
     }
 
-    /// Sends a key going down or up, or drops a release whose press was never sent and gives `None`.
+    /// Sends a key going down or up, unless a menu, an alert or a day picker of the platform's takes it, or drops a
+    /// release whose press was never sent and gives `None`.
     ///
     /// A pressed key the app ignores, with text, is typed through the text input document over the selection when
     /// text input is started, as on a real host, and dropped otherwise. As on a real host too, text that cannot be
     /// typed, such as a control character, is left out of the event.
     pub fn send_key(&mut self, mut key: KeyEvent) -> Option<EventOutcome> {
+        if self.platform_menu_takes_key(&key)
+            || self.platform_alert_takes_key(&key)
+            || self.platform_day_picker_takes_key(&key)
+        {
+            return Some(EventOutcome::Handled);
+        }
         let pressed = key.state == KeyState::Pressed;
         if pressed {
             self.pressed_keys.insert(key.key.clone());
@@ -267,32 +261,6 @@ impl<A: App> TestHost<A> {
         self.deliver(HostEventKind::TextCommand(command))
     }
 
-    /// Tells the app the person pressed the platform's own paste control.
-    pub fn send_platform_paste_control_press(&mut self) -> EventOutcome {
-        self.deliver(HostEventKind::PlatformPasteControlPressed)
-    }
-
-    /// Tells the app the platform would show its own edit menu now, after a short tap that left the selection as it
-    /// was when `after_tap_in_place`.
-    pub fn send_edit_menu_wanted(&mut self, after_tap_in_place: bool) -> EventOutcome {
-        self.deliver(HostEventKind::EditMenuWanted { after_tap_in_place })
-    }
-
-    /// Tells the app the keyboard began floating the caret (`true`), as the person holds its space bar and drags, or
-    /// that the finger lifted.
-    pub fn send_keyboard_caret_float(&mut self, started: bool) -> EventOutcome {
-        self.deliver(if started {
-            HostEventKind::KeyboardCaretFloatStarted
-        } else {
-            HostEventKind::KeyboardCaretFloatEnded
-        })
-    }
-
-    /// Tells the app the platform ended the text input it started, as when the person dismisses the on-screen keyboard.
-    pub fn send_text_input_ended(&mut self) -> EventOutcome {
-        self.deliver(HostEventKind::TextInputEnded)
-    }
-
     /// The host service requests the app made that have no reply yet, oldest first.
     pub fn unanswered_services(&self) -> &[RequestId] {
         &self.unanswered_request_ids
@@ -310,7 +278,12 @@ impl<A: App> TestHost<A> {
             .position(|unanswered| *unanswered == id)
             .unwrap_or_else(|| panic!("the app has no unanswered service request {id:?}"));
         self.unanswered_request_ids.remove(place);
-        self.deliver(HostEventKind::ServiceReply { id, result })
+        self.platform_menus.forget(id);
+        self.platform_alerts.shown.forget(id);
+        self.platform_day_pickers.forget(id);
+        let outcome = self.deliver(HostEventKind::ServiceReply { id, result });
+        self.put_back_row_of_closed_menu();
+        outcome
     }
 
     /// Every request the app made since the last call, in order.
@@ -372,6 +345,7 @@ impl<A: App> TestHost<A> {
             self.state.area.size,
             self.state.area.scale
         );
+        check_sheet_drawn(&frame, &self.state);
         self.slots_laid = SlotsLaid::of(&frame, &self.state);
         self.last_frame.insert(frame)
     }
@@ -386,6 +360,13 @@ impl<A: App> TestHost<A> {
     }
 
     pub(crate) fn take_app_requests(&mut self) {
+        self.take_requests_and_thread_wakes();
+        self.close_and_open_platform_menus();
+        self.close_and_open_platform_alerts();
+        self.close_and_open_platform_day_pickers();
+    }
+
+    fn take_requests_and_thread_wakes(&mut self) {
         let mut wakes_in_a_row = 0;
         loop {
             self.take_requests_of_one_call();
@@ -413,8 +394,12 @@ impl<A: App> TestHost<A> {
             }
             self.requests.append(&mut drained);
             self.check_scrollers_nest();
-            if let Some(size) = self.window_size.area_to_report.take() {
+            let area_to_report = self.window_size.area_to_report.take();
+            if let Some(size) = area_to_report {
                 self.state.area.size = size;
+            }
+            if self.sheet_reported != self.state.sheet || area_to_report.is_some() {
+                self.sheet_reported = self.state.sheet;
                 self.app.handle_event(HostEvent {
                     time: self.time,
                     kind: HostEventKind::StateChanged(self.state.clone()),
@@ -430,12 +415,31 @@ impl<A: App> TestHost<A> {
         }
     }
 
+    fn keep_service_request(&mut self, id: RequestId, service: &ServiceRequest) {
+        assert!(
+            self.used_request_ids.insert(id),
+            "the app used the service request id {id:?} twice"
+        );
+        self.unanswered_request_ids.push(id);
+        self.keep_platform_menu(id, service);
+        self.keep_platform_alert(id, service);
+        self.keep_platform_day_picker(id, service);
+        if matches!(
+            service,
+            ServiceRequest::ReadSecrets { .. }
+                | ServiceRequest::WriteSecret { .. }
+                | ServiceRequest::DeleteSecret { .. }
+        ) {
+            self.key_store_requests.push((id, service.clone()));
+        }
+    }
+
     fn apply(&mut self, request: &HostRequest) {
         match request {
             HostRequest::Frame => self.frame_wanted = true,
             HostRequest::WakeAt(time) => self.wake_at = Some(*time),
             HostRequest::TextInput(TextInputRequest::Start { content_type, .. }) => {
-                self.text_input_content_type = Some(*content_type);
+                self.start_text_input(*content_type);
             }
             HostRequest::TextInput(TextInputRequest::Stop) => self.text_input_content_type = None,
             HostRequest::TextInput(TextInputRequest::RaiseKeyboard) => assert!(
@@ -445,21 +449,7 @@ impl<A: App> TestHost<A> {
             HostRequest::TextInput(TextInputRequest::EndComposing) => {
                 self.end_composing_wanted = true;
             }
-            HostRequest::Service { id, service } => {
-                assert!(
-                    self.used_request_ids.insert(*id),
-                    "the app used the service request id {id:?} twice"
-                );
-                self.unanswered_request_ids.push(*id);
-                if matches!(
-                    service,
-                    ServiceRequest::ReadSecrets { .. }
-                        | ServiceRequest::WriteSecret { .. }
-                        | ServiceRequest::DeleteSecret { .. }
-                ) {
-                    self.key_store_requests.push((*id, service.clone()));
-                }
-            }
+            HostRequest::Service { id, service } => self.keep_service_request(*id, service),
             HostRequest::Close => {
                 assert_ne!(
                     self.window,
@@ -482,18 +472,14 @@ impl<A: App> TestHost<A> {
             HostRequest::SetMinimumWindowSize(size) => self.keep_least_window_size(*size),
             HostRequest::GrowWindow { left, right, .. } => self.grow_window(*left, *right),
             HostRequest::SetMenuBar(menu_bar) => self.menu_bar.clone_from(menu_bar),
+            HostRequest::CloseMenu(id) => self.keep_platform_menu_to_close(*id),
+            HostRequest::CloseAlert(id) => self.keep_platform_alert_to_close(*id),
+            HostRequest::CloseDayPicker(id) => self.keep_platform_day_picker_to_close(*id),
+            HostRequest::AlertFieldChecked(id, check) => self.show_alert_field_check(*id, check),
             HostRequest::ShowEditMenu => self.show_edit_menu(),
+            HostRequest::LookUp(_) => self.check_text_can_be_looked_up(),
+            HostRequest::ShowSheet { height } => self.show_sheet(*height),
+            HostRequest::CloseSheet => self.take_sheet_away(),
         }
-    }
-
-    fn show_edit_menu(&mut self) {
-        assert!(
-            matches!(
-                self.state.abilities.edit_menu,
-                host_contract::EditMenu::OnRequest(_)
-            ),
-            "the app asked for the platform's edit menu of a host that has none"
-        );
-        self.edit_menus_shown += 1;
     }
 }

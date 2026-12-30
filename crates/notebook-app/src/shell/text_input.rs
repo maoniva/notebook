@@ -32,6 +32,7 @@ impl NotebookShell {
         if self.model.text_selection().is_some()
             && self.model.notebook_view_focused()
             && !self.text_input_started
+            && !self.sidebar_dialog_shows()
         {
             self.text_input_started = true;
             self.follow_selection_with_input_text();
@@ -202,6 +203,10 @@ impl NotebookShell {
         if place(stretch.last).is_none_or(|last| last < head_place) {
             stretch.last = head;
         }
+    }
+
+    pub(super) fn position_in_input(&self, offset: usize) -> Option<TextPosition> {
+        self.input_text().text_position(InputOffset(offset))
     }
 
     fn input_range_positions(&self, range: InputRange) -> Option<TextRange> {

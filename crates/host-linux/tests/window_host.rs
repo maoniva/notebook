@@ -8,7 +8,7 @@ use host_contract::{
     HostRequest, HostState, HostTime, Key, KeyConventions, KeyEvent, KeyState, Lifecycle,
     ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind,
     PointerPhase, PointerShape, Preferences, RequestId, ScrollDelta, ScrollEvent, ScrollPhase,
-    Scrolling, ServiceFailure, ServiceRequest, ServiceResult, SpellChecker,
+    Scrolling, ServiceFailure, ServiceRequest, ServiceResult, Sheets, SpellChecker,
 };
 use host_linux::{KeyPress, SurfaceSize, WheelDelta, WindowChange, WindowHost};
 
@@ -54,11 +54,17 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 key_conventions: KeyConventions::ControlKey,
                 haptics: Haptics::NotPlayed,
                 edit_menu: host_contract::EditMenu::None,
+                menus: host_contract::Menus::Drawn,
+                alerts: host_contract::Alerts::Drawn,
+                day_pickers: host_contract::DayPickers::Drawn,
                 paste_control: host_contract::PasteControl::Drawn,
                 covered_top: host_contract::CoveredTop::Backed,
                 secrets: host_contract::Secrets::DeviceOnly,
                 window_growth: host_contract::WindowGrowth::EitherSide,
                 spell_checker: SpellChecker::None,
+                sheets: Sheets::NotShown,
+                held_rows: host_contract::HeldRows::TimedByApp,
+                text_look_up: host_contract::TextLookUp::None,
                 settings_platform: "linux",
             },
             preferences: Preferences {
@@ -71,6 +77,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 replaces_misspelled_words: false,
                 capitalizes_sentences: false,
             },
+            sheet: None,
         })]
     );
 }

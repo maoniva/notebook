@@ -134,9 +134,10 @@ when written; check it still holds before relying on it, and fix this file when 
   `tools/setup-apple-linux.sh ios` (`docs/installing.md`). Apple's SDK and the owner's signing key are on this
   machine with the owner's permission; keep both, and the link, out of the repository, commits, issues and logs.
 - `cc-rs` refuses an `SDKROOT` with `..` in it and then fails looking for `xcrun`: give it a plain absolute path.
-- Built without `-platform_version`, `rust-lld` records SDK 17.0 for iOS and 13.0 for macOS in the binary in place of
-  the SDK's own version, and iOS and AppKit then give the app older behaviours. `tools/build-apple-linux.sh` passes
-  it, with the lowest system version a build on the Mac records: 17.0 for iOS, and Rust's default, 11.0, for macOS.
+- Built without `-platform_version`, `rust-lld` records an SDK version of its own in the binary in place of the SDK's,
+  and iOS and AppKit then give the app older behaviours. It was 17.0 for iOS and 13.0 for macOS when it was measured,
+  while the least iOS version was 17.0. `tools/build-apple-linux.sh` passes `-platform_version`, with the lowest system
+  version a build on the Mac records: 17.4 for iOS, and Rust's default, 11.0, for macOS.
 - `rcodesign verify` reports a CMS error on every ad hoc signature, also a valid one: only the Mac's `codesign`
   checks the Mac app's signature in full.
 - The Mac's `tar` writes `SCHILY.fflags` headers, and GNU `tar` warns once for each unless given
@@ -202,6 +203,21 @@ none of which is on an `ssh` command's `PATH`.
   tools below use it. LiveTree cannot move an `ssh` session's windows itself, which lacks Accessibility. Open a
   window only when an acceptance criterion needs it, close it afterwards, and never run the desktop program's tests
   in a way that opens a window.
+- **Never take the owner's keyboard or clipboard.** On 30 December 2026 the owner lost keystrokes to menus an agent
+  opened from its own window while they typed in another app: an `NSMenu` that tracks takes the keyboard of the whole
+  session. For every window an agent opens there:
+  - Nothing takes the keyboard: do not activate the app, make its window key or leave a menu tracking. Read the
+    `NSMenu` the app builds, choose with `performActionForItemAtIndex:` without opening it, and hand keys to your own
+    window.
+  - A step that needs the app active or a menu truly open runs only after 10 minutes with no input
+    (`wait_until_the_mac_is_unused` in `tools/mac-agent-display.sh`). When the wait runs out, leave the step out and
+    say it was not tried.
+  - During such a step watch for real input: `CGEventSourceSecondsSinceLastEventType` with
+    `kCGEventSourceStateHIDSystemState`, which events posted inside your own program leave alone. At the first, close
+    the menu and quit. Keep the step to a few seconds, and end the program between two. The one exception is
+    `tools/menu-openings-mac.sh`, which does not watch yet (`docs/not-yet.md`).
+  - Use a private pasteboard (`pasteboardWithUniqueName`), never the general one. Tell the owner if a step
+    overwrote theirs.
 
 ### What an agent can drive there, and what needs the owner's hand
 
@@ -275,11 +291,20 @@ none of which is on an `ssh` command's `PATH`.
 
 ### The iOS simulator
 
-- `livetree simulator` allows one iOS simulator and leases only its own; the booted `nb2-rustproto2` holds the slot.
-  Drive it with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
+- `livetree simulator` allows two iOS simulators at once and leases only its own, so two agents can each run scenarios.
+  Drive one with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
+- Run scenarios from Linux with `tools/run-ios-scenarios.py run --library <file> <scenario>...` (`docs/tasks.md`). It
+  waits for the Mac and its charger, builds the app there, gives each scenario a lease of its own and keeps it, goes on
+  when the connection drops, and brings the results back. Give it a script of your own for a look at one screen.
 - `livetree simulator run` takes `--light`: without it the job waits for more memory than the Mac has free while the
   owner's apps run. Its lease ends 20 minutes after the last `livetree simulator` action, whatever `simctl` and `idb`
-  do meanwhile, and stops the command: give each run of scenarios a lease of its own, about 8 scenarios at most.
+  do meanwhile, and stops the command: a command of your own that runs longer calls `livetree simulator keepalive`
+  every few minutes.
+- Two runs of one scenario at once, in two simulators, share its log under `~/Library/Caches/`, and the first to end
+  removes the other's.
+- The Mac's `python3`, which the scenarios' scripts run on, is 3.9.6 (30 December 2026). These pass on Linux and fail
+  on the Mac: `zip(..., strict=True)`, `match`, and `X | None` in a class or a function without `from __future__ import
+  annotations`.
 - `simctl launch --stderr=<path>` cannot write under `/var/tmp`; write under `~/Library/Caches/` instead.
 - `simctl launch --stderr=<path>` adds to a file already at `<path>` rather than starting it again: remove it before a
   launch whose frame log is read alone, or the lines of earlier launches come first.
@@ -289,7 +314,12 @@ none of which is on an `ssh` command's `PATH`.
   `idb ui tap --udid "$udid" <x> <y> & sleep 0.12; idb ui tap --udid "$udid" <x> <y> & wait`.
 - `xcrun simctl pbcopy <udid>` puts text on the simulator's clipboard, and a second tap on the caret shows the app's
   toolbar with Paste: the way to put colour emoji in, which `idb ui text` does not type.
-- Start a new run of scenarios after `s27`, which uses hardware keys. `s28`, `s25` and `s29` run right after it in one
-  lease found no on-screen keys (`keys: []`), and passed in a lease of their own (27 December 2026).
+- A simulator new to the pool shows iOS's one-time tips, such as the one for undoing with three fingers, which failed
+  `s27` on its first run. Open the picture, and run the scenario again (29 December 2026).
+- An app launched while iOS counts a hardware keyboard as attached shows no on-screen keys (`keys: []`), whatever the
+  app did. iOS did so after `hw:` or `chord:`, and in a simulator that had just started. `hid.sh` now disconnects it
+  after those steps and `scenario.sh launch` before each launch. If keys are still missing, look for `Setting keyboard
+  minimized = YES` in the simulator's log (`xcrun simctl spawn <udid> log show`) before you look at the app (29 December
+  2026).
 - Leave the simulator as you found it: uninstall what you installed, and delete your build folders, since the Mac's
   data volume is small.

@@ -14,10 +14,12 @@ impl TextInputView {
     ///
     /// `Start` lets the view take the keyboard and gives UIKit the kind of text; the keyboard rises when the person
     /// taps the text and `UITextInteraction` makes the view first responder, not at `Start`, or when the app asks
-    /// with `RaiseKeyboard`, as for a note just made, a launch to a blank note or a tap on the paper beside a note. `Stop` lets the keyboard go. A change the app made is told to UIKit after it, as `textWillChange:` and `textDidChange:` together, and
-    /// `selectionWillChange:` and `selectionDidChange:` together, and the caret and selection are drawn again.
-    /// Told that the selection will change, the keyboard may accept a correction it holds and collapse the selection,
-    /// which is the app's new one by then, so what the platform selects during that call is left out.
+    /// with `RaiseKeyboard`, as for a note just made, a launch to a blank note or a tap on the paper beside a note.
+    /// `Stop` lets the keyboard go. A change the app made is told to UIKit after it, as `textWillChange:` and
+    /// `textDidChange:` together, and `selectionWillChange:` and `selectionDidChange:` together, and the caret and
+    /// selection are drawn again. Told that the selection will change, the keyboard may accept a correction it holds
+    /// and collapse the selection, which is the app's new one by then, so what the platform selects during that call is
+    /// left out.
     pub fn follow(&self, requests: Vec<TextInputRequest>) {
         for request in requests {
             match request {
@@ -42,6 +44,17 @@ impl TextInputView {
                     }
                 }
             }
+        }
+    }
+
+    /// Stops answering the platform without a word to the app, as the host's other text input view answers from now on.
+    pub fn stop_answering(&self) {
+        self.ivars().content_type.set(None);
+    }
+
+    pub(super) fn tell_keyboard_came_up(&self) {
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.note_keyboard_came_up();
         }
     }
 

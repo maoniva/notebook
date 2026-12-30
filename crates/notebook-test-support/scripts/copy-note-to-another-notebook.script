@@ -15,7 +15,7 @@ note
   body "Plan the launch"
 note
   body "Order paper"
-host linux desktop, macos desktop
+host linux desktop, macos desktop, macos desktop showing the platform's menus
 app area 1200 by 800
 launched at 2026-01-01 12:00:00
 sidebars at first launch of the app
@@ -29,14 +29,15 @@ refresh
 move pointer to menu item "Copy to Notebook"
 wait 200 ms
 refresh
-expect menu "Copy to Notebook" holds menu item "Work"
-click menu item "Work"
+expect menu item "Work" in menu item "Copy to Notebook" is plain
+expect no menu item "Journal" in menu item "Copy to Notebook"
+click menu item "Work" in menu item "Copy to Notebook"
 expect handled
 refresh
 expect no menu "Tuesday"
 expect list "Note List" holds list row "Monday", list row "Tuesday" marked, list row "Wednesday"
 expect caret at note 2 block 1 offset 0
-expect menu button "Journal" reads "3 notes"
+expect menu button "Journal" is plain
 expect library notebooks "Journal" with 3 notes, "Work" with 3 notes
 
 click menu button "Journal"

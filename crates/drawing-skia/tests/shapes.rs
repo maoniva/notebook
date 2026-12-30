@@ -24,6 +24,26 @@ fn a_rounded_rectangle_leaves_its_corners_clear_and_fills_its_middle() {
 }
 
 #[test]
+fn a_stroked_rounded_rectangle_inks_along_its_edge_and_leaves_its_corners_and_middle_clear() {
+    let mut display_list = DisplayList::new();
+    display_list.push(DisplayItem::StrokeRoundedRect {
+        rect: Rect::new(Point::new(10.0, 10.0), Size::new(40.0, 20.0)),
+        corner_radius: 10.0,
+        width: 4.0,
+        colour: BLUE,
+    });
+    let image = drawn(&display_list, 60, 40);
+    assert_eq!(pixel(&image, 30, 8), [0, 0, 200, 255]);
+    assert_eq!(pixel(&image, 30, 11), [0, 0, 200, 255]);
+    assert_eq!(pixel(&image, 30, 28), [0, 0, 200, 255]);
+    assert_eq!(pixel(&image, 50, 20), [0, 0, 200, 255]);
+    assert_eq!(pixel(&image, 30, 7), CLEAR);
+    assert_eq!(pixel(&image, 30, 20), CLEAR);
+    assert_eq!(pixel(&image, 10, 10), CLEAR);
+    assert_eq!(pixel(&image, 49, 29), CLEAR);
+}
+
+#[test]
 fn a_stroked_path_inks_along_its_line_with_round_ends_and_leaves_the_rest_clear() {
     let mut display_list = DisplayList::new();
     display_list.push(DisplayItem::StrokePath {

@@ -1,9 +1,11 @@
-use geometry::{Insets, pixels_from_f64};
+use geometry::{Insets, Rect, pixels_from_f64};
 use host_contract::{Appearance, AppearanceAsked, Frame, HostTime, Preferences, TimeZoneOffsets};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadOnly, sel};
+use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_foundation::NSNotification;
+use objc2_quartz_core::{CACurrentMediaTime, CADisplayLink};
 
 use objc2_ui_kit::{
     UIEdgeInsets, UIScrollView, UIScrollViewDelegate, UITraitEnvironment, UIUserInterfaceStyle,
@@ -15,9 +17,13 @@ use super::child_scroll_views::UiKitChildScrollViews;
 use crate::capitals_switch::keyboard_capitalizes_sentences;
 use crate::edge_scrolling::SeenSpan;
 use crate::keyboard_following::{AnnouncedMoveFollowing, KeyboardMove};
+use crate::spring_move::Refresh;
 use crate::text_input_view::TextInputView;
 use host_apple::{ScrollerHost, ViewSize, system_time_zone_offsets, watch_system_time_zone};
 use host_shared::fallback_preferences;
+
+#[cfg(target_abi = "sim")]
+const SIMULATOR_SHOWS_AFTER_REFRESH_IN_SECONDS: f64 = 0.008;
 
 /// What the host last read of the system's own settings that no trait of a view tells.
 pub struct SystemPreferences {
@@ -97,6 +103,14 @@ impl HostScrollView {
         }
     }
 
+    /// Runs the host's layout pass in this call when it is needed, so that what the app draws reaches the screen with
+    /// the caller's own changes.
+    pub fn lay_out_now(&self) {
+        if let Some(root) = self.root() {
+            root.layoutIfNeeded();
+        }
+    }
+
     /// The scroll view as its own children's delegate, which asks for a layout pass as they move.
     pub fn as_delegate(&self) -> &ProtocolObject<dyn UIScrollViewDelegate> {
         ProtocolObject::from_ref(self)
@@ -107,10 +121,15 @@ impl HostScrollView {
             .is_some_and(TextInputView::holds_toolbar_touch)
     }
 
+    fn insets_of_the_root_view(&self) -> UIEdgeInsets {
+        self.root()
+            .map_or_else(|| self.safeAreaInsets(), |root| root.safeAreaInsets())
+    }
+
     /// The part of the scroll view `UITextView` would show text in: below the status bar, and above the home
     /// indicator or the keyboard, whichever is higher.
     pub fn seen_span(&self) -> SeenSpan {
-        let insets = self.safeAreaInsets();
+        let insets = self.insets_of_the_root_view();
         let above_home_indicator = self.bounds().size.height - insets.bottom;
         SeenSpan {
             top: insets.top,
@@ -118,13 +137,16 @@ impl HostScrollView {
         }
     }
 
-    pub(super) fn start_following_keyboard(&self) {
+    /// Reads the on-screen keyboard at each screen refresh from now until it stays still, over the app area and over
+    /// the sheet.
+    pub fn start_following_keyboard(&self) {
         let target: &AnyObject = self.as_ref();
         self.ivars().keyboard.start(target, sel!(followKeyboard:));
     }
 
     pub(super) fn follow_announced_keyboard_move(&self, notification: &NSNotification) {
-        match self.ivars().keyboard.follow_announced_move(notification) {
+        let keyboard = &self.ivars().keyboard;
+        match keyboard.follow_announced_move(notification, self.isTracking()) {
             AnnouncedMoveFollowing::Followed {
                 announced,
                 from_top,
@@ -140,22 +162,54 @@ impl HostScrollView {
                     ),
                 );
             }
+            AnnouncedMoveFollowing::AtOnce { moved } => {
+                self.note_happening("keyboard move announced", "at once");
+                if let Some(moved) = moved {
+                    self.tell_app_of_keyboard(&moved);
+                }
+            }
             AnnouncedMoveFollowing::NotAnnounced { reason } => {
                 self.note_happening("keyboard move not announced", reason);
             }
         }
     }
 
-    pub(super) fn report_keyboard(&self) {
+    pub(super) fn report_keyboard(&self, display_link: &CADisplayLink) {
+        let refreshed = display_link.timestamp();
+        let refresh = Refresh {
+            came_at: refreshed,
+            interval: display_link.targetTimestamp() - refreshed,
+        };
         let keyboard = &self.ivars().keyboard;
-        if let Some(KeyboardMove { covered }) = keyboard.moved(self.isTracking()) {
-            self.note_happening("keyboard moved", &format!("covered={covered:?}"));
-            if self
-                .with_host(|host, now| host.set_keyboard(covered, now))
-                .is_none()
-            {
-                keyboard.forget_last_move();
-            }
+        keyboard.note_refresh(refresh);
+        if let Some(sheet) = self.sheet_view() {
+            sheet.report_keyboard();
+        }
+        if let Some(moved) = keyboard.moved(shown_at(refresh), self.isTracking()) {
+            self.tell_app_of_keyboard(&moved);
+        }
+    }
+
+    /// Tells the app of the keyboard before a frame is drawn while the keyboard moves. UIKit can lay the view out in a
+    /// refresh before the keyboard's display link calls, and then leaves the link out of it, so the frame would show
+    /// what stands on the keyboard where it was a refresh ago. While springs move the keyboard, it has one place in a
+    /// refresh, so a second pass in it tells nothing.
+    pub fn report_keyboard_before_drawing(&self) {
+        let keyboard = &self.ivars().keyboard;
+        if let Some(refresh) = keyboard.last_refresh()
+            && let Some(moved) = keyboard.moved(shown_at(refresh), true)
+        {
+            self.tell_app_of_keyboard(&moved);
+        }
+    }
+
+    fn tell_app_of_keyboard(&self, KeyboardMove { covered }: &KeyboardMove) {
+        self.note_happening("keyboard moved", &format!("covered={covered:?}"));
+        if self
+            .with_host(|host, now| host.set_keyboard(*covered, now))
+            .is_none()
+        {
+            self.ivars().keyboard.forget_last_move();
         }
     }
 
@@ -197,7 +251,7 @@ impl HostScrollView {
             height: bounds.size.height,
             scale: if scale > 0.0 { scale } else { 1.0 },
             window_buttons: None,
-            covered: insets(self.safeAreaInsets()),
+            covered: insets(self.insets_of_the_root_view()),
         }
     }
 
@@ -231,11 +285,38 @@ impl HostScrollView {
     }
 }
 
-fn insets(edges: UIEdgeInsets) -> Insets {
+/// `rect` in a view's points, moved by `moved_by`.
+pub fn moved_rect(rect: Rect, moved_by: CGPoint) -> CGRect {
+    CGRect::new(
+        CGPoint::new(
+            f64::from(rect.origin.x) + moved_by.x,
+            f64::from(rect.origin.y) + moved_by.y,
+        ),
+        CGSize::new(f64::from(rect.size.width), f64::from(rect.size.height)),
+    )
+}
+
+/// The insets UIKit gives as `edges`, in points.
+pub fn insets(edges: UIEdgeInsets) -> Insets {
     Insets {
         top: pixels_from_f64(edges.top),
         right: pixels_from_f64(edges.right),
         bottom: pixels_from_f64(edges.bottom),
         left: pixels_from_f64(edges.left),
     }
+}
+
+#[cfg(not(target_abi = "sim"))]
+const fn shown_after_refresh(interval_to_next_refresh: f64) -> f64 {
+    interval_to_next_refresh
+}
+
+#[cfg(target_abi = "sim")]
+const fn shown_after_refresh(_interval_to_next_refresh: f64) -> f64 {
+    SIMULATOR_SHOWS_AFTER_REFRESH_IN_SECONDS
+}
+
+fn shown_at(refresh: Refresh) -> f64 {
+    let shown_after = shown_after_refresh(refresh.interval);
+    refresh.frame_shown_at(CACurrentMediaTime(), shown_after)
 }

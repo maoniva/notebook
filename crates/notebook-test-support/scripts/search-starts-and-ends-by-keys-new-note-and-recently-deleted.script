@@ -25,7 +25,7 @@ expect text field "Search" is focused
 type "plum"
 refresh
 expect list "Note List" holds list row "Plumber on Monday", list row "Plum tree order" marked
-expect text "2 results" is plain
+expect list "Note List" counts 2 rows
 
 press key escape
 refresh
@@ -47,14 +47,13 @@ click menu item "Recently Deleted"
 refresh
 expect no text field "Search"
 expect list "Note List" counts 0 rows
-expect menu button "Notebook written in a script" reads "0 deleted notes"
 press key control "f"
 refresh
 expect list "Note List" counts 3 rows
 type "invoice"
 refresh
 expect list "Note List" holds list row "Invoices"
-expect text "1 result" is plain
+expect list "Note List" counts 1 rows
 press key control "n"
 refresh
 expect no text field "Search"

@@ -1,5 +1,5 @@
 use geometry::{Point, Rect};
-use host_contract::{App, HostTime, Scroller, ScrollerMotion, ScrollerName};
+use host_contract::{App, HostTime, Scroller, ScrollerMotion, ScrollerName, SheetArea};
 
 use super::{ScrollViewPlace, ScrollerHost};
 
@@ -48,6 +48,20 @@ impl<V: ChildScrollView> ChildScrollViews<V> {
                 now,
             );
         }
+    }
+
+    /// Tells the app the area of the sheet that shows, as [`ScrollerHost::set_sheet_under_keyboard`] does, and before
+    /// that where each child scroll view is and how it moves. So an app told of a sheet that a finger drags down knows
+    /// by then that the finger drags what the sheet holds, and scrolls nothing there from under it.
+    pub fn report_with_sheet<A: App>(
+        &self,
+        host: &mut ScrollerHost<A>,
+        sheet: SheetArea,
+        height_under_keyboard: f32,
+        now: HostTime,
+    ) {
+        self.report(host, now);
+        host.set_sheet_under_keyboard(sheet, height_under_keyboard, now);
     }
 
     /// The scroll view of `scroller`, made by `make` if there is none, with the region `scroller` gives it.

@@ -5,26 +5,26 @@
 # one that shrinks a count by much lowers it, each with the reason in one line (docs/tasks.md says how).
 applying-a-remote-change | 2915688 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026
 closing-the-info-sidebar | 11165708 | the info sidebar's switches (#959) set up as one group, so that a host without a checker of spelling lays out no empty place for each, counted on the Linux machine
-closing-the-notes-sidebar | 11269926 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job
-dragging-a-slider-over-the-appearance-preview | 61063115 | the first count: three moves of the line height, each laying out the notes and the appearance preview (#710), counted on the Linux machine
+closing-the-notes-sidebar | 10783429 | the fade at the notes sidebar's foot is gone (#1093), whose change of size had brought the views the opening mounted up to date, so the controls' views gather what they read again in more of the closing's frames, counted in the checks' image
+dragging-a-slider-in-the-iphones-sheet | 55171300 | the first count: three moves of the line height in the platform sheet, each laying out the notes above it (#973), counted on the Linux machine
 ending-a-corrected-word | 3358098 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job
 formatting-a-selection | 561074 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026
-going-to-a-note | 16709920 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
-launch-to-first-frame | 60023011 | the middle of 3 runs of the job on 10 December 2026, which count none of the script runner's checks (#640)
+going-to-a-note | 39621985 | a note taller than the window opens with one line above its first line (#1084, #1114), 174 pixels further on than with its whole top margin, so the note's first screen no longer reaches a screen past the viewport and the counted frame reads the next screen ahead and lays out its share of it, counted by the job
+launch-to-first-frame | 60198287 | a note's row has no × (#1095), so its words get the 24 pixels it held, and a line too long for them is cut from longer texts, each laid out to find where it is cut, counted by the job
 opening-an-overlay-of-views | 1672600 | the panel page's two values take the reactive values past a doubling of the list that holds them, so its one move, 29207 instructions, falls inside the counted steps (#197), counted on the Linux machine
 opening-the-info-sidebar | 13415048 | the info sidebar's switches (#959) set up as one group, so that a host without a checker of spelling lays out no empty place for each, counted on the Linux machine
-opening-the-notes-sidebar | 26160284 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job
-placing-the-caret | 680955 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job
-relaunching-at-a-new-note | 60829296 | the first count: a launch five minutes after quitting, which opens at a new note (#962), counted on the Linux machine
-relaunching-where-one-was | 62210035 | the first count: a launch sooner after quitting, which opens where it was (#962), counted on the Linux machine
+opening-the-notes-sidebar | 26075377 | a note's row has no × (#1095), so its words get the 24 pixels it held, and a line too long for them is cut from longer texts, each laid out to find where it is cut, counted by the job
+placing-the-caret | 618118 | a note's row has no × (#1095), so the note list has a view less for each row and no walk for the views of a row under the mouse, counted by the job
+relaunching-at-a-new-note | 61331752 | a note's row has no × (#1095), so its words get the 24 pixels it held, and a line too long for them is cut from longer texts, each laid out to find where it is cut, counted by the job
+relaunching-where-one-was | 62774680 | a note's row has no × (#1095), so its words get the 24 pixels it held, and a line too long for them is cut from longer texts, each laid out to find where it is cut, counted by the job
 saving | 3470920 | every save also writes when the library was last in use, one more statement and page in the save (#962), counted by the job
 scrolling-an-overlay-of-views | 260982 | the overlay page gains a button and two lines for its menu and dialog, and the walks for overlays look inside each open one (#760), counted on the Linux machine
-scrolling-the-note-list | 39748996 | the note list runs under the controls to the foot of the sidebar, 758 tall in place of 674, so each frame draws about a row and a half more (#956), counted on the Linux machine
+scrolling-the-note-list | 36907887 | the note list reaches the window's top beside the notebook view (#1093), so its region is 42 taller and each frame holds one row more, counted in the checks' image
 scrolling-the-notebook-view | 49511559 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 scrolling-the-notebook-view-with-a-spell-checker | 49186840 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job
-searching | 36102820 | the list of notes found starts higher and the count is a label over the field (#956), counted on the Linux machine
-splitting-a-block | 3087602 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026
-switching-notebooks | 13268964 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
+searching | 36753068 | a note's row has no × (#1095), so its words get the 24 pixels it held, and a line too long for them is cut from longer texts, each laid out to find where it is cut, counted by the job
+splitting-a-block | 3441427 | a note's row has no × (#1095), so its words get the 24 pixels it held, and a line too long for them is cut from longer texts, each laid out to find where it is cut, counted by the job
+switching-notebooks | 13943440 | a note's row has no × (#1095), so its words get the 24 pixels it held, and a line too long for them is cut from longer texts, each laid out to find where it is cut, counted by the job
 typing-a-key | 3311501 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job
 typing-a-key-in-a-long-note | 2120542 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job
 typing-a-key-with-a-spell-checker | 3456016 | the first count: a key typed beside two misspelled words, which are carried over the edit and underlined (#712), counted on the Linux machine

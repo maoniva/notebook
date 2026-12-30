@@ -1,5 +1,5 @@
 use host_contract::ScrollerMotion;
-use host_ios::{FirstUse, ScrollViewActivity, ScrollViewMotion};
+use host_ios::{FirstUse, ScrollViewActivity, ScrollViewMotion, ShownByPlatformPresence};
 use host_shared::WarmUp;
 
 const fn warm_up_after_its_first_frame() -> WarmUp {
@@ -21,6 +21,7 @@ const SETTLED_AND_SEEN: ScrollViewActivity = ScrollViewActivity {
     frame_or_layout_wanted: false,
     frame_owed: false,
     frames_held_back: false,
+    shown_by_platform: ShownByPlatformPresence::None,
     motion: SETTLED,
 };
 
@@ -101,4 +102,20 @@ fn the_ios_host_takes_no_warm_up_step_while_a_frame_is_owed_or_wanted() {
     ] {
         assert!(!warm_up.steps_now(activity.app_activity()), "{activity:?}");
     }
+}
+
+#[test]
+fn the_ios_host_takes_no_warm_up_step_while_a_menu_an_alert_or_a_day_picker_of_the_platform_s_waits_or_is_open()
+ {
+    let warm_up = warm_up_after_its_first_frame();
+
+    assert!(
+        !warm_up.steps_now(
+            ScrollViewActivity {
+                shown_by_platform: ShownByPlatformPresence::WaitingOrOpen,
+                ..SETTLED_AND_SEEN
+            }
+            .app_activity()
+        )
+    );
 }

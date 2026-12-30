@@ -1,0 +1,86 @@
+# Typing over a note date selected alone changes nothing, so it goes to no note: the note scrolled to stays marked, also
+# when an input method composes there.
+note written 2026-12-01
+  body "Alpha"
+note written 2026-12-02
+  body "Bravo"
+note written 2026-12-03
+  body "Charlie"
+note written 2026-12-04
+  body "Delta"
+note written 2026-12-05
+  body "Echo"
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-24 09:00:00
+sidebars at first launch of the app
+setting note_spacing 5000
+setting note_date_shown "written"
+
+refresh
+window gains focus
+refresh
+wait 400 ms
+refresh
+click list row "Alpha"
+refresh
+wait 1000 ms
+refresh
+press at 400 190
+move pointer to 430 192
+refresh
+release at 430 192
+refresh
+expect list row "Alpha" is marked
+scroll 700 pixels down at 700 200
+refresh
+expect viewport offset 700
+expect list row "Bravo" is marked
+type "x"
+refresh
+expect note 1 blocks body "Alpha"
+expect list row "Bravo" is marked
+input method composes "y"
+refresh
+expect note 1 blocks body "Alpha"
+expect viewport offset 700
+expect list row "Bravo" is marked
+wait 1000 ms
+refresh
+
+# Nor does a cut or a paste over the note date, by its key or as the clipboard answers a paste asked for before the note
+# date was selected, though the note's text is in view.
+clipboard holds plain text "z"
+click list row "Delta"
+refresh
+wait 1000 ms
+refresh
+press keys for paste
+expect unanswered clipboard requests 1
+press at 400 185
+refresh
+move pointer to 430 187
+refresh
+release at 430 187
+refresh
+expect selection from note 4 block 1 offset 0 to note 4 block 1 offset 0
+expect selection drawn 328 176 150.28564 by 26
+scroll 9000 pixels down at 700 200
+refresh
+expect drawn note dates "December 4, 2026" at 328 35, "December 5, 2026" at 328 506
+expect list row "Echo" is marked
+clipboard answers
+refresh
+expect list row "Echo" is marked
+press keys for cut
+expect handled
+refresh
+expect list row "Echo" is marked
+press keys for paste
+expect handled
+refresh
+expect list row "Echo" is marked
+expect unanswered clipboard requests 0
+expect note 4 blocks body "Delta"
+wait 1000 ms
+refresh

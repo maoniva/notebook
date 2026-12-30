@@ -1,5 +1,5 @@
 # A move of the Mac's own scroller before the suggestions come drops them, whether fingers drag it or a wheel that
-# clicks moves it, which the Mac reports as settled: no menu opens, and the toolbar shows again as the mouse moves.
+# clicks moves it, which the Mac reports as settled: no menu opens, and no toolbar shows as the mouse moves over the word the right-click selected.
 # Fingers that rest on the trackpad and scroll nothing drop none. A choice in the menu bar drops them too.
 
 note
@@ -21,6 +21,7 @@ refresh
 expect misspelled words underlined "recieve" at 137.35,52.33 width 54.67, "teh" at 200.7,52.33 width 22.67
 spell checker holds answers
 right click at 160 42
+clipboard answers
 refresh
 expect selection from note 1 block 7 offset 2 to note 1 block 7 offset 9
 move pointer to 170 42
@@ -35,11 +36,12 @@ expect no toolbar
 move scroller notebook by 0 settled
 move pointer to 172 52
 refresh
-expect toolbar at 12 76 326 by 36
+expect no toolbar
 
 move scroller notebook by -10 settled
 refresh
 right click at 160 62
+clipboard answers
 refresh
 expect selection from note 1 block 7 offset 2 to note 1 block 7 offset 9
 move scroller notebook by -10 settled
@@ -48,17 +50,20 @@ refresh
 expect no menu "recieve"
 
 right click at 160 72
+clipboard answers
 choose menu bar item "Copy"
+clipboard answers
 spell checker answers
 refresh
 expect no menu "recieve"
 
 right click at 160 72
+clipboard answers
 move scroller notebook by 0 dragging
 move scroller notebook by 0 settled
 spell checker answers
 refresh
-expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling"
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste", menu item "Paste and Match Style"
 press key escape
 refresh
 wait 400 ms

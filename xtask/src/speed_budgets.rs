@@ -284,11 +284,11 @@ pub const CHANGING_A_LAYOUT_SETTING: SpeedBudget<ShareWithin> = on_linux(
     within(95.0, 19.0),
 );
 
-/// 95 in 100 within 4 ms: the slowest of three runs took 2.91 ms (`docs/speed-measurements.md`).
-pub const DRAGGING_OVER_THE_APPEARANCE_PREVIEW: SpeedBudget<ShareWithin> = on_linux(
-    "Dragging a slider over the appearance preview",
+/// 95 in 100 within 4 ms: the one run taken of it took 2.58 ms (`docs/speed-measurements.md`).
+pub const DRAGGING_A_SLIDER_IN_THE_SHEET: SpeedBudget<ShareWithin> = on_linux(
+    "Dragging a slider in the settings pane's sheet",
     "each move of a finger that drags the line height in the settings pane of an iPhone, with the frame that lays out \
-     the notes and the appearance preview at it, the app's part on the test host",
+     the notes over the platform sheet at it, the app's part on the test host",
     within(95.0, 4.0),
 );
 

@@ -926,8 +926,13 @@ dependencies = [
 name = "host-ios-scenarios"
 version = "0.0.0"
 dependencies = [
+ "drawing",
+ "geometry",
  "host-apple",
+ "host-contract",
  "host-ios",
+ "host-shared",
+ "host-test-apps",
  "objc2",
  "objc2-core-foundation",
  "objc2-core-graphics",
@@ -1566,6 +1571,7 @@ dependencies = [
  "host-ios",
  "host-ios-scenarios",
  "notebook-app",
+ "notebook-model",
  "notebook-store",
  "notebook-store-sqlite",
  "notebook-sync-contract",
@@ -1652,16 +1658,12 @@ dependencies = [
 name = "notebook-settings-pane"
 version = "0.0.0"
 dependencies = [
- "drawing",
  "geometry",
  "host-contract",
  "interface-kit",
- "notebook-drawing",
  "notebook-model",
  "notebook-settings",
- "notebook-view",
  "reactive-values",
- "text-layout",
 ]
 
 [[package]]

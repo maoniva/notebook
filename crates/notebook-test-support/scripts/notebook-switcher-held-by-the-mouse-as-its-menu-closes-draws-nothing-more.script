@@ -1,0 +1,23 @@
+# The notebook switcher shows it is held only under a finger, whose menu waits. Pressed with the mouse it opens its menu
+# at once, and Escape closing the menu while the button of the mouse is still down leaves the switcher as it was.
+notebook "Journal"
+note
+  body "Monday"
+host linux desktop, macos desktop
+app area 1200 by 800
+sidebars at first launch of the app
+launched at 2026-01-06 12:00:00
+
+refresh
+press at 125 772
+refresh
+expect menu "Journal" holds menu item "Journal" on, menu item "New Notebook…", menu item "Rename Notebook…"
+press key escape
+refresh
+expect no menu "Journal"
+expect drawn in 60 754 130 by 36 fill paper 0 0 1200 by 800, fill paper 0 0 250 by 800, shadow row shadow 60 754 130 by 36 radius 18 drop 6 blur 16, rounded rect floating control fill 60 754 130 by 36 radius 18, text ink 74.63 767.54 45.63 by 9.62 "Inter Regular" opsz 14 wght 600 size 13 baseline 777, stroke secondary ink 167.06 767.81 5.88 by 8.38 width 0.88 and no others
+release at 125 772
+refresh
+expect no menu "Journal"
+wait 400 ms
+refresh

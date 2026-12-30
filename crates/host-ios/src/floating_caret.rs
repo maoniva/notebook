@@ -1,3 +1,5 @@
+use host_contract::SheetArea;
+
 /// How wide the floating caret is, in points: `UIStandardTextCursorView`'s width in `UITextView`
 /// (`docs/research/ios-space-bar-caret.md`).
 pub const FLOATING_CARET_WIDTH: f64 = 2.0;
@@ -60,6 +62,17 @@ pub struct TextShown {
 }
 
 impl TextShown {
+    /// The part of the text input view in `sheet`, which it covers, that the person sees: what the platform and its
+    /// on-screen keyboard leave of the sheet.
+    #[must_use]
+    pub fn in_sheet(sheet: SheetArea) -> Self {
+        let uncovered = sheet.uncovered_down();
+        Self {
+            top: f64::from(uncovered.start),
+            bottom: f64::from(uncovered.end),
+        }
+    }
+
     /// `y` kept at least half a caret of `caret_height` inside it.
     #[must_use]
     pub fn keep_caret_inside(self, y: f64, caret_height: f64) -> f64 {

@@ -6,10 +6,13 @@
 //! covers, is built on every platform and tested on Linux, as the iOS host's is. On other platforms [`run`] returns
 //! [`RunError::NotMacos`] at once, and [`data_folder`] gives `None`.
 
+mod alert_buttons;
 #[cfg(target_os = "macos")]
 mod application;
 #[cfg(target_os = "macos")]
 mod child_scroll_views;
+mod control_click;
+mod field_editing;
 mod host_input;
 #[cfg(target_os = "macos")]
 mod host_view;
@@ -21,13 +24,20 @@ mod key_presses;
 mod key_store_check;
 #[cfg(target_os = "macos")]
 mod menu_bar;
+mod menu_pictures;
+mod menu_placing;
 #[cfg(target_os = "macos")]
 mod pasteboard;
+#[cfg(target_os = "macos")]
+mod platform_alert;
+#[cfg(target_os = "macos")]
+mod platform_menu;
 mod screen_region;
 mod scroll_passing;
 #[cfg(target_os = "macos")]
 mod scroll_view;
 mod scroller_motion;
+mod shown_by_platform;
 #[cfg(target_os = "macos")]
 mod system_spell_checker;
 mod text_commands;
@@ -71,19 +81,26 @@ use std::time::Instant;
 
 use geometry::{Insets, pixels_from_f64};
 use host_contract::{
-    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, SpellChecker,
+    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, Sheets,
+    SpellChecker,
 };
 
+pub use alert_buttons::{AlertButtonKey, AlertButtonsPlaced, PlacedAlertButton};
+pub use control_click::MainButton;
+pub use field_editing::FieldEditing;
 pub use host_shared::{FirstUse, FirstUseArrangement};
 pub use key_presses::{
     KeyTaker, PlatformKey, key_code_of, key_event, modifier_flags, modifiers_of_flags,
 };
 pub use key_store_check::check_key_store;
+pub use menu_pictures::pictures_in_menu;
+pub use menu_placing::MenuByControl;
 #[cfg(target_os = "macos")]
 pub use pasteboard::Pasteboard;
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
 pub use scroll_passing::{AcrossAxisGestures, AppKitScroll};
 pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
+pub use shown_by_platform::take_shown_by_platform_dropping_the_sheet;
 #[cfg(target_os = "macos")]
 pub use system_spell_checker::SystemSpellChecker;
 pub use text_commands::{standard_selector, text_command_for_selector};
@@ -109,11 +126,17 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     key_conventions: KeyConventions::CommandKey,
     haptics: Haptics::Played,
     edit_menu: EditMenu::None,
+    menus: host_contract::Menus::Platform,
+    alerts: host_contract::Alerts::Platform,
+    day_pickers: host_contract::DayPickers::Drawn,
     paste_control: host_contract::PasteControl::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::Unavailable,
     window_growth: host_contract::WindowGrowth::EitherSide,
     spell_checker: SpellChecker::FindsAndReplaces,
+    sheets: Sheets::NotShown,
+    held_rows: host_contract::HeldRows::TimedByApp,
+    text_look_up: host_contract::TextLookUp::Panel,
     settings_platform: "macos",
 };
 
@@ -257,8 +280,8 @@ pub fn system_font_files() -> Option<host_contract::SystemFontFiles> {
         .flatten()
 }
 
-/// The cache folder of the app named `identifier` on macOS, as [`host_shared::data_folder::apple_cache_folder`] finds it
-/// in this process's environment.
+/// The cache folder of the app named `identifier` on macOS, as [`host_shared::data_folder::apple_cache_folder`] finds
+/// it in this process's environment.
 #[cfg(target_os = "macos")]
 #[must_use]
 pub fn cache_folder(identifier: &str) -> Option<PathBuf> {

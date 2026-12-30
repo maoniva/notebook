@@ -1,4 +1,7 @@
 #!/bin/bash
+# Touches and keys for the app in front, as idb sends them. Places are the app's own points. For an app wider than it is
+# high they are turned as UIInterfaceOrientationLandscapeRight has it, the only one it knows: an app in LandscapeLeft would
+# get them mirrored, so a scenario locks its app to LandscapeRight first (s63).
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 python="$(head -1 "$(command -v idb)" | cut -c3-)"
@@ -41,16 +44,23 @@ def hardware_text(text):
 
 
 SCALE = [1.0]
+HEIGHT_ON_ITS_SIDE = [None]
+
+
+def on_the_device(x, y):
+    if HEIGHT_ON_ITS_SIDE[0] is not None:
+        x, y = HEIGHT_ON_ITS_SIDE[0] - y, x
+    return Point(x=x * SCALE[0], y=y * SCALE[0])
 
 
 def tap(x, y, hold=0.05):
-    point = Point(x=x * SCALE[0], y=y * SCALE[0])
+    point = on_the_device(x, y)
     return [HIDPress(action=HIDTouch(point=point), direction=HIDDirection.DOWN), HIDDelay(duration=hold),
             HIDPress(action=HIDTouch(point=point), direction=HIDDirection.UP)]
 
 
 def touch(x, y, direction):
-    return HIDPress(action=HIDTouch(point=Point(x=x * SCALE[0], y=y * SCALE[0])), direction=direction)
+    return HIDPress(action=HIDTouch(point=on_the_device(x, y)), direction=direction)
 
 
 def taps(x, y, count):
@@ -118,9 +128,11 @@ async def elements(client):
     return json.loads(output)
 
 
-async def find(client, label, kind=None):
+async def find(client, label, kind=None, left_of=float("inf")):
     for element in await elements(client):
         if kind is not None and element.get("type") != kind:
+            continue
+        if element["frame"]["x"] + element["frame"]["width"] / 2 >= left_of:
             continue
         text = element.get("AXLabel") or ""
         if text == label or text.startswith(label + ", "):
@@ -174,6 +186,15 @@ async def soft_type(client, text, pause):
         await asyncio.sleep(pause)
 
 
+def bring_back_the_on_screen_keyboard():
+    """iOS hides its keyboard when a hardware keyboard types, and shows it again once that keyboard is disconnected.
+    idb connects it again for the next key."""
+    said = subprocess.run(["idb", "set", "hardware-keyboard", "disable", "--udid", UDID], capture_output=True, text=True)
+    if said.returncode != 0:
+        raise SystemExit(f"the hardware keyboard was not disconnected: {said.stderr.strip()}")
+
+
+ON_SCREEN_KEYBOARD_STEPS = ("soft", "spacedrag", "spaceglide", "candidate", "keys")
 UDID = sys.argv[1]
 
 
@@ -183,10 +204,18 @@ async def main(udid, steps):
     async with Client.build(address=address, logger=logging.getLogger("hid")) as client:
         application = [e for e in await elements(client) if e.get("type") == "Application"]
         if application and application[0]["frame"]["width"] > 0:
-            SCALE[0] = described["screen_dimensions"]["width_points"] / application[0]["frame"]["width"]
+            window = application[0]["frame"]
+            SCALE[0] = described["screen_dimensions"]["width_points"] / min(window["width"], window["height"])
+            if window["width"] > window["height"]:
+                HEIGHT_ON_ITS_SIDE[0] = window["height"]
         pause = 0.25
+        hardware_keyboard_typed = False
         for step in steps:
             verb, _, argument = step.partition(":")
+            if hardware_keyboard_typed and verb in ON_SCREEN_KEYBOARD_STEPS:
+                bring_back_the_on_screen_keyboard()
+                hardware_keyboard_typed = False
+            hardware_keyboard_typed = hardware_keyboard_typed or verb in ("hw", "chord")
             if verb == "pause":
                 pause = float(argument)
             elif verb == "wait":
@@ -237,6 +266,12 @@ async def main(udid, steps):
                 if point is None:
                     raise SystemExit(f"no {'button' if verb == 'button' else 'element'} labelled {argument!r}")
                 await client.send_events(tap(*point))
+            elif verb == "labelleft":
+                across, _, label = argument.partition(",")
+                point = await find(client, label, left_of=float(across))
+                if point is None:
+                    raise SystemExit(f"nothing labelled {label!r} left of {across}")
+                await client.send_events(tap(*point))
             elif verb == "candidate":
                 described = await elements(client)
                 offered = [e for e in described if e["frame"]["y"] > 400 and e.get("type") != "Application" and (e.get("AXLabel") or "") not in ("", "More suggestions", "Close more suggestions")]
@@ -260,6 +295,8 @@ async def main(udid, steps):
                 print(json.dumps([(e.get("AXLabel"), e.get("type"), e["frame"]) for e in await elements(client)], ensure_ascii=False))
             else:
                 raise SystemExit(f"unknown step {step!r}")
+        if hardware_keyboard_typed:
+            bring_back_the_on_screen_keyboard()
 
 
 asyncio.run(main(sys.argv[1], sys.argv[2:]))

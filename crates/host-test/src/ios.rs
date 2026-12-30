@@ -3,7 +3,7 @@ use std::time::Duration;
 use geometry::{Insets, Scale, Size};
 use host_contract::{
     AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
-    Preferences, Scrolling, SpellChecker, TimeZoneOffsets,
+    Preferences, Scrolling, Sheets, SpellChecker, TimeZoneOffsets,
 };
 
 /// What the iOS host reports for a view whose inside is `size`, at a scale of 1, with nothing covered and no
@@ -11,7 +11,7 @@ use host_contract::{
 ///
 /// The host owns its scroller, so the app is sent where the scroller is instead of scrolling input. It reports that
 /// it plays haptics, as the iOS column of the host contract says, though the iOS host itself reports that it plays
-/// none so far (`docs/not-yet.md`).
+/// none so far (`docs/not-yet.md`). It shows sheets, and none shows yet.
 #[must_use]
 pub fn ios_state(size: Size) -> HostState {
     HostState {
@@ -31,11 +31,17 @@ pub fn ios_state(size: Size) -> HostState {
             key_conventions: KeyConventions::CommandKey,
             haptics: Haptics::Played,
             edit_menu: EditMenu::OnRequest("Open iOS Menu"),
+            menus: host_contract::Menus::Drawn,
+            alerts: host_contract::Alerts::Drawn,
+            day_pickers: host_contract::DayPickers::Drawn,
             paste_control: host_contract::PasteControl::Platform,
             covered_top: host_contract::CoveredTop::TextOnly,
             secrets: host_contract::Secrets::Shared,
             window_growth: host_contract::WindowGrowth::Never,
             spell_checker: SpellChecker::None,
+            sheets: Sheets::Shown,
+            held_rows: host_contract::HeldRows::TimedByApp,
+            text_look_up: host_contract::TextLookUp::None,
             settings_platform: "ios",
         },
         preferences: Preferences {
@@ -48,5 +54,6 @@ pub fn ios_state(size: Size) -> HostState {
             replaces_misspelled_words: false,
             capitalizes_sentences: true,
         },
+        sheet: None,
     }
 }

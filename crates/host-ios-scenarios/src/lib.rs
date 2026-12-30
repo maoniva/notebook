@@ -1,27 +1,44 @@
 //! The iPhone's text input scenarios: the hooks a scenario script drives the app through, by Darwin notifications
 //! named the scenario's notification prefix and a verb (`tools/ios-scenarios/`), the recording of how the scroll view
-//! moves and of the fingers on the screen, what the app reads of iOS's switch for capitals, and the platform's own
-//! `UITextView` shown in place of the app, for the scenario to compare with.
+//! moves and of the fingers on the screen, the timing of when the app is told of them, draws, opens a menu and iOS
+//! shows it, what the app reads of iOS's switch for capitals, the platform's own `UITextView` shown in place of the
+//! app, for the scenario to compare with, a platform sheet over the app, and the alert that is open, which it reads and
+//! whose field it gives another text as dictation does.
 //!
 //! It is a test-only crate: the iPhone program that ships never depends on it, so none of this is in it (ADR 0016).
-//! `notebook-ios-scenarios` hands [`scene_watcher`] to the host. Every part is built for iOS alone; on every other
+//! `notebook-ios-scenarios` hands [`scene_watcher`] to the host. Every part is built for iOS alone but the app
+//! with the sheet over it, [`AppBehindSheet`], and the clock a scenario moves on, [`clock_moved_on`]; on every other
 //! platform the watcher does nothing.
 
+#[cfg(target_os = "ios")]
+mod alert_reading;
+mod app_behind_sheet;
+#[cfg(target_os = "ios")]
+mod bar_readings;
 #[cfg(target_os = "ios")]
 mod capitals_switch;
 #[cfg(target_os = "ios")]
 mod caret_views;
 #[cfg(target_os = "ios")]
 mod child_readings;
+mod clock_moved_on;
 #[cfg(target_os = "ios")]
 mod finger_recording;
 #[cfg(target_os = "ios")]
 mod hooks;
 #[cfg(target_os = "ios")]
+mod input_state;
+#[cfg(target_os = "ios")]
+mod json_text;
+#[cfg(target_os = "ios")]
 mod recording;
 #[cfg(target_os = "ios")]
 mod text_view_reference;
+#[cfg(target_os = "ios")]
+mod touch_timing;
 
+pub use app_behind_sheet::AppBehindSheet;
+pub use clock_moved_on::clock_moved_on;
 use host_ios::SceneWatcher;
 
 /// How the program runs a text input scenario.

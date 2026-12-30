@@ -1,18 +1,18 @@
 use drawing::Colour;
-use interface_kit::{PanesPlace, View, column};
+use interface_kit::{BottomFade, PanesPlace, View, bottom_fade};
 use reactive_values::{Derived, Reactive, Readable, derived};
 
+use super::AppNews;
 use super::host_values::HostValues;
-use super::{AppNews, WHOLE_AREA};
 use crate::environment::paper;
-use crate::shell::{NotebookShell, StripBottomFade};
+use crate::shell::{NotebookShell, strip_bottom_fade};
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct StripValues {
     pub(super) place: PanesPlace,
     pub(super) holds_sidebars: Reactive<bool>,
     pub(super) paper: Derived<Option<Colour>>,
-    bottom_fade: Derived<Option<StripBottomFade>>,
+    bottom_fade: Derived<Option<BottomFade>>,
 }
 
 impl StripValues {
@@ -24,9 +24,7 @@ impl StripValues {
             holds_sidebars,
             paper: derived("strip paper", move || state_on_strip().as_ref().map(paper)),
             bottom_fade: derived("strip bottom fade", move || {
-                state_on_strip()
-                    .as_ref()
-                    .map(StripBottomFade::over_notebook_view)
+                state_on_strip().as_ref().map(strip_bottom_fade)
             }),
         }
     }
@@ -36,13 +34,6 @@ impl StripValues {
     }
 
     pub(super) fn bottom_fade_view(self) -> View<AppNews> {
-        column(Vec::new())
-            .named("strip bottom fade")
-            .draw_from(self.bottom_fade, |fade, context, display_list| {
-                if let Some(fade) = fade {
-                    fade.draw(context.size(), display_list);
-                }
-            })
-            .style(WHOLE_AREA)
+        bottom_fade(self.bottom_fade)
     }
 }

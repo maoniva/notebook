@@ -11,6 +11,8 @@ mod layout_settings;
 mod layout_settings_waits;
 mod loading_around_an_untouched_note;
 mod measuring_refusals;
+mod menus_drawn_by_the_kit;
+mod notebook_counts_meeting_a_remote_change;
 mod notebook_switching;
 mod other_hosts;
 mod pushing_more_than_one_push_holds;

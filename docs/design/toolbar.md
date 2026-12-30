@@ -6,6 +6,9 @@ toolbars"), as evidence of how it looked and behaved (ADR 0001). How it is built
 drawn by our own code, the same on every platform (`docs/design/components.md`). The Swift sources are listed in issue
 #82.
 
+The iPhone's choices for a misspelled word lie in a bar of their own that shares the toolbar's look, motion, scrolling
+and place, but is only as wide as its choices (`docs/design/spelling.md`, "The iPhone").
+
 Whether the toolbar shows is a field of the interface model, which only applying an action changes
 (`docs/design/interface-model.md`); the rules below are written there and in the input that sends the actions.
 
@@ -78,6 +81,9 @@ toolbar and the text does too; the platform asks for its edit menu after it sele
 toolbar and shows it again. A finger on the text leaves the toolbar to what the platform says the touch did: a
 selection, an ask for the edit menu or a drag of the scroller; a touch the platform cancels leaves it as it was
 (`docs/research/ios-text-input.md` has why).
+
+Beside a field in the platform sheet, where there is no toolbar, the host shows the platform's own menu by itself
+instead and sends nothing (`docs/design/platform-sheet.md`, "On iOS").
 
 **While a finger drags the selection** by a gesture of the platform's, the toolbar hides and shows again when the
 drag ends, as the owner asked on 22 November 2026 ("when the selection is being dragged, can we have the toolbar
@@ -178,13 +184,10 @@ touch's start (`docs/research/ios-caret-drag.md`). That is not fixed yet (issue 
 The owner's rule (spec #87, ticket #99):
 
 - A click that only places the caret shows nothing, and hides a toolbar that showed.
-- A right-click shows it, on the notebook view and not on a view over it, such as the toolbar's own bar or a sidebar
-  (`docs/design/components.md`). Outside the selection it first puts the caret where it was clicked; inside a selection
-  that holds characters it keeps the selection. Where the host's spell checker also replaces, a right-click on an
-  underlined misspelled word selects the word and opens the spelling menu instead, and the shell holds the toolbar back
-  for as long as `docs/design/spelling.md`, "The menu on the Mac", says, also when the iPhone's text interaction asks
-  for an edit menu meanwhile. Once the menu closes with the word still selected, the next move of the mouse shows the
-  toolbar, as after a double click.
+- **A right-click never shows it.** It opens the context menu ("The context menu", below) and hides a toolbar that
+  showed. When the menu closes with nothing chosen, the toolbar comes back over a selection the person had made before,
+  and stays away from a word the right-click selected, whatever the mouse does then, until the selection changes. The
+  shell holds the toolbar back from the right-click until the menu has closed or was dropped.
 - A note date selected alone hides it, and none shows for it, since the toolbar with a mouse has no control for one
   (`docs/design/settings.md`, "The note date in a selection").
 - It shows when a selection holds characters and the mouse moves: when the button of a drag is released, after a
@@ -196,9 +199,40 @@ The owner's rule (spec #87, ticket #99):
   change changes the selection. The last covers a release an open menu or dialog took, which the shell
   never hears.
 - It hides on typing, on keys that move the caret, on scrolling and on Escape, which keeps the selection. Once Escape
-  hid it over a selection, moving the mouse does not show it again until the selection changes; hidden any other
-  way, it shows again on the next move of the mouse while the selection holds characters. Escape puts a lifted list
-  item back first, and hides the toolbar only when no list item is lifted.
+  hid it over a selection, or a right-click selected a word, moving the mouse does not show it again until the
+  selection changes; hidden any other way, it shows again on the next move of the mouse while the selection holds
+  characters. Escape puts a lifted list item back first, and hides the toolbar only when no list item is lifted.
+
+## The context menu
+
+The owner's rule of 28 December 2026 (#1094): with a mouse a right-click in the notebook view opens a menu for the text
+under it, and the toolbar is for a selection alone. It replaces the rule of #99, under which a right-click showed the
+toolbar. The iPhone has no such menu.
+
+- **What it acts on.** A right-click on the selection keeps it. One on a word outside it selects the word, and one on a
+  note date selects the note date. One on a space, an empty block or the paper puts the caret there. A misspelled word
+  inside a longer selection keeps that selection and offers no spellings.
+- **What it holds**, in the Mac's order and words:
+  1. the choices for an underlined misspelled word (`docs/design/spelling.md`, "The menu on the Mac");
+  2. Look Up and the selected text, shortened past 24 characters, when characters are selected and the host's
+     `text_look_up` is `Panel`. It sends `HostRequest::LookUp`, and the Mac shows its own panel at the text;
+  3. Cut, Copy, Copy as Markdown, Paste, and Paste and Match Style, from the table the menu bar's Edit menu is made
+     from. Each runs the same named action, and is dimmed where it can do nothing. One check of the clipboard, asked
+     before the menu opens, decides both pastes: it asks for what Paste takes, and Notebook, the one writer of its own
+     format, always writes plain text beside it, which is what Paste and Match Style takes;
+  4. what macOS adds itself, which is AutoFill and Services (`docs/design/host-contract.md`, "Menus the platform
+     shows").
+- **Who shows it.** On a host whose `menus` is `Platform` it is the platform's own, at the pointer. The kit draws it
+  elsewhere, at the pointer or, for a misspelled word, at the word.
+- **It waits** for the clipboard's answer and the suggested spellings, and what drops the menu of a misspelled word
+  before its answer drops this one.
+- **Views over the notebook view** keep their own right-click, but for one that passes it on, as the new note control
+  does.
+- **A press with the Control key held** is a right-click on the Mac, over every view.
+
+It was looked at in the program's own window on the Mac on 29 December 2026: the menu of a misspelled word and of
+another word, one opened by a Control-click, Look Up's panel over the word, and text given to a service and taken back
+from it as one undo step.
 
 ## How it comes and goes
 
@@ -254,7 +288,8 @@ where the cut text was, and Paste a caret after what it put in. The toolbar come
 next moment the platform would show its edit menu, such as a tap on the selection or on the caret in place. The keys
 for cut, copy and paste are not presses on the toolbar, and leave a shown toolbar shown. So that the app can tell the
 platform's paste control from the platform's paste command, the host sends a press on the control as
-`HostEventKind::PlatformPasteControlPressed`, not as `TextCommand::Paste`.
+`HostEventKind::PlatformPasteControlPressed`, not as `TextCommand::Paste`. A text field of the kit's that has the focus
+takes that press itself, as Paste.
 
 ## Copy as Markdown
 
@@ -463,20 +498,22 @@ bar and pressable.
   the paper's fade under the covered top, which is drawn after it. What the list draws before the slot lies beneath the
   host's selection views (`selection-beneath-the-toolbar-with-a-finger`, `platform-view-slots-on-the-iphone`). The fade
   goes over the selection too, so the highlight fades out under the status bar as the notes do.
-- On iOS UIKit's `UITextInteraction` draws the highlight, the handles and the caret in views it adds to the text
-  input view, inside the scroll view, which lies over the drawing view and its Metal layer. The host draws
-  the stretches after the selection views' slot onto a second Metal layer, see-through, in a view laid over the scroll view and under the
-  platform's paste control, which takes no touch (`LayerDrawing::add_layer_over_selection`). Both layers are drawn by
-  the one renderer and presented with the same commit, so the toolbar and the notes under it never show from
-  different frames. While a frame draws nothing after that slot, the second layer is hidden and nothing is drawn onto
-  it; otherwise a frame is two renders, the second of what lies over the selection alone.
+- On iOS UIKit's `UITextInteraction` draws the highlight, the handles and the caret in views it adds to the text input
+  view, inside the scroll view, which lies over the drawing view and its Metal layer. The host draws the stretches
+  after the selection views' slot onto a second Metal layer, see-through, in a view that takes no touch
+  (`LayerDrawing::add_layer_over_selection`). It lies in the scroll view's content, over the text input view and the
+  child scroll views and under the notebook's scroll bar (`docs/design/scroll-view.md`, "iOS"), and the platform's
+  paste control lies over the whole scroll view. Both layers are drawn by the one renderer and presented with the same
+  commit, so the toolbar and the notes under it never show from different frames. While a frame draws nothing after
+  that slot, the second layer is hidden and nothing is drawn onto it; otherwise a frame is two renders, the second of
+  what lies over the selection alone.
 
 ## What a host does about the platform's edit menu
 
 - `HostAbilities::edit_menu` is `EditMenu::None` on a host with no edit menu of the platform's to show, and
   `EditMenu::OnRequest(name)` on a host that shows it only when asked, under that name.
 - **A host whose ability is `OnRequest` never shows the platform's edit menu by itself**, beside a selection or on a
-  tap: the toolbar is what shows. On iOS that means the edit menu `UITextInteraction` would present is not presented.
+  tap in the app area: the toolbar is what shows. On iOS that means the edit menu `UITextInteraction` would present is not presented.
 - `HostRequest::ShowEditMenu` asks the host to show the platform's edit menu at the selection, **without cut, copy,
   paste and select all**, which the toolbar holds. The app hides its toolbar as it sends it; the toolbar shows again
   at the next moment the platform would show its edit menu.

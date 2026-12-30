@@ -5,4 +5,5 @@
 //! afresh put the toolbar in different places.
 
 mod controls;
+mod mouse_buttons;
 mod placement;

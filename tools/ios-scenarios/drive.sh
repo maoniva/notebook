@@ -6,8 +6,10 @@
 #
 # kinds:<name>[:<across>] saves what lies under each point down a line of the window: its middle, or <across> points
 # from its left, or with @<offset> through the text offset's place. labels:<name> saves the accessibility labels and
-# frames of what is on the upper part of the screen, as hid.sh's menu prints them. away:<seconds> puts Safari in front
-# of the app that long, then brings the app, still running, back.
+# frames of what is on the upper part of the screen, as hid.sh's menu prints them, and everylabel:<name> those of the whole
+# screen. away:<seconds> puts Safari in front
+# of the app that long, then brings the app, still running, back. awayfor:<seconds> does it for 2 seconds, in which the
+# app's clock moves on by <seconds>, so that no scenario waits out a long time away.
 # drift:<name>:<offset>:<from>:<to> taps the place of an offset, the finger going down <from> points under its middle
 # and lifting <to> points under it. Before the tap it saves both places to <mode>-drift-<name>.txt, and what lies down
 # the line through them as kinds:<name> does.
@@ -15,6 +17,16 @@
 # from 0 to 1, as for a row of a menu of the app's.
 # panacross:<kind>:<n>:<across>:<dy>:<timing> pans <dy> points from <across> points from the window's left, at the height
 # of that run's middle.
+# dragnear:<offset>:<dx>:<dy>:<timing>:<down> drags <down> points down from <dx>,<dy> points beside the place of a text
+# offset as it stands, timed as hid.sh's timeddrag is.
+# logged:<name> saves what the app has written to SCENARIO_STDERR since it was launched, so that a check can tell what a
+# later step brought.
+# alert:<name> saves what iOS's alert on the screen holds to <mode>-alert-<name>.json, null when none shows, and
+# alertreplace:<text> puts text over the selection of its field, as dictation does, with no key.
+# touchtiming:start starts timing the fingers, when the app is told of them, its frames and the platform's menus, and
+# touchtiming:end writes them to <mode>-scrolled-touch-timing-fingers.txt and <mode>-scrolled-touch-timing.txt.
+# labelleft:<across>,<label> taps what has that accessibility label with its middle less than <across> points from the
+# window's left, and fails where nothing does.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -74,6 +86,9 @@ place_across() {
 shifted() {
   python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')); print(f'{x:.1f},{y + float(sys.argv[2]):.1f}')" "$1" "${2:-0}"
 }
+beside() {
+  python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')); print(f'{x + float(sys.argv[2]):.1f},{y + float(sys.argv[3]):.1f}')" "$1" "$2" "$3"
+}
 pending=()
 flush() {
   if [ "${#pending[@]}" -gt 0 ]; then
@@ -89,10 +104,15 @@ for step in "$@"; do
     undo | redo) flush; bash "$scenario" notify "$verb"; sleep 0.6 ;;
     shake) flush; xcrun simctl spawn "$SCENARIO_UDID" notifyutil -p com.apple.UIKit.SimulatorShake; sleep 1 ;;
     sleep) flush; sleep "$argument" ;;
-    away)
+    away | awayfor)
       flush
       xcrun simctl launch "$SCENARIO_UDID" com.apple.mobilesafari >/dev/null
-      sleep "$argument"
+      if [ "$verb" = awayfor ]; then
+        sleep 2
+        bash "$scenario" move-clock-on "$argument"
+      else
+        sleep "$argument"
+      fi
       xcrun simctl launch "$SCENARIO_UDID" "$SCENARIO_BUNDLE" >/dev/null
       sleep 1.5 ;;
     at)
@@ -163,7 +183,12 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
     near)
       flush
       IFS=: read -r offset dx dy gesture extra <<<"$argument"
-      pending+=("$gesture:$(python3 -I -c "import sys; x, y = map(float, sys.argv[1].split(',')); print(f'{x + float(sys.argv[2]):.1f},{y + float(sys.argv[3]):.1f}')" "$(point "$offset")" "$dx" "$dy")${extra:+,$extra}") ;;
+      pending+=("$gesture:$(beside "$(point "$offset")" "$dx" "$dy")${extra:+,$extra}") ;;
+    dragnear)
+      flush
+      IFS=: read -r offset dx dy timing down <<<"$argument"
+      start="$(beside "$(placed "$offset")" "$dx" "$dy")"
+      pending+=("timeddrag:$timing,$start,$(shifted "$start" "$down")") ;;
     placeat)
       flush
       IFS=: read -r offset gesture <<<"$argument"
@@ -206,17 +231,26 @@ print(','.join(f'{x + fx + dx:.1f},{y + fy + dy:.1f}' for dx, dy in zip(moves[::
       pending+=("drag:$timing,$start,$end") ;;
     show) flush; bash "$scenario" notify show "$argument"; sleep 0.6 ;;
     scrolled) flush; bash "$scenario" notify scrolled "$argument"; sleep 0.4 ;;
+    logged) flush; cp "$SCENARIO_STDERR-$mode.txt" "$out/$mode-logged-$argument.txt" ;;
     record) flush; bash "$scenario" notify record "$argument" ;;
+    touchtiming) flush; bash "$scenario" notify touchtiming "$argument"; sleep 0.6 ;;
     bgscrolled)
       flush
       IFS=, read -r delay name <<<"$argument"
       (sleep "$delay"; bash "$scenario" notify scrolled "$name") & ;;
+    alert)
+      flush
+      rm -f "$data/Documents/alert.json"
+      bash "$scenario" notify alert; sleep 0.6
+      cp "$data/Documents/alert.json" "$out/$mode-alert-$argument.json" ;;
+    alertreplace) flush; bash "$scenario" notify alertreplace "$argument"; sleep 0.6 ;;
     kinds)
       flush
       IFS=: read -r name across <<<"$argument"
       case "$across" in @*) across="$(placed "${across#@}" | cut -d, -f1)" ;; esac
       save_kinds "$name" "$across" ;;
     labels) flush; bash "$here/hid.sh" menu: > "$out/$mode-labels-$argument.txt" ;;
+    everylabel) flush; bash "$here/hid.sh" labels > "$out/$mode-every-label-$argument.txt" ;;
     keyson) flush; bash "$here/hid.sh" keys > "$out/$mode-keys-$argument.txt" ;;
     shot) flush; sleep 0.4; bash "$scenario" shot "$out/$mode-$argument.png" ;;
     dump) flush; bash "$scenario" dump "$out/$mode-$argument" ;;

@@ -1,9 +1,8 @@
-use drawing::Colour;
 use geometry::{Point, Rect, Size};
-use interface_kit::{ControlId, ControlsFade, FloatingControlSizes, Theme, floating_label_size};
+use interface_kit::{BottomFade, ControlId, FloatingControlSizes, Theme};
 use notebook_editor::SearchMode;
 
-use crate::theme::CONTROLS_LEAST_HEIGHT;
+use crate::theme::{CONTROLS_LEAST_HEIGHT, NOTE_LIST_ROOM_ABOVE_CONTROLS};
 
 /// The search button's id, which its view is named after.
 pub const SEARCH_BUTTON: ControlId = ControlId::new("notes sidebar search", 0);
@@ -32,22 +31,18 @@ pub struct NotesSidebarControls {
     pub search_mode: SearchMode,
     /// How far the search button has grown into the search field: from 0 for the button to 1 for the field.
     pub search_grown: f32,
-    /// How many notes the search found, while there is an answer to one.
-    pub search_found: Option<usize>,
-    /// The paper the note list fades into under them.
-    pub paper: Colour,
+    /// How the note list fades into the paper at the foot of a phone's strip, and nothing beside the notebook view,
+    /// where it does not fade.
+    pub bottom_fade: Option<BottomFade>,
     /// Their theme, which sizes them.
     pub theme: Theme,
 }
 
 impl NotesSidebarControls {
-    /// The room below the last row that brings it clear of the controls and of what fades above them.
+    /// The room below the last row that brings it clear of the controls.
     #[must_use]
     pub fn room_below_rows(&self) -> f32 {
-        let count = self
-            .search_count_size()
-            .map_or(0.0, |size| size.height + self.gap());
-        self.above_foot() + self.height() + FloatingControlSizes::FADE_ABOVE.max(count)
+        self.above_foot() + self.height() + NOTE_LIST_ROOM_ABOVE_CONTROLS
     }
 
     /// Where the search button lies, grown towards the search field as far as it has.
@@ -99,36 +94,6 @@ impl NotesSidebarControls {
             Point::new(right - height, self.top()),
             Size::new(height, height),
         )
-    }
-
-    pub(crate) fn search_count(&self) -> Option<String> {
-        match self.search_found? {
-            0 => None,
-            1 => Some("1 result".to_owned()),
-            found => Some(format!("{found} results")),
-        }
-    }
-
-    pub(crate) fn search_count_place(&self) -> Option<Rect> {
-        let size = self.search_count_size()?;
-        let search = self.search();
-        Some(Rect::new(
-            Point::new(search.origin.x, search.origin.y - self.gap() - size.height),
-            size,
-        ))
-    }
-
-    pub(crate) fn fade(&self) -> ControlsFade {
-        ControlsFade {
-            content: self.content,
-            controls_top: self.top(),
-            controls_height: self.height(),
-            paper: self.paper,
-        }
-    }
-
-    fn search_count_size(&self) -> Option<Size> {
-        Some(floating_label_size(&self.search_count()?, &self.theme))
     }
 
     const fn sizes(&self) -> FloatingControlSizes {

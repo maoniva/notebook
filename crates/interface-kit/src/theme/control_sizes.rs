@@ -1,18 +1,8 @@
-use geometry::Size;
 use host_contract::PointerKind;
 use text_layout::{FontFamily, ParagraphStyle};
 
 use super::ControlSizes;
 use crate::FloatingControlSizes;
-
-impl FloatingControlSizes {
-    /// How far above the controls what scrolls under them begins to fade out into the paper, for every pointer.
-    pub const FADE_ABOVE: f32 = 24.0;
-
-    /// The room at each side of the words of a label that floats above the controls, and above and below them, for
-    /// every pointer.
-    pub const LABEL_PADDING: Size = Size::new(12.0, 6.0);
-}
 
 impl ControlSizes {
     /// The sizes for a mouse or a pen.
@@ -53,6 +43,7 @@ impl ControlSizes {
         sidebar_button_gap: 8,
         sidebar_button_picture_size: 18,
         sidebar_button_corner_radius: 6,
+        header_band_height: 42,
         view_button_padding_vertical: 4,
         view_button_padding_horizontal: 10,
         view_button_corner_radius: 6,
@@ -62,12 +53,11 @@ impl ControlSizes {
         list_line_inset: 10,
         list_line_top: 9,
         list_line_gap: 2,
-        list_marked_corner_radius: 7,
+        list_marked_corner_radius: 12,
+        list_row_outline_width: 2,
         list_action_size: 20,
         list_action_picture_size: 11,
         list_action_gap: 6,
-        list_hover_action_size: 18,
-        list_hover_action_picture_size: 9,
         list_swipe_picture_size: 16,
         label: ParagraphStyle {
             family: FontFamily::System,
@@ -273,6 +263,7 @@ impl ControlSizes {
         sidebar_button_gap: 8,
         sidebar_button_picture_size: 18,
         sidebar_button_corner_radius: 6,
+        header_band_height: 42,
         view_button_padding_vertical: 4,
         view_button_padding_horizontal: 10,
         view_button_corner_radius: 6,
@@ -282,12 +273,11 @@ impl ControlSizes {
         list_line_inset: 12,
         list_line_top: 13,
         list_line_gap: 2,
-        list_marked_corner_radius: 9,
+        list_marked_corner_radius: 16,
+        list_row_outline_width: 2,
         list_action_size: 36,
         list_action_picture_size: 15,
         list_action_gap: 6,
-        list_hover_action_size: 18,
-        list_hover_action_picture_size: 9,
         list_swipe_picture_size: 16,
         label: ParagraphStyle {
             family: FontFamily::System,

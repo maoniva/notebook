@@ -1,0 +1,34 @@
+# On the iPhone the keys for search give the search field the focus at once, while the toolbar with the platform's paste
+# control still stands by the notebook's selection until the next frame. A press on that control goes where typing
+# goes: into the search field, and not over the selection.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+clipboard answers
+click control for copy
+clipboard answers
+refresh
+platform asks for edit menu after a tap in place
+refresh
+clipboard answers
+refresh
+wait 300 ms
+refresh
+press keys for search
+expect focus on text field "Search"
+expect slots selection views at 0 0 390 by 844, paste control at 148 305 60 by 38
+platform paste control pressed
+expect handled
+clipboard answers
+refresh
+expect text field "Search" reads "Lunch"
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 5
+expect note 1 blocks body "Lunch with Sam on March 14 at noon."

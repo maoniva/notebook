@@ -1,0 +1,30 @@
+# On a host whose menus show no row of buttons, the Mac's and the kit's, New, Rename and Delete Notebook are a list below
+# the notebooks, by their full words, and Delete Notebook… is left out while there is one notebook.
+notebook "Journal"
+note
+  body "Monday"
+host linux desktop, macos desktop, macos desktop showing the platform's menus
+app area 1200 by 800
+launched at 2026-01-06 12:00:00
+sidebars at first launch of the app
+
+refresh
+click menu button "Journal"
+refresh
+expect menu "Journal" holds menu item "Journal" on, menu item "New Notebook…", menu item "Rename Notebook…"
+expect no menu item "Delete Notebook…"
+expect menu item "New Notebook…" reads nothing
+click menu item "New Notebook…"
+wait 400 ms
+refresh
+type "Work"
+click button "Create"
+wait 1000 ms
+refresh
+click menu button "Work"
+refresh
+expect menu "Work" holds menu item "Journal", menu item "Work" on, menu item "New Notebook…", menu item "Rename Notebook…", menu item "Delete Notebook…"
+press key escape
+refresh
+wait 400 ms
+refresh

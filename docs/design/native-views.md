@@ -1,0 +1,150 @@
+# Native views and ours behind one component
+
+How a component shows the platform's version of itself where there is one and ours elsewhere (ADR 0026), and how the
+platform's views lie among our drawing. Settled with the owner on #1074, for the spec #1158. **Nothing here is
+built**. A prototype has tried its riskiest parts (`docs/research/ios-native-views-and-gestures.md`).
+`docs/architecture.md` defines the words.
+
+## The three parts
+
+| Part | Name | Who uses it |
+|---|---|---|
+| Adaptive component | `segmented_control` | Screens |
+| Drawn version | `drawn_segmented_control` | The adaptive component |
+| Platform version | `platform_segmented_control` | The adaptive component alone |
+
+All three take the same props and send the same actions, so a screen cannot tell which it has. What `choice` is now
+becomes the drawn version, and screens use the adaptive component in its place. The toolbar's headings keep
+`bar_segmented_control`, whose props are a bar's. It is always ours, and shares its drawing with the drawn version as it
+does with `choice` now.
+
+### Which version shows
+
+The platform's shows when both hold, and the drawn one otherwise:
+
+1. **The host can show it**, which a host ability says, as `menus` and `alerts` do now.
+2. **The app wants it on this platform.** The adaptive component has a default for each platform. A use may override it
+   for one platform and leave the others.
+
+Wanting a version the host cannot show is no fault: the drawn one shows. One function of the kit does the picking for
+every component. It alone reads the name of the platform, and a check fails any other reader. `settings_platform` stays
+what it is, a name to store settings under, and is not read for this.
+
+### Where the platform has no lookalike
+
+Two adaptive components pick between things of different shapes, and the screens stop choosing:
+
+- **The sheet**: the platform's sheet, or the kit's panel.
+- **The day picker**: the platform's, or the kit's calendar beside the note. Opting out on iOS shows
+  the calendar beside the note, since the kit has no calendar in a dialog (#1152).
+
+## Three kinds of platform view
+
+A platform version is of one of three kinds, and a screen never says which. The first two each have one helper that
+every component of the kind is written with. The third has only the sheet so far.
+
+- **Over everything**, as a menu, an alert or a day picker is. The app hands the host a description, the platform
+  places it, and one answer comes back. It never enters the display list. The steps from asked, through shown, to closed
+  are written once, in place of a copy for each.
+- **In place**, as the paste control and a segmented control are. It has a slot in the display list, where it lies in
+  the view tree.
+- **A container**, as the sheet is: a view of the platform's that holds drawing of ours ("Containers").
+
+An in-place view takes its position, clip, opacity and scaling from the views around it. The paste control's own opacity
+and scaling, and its place at the end of the list, go. A view that turns still may not hold one.
+
+**Touch.** A slot says whether its view takes presses, as the paste control's does now, so that one that is coming,
+going or out of reach takes none. Where a view of ours that takes a finger lies over a native view, the finger is
+ours. What only draws, such as the fade over the selection views, leaves it to the native view.
+
+## Containers
+
+A container is the other way round from the rest: the platform draws and moves it, and our views are drawn, touched and
+scrolled inside. The platform sheet is the only one (`docs/design/platform-sheet.md`), and no other is planned for
+Notebook. The kit and the hosts are to be taken out for another app later, which may use the platform's navigation, so
+**nothing built here may assume that there is only ever one container**.
+
+What that asks of the sheet's move to this structure:
+
+- **An area is told by which container it belongs to**, in what is new or rewritten, and not by being "the sheet's".
+  `HostState::sheet` and `Frame::sheet` hold one each today. They may stay so until a second container is built, but no
+  new code adds another place that can hold only one.
+- **What an area has is written once for any area**: its size, what covers it, its surfaces, its scrollers, its text
+  input and its part in the gesture contest.
+- **The sheet's own rules stay with the sheet**, such as its height and its dismissal by a drag.
+
+What a second kind would need, to be designed when one is wanted:
+
+| Container | What it needs beyond the sheet |
+|---|---|
+| Popover | Little: a place to point at |
+| Tab bar | Its tabs as data |
+| Navigation stack, split view | Several areas shown at once, as two screens are during a swipe back; a bar with its title and buttons as data; and a move the platform starts and may take back, which the app follows |
+
+## Size
+
+The host measures the platform's control and says its natural size. The kit lays out with it and says the size and
+place the control gets. The host measures again when the words, the text size or the appearance change, and the kit
+keeps the last size meanwhile, so that layout never waits on the platform. Until the host has said one, the kit lays out
+with the drawn version's size. The host measures while the app is made ready, so a person should not see that.
+
+## Surfaces
+
+A **surface** is something of the platform's that the renderer draws onto. There is one **main surface**, as large as
+the area. Drawing that lies over a platform view needs an **upper surface**, in front of that view.
+
+- **Worked out for each frame.** What is drawn after a slot stays on the main surface unless its ink meets a platform
+  view behind it, or meets drawing that is already on an upper surface. Then it goes on the lowest upper surface that
+  keeps the order. No screen says how many there are, and a frame where nothing overlaps has the main surface alone.
+- **Drawing far apart gets a surface each.** Two parts at the same depth whose ink does not meet, such as the toolbar
+  near the foot and the fade under the status bar, are not joined into one surface that spans the screen. A frame has at
+  most four upper surfaces, by the prototype's times in the simulator at 60 refreshes a second. An iPhone with 120 may
+  allow fewer. Past that, the two at the same depth that grow least by it are joined. Parts at different depths are
+  never joined, since that would change what lies over what: a frame past the limit with none to join keeps them all,
+  and debug builds report it.
+- **No larger than needed.** An upper surface covers the ink on it, which `ink_bounds.rs` in `drawing-skia` works out
+  today for a part that fades. Its size is rounded up to steps of 64 points, and surfaces are used again, so that an
+  animation seldom asks for memory.
+- **All presented together**, with the commit that moves the platform's views, as the two of today are.
+- **The selection views** follow the same rule, so what lies over them no longer takes a surface as large as the screen.
+- **A group that fades across surfaces** is faded in parts, one on each. Where the parts overlap, the one behind shows
+  through. Debug builds report such a group.
+
+For scale: with three pictures to a surface, four bytes a pixel, one of 1320 by 2868 pixels takes about 45 MB, and one
+of 1206 by 180, about the toolbar's, under 3 MB. These are worked out, not measured.
+
+## Focus and VoiceOver
+
+A native control is one stop in the kit's Tab order, at its place in the tree, and hands the focus back at its ends. It
+keeps the VoiceOver behaviour the platform gives it. Our own controls have none yet (#1104), which is separate work.
+
+## Testing
+
+The test host has a stand-in for each platform view, with a fixed size. A script can expect which version was picked,
+where it lies, with what clip, opacity and scaling, and which surfaces the frame has and how large, and can press it.
+The look and feel are checked in the simulator, and pictures go to the owner before the first merge.
+
+## What the prototype showed
+
+In the iPhone's simulator, with `docs/research/ios-native-views-and-gestures.md` for the measurements:
+
+- **Surfaces change size in an animation** with no flicker, and in step with the native view under them. So surfaces are
+  sized to their ink as above, and need not be as large as the area.
+- **A native control fades and scales in step** with the drawing around it, so it may lie in a group that does.
+- **iOS's segmented control keeps a drag up or down** that starts on it, unless the host's subclass of it lets a scroll
+  view's pan begin. The host's control does that from its first version.
+
+## The order it is built in
+
+After #940:
+
+1. Picking a version, and surfaces from overlap.
+2. The segmented control: iOS's own for Mode, Font, Weight and the note date's Show, following only light and dark, and
+   ours in the toolbar's headings and on the Mac and Linux. Until the gestures move, today's touch rules serve it, with
+   the host's subclass above.
+3. The components that have platform versions now, one at a time: the paste control, menus, dialogs, the day picker and
+   the sheet.
+
+More than one container at a time, and any container but the sheet, are not part of this work.
+
+macOS's own segmented control is not planned.

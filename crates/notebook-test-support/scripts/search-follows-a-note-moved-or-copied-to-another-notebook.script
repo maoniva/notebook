@@ -10,7 +10,7 @@ note
 notebook "Work"
 note
   body "Plan the launch"
-host linux desktop, macos desktop
+host linux desktop, macos desktop, macos desktop showing the platform's menus
 app area 1200 by 800
 launched at 2026-01-01 12:00:00
 sidebars at first launch of the app
@@ -21,7 +21,7 @@ refresh
 move pointer to menu item "Move to Notebook"
 wait 200 ms
 refresh
-click menu item "Work"
+click menu item "Work" in menu item "Move to Notebook"
 refresh
 expect list "Note List" holds list row "Monday" marked
 
@@ -47,18 +47,18 @@ type "zebra"
 refresh
 expect list "Note List" holds list row "Crossing"
 expect list row "Crossing" reads "Saw a zebra at the park"
-expect text "1 result" is plain
+expect list "Note List" counts 1 rows
 
 right click list row "Crossing"
 refresh
 move pointer to menu item "Copy to Notebook"
 wait 200 ms
 refresh
-click menu item "Journal"
+click menu item "Journal" in menu item "Copy to Notebook"
 refresh
 expect library notebooks "Journal" with 2 notes, "Work" with 2 notes
 expect list "Note List" holds list row "Crossing"
-expect text "1 result" is plain
+expect list "Note List" counts 1 rows
 press key escape
 press key escape
 wait 400 ms
@@ -73,7 +73,7 @@ refresh
 type "zebra"
 refresh
 expect list "Note List" holds list row "Crossing"
-expect text "1 result" is plain
+expect list "Note List" counts 1 rows
 # The chrome finishes fading, so that the script ends with the app at rest.
 wait 400 ms
 refresh

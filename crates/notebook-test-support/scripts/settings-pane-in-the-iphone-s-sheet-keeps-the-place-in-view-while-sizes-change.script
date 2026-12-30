@@ -1,0 +1,47 @@
+# As sizes and spacing change in the iPhone's sheet, the place the person reads holds. The caret's block stays where it is
+# on screen while the caret shows above the sheet, and the block at the viewport anchor does while the caret lies under
+# the sheet, where nobody sees it.
+library small
+host ios
+app area 390 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+tap at 200 300
+refresh
+expect caret at note 4 block 12 offset 518
+press keys for appearance
+refresh
+expect sheet 390 by 300
+expect blocks drawn at -100 142 228
+expect viewport anchor at note 4 block 10, -100 pixels below the viewport top
+
+finger down at 195 264 in sheet
+finger moves to 215 264 in sheet
+refresh
+expect setting text_size 18
+expect viewport anchor at note 4 block 10, -100 pixels below the viewport top
+finger moves to 255 264 in sheet
+refresh
+finger up at 255 264 in sheet
+refresh
+expect setting text_size 21
+expect viewport anchor at note 4 block 10, -100 pixels below the viewport top
+
+tap button "Done"
+refresh
+platform selects 518 to 518
+refresh
+expect caret at note 4 block 12 offset 108
+press keys for appearance
+refresh
+expect blocks drawn at -100 294 400
+finger down at 195 264 in sheet
+finger moves to 175 264 in sheet
+refresh
+expect blocks drawn at -52 298 400
+finger moves to 135 264 in sheet
+refresh
+finger up at 135 264 in sheet
+refresh
+expect blocks drawn at -258 38 72 314 400

@@ -1,9 +1,10 @@
-use host_contract::{HostRequest, HostTime};
+use host_contract::{Alerts, HostRequest, HostTime};
 use interface_kit::{DialogAnswer, DialogBody, FocusCause};
 use notebook_editor::Action;
+use notebook_model::NotebookId;
 use notebook_notes_sidebar::{
-    LibraryNotebooks, NoteDialogAsks, NotebookDialogAnswer, NotebookDialogKind,
-    NotebookDialogScene, NotesSidebarDialog, NotesSidebarDialogAnswer,
+    NoteDialogAsks, NotebookDialogAnswer, NotebookDialogKind, NotebookDialogScene,
+    NotesSidebarDialog, NotesSidebarDialogAnswer,
 };
 
 use super::NotebookShell;
@@ -11,13 +12,27 @@ use super::following_focus::NOTEBOOK_VIEW;
 
 impl NotebookShell {
     pub(super) fn dialog_or_settings_pane_shows(&self) -> bool {
-        self.model.settings_pane_open()
-            || self.sidebars.notes_sidebar_dialog.is_some()
-            || (self.sidebars.note_actions.as_ref()).is_some_and(|open| open.shows.is_dialog())
+        self.model.settings_pane_open() || self.sidebar_dialog_shows()
+    }
+
+    pub(super) fn sidebar_dialog_shows(&self) -> bool {
+        self.sidebars.notes_sidebar_dialog.is_some()
+            || (self.sidebars.note_actions.as_ref())
+                .is_some_and(|open| open.shows.is_over_everything())
+    }
+
+    pub(super) fn open_dialog_about_current_notebook(
+        &mut self,
+        kind_about: fn(NotebookId) -> NotebookDialogKind,
+        time: HostTime,
+    ) {
+        if let Some(current) = self.model.current_notebook() {
+            self.open_notebook_dialog(kind_about(current), time);
+        }
     }
 
     pub(super) fn open_notebook_dialog(&mut self, kind: NotebookDialogKind, time: HostTime) {
-        let deleted_note_count = if kind == NotebookDialogKind::Delete {
+        let deleted_note_count = if matches!(kind, NotebookDialogKind::Delete(_)) {
             self.save(time);
             self.library.read_deleted_notes();
             u64::try_from(self.library.deleted_notes().len()).unwrap_or(u64::MAX)
@@ -27,10 +42,7 @@ impl NotebookShell {
         let notebooks = self.library.notebooks();
         let scene = NotebookDialogScene {
             kind,
-            notebooks: LibraryNotebooks {
-                all: &notebooks,
-                current: self.model.current_notebook(),
-            },
+            notebooks: &notebooks,
             deleted_note_count,
         };
         self.show_notes_sidebar_dialog(NotesSidebarDialog::notebook(scene));
@@ -40,8 +52,9 @@ impl NotebookShell {
         self.show_notes_sidebar_dialog(NotesSidebarDialog::note(asks));
     }
 
-    fn show_notes_sidebar_dialog(&mut self, dialog: NotesSidebarDialog) {
-        if matches!(dialog.content.body, DialogBody::TextField { .. }) {
+    pub(super) fn show_notes_sidebar_dialog(&mut self, dialog: NotesSidebarDialog) {
+        let kit_draws_it = self.host_state_is(|host| host.abilities.alerts == Alerts::Drawn);
+        if kit_draws_it && matches!(dialog.content.body, DialogBody::TextField { .. }) {
             self.end_composition_and_hand_text_input_to_a_kit_field();
         } else {
             self.end_composition_and_stop_text_input();
@@ -54,6 +67,7 @@ impl NotebookShell {
     pub fn answer_notes_sidebar_dialog(&mut self, answer: &DialogAnswer) {
         let time = self.last_event_time;
         let Some(answered) = (self.sidebars.notes_sidebar_dialog.as_ref())
+            .filter(|_| self.notes_sidebar_dialog_applies_to_current_notebook())
             .and_then(|dialog| dialog.answer_of(answer))
         else {
             return;
@@ -68,9 +82,7 @@ impl NotebookShell {
             }
             NotesSidebarDialogAnswer::Note(None) => {}
         }
-        if self.focus_is_on(NOTEBOOK_VIEW) {
-            self.start_text_input();
-        }
+        self.take_typing_back();
         self.requests.push(HostRequest::Frame);
     }
 

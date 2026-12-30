@@ -1,7 +1,7 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, EventOutcome, HostEvent, HostEventKind, Key, KeyEvent, KeyState, Modifiers, NamedKey,
-    PointerPhase,
+    App, EventOutcome, HostEvent, HostEventKind, HostState, Key, KeyEvent, KeyState, Modifiers,
+    NamedKey, PointerPhase,
 };
 use interface_kit::{
     ControlDescription, ControlId, ControlState, DescribesControls, KitApp, KitParts, MenuContent,
@@ -15,24 +15,24 @@ use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
 const ROOM: Size = Size::new(400.0, 300.0);
 
 #[derive(Clone, Copy, Debug)]
-enum Action {
+pub enum Action {
     Chose(u32),
     Closed,
 }
 
 #[derive(Debug)]
-struct Model {
+pub struct Model {
     open: Option<MenuShown<u32>>,
     chosen: String,
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Values {
+pub struct Values {
     open: Reactive<Option<MenuShown<u32>>>,
     chosen: Reactive<String>,
 }
 
-type MenuApp = KitApp<Model, Values, Action>;
+pub type MenuApp = KitApp<Model, Values, Action>;
 
 fn apply(mut model: Model, action: Action) -> Model {
     match action {
@@ -42,8 +42,12 @@ fn apply(mut model: Model, action: Action) -> Model {
     model
 }
 
-const fn no_other_events(_: &Model, _: &HostEvent) -> Option<Action> {
-    None
+fn close_as_the_window_loses_the_focus(_: &Model, event: &HostEvent) -> Option<Action> {
+    (event.kind == HostEventKind::WindowFocus(false)).then_some(Action::Closed)
+}
+
+pub fn closed_from_outside(app: &mut MenuApp, millis: u64) {
+    app.handle_event(at(millis, HostEventKind::WindowFocus(false)));
 }
 
 #[derive(Clone, Copy)]
@@ -96,6 +100,19 @@ fn fruit() -> Vec<MenuItem<u32>> {
 }
 
 fn open(from: MenuFrom, app_area: Size, by_key: bool) -> MenuApp {
+    open_on(from, state(app_area, 1.0), by_key)
+}
+
+pub fn open_on(from: MenuFrom, host_state: HostState, by_key: bool) -> MenuApp {
+    open_holding(fruit(), from, host_state, by_key)
+}
+
+pub fn open_holding(
+    items: Vec<MenuItem<u32>>,
+    from: MenuFrom,
+    host_state: HostState,
+    by_key: bool,
+) -> MenuApp {
     set_time_limit_clock(stopped_clock);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model: Model {
@@ -103,7 +120,7 @@ fn open(from: MenuFrom, app_area: Size, by_key: bool) -> MenuApp {
                 content: MenuContent {
                     id: ControlId::new("fruit", 0),
                     label: "Fruit".to_owned(),
-                    items: fruit(),
+                    items,
                 },
                 from,
                 opened_by: MenuOpenedBy::key_or_press(by_key),
@@ -120,10 +137,10 @@ fn open(from: MenuFrom, app_area: Size, by_key: bool) -> MenuApp {
         },
         root,
         apply,
-        other_events: no_other_events,
+        other_events: close_as_the_window_loses_the_focus,
         keeps_last_frame: never_kept,
     });
-    app.handle_event(at(0, HostEventKind::Started(state(app_area, 1.0))));
+    app.handle_event(at(0, HostEventKind::Started(host_state)));
     app.draw_frame(frame_at(0));
     app
 }
@@ -136,7 +153,7 @@ fn below_a_button() -> MenuApp {
     )
 }
 
-fn described(app: &MenuApp) -> Vec<ControlDescription> {
+pub fn described(app: &MenuApp) -> Vec<ControlDescription> {
     app.control_descriptions().as_slice().to_vec()
 }
 
@@ -149,7 +166,7 @@ fn is_open(app: &MenuApp) -> bool {
     is_described(app, "Fruit")
 }
 
-fn chosen(app: &MenuApp) -> String {
+pub fn chosen(app: &MenuApp) -> String {
     find(&described(app), Role::Text, "Chosen")
         .value
         .clone()

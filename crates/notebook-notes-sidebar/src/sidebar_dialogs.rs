@@ -2,27 +2,41 @@ use interface_kit::{
     DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogEvents, View,
     dialog_checking,
 };
-use notebook_model::{NoteId, notebook_name};
+use notebook_model::{NoteId, NotebookId, notebook_name};
 use reactive_values::{Derived, Readable, derived};
 
 use crate::note_list::{NoteListLook, row_key};
 
-use crate::dialog_buttons::{CANCEL, CONFIRM};
+use crate::dialog_buttons::{CANCEL, CONFIRM, is_confirmed};
 use crate::note_dialogs::{NOTE_DIALOG, NoteDialogAsks};
 use crate::notebook_dialogs::{
     NotebookDialogAnswer, NotebookDialogKind, NotebookDialogScene, notebook_dialog_content,
     problem_words,
 };
 
-/// The control of the notes sidebar a dialog opens from, whose overlay it is.
+/// What a dialog of the notes sidebar opens from.
+///
+/// The dialog is the overlay of that control, and one a row's menu opened is the overlay of the row, so a control's own
+/// [`NotesSidebarDialogProps::opener`] is never [`Self::RowMenu`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotesSidebarDialogOpener {
     /// The notebook switcher, whose menu asks to make, rename or delete a notebook.
     NotebookSwitcher,
     /// The note list filter button, whose menu asks to delete every note in Recently Deleted.
     NoteListFilter,
-    /// The note list row of this key, whose action, swipe or menu asks to delete its note.
+    /// The note list row of this key, whose action or swipe asks to delete its note.
     Row(u64),
+    /// The menu of the note list row of this key, over which the dialog lies as it does for [`Self::Row`].
+    RowMenu(u64),
+}
+
+impl NotesSidebarDialogOpener {
+    fn lies_over(self, control: Self) -> bool {
+        match self {
+            Self::RowMenu(row) => control == Self::Row(row),
+            _ => control == self,
+        }
+    }
 }
 
 /// What a dialog of the notes sidebar asks: about a notebook, checking a name against the other notebooks' names, or
@@ -69,10 +83,8 @@ impl NotesSidebarDialog {
     #[must_use]
     pub fn notebook(scene: NotebookDialogScene<'_>) -> Self {
         let kind = scene.kind;
-        let other_names = (scene.notebooks.all.iter())
-            .filter(|notebook| {
-                kind == NotebookDialogKind::New || Some(notebook.id) != scene.notebooks.current
-            })
+        let other_names = (scene.notebooks.iter())
+            .filter(|notebook| Some(notebook.id) != kind.notebook())
             .map(|notebook| notebook.name.clone())
             .collect();
         Self {
@@ -86,17 +98,36 @@ impl NotesSidebarDialog {
     /// button for Delete All.
     #[must_use]
     pub fn note(asks: NoteDialogAsks) -> Self {
+        Self::note_opened_from(asks, NotesSidebarDialogOpener::Row)
+    }
+
+    /// The note dialog that asks `asks`, opened by an item of the menu of the note's row, which keeps the outline it
+    /// had under the menu.
+    #[must_use]
+    pub fn note_from_row_menu(asks: NoteDialogAsks) -> Self {
+        Self::note_opened_from(asks, NotesSidebarDialogOpener::RowMenu)
+    }
+
+    fn note_opened_from(
+        asks: NoteDialogAsks,
+        opener_of_row: fn(u64) -> NotesSidebarDialogOpener,
+    ) -> Self {
         let opener = match asks {
             NoteDialogAsks::Delete { note, .. }
-            | NoteDialogAsks::DeletePermanently { note, .. } => {
-                NotesSidebarDialogOpener::Row(row_key(note))
-            }
-            NoteDialogAsks::DeleteAll => NotesSidebarDialogOpener::NoteListFilter,
+            | NoteDialogAsks::DeletePermanently { note, .. } => opener_of_row(row_key(note)),
+            NoteDialogAsks::DeleteAll { .. } => NotesSidebarDialogOpener::NoteListFilter,
         };
         Self {
             opener,
             content: note_dialog_content(&asks),
             asks: NotesSidebarDialogAsks::Note(asks),
+        }
+    }
+
+    pub(crate) const fn row_of_menu_that_opened_it(&self) -> Option<u64> {
+        match self.opener {
+            NotesSidebarDialogOpener::RowMenu(row) => Some(row),
+            _ => None,
         }
     }
 
@@ -112,19 +143,28 @@ impl NotesSidebarDialog {
         }
     }
 
+    /// The notebook it asks about as a whole: the one to rename or delete, or whose Recently Deleted to empty.
+    #[must_use]
+    pub const fn asks_about_notebook(&self) -> Option<NotebookId> {
+        match &self.asks {
+            NotesSidebarDialogAsks::Notebook { kind, .. } => kind.notebook(),
+            NotesSidebarDialogAsks::Note(NoteDialogAsks::DeleteAll { notebook }) => Some(*notebook),
+            NotesSidebarDialogAsks::Note(_) => None,
+        }
+    }
+
     /// What the button pressed in it answers, with the name typed, or nothing for a name that is not allowed.
     #[must_use]
     pub fn answer_of(&self, answer: &DialogAnswer) -> Option<NotesSidebarDialogAnswer> {
-        let confirmed = answer.button == CONFIRM;
         Some(match &self.asks {
             NotesSidebarDialogAsks::Note(asks) => {
-                NotesSidebarDialogAnswer::Note(confirmed.then(|| asks.clone()))
+                NotesSidebarDialogAnswer::Note(asks.clone().confirmed_by(answer))
             }
-            NotesSidebarDialogAsks::Notebook { .. } if !confirmed => {
+            NotesSidebarDialogAsks::Notebook { .. } if !is_confirmed(answer) => {
                 NotesSidebarDialogAnswer::Notebook(NotebookDialogAnswer::Cancel)
             }
             NotesSidebarDialogAsks::Notebook {
-                kind: NotebookDialogKind::Delete,
+                kind: NotebookDialogKind::Delete(_),
                 ..
             } => NotesSidebarDialogAnswer::Notebook(NotebookDialogAnswer::Delete),
             NotesSidebarDialogAsks::Notebook { kind, other_names } => {
@@ -166,7 +206,9 @@ impl<A: 'static> NotesSidebarDialogProps<A> {
     pub fn is_open(self) -> reactive_values::Derived<bool> {
         let (look, opener) = (self.look, self.opener);
         derived("notes sidebar dialog open", move || {
-            look.with(|look| (look.dialog.as_ref()).is_some_and(|dialog| dialog.opener == opener))
+            look.with(|look| {
+                (look.dialog.as_ref()).is_some_and(|dialog| dialog.opener.lies_over(opener))
+            })
         })
     }
 }
@@ -176,7 +218,11 @@ impl<A: 'static> NotesSidebarDialogProps<A> {
 pub fn notes_sidebar_dialog<A: 'static>(props: NotesSidebarDialogProps<A>) -> View<A> {
     let (look, opener) = (props.look, props.opener);
     let open = derived("notes sidebar dialog", move || {
-        look.with(|look| look.dialog.clone().filter(|open| open.opener == opener))
+        look.with(|look| {
+            look.dialog
+                .clone()
+                .filter(|open| open.opener.lies_over(opener))
+        })
     });
     let shown = derived("notes sidebar dialog shown", move || {
         open.with(|open| open.as_ref().map(|open| open.content.clone()))
@@ -229,7 +275,7 @@ pub fn note_dialog_content(asks: &NoteDialogAsks) -> DialogContent {
             "This cannot be undone.",
             "Delete Permanently",
         ),
-        NoteDialogAsks::DeleteAll => (
+        NoteDialogAsks::DeleteAll { .. } => (
             "Permanently Delete All?".to_owned(),
             "This cannot be undone.",
             "Delete All",

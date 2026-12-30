@@ -6,7 +6,7 @@ use crate::drawn_items::drawn_items;
 use crate::script::drawn_fills::{fill_colour, fills_of};
 use crate::script::steps::DrawnFill;
 use crate::script::text_input_checks::{
-    check_caret_rect_answered, check_composing_range, said_rect,
+    check_caret_rect_answered, check_composing_range, check_selection_rects_answered, said_rect,
 };
 
 impl ScriptRun {
@@ -73,26 +73,6 @@ impl ScriptRun {
     }
 
     pub(super) fn check_selection_rects(&mut self, expected: &[Rect]) -> Result<(), String> {
-        let Some(answered) = self.host.selection_rects_answered() else {
-            return Err(
-                "expected the selection rects answered, but the app lends no text input document"
-                    .to_owned(),
-            );
-        };
-        if answered == expected {
-            return Ok(());
-        }
-        let said = |rects: &[Rect]| {
-            rects
-                .iter()
-                .map(|rect| said_rect(*rect))
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
-        Err(format!(
-            "expected the selection rects answered {}, but they were {}",
-            said(expected),
-            said(&answered)
-        ))
+        check_selection_rects_answered(self.host.selection_rects_answered(), expected)
     }
 }

@@ -61,7 +61,7 @@ others are as read on 21 November.
 | `host-ios` | The host for iOS, on UIKit, without the scenario hooks | about 4,560 | `host-apple`, `host-shared`, `host-contract`, `geometry`, `drawing`, `drawing-skia`, objc2 with UIKit | adapter, kit |
 | `host` | The one window of a desktop program on its platform's host: `host::window` names `host-linux` on Linux and `host-macos` on macOS | about 40 | `host-linux` on Linux, `host-macos` on macOS | adapter, kit |
 | `host-driving` | Driving a real host's window from a program: the driven windows of Linux and macOS, and on macOS recording, playing and comparing scroll traces, with the native reference | about 3,500 | `host-linux` on Linux, `host-macos` and `host-apple` on macOS, `host-shared`, `host-contract`, `drawing-skia`, winit, objc2 with AppKit | test-only, kit |
-| `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives, the recording of scrolling and the platform's own `UITextView` to compare with | about 600 | `host-ios`, `host-apple`, `host-contract`, objc2 with UIKit | test-only, kit |
+| `host-ios-scenarios` | The iPhone's text input scenarios: the hooks a scenario script drives, the recording of scrolling, the timing of touches and the platform's own `UITextView` to compare with | about 600 | `host-ios`, `host-apple`, `host-contract`, objc2 with UIKit | test-only, kit |
 | `host-test-apps` | The small apps that hosts' tests run: an app that records what its host sends it, and an app with a text document | about 300 | `host-contract`, `drawing`, `geometry` | test-only, kit |
 
 And one program:
@@ -306,8 +306,8 @@ polices, for the driving and tracing, and offers the feature for the iPhone's sc
 | `recording_app.rs`, `document_app.rs` | 298 | `host-test-apps`'s source |
 
 Each crate keeps one test program, `tests/main.rs`, holding its files as modules. `host` and `host-test-apps` have
-no tests: one re-exports, the other is the tests' own fixtures. `host-ios-scenarios` has none either, since nothing
-of it runs off iOS; the `platforms` check compiles it.
+no tests: one re-exports, the other is the tests' own fixtures. `host-ios-scenarios` tests `AppBehindSheet`, which runs
+on every platform, on `ScrollerHost`. The rest of it runs on iOS alone, and the `platforms` check compiles it.
 
 The four `scroller_host*` files test `host-apple`'s `ScrollerHost` with a platform's abilities. They go to the
 platform whose abilities they use, `host-ios` or `host-macos`, rather than staying in `host-apple`'s tests with a

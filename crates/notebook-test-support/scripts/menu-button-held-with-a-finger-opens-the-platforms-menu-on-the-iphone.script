@@ -1,0 +1,149 @@
+# On a host that shows menus, as the iPhone's does, a finger held still on a button that opens a menu opens it while it
+# is still down, after the time iOS's own menu buttons take: 150 ms on a button that does not scroll, the note list
+# filter button and the notebook switcher, and 300 ms on one that scrolls with its page, Note Actions and the row Format.
+# The button shows it is pressed from the finger's first frame. The finger lifting afterwards leaves the menu open and
+# opens no second one. A quick tap opens it as the finger lifts. A finger that moves off first pans the strip and opens
+# nothing.
+notebook "Journal"
+note modified at 2026-01-05 09:00:00
+  body "Monday"
+note modified at 2026-01-04 09:00:00
+  body "Tuesday"
+# `drive` skips it, since the script driver's window draws the kit's menus.
+host ios showing the platform's menus
+app area 400 by 800
+launched at 2026-01-06 12:00:00
+setting note_date_shown "written"
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+
+expect menu button "Note List Filter" at 344 2, 44 by 44
+finger down at 366 24
+refresh
+expect drawn in 344 2 44 by 44 rounded rect held fill 344 2 44 by 44 radius 22
+wait 149 ms
+refresh
+expect no menu "Note List Filter"
+wait 1 ms
+refresh
+expect menu "Note List Filter" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+expect haptics none
+finger up at 366 24
+refresh
+expect menu "Note List Filter" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+tap menu item "Edited"
+wait 1000 ms
+refresh
+expect no menu "Note List Filter"
+
+finger down at 366 24
+wait 60 ms
+finger up at 366 24
+refresh
+expect menu "Note List Filter" holds menu item "Written", menu item "Created", menu item "Edited" on, menu item "Recently Deleted"
+tap at 200 300
+wait 1000 ms
+refresh
+expect no menu "Note List Filter"
+
+finger down at 366 24
+wait 100 ms
+finger moves to 354 24
+finger moves to 306 24
+wait 400 ms
+refresh
+expect no menu "Note List Filter"
+expect strip offset 352
+finger up at 306 24
+wait 1000 ms
+refresh
+expect no menu "Note List Filter"
+expect strip offset 400
+
+# One that moves further than 10 along the button without leaving it rests no more, and opens the menu as it lifts.
+finger down at 366 12
+finger moves to 366 28
+wait 400 ms
+refresh
+expect no menu "Note List Filter"
+finger up at 366 28
+refresh
+expect menu "Note List Filter" holds menu item "Written", menu item "Created", menu item "Edited" on, menu item "Recently Deleted"
+tap at 200 300
+wait 1000 ms
+refresh
+
+expect menu button "Journal" at 74 740, 252 by 46
+finger down at 200 763
+refresh
+expect drawn in 74 740 252 by 46 rounded rect held fill 74 740 252 by 46 radius 23
+wait 149 ms
+refresh
+expect no menu "Journal"
+wait 1 ms
+refresh
+expect menu "Journal" holds menu item "Journal" on, group "Button Row"
+finger up at 200 763
+tap at 200 300
+wait 1000 ms
+refresh
+expect no menu "Journal"
+
+# A second finger that goes down elsewhere leaves the first resting, and the menu opens under it.
+finger down at 200 763
+wait 100 ms
+second finger down at 200 300
+wait 50 ms
+refresh
+expect menu "Journal" holds menu item "Journal" on, group "Button Row"
+second finger up at 200 300
+finger up at 200 763
+tap at 200 300
+wait 1000 ms
+refresh
+expect no menu "Journal"
+
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+finger down on menu button "Note Actions"
+wait 299 ms
+refresh
+expect no menu "Note Actions"
+wait 1 ms
+refresh
+expect menu "Note Actions" holds menu item "Set Written Date", menu item "Delete Note" destructive, menu item "Created" disabled, menu item "Written" disabled, menu item "Edited" disabled
+finger up at 380 30
+tap at 200 300
+wait 1000 ms
+refresh
+expect no menu "Note Actions"
+
+tap button "Appearance"
+wait 1000 ms
+refresh
+wait 1000 ms
+refresh
+finger pans 640 pixels up at 100 200 in sheet
+wait 1000 ms
+refresh
+finger down on menu button "Format"
+wait 299 ms
+refresh
+expect no menu "Format"
+wait 1 ms
+refresh
+expect menu "Format" holds menu item "January 6, 2026" on, menu item "Tuesday, January 6, 2026", menu item "Tue, Jan 6, 2026", menu item "Jan 6, 2026", menu item "6 January 2026", menu item "1/6/26", menu item "2026-01-06", menu item "Custom"
+finger up at 300 188 in sheet
+tap menu item "6 January 2026"
+wait 1000 ms
+refresh
+expect no menu "Format"
+expect menu button "Format" reads "6 January 2026"

@@ -2,13 +2,13 @@ use std::cell::{Cell, RefCell};
 
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostState, HostTime, ScrollAxis, ScrollerMotion,
-    ScrollerName,
+    HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, ScrollerMotion, ScrollerName,
 };
 use reactive_values::{Derived, GatheredReads, Reactive, Readable};
 
 use crate::kit_scroller::axis::AlongAxis;
 use crate::kit_scroller::{KitScroller, KitScrollerPlace, KitScrollerResponse, ScrolledRange};
+use crate::view_tree::node::HostStateSeen;
 use crate::view_tree::node::Node;
 use crate::view_tree::node::NodeOverlay;
 use crate::view_tree::node::scroller_pull::{ScrollerPlaceAndMotion, ScrollerPull};
@@ -31,6 +31,7 @@ pub struct NodeScroller {
     pull: Cell<ScrollerPull>,
     in_sight: Cell<Rect>,
     content_length: Cell<f64>,
+    room_below_rows: Cell<f64>,
 }
 
 impl NodeScroller {
@@ -52,6 +53,7 @@ impl NodeScroller {
             pull: Cell::new(ScrollerPull::Scrolls),
             in_sight: Cell::new(Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0))),
             content_length: Cell::new(0.0),
+            room_below_rows: Cell::new(0.0),
         }
     }
 
@@ -123,7 +125,7 @@ impl NodeScroller {
         self.kit_scroller.borrow().motion() == ScrollerMotion::Settled
     }
 
-    fn is_dragged(&self) -> bool {
+    pub fn is_dragged(&self) -> bool {
         self.kit_scroller.borrow().motion() == ScrollerMotion::Dragging
     }
 
@@ -197,10 +199,24 @@ impl NodeScroller {
         kit_scroller.drain_requests(requests);
     }
 
-    fn place(&self, region: Rect) {
+    fn is_at_rest_at_its_end(&self) -> bool {
+        self.is_settled() && self.kit_scroller.borrow().is_at_end_past_start()
+    }
+
+    fn follow_room_below_rows(&self, room: f32, was_at_its_end: bool) {
+        let room = f64::from(room);
+        let added = room - self.room_below_rows.replace(room);
+        if was_at_its_end && added > 0.0 {
+            let end = self.kit_scroller.borrow().farthest_offset();
+            self.jump_to(end);
+        }
+    }
+
+    fn place(&self, region: Rect, covered_foot: f32) {
         self.kit_scroller.borrow_mut().place(KitScrollerPlace {
             region,
-            content_length: self.content_length.get(),
+            content_length: self.content_length.get()
+                + f64::from(self.axis.of_size(Size::new(0.0, covered_foot))),
             line_length: self
                 .line_length_from
                 .map_or(self.line_length, |length| length.get()),
@@ -293,21 +309,26 @@ impl<A: Clone + 'static> Node<A> {
     pub(super) fn place_scroller(
         &self,
         content_size: Size,
-        host_state: Option<&HostState>,
+        host_state: &HostStateSeen,
         shown: Rect,
         in_sight: Rect,
     ) {
         if let Some(scroller) = &self.scroller {
             scroller.in_sight.set(in_sight);
             (scroller.content_length).set(f64::from(scroller.axis.of_size(content_size)));
-            if let Some(state) = host_state {
+            if let Some(state) = host_state.state() {
                 (scroller.kit_scroller.borrow_mut()).set_scrolling(state.abilities.scrolling);
             }
             scroller.jump_to_start_if_asked();
             match self.rect.overlap(shown) {
                 Some(region) => {
                     let opening_offset = scroller.take_opening_offset();
-                    scroller.place(region);
+                    let was_at_its_end = scroller.is_at_rest_at_its_end();
+                    scroller.place(region, host_state.height_under_covered_foot(region));
+                    if let Some(list) = &self.list {
+                        let room_below = list.parts.sizes.sizes().room_below;
+                        scroller.follow_room_below_rows(room_below, was_at_its_end);
+                    }
                     if let (Some(offset), Some(list)) = (opening_offset, &self.list) {
                         list.open_at(offset, scroller, self.rect.size);
                     }
@@ -326,7 +347,7 @@ impl<A: Clone + 'static> Node<A> {
         if self.holds.only_plain_views {
             return;
         }
-        requests.append(&mut self.removed_scroller_requests);
+        requests.append(&mut self.requests_of_views_gone);
         if let Some(scroller) = &self.scroller {
             let kit_scroller = scroller.kit_scroller.borrow();
             if let Some(at) = kit_scroller.wake_at() {
@@ -381,6 +402,10 @@ const fn event_reach(event: &HostEvent) -> EventReach {
         | HostEventKind::KeyboardCaretFloatEnded
         | HostEventKind::TextInputEnded
         | HostEventKind::PlatformPasteControlPressed
+        | HostEventKind::SheetDismissed
+        | HostEventKind::HeldRowLifted { .. }
+        | HostEventKind::LiftedRowBack
+        | HostEventKind::AlertTextChanged { .. }
         | HostEventKind::ServiceReply { .. }
         | HostEventKind::MenuBarItemChosen { .. } => EventReach::NoScrollView,
     }

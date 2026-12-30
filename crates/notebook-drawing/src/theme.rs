@@ -20,8 +20,8 @@ pub struct Theme {
     pub separator: Colour,
     /// The fill behind selected text.
     pub selection: Colour,
-    /// The fill behind the found word of the search hit opened last, under the selection: the system's yellow at 0.35 over
-    /// the paper, as the Swift app filled it on the iPhone.
+    /// The fill behind the found word of the search hit opened last, under the selection: the system's yellow at 0.35
+    /// over the paper, as the Swift app filled it on the iPhone.
     pub found_word: Colour,
     /// The dots under a misspelled word: in the light appearance the red `UITextView` draws them in.
     pub misspelled_word: Colour,
@@ -120,14 +120,8 @@ pub const DEFAULT_TEXT_SIZE: u16 = 13;
 /// The text width where the person's own is not read, in pixels: with a finger, and before the settings are held.
 pub const DEFAULT_TEXT_WIDTH: u16 = 544;
 
-/// The least room between the text and each side of the app area, in pixels.
-pub const SIDE_MARGIN: u16 = 24;
-
-/// The share of the height nothing covers that the appearance preview takes.
-pub const APPEARANCE_PREVIEW_SHARE_OF_HEIGHT: f32 = 1.0 / 3.0;
-
-/// The room the appearance preview keeps above a heading or a note date it shows, in whole pixels.
-pub const APPEARANCE_PREVIEW_ROOM_ABOVE: u16 = SIDE_MARGIN;
+/// The side margin where the person's own is not read, in pixels: under a mouse, and before the settings are held.
+pub const DEFAULT_SIDE_MARGIN: u16 = 24;
 
 /// The widths a sidebar beside the notebook view opens at first and may be dragged between, in pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

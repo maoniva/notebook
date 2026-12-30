@@ -1,4 +1,5 @@
-use host_apple::MainThreadWake;
+use host_apple::{MainThreadWake, ScrollerHost};
+use host_contract::App;
 use host_shared::AppActivity;
 use objc2::rc::Weak;
 use objc2::{DefinedClass, MainThreadOnly};
@@ -21,12 +22,10 @@ impl HostContentView {
         if presented {
             running.warm_up.frame_presented();
         }
-        let idle = running.host.as_ref().is_some_and(|host| {
-            running.warm_up.steps_now(AppActivity {
-                frame_or_layout_wanted: host.wants_layout() || host.wants_frame(),
-                wake_due: !RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN_BETWEEN_STEPS,
-            })
-        });
+        let idle = running
+            .host
+            .as_ref()
+            .is_some_and(|host| running.warm_up.steps_now(activity_of(host)));
         if idle && let Some(warm_up_step) = self.ivars().warm_up_step.get() {
             warm_up_step.wake();
         }
@@ -46,10 +45,7 @@ impl HostContentView {
         else {
             return;
         };
-        let app = AppActivity {
-            frame_or_layout_wanted: host.wants_layout() || host.wants_frame(),
-            wake_due: !RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN_BETWEEN_STEPS,
-        };
+        let app = activity_of(host);
         if !warm_up.steps_now(app) {
             return;
         }
@@ -68,5 +64,13 @@ impl HostContentView {
         if let Some(frame_log) = frame_log {
             step.write_to(frame_log);
         }
+    }
+}
+
+fn activity_of(host: &ScrollerHost<Box<dyn App>>) -> AppActivity {
+    AppActivity {
+        frame_or_layout_wanted: host.wants_layout() || host.wants_frame(),
+        wake_due: !RUN_LOOP_TIMERS_FIRE_ON_THEIR_OWN_BETWEEN_STEPS,
+        shown_by_platform_open: host.has_shown_by_platform(),
     }
 }

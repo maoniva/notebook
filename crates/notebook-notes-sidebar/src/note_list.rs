@@ -1,7 +1,7 @@
-use crate::theme::{NOTE_LIST_HEADER_BAND, NOTE_LIST_ROOM_ABOVE_ROWS};
-use geometry::{Point, Rect, Size};
+use crate::theme::NOTE_LIST_ROOM_BELOW_HEADER_BAND;
+use geometry::{Point, Rect};
 use host_contract::{HostTime, KeyConventions, PointerKind, ScrollerName};
-use interface_kit::{ListRooms, RowGlide, RowReveal, Theme};
+use interface_kit::{ListRooms, RevealPace, RowGlide, RowReveal, Theme};
 use notebook_editor::Action;
 use notebook_model::{NoteId, NoteOrder, NotebookId, Time, TimeZone};
 use std::sync::atomic::Ordering;
@@ -9,6 +9,7 @@ use std::sync::atomic::Ordering;
 use text_layout::Fonts;
 
 mod empty_words;
+mod heading;
 mod note_row;
 mod row_lists;
 mod rows_given;
@@ -21,6 +22,7 @@ use rows_given::RowsGiven;
 
 pub use views::{NoteListLook, NoteListProps, note_list};
 
+use crate::header::strip_room_above_rows;
 use crate::note_list_rows::NoteListRows;
 use crate::sidebar_words::SidebarWords;
 
@@ -28,6 +30,8 @@ const NO_NOTES: &str = "No Notes";
 const NO_DELETED_NOTES: &str = "No Recently Deleted Notes";
 const NO_MATCHES: &str = "No Matches";
 
+/// What the note list filter menu calls the deleted notes, and the note list's heading while it shows them.
+pub const RECENTLY_DELETED: &str = "Recently Deleted";
 const DELETE_NOTE: &str = "Delete Note";
 const RESTORE: &str = "Restore";
 const DELETE_PERMANENTLY: &str = "Delete Permanently";
@@ -50,8 +54,9 @@ pub struct NoteListPlace {
 /// What lies above and below the note list in the notes sidebar.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum NoteListBands {
-    /// Beside the notebook view: the list starts under the header and runs to the sidebar's foot, where its rows
-    /// scroll under the controls, which keep the room given clear below its last row.
+    /// Beside the notebook view: the list fills the sidebar, and its rows scroll under the header band at the top,
+    /// which it keeps clear above its first row, and under the controls at the foot, which keep the room given clear
+    /// below its last.
     Beside {
         /// The room below the last row, from the sidebar's foot.
         below: f32,
@@ -66,18 +71,39 @@ pub enum NoteListBands {
     },
 }
 
+/// An action of a row of Recently Deleted, the only rows of the note list that have any.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoteRowAction {
+    /// Restore.
+    Restore,
+    /// Delete Permanently.
+    DeletePermanently,
+}
+
+impl NoteListBands {
+    /// On a phone's strip, below the `strip_covered_top` the platform covers there, or beside the notebook view with
+    /// none, with the room `below` clear under the last row.
+    #[must_use]
+    pub fn on_strip_or_beside(strip_covered_top: Option<f32>, below: f32) -> Self {
+        strip_covered_top.map_or(Self::Beside { below }, |covered_top| Self::Strip {
+            above: strip_room_above_rows(covered_top),
+            below,
+        })
+    }
+}
+
 /// A press the note list's views sent: on a row, by its key, on one of its actions, a finger's swipe of it, or a
 /// secondary press asking for its menu.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum NoteRowPress {
     /// A press on the row.
     Row(u64),
-    /// A press on the row's action at `action`, counted from its leading side.
+    /// A press on one of the actions of a row of Recently Deleted.
     Action {
         /// The row's key.
         row: u64,
-        /// The action's place among the row's actions.
-        action: usize,
+        /// Which action.
+        action: NoteRowAction,
     },
     /// A swipe of the row past its threshold.
     Swiped(u64),
@@ -146,6 +172,7 @@ pub struct NoteList {
     theme: Theme,
     hint: &'static str,
     place: Option<NoteListPlace>,
+    heading: Option<heading::NoteListHeading>,
     count: usize,
     shows_deleted: bool,
     searched: bool,
@@ -178,6 +205,7 @@ impl NoteList {
                 (_, KeyConventions::ControlKey) => "Press Ctrl+N to create one",
             },
             place: None,
+            heading: None,
             count: 0,
             shows_deleted: false,
             searched: false,
@@ -225,29 +253,21 @@ impl NoteList {
 
     fn region_and_rooms(&self) -> Option<(Rect, ListRooms)> {
         let place = self.place?;
-        let content = place.content;
-        Some(match place.bands {
-            NoteListBands::Beside { below } => (
-                Rect::new(
-                    Point::new(content.origin.x, content.origin.y + NOTE_LIST_HEADER_BAND),
-                    Size::new(
-                        content.size.width,
-                        (content.size.height - NOTE_LIST_HEADER_BAND).max(0.0),
-                    ),
-                ),
-                ListRooms {
-                    above: NOTE_LIST_ROOM_ABOVE_ROWS,
-                    below,
-                },
-            ),
-            NoteListBands::Strip { above, below } => (content, ListRooms { above, below }),
-        })
+        let rooms = match place.bands {
+            NoteListBands::Beside { below } => ListRooms {
+                above: f32::from(self.theme.sizes.header_band_height)
+                    + NOTE_LIST_ROOM_BELOW_HEADER_BAND,
+                below,
+            },
+            NoteListBands::Strip { above, below } => ListRooms { above, below },
+        };
+        Some((place.content, rooms))
     }
 
     /// Gives the list its rows, one for each of `rows`, with the dates of `note_order` as they read at `now` in
-    /// `time_zone`, and lays out what an empty list says. A row of the notebook's notes has an action that deletes
-    /// its note, shown under the mouse; a row of Recently Deleted has Restore and Delete Permanently. While it is
-    /// searched it keeps no rows: its views draw the notes found from the search's worker value.
+    /// `time_zone`, and lays out what an empty list says. A row of the notebook's notes has no action, since its menu
+    /// deletes its note; a row of Recently Deleted has Restore and Delete Permanently. While it is searched it keeps no
+    /// rows: its views draw the notes found from the search's worker value.
     pub fn give_rows(
         &mut self,
         (rows, note_order): (NoteListRows<'_>, NoteOrder),
@@ -295,16 +315,17 @@ impl NoteList {
             return false;
         }
         self.marked = marked;
-        self.reveal_marked_row();
+        self.reveal_marked_row(RevealPace::Eased);
         true
     }
 
     /// Asks its views to reveal the marked row, if there is one, wherever the list is scrolled to.
-    pub fn reveal_marked_row(&mut self) {
+    pub fn reveal_marked_row(&mut self, pace: RevealPace) {
         if let Some(key) = self.marked {
             self.revealed = Some(RowReveal {
                 key,
                 asked: self.revealed.map_or(1, |revealed| revealed.asked + 1),
+                pace,
             });
         }
     }
@@ -333,14 +354,14 @@ impl NoteList {
                         }),
                 );
             }
-            NoteRowPress::Row(_) => {}
-            NoteRowPress::Action { action: 0, .. } if rows.are_deleted() => {
-                answer.ask = Some(NoteListAsk::Restore(note));
+            NoteRowPress::Action { action, .. } if rows.are_deleted() => {
+                answer.ask = Some(match action {
+                    NoteRowAction::Restore => NoteListAsk::Restore(note),
+                    NoteRowAction::DeletePermanently => NoteListAsk::DeletePermanently(note),
+                });
             }
-            NoteRowPress::Action { .. } if rows.are_deleted() => {
-                answer.ask = Some(NoteListAsk::DeletePermanently(note));
-            }
-            NoteRowPress::Action { .. } | NoteRowPress::Swiped(_) => {
+            NoteRowPress::Row(_) | NoteRowPress::Action { .. } => {}
+            NoteRowPress::Swiped(_) => {
                 answer.ask = Some(NoteListAsk::Delete(note));
             }
             NoteRowPress::Menu { at, .. } => {
@@ -431,6 +452,7 @@ impl NoteList {
             rooms,
             theme: self.theme,
             swipes,
+            heading: self.heading_and_place(),
             empty_words: self
                 .words_and_places()
                 .into_iter()

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use host_contract::{
     EditMenu, EmojiFont, EmojiFontSizing, Haptics, HostAbilities, KeyConventions, PointerKind,
-    Scrolling, SpellChecker,
+    Scrolling, Sheets, SpellChecker,
 };
 use host_shared::data_folder::{DataFolderEnvironment, linux_cache_folder, linux_data_folder};
 
@@ -15,11 +15,17 @@ pub const ABILITIES: HostAbilities = HostAbilities {
     key_conventions: KeyConventions::ControlKey,
     haptics: Haptics::NotPlayed,
     edit_menu: EditMenu::None,
+    menus: host_contract::Menus::Drawn,
+    alerts: host_contract::Alerts::Drawn,
+    day_pickers: host_contract::DayPickers::Drawn,
     paste_control: host_contract::PasteControl::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::DeviceOnly,
     window_growth: host_contract::WindowGrowth::EitherSide,
     spell_checker: SpellChecker::None,
+    sheets: Sheets::NotShown,
+    held_rows: host_contract::HeldRows::TimedByApp,
+    text_look_up: host_contract::TextLookUp::None,
     settings_platform: "linux",
 };
 

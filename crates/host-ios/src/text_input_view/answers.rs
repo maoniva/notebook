@@ -1,11 +1,11 @@
 use std::ptr::NonNull;
 
-use geometry::{Point, Rect, pixels_from_f64};
+use geometry::{Point, Rect};
 use host_contract::{Capitalize, InputContentType, ReturnKey, TextDirection, TextUnit};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
 use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, msg_send, sel};
-use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+use objc2_core_foundation::{CGPoint, CGRect};
 use objc2_foundation::{NSArray, NSComparisonResult, NSInteger, NSString};
 use objc2_ui_kit::{
     UIReturnKeyType, UITextAutocapitalizationType, UITextAutocorrectionType, UITextLayoutDirection,
@@ -13,6 +13,8 @@ use objc2_ui_kit::{
 };
 
 use super::TextInputView;
+use crate::scroll_view::moved_rect;
+use crate::text_input_place::ViewOffset;
 use crate::text_positions::{SelectionRectIvars, TextPosition, TextRange, TextSelectionRect};
 use host_apple::{Utf16Document, Utf16Range};
 
@@ -63,21 +65,19 @@ fn signed(units: usize) -> NSInteger {
     NSInteger::try_from(units).unwrap_or(NSInteger::MAX)
 }
 
-fn view_rect(rect: Rect, offset: f64) -> CGRect {
-    CGRect::new(
-        CGPoint::new(f64::from(rect.origin.x), f64::from(rect.origin.y) + offset),
-        CGSize::new(f64::from(rect.size.width), f64::from(rect.size.height)),
-    )
-}
-
-fn app_point(point: CGPoint, offset: f64) -> Point {
-    Point::new(pixels_from_f64(point.x), pixels_from_f64(point.y - offset))
+fn view_rect(rect: Rect, offset: ViewOffset) -> CGRect {
+    let (across, down) = offset.in_view(rect.origin);
+    let at_the_corner = Rect::new(Point::new(0.0, 0.0), rect.size);
+    moved_rect(at_the_corner, CGPoint::new(across, down))
 }
 
 impl TextInputView {
     pub(super) fn app_point_of(&self, point: CGPoint) -> Option<Point> {
         let scroll_view = self.ivars().scroll_view.load()?;
-        scroll_view.with_host(|host, _| app_point(point, scroll_view.text_input_view_offset(host)))
+        scroll_view.with_host(|host, _| {
+            self.view_offset(&scroll_view, host)
+                .in_app(point.x, point.y)
+        })
     }
 
     pub(super) fn position_at_offset(
@@ -205,7 +205,7 @@ impl TextInputView {
         within: Option<Utf16Range>,
     ) -> Option<Retained<UITextPosition>> {
         let units = self.with_document_at(|document, offset| {
-            document.units_at_point(app_point(point, offset))
+            document.units_at_point(offset.in_app(point.x, point.y))
         })?;
         let units = within.map_or(units, |range| units.clamp(range.start, range.end));
         Some(TextPosition::at(self.mtm(), units))
@@ -213,7 +213,7 @@ impl TextInputView {
 
     pub(super) fn character_range(&self, point: CGPoint) -> Option<Retained<UITextRange>> {
         let range = self.with_document_at(|document, offset| {
-            let start = document.units_at_point(app_point(point, offset));
+            let start = document.units_at_point(offset.in_app(point.x, point.y));
             let end = document
                 .unit_boundary(start, TextUnit::Character, TextDirection::Forward)
                 .unwrap_or(start);
@@ -315,12 +315,13 @@ impl TextInputView {
         let has_text = selected.1 > 0;
         if action == sel!(cut:) || action == sel!(copy:) {
             has_range
-        } else if action == sel!(paste:)
-            || action == sel!(toggleBoldface:)
+        } else if action == sel!(paste:) {
+            true
+        } else if action == sel!(toggleBoldface:)
             || action == sel!(toggleItalics:)
             || action == sel!(toggleUnderline:)
         {
-            true
+            !self.place().host_shows_edit_menu_by_itself()
         } else if action == sel!(select:) || action == sel!(selectAll:) {
             has_text && !has_range
         } else if action == sel!(delete:) {

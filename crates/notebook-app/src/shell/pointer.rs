@@ -17,6 +17,12 @@ pub struct FingerInMargin {
 }
 
 #[derive(Clone, Copy, Debug, Default)]
+pub(super) struct PointersDown {
+    pub(super) mouse_buttons: MouseButtonsHeld,
+    pub(super) finger_in_margin: Option<FingerInMargin>,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
 pub(super) struct MouseButtonsHeld {
     any_button: bool,
     button_of_drag_a_remote_change_ended: bool,
@@ -104,14 +110,11 @@ impl NotebookShell {
                 EventOutcome::Handled
             }
             PointerPhase::Down if secondary => {
-                let misspelled = self.underlined_word_at(pointer.position);
-                self.focus_follows_press_at(pointer.position);
-                if misspelled.is_some_and(|word| self.select_misspelled_word(word, time)) {
-                    EventOutcome::Handled
-                } else if self.platform_runs_selection_gestures() {
+                if self.platform_runs_selection_gestures() {
+                    self.focus_follows_press_at(pointer.position);
                     EventOutcome::Ignored
                 } else {
-                    self.show_toolbar_on_right_click(pointer.position, time)
+                    self.open_context_menu_on_right_click(pointer.position, time)
                 }
             }
             PointerPhase::Cancel => {
@@ -125,7 +128,8 @@ impl NotebookShell {
     fn follow_mouse_hover(&mut self, point: Point, time: HostTime) {
         self.show_pointer_shape(point);
         if !self
-            .mouse_buttons_held
+            .pointers_down
+            .mouse_buttons
             .button_of_drag_a_remote_change_ended()
             && !self.sidebar_edge_holds(point)
         {
@@ -178,7 +182,7 @@ impl NotebookShell {
 
     fn follow_mouse_hover_where_no_leaf_lies(&mut self, pointer: &PointerEvent, time: HostTime) {
         if is_mouse_enter_or_move(pointer)
-            && !self.mouse_buttons_held.any_button()
+            && !self.pointers_down.mouse_buttons.any_button()
             && (self.strip_side_panes_hold(pointer.position)
                 || self.toolbar_contains(pointer.position)
                 || self.new_note_control_contains(pointer.position))
@@ -222,20 +226,24 @@ impl NotebookShell {
             return None;
         }
         let finger_in_margin = self
+            .pointers_down
             .finger_in_margin
             .filter(|finger| finger.pointer == pointer.pointer);
         match pointer.phase {
             PointerPhase::Down => {
-                self.finger_in_margin = (self.kind_of_hit(pointer.position) == HitKind::Background)
+                self.pointers_down.finger_in_margin = (self.kind_of_hit(pointer.position)
+                    == HitKind::Background)
                     .then_some(FingerInMargin {
                         pointer: pointer.pointer,
                         toolbar_shown_at_down,
                     });
-                self.finger_in_margin.map(|_| EventOutcome::Handled)
+                self.pointers_down
+                    .finger_in_margin
+                    .map(|_| EventOutcome::Handled)
             }
             PointerPhase::Up => {
                 let finger = finger_in_margin?;
-                self.finger_in_margin = None;
+                self.pointers_down.finger_in_margin = None;
                 self.place_caret_after_tap_in_margin(
                     pointer.position,
                     finger.toolbar_shown_at_down,
@@ -244,7 +252,7 @@ impl NotebookShell {
                 Some(EventOutcome::Handled)
             }
             PointerPhase::Cancel if finger_in_margin.is_some() => {
-                self.finger_in_margin = None;
+                self.pointers_down.finger_in_margin = None;
                 Some(EventOutcome::Handled)
             }
             _ => None,
@@ -285,9 +293,7 @@ impl NotebookShell {
     }
 
     pub(super) fn keyboard_is_up(&self) -> bool {
-        self.host_state
-            .as_ref()
-            .is_some_and(|state| state.area.keyboard.is_some())
+        self.host_state_is(|host| host.area.keyboard.is_some())
     }
 
     pub(super) fn kind_of_hit(&self, point: Point) -> HitKind {
@@ -360,9 +366,7 @@ impl NotebookShell {
     }
 
     pub(super) fn platform_runs_selection_gestures(&self) -> bool {
-        self.host_state
-            .as_ref()
-            .is_some_and(|state| state.abilities.handles_selection_gestures)
+        self.host_state_is(|host| host.abilities.handles_selection_gestures)
     }
 
     fn platform_takes_finger_on_text(&self, point: Point) -> bool {

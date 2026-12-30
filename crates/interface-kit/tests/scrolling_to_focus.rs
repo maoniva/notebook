@@ -3,16 +3,15 @@ use host_contract::{App, Haptics, Key, NamedKey, ScrollAxis, ScrollBar, Scroller
 use interface_kit::{
     ControlId, ControlSizes, Direction, Ease, Easing, FocusCause, FocusRequest, Goal, GroupNumbers,
     KitApp, Length, ListLook, ListRows, Motion, OverlayOfViews, Placing, Role, ScrollViewOptions,
-    Style, TextFieldEvents, TextFieldLook, TextFieldShape, View, animated, animation, column, leaf,
-    list, row, scroll_view, text_field,
+    Style, View, animated, animation, column, leaf, list, row, scroll_view,
 };
 use reactive_values::Reactive;
 
 use crate::scrolled_views::wheel_lines_at;
-use crate::support::{NoProps, WHOLE_AREA, click};
+use crate::support::{NoProps, click};
 use crate::view_tree::logged_app::{
     BUTTON, Logged, Model, Values, described_button, focused, letter, place_of, press_key,
-    press_shift_tab, started, tab,
+    press_shift_tab, rounded_field, started, tab,
 };
 use crate::view_tree::{at, frame_at, rect, sized};
 use crate::views_follower::{ViewsFollower, ask_for_focus};
@@ -149,20 +148,7 @@ fn a_scroll_view_moves_by_whole_pixels_and_settles_on_a_control_almost_as_tall()
 }
 
 fn word_field() -> View<Logged> {
-    text_field(
-        "word",
-        "Word",
-        TextFieldLook {
-            shape: TextFieldShape::Rounded,
-            leading: None,
-            placeholder: String::new(),
-        },
-        TextFieldEvents {
-            edited: |_| Logged::App,
-            finished: |_| Logged::App,
-        },
-    )
-    .style(Style {
+    rounded_field("word", "Word").style(Style {
         shrink: 0.0,
         ..sized(60.0, 28.0)
     })
@@ -292,7 +278,7 @@ fn overlay_with_the_focus(_: NoProps) -> View<Logged> {
             ..BUTTON
         })
         .focused_at_start(),))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn opener_cut_in_part(values: &Values) -> View<Logged> {

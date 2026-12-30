@@ -7,26 +7,23 @@ use std::time::{Duration, Instant};
 use drawing_skia::Image;
 use geometry::{Point, Rect, Scale, Size};
 use host_contract::{
-    EventOutcome, Frame, HostAbilities, HostRequest, HostState, InputOffset, KeyEvent, KeyState,
-    Lifecycle, Modifiers, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller,
-    ScrollerMotion, ScrollerName, ServiceResult, WindowPlace,
+    EventOutcome, Frame, HostRequest, HostState, InputOffset, KeyEvent, KeyState, Lifecycle,
+    Modifiers, RequestId, ScrollAxis, ScrollDelta, ScrollEvent, Scroller, ScrollerMotion,
+    ScrollerName, ServiceResult, WindowPlace,
 };
 use host_driving::driven::{
     DrivenWindow, DrivenWindowOptions, InputMethodEvent, STORED_IMAGES_COMPARED, WheelDelta,
 };
 use notebook_app::NotebookApp;
 use notebook_test_support::{
-    ButtonGoing, DrawnOn, InputMethodInput, LastFrameKept, MousePhase, ScriptHost, WatchedApp,
-    WatchedNotebook,
+    ButtonGoing, DrawnOn, InputMethodInput, LastFrameKept, MousePhase, PlatformMenusAndSheetsHost,
+    ScriptHost, WatchedApp, WatchedNotebook,
 };
 
 use crate::driven_report::DrivenReport;
 use crate::presented_frames::PresentedFrames;
 
 const WARM_UP_CHECK_VARIABLE: &str = "NOTEBOOK_WARM_UP_CHECK";
-
-/// The host abilities of the host this driver drives.
-pub const HOST_ABILITIES: HostAbilities = host_driving::driven::HOST_ABILITIES;
 
 /// The script a driven window runs: its file, the folder its frames, frame log and report go to, and where a step
 /// the window cannot take as the platform would is described, after which the script does not count.
@@ -53,8 +50,8 @@ const WINDOW_TITLE: &str = "Notebook, driven by a script";
 const REST_AFTER_THE_LAST_STEP: Duration = Duration::from_millis(100);
 const SCREEN_REFRESH: Duration = Duration::from_millis(16);
 
-/// The desktop program's host's driven window as a script host: every step's input goes to the host where the platform's
-/// events arrive, and every frame it presents is saved.
+/// The desktop program's host's driven window as a script host: every step's input goes to the host where the
+/// platform's events arrive, and every frame it presents is saved.
 pub struct DrivenHost {
     window: DrivenWindow<WatchedApp<LastFrameKept>>,
     report: DrivenReport,
@@ -151,6 +148,8 @@ impl Drop for DrivenHost {
         }
     }
 }
+
+impl PlatformMenusAndSheetsHost for DrivenHost {}
 
 impl ScriptHost for DrivenHost {
     fn app(&self) -> &NotebookApp {

@@ -31,6 +31,7 @@ impl App for ViewsApp {
             size: Size::new(10.0, 10.0),
             scale: Scale(1.0),
             display_list: DisplayList::new(),
+            sheet: None,
         }
     }
 

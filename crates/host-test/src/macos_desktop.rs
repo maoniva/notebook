@@ -3,7 +3,7 @@ use std::time::Duration;
 use geometry::{Insets, Point, Rect, Scale, Size};
 use host_contract::{
     AppArea, Appearance, EditMenu, Haptics, HostAbilities, HostState, KeyConventions, PointerKind,
-    Preferences, Scrolling, SpellChecker, TimeZoneOffsets,
+    Preferences, Scrolling, Sheets, SpellChecker, TimeZoneOffsets,
 };
 
 const MACOS_TITLE_BAR_HEIGHT: f32 = 66.0;
@@ -16,7 +16,8 @@ const MACOS_WINDOW_BUTTONS: Rect = Rect::new(Point::new(19.0, 19.0), Size::new(6
 /// where the host reports them for its window with an empty toolbar in the unified style, in its light appearance and
 /// with the fallback preferences it reports.
 ///
-/// It has no checker of spelling, unlike the macOS host, until a script's host line names one.
+/// Unlike the macOS host, it has no checker of spelling and leaves the menus to the kit, until a script's host line
+/// says otherwise.
 ///
 /// The host owns its scroller, so the app is sent where the scroller is instead of scrolling input.
 #[must_use]
@@ -41,11 +42,17 @@ pub fn macos_desktop_state(size: Size) -> HostState {
             key_conventions: KeyConventions::CommandKey,
             haptics: Haptics::Played,
             edit_menu: EditMenu::None,
+            menus: host_contract::Menus::Drawn,
+            alerts: host_contract::Alerts::Drawn,
+            day_pickers: host_contract::DayPickers::Drawn,
             paste_control: host_contract::PasteControl::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,
             window_growth: host_contract::WindowGrowth::EitherSide,
             spell_checker: SpellChecker::None,
+            sheets: Sheets::NotShown,
+            held_rows: host_contract::HeldRows::TimedByApp,
+            text_look_up: host_contract::TextLookUp::None,
             settings_platform: "macos",
         },
         preferences: Preferences {
@@ -58,5 +65,6 @@ pub fn macos_desktop_state(size: Size) -> HostState {
             replaces_misspelled_words: false,
             capitalizes_sentences: false,
         },
+        sheet: None,
     }
 }

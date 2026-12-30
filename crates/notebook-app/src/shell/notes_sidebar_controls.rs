@@ -6,15 +6,13 @@ use notebook_notes_sidebar::NotesSidebarControls;
 
 use super::NotebookShell;
 use super::toolbar::theme_for;
-use crate::environment::paper;
-use crate::theme::{FOOT_FOLLOWS_KEYBOARD, SEARCH_FIELD_GROWS};
+use crate::theme::SEARCH_FIELD_GROWS;
 
-/// How far the notes sidebar controls have moved towards where they go. Nothing is held while the sidebar is put away,
-/// so they are where they go when it comes back.
+/// How far the search button has grown towards where it goes. Nothing is held while the sidebar is put away,
+/// so it is where it goes when it comes back.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct ControlsMoving {
-    keyboard: Option<Eased>,
-    search_grown: Option<Eased>,
+pub struct SearchButtonGrowing {
+    grown: Option<Eased>,
 }
 
 impl NotebookShell {
@@ -27,23 +25,23 @@ impl NotebookShell {
         let controls = if shows || self.model.open_sidebars().notes {
             self.notes_sidebar_controls_over(content, time)
         } else {
-            self.sidebars.controls_moving = ControlsMoving::default();
+            self.sidebars.search_button_growing = SearchButtonGrowing::default();
             None
         };
         self.sidebars.controls = controls;
         self.place_notebook_switcher(controls.as_ref().filter(|_| shows));
     }
 
-    fn notes_sidebar_controls_over(
+    pub(in crate::shell) fn notes_sidebar_controls_over(
         &mut self,
         content: Rect,
         time: HostTime,
     ) -> Option<NotesSidebarControls> {
         let state = self.host_state.as_ref()?;
         let theme = theme_for(state).for_pointer(state.abilities.primary_pointer);
-        let paper = paper(state);
+        let bottom_fade = self.sidebar_bottom_fade(state);
         let area = &state.area;
-        let on_strip = self.sidebars.laid_out_strip().is_some();
+        let on_strip = self.sidebars_on_strip();
         let covered_bottom = if on_strip { area.covered.bottom } else { 0.0 };
         let keyboard = area.keyboard.filter(|_| on_strip).map_or(0.0, |keyboard| {
             (area.size.height - keyboard.origin.y).max(0.0)
@@ -55,29 +53,20 @@ impl NotebookShell {
             0.0
         };
         if state.preferences.reduce_motion {
-            self.sidebars.controls_moving.search_grown = None;
+            self.sidebars.search_button_growing.grown = None;
         }
-        let moving = &mut self.sidebars.controls_moving;
-        let rising = towards(
-            &mut moving.keyboard,
-            f64::from(keyboard),
-            FOOT_FOLLOWS_KEYBOARD,
-            time,
-        );
-        let growing = towards(&mut moving.search_grown, grown, SEARCH_FIELD_GROWS, time);
-        if !(rising.is_still(time) && growing.is_still(time)) {
+        let growth = &mut self.sidebars.search_button_growing;
+        let growing = towards(&mut growth.grown, grown, SEARCH_FIELD_GROWS, time);
+        if !growing.is_still(time) {
             self.requests.push(HostRequest::Frame);
         }
         Some(NotesSidebarControls {
             content,
             covered_bottom,
-            keyboard: geometry::pixels_from_f64(rising.value(time)),
+            keyboard,
             search_mode,
             search_grown: geometry::pixels_from_f64(growing.value(time)),
-            search_found: self
-                .search_found()
-                .map(|(found, gone)| found.len() - gone.len()),
-            paper,
+            bottom_fade,
             theme,
         })
     }

@@ -1,7 +1,7 @@
-# The info sidebar's header of each note is level with its note's first line and scrolls with the notebook view;
-# the header of the note being read stays pinned 54 below the top until its note's last line takes it up, and the
-# next header arrives level with its own note's first line. A header shows while any of it is above the bottom of the
-# view and below the pin top, where it is cut.
+# The info sidebar's header of each note is level with its note's first line and scrolls with the notebook view; the
+# header of a note whose text runs on below the pin top stays pinned there, at 54, until its last line takes it up, and
+# the next header arrives level with its own note's first line. A header shows while any of it is above the bottom of
+# the view and below its top.
 note
   body "Monday line 1"
   body "Monday line 2"
@@ -62,11 +62,11 @@ expect frame like info-sidebar-headers
 scroll 120 pixels down at 400 300
 refresh
 expect viewport offset 1398
-expect group 2 "Note Dates" at 670 54, 230 by 17
+expect group 2 "Note Dates" at 670 27, 230 by 44
 expect group 3 "Note Dates" at 670 472, 230 by 44
 
-scroll 30 pixels down at 400 300
+scroll 71 pixels down at 400 300
 refresh
-expect viewport offset 1428
+expect viewport offset 1469
 expect no group 2 "Note Dates"
-expect group 3 "Note Dates" at 670 442, 230 by 44
+expect group 3 "Note Dates" at 670 401, 230 by 44

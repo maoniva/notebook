@@ -1,0 +1,36 @@
+# A mouse's right button that closed the spelling bar and is still down, let go while the primary button holds a press on
+# a button, leaves that press going: the button acts when the primary button lets go of it.
+note
+  body "Did you recieve it?"
+  body "Or was it xqzvk?"
+host ios that finds misspelled words showing the platform's menus
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+window gains focus
+keyboard shows 336 pixels tall
+refresh
+refresh
+tap at 115 362
+refresh
+wait 300 ms
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+right press at 300 450
+refresh
+expect no menu "recieve"
+keyboard hides
+press keys for "show or hide notes sidebar"
+wait 1000 ms
+refresh
+expect button "New Note" at 328 784, 46 by 46
+press at 351 807
+refresh
+right release at 351 807
+refresh
+expect note count 1
+release at 351 807
+refresh
+expect note count 2
+wait 1000 ms
+refresh

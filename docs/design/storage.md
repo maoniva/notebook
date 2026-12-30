@@ -567,7 +567,9 @@ CREATE TABLE saved_sidebars (
 
 Each sidebar's width and whether it is open, on this device: the person's own state, in a table sync will leave
 alone. A row for each sidebar, `0` the notes sidebar and `1` the info sidebar, and none for a sidebar the person
-has never opened, closed or resized.
+has never opened, closed or resized. On a phone's strip only the notes sidebar's `open` is used and changed: whether the
+note list was showing, which the next launch opens at (`docs/design/sidebars.md`, "The iPhone: a strip of three"). Its
+`width` there is the one saved, or the width of a first launch.
 
 | Column | Why |
 |---|---|
@@ -978,7 +980,7 @@ Measured on 22 November 2026 on the Linux machine, with `livetree task speed` in
 
 ## Reading the notebooks
 
-The notebook switcher lists every notebook by name, and the dialog that deletes one says how many notes it holds.
+The notebook switcher's menu lists every notebook by name with its count of notes under it (#1098), and the dialog that deletes one says how many notes it holds.
 Step 1 of the read at launch runs this, and the app holds the answer and keeps it right as it saves notebooks and
 notes:
 
@@ -1501,7 +1503,8 @@ reply in when it comes, and waits only where it cannot act until it has the answ
   at either end reads one screen of blocks there and waits for it, and reads on while every block that came is removed
   and not saved; the keys for the start and the end of the notebook and Select All read the note they go to and wait
   for it, and so does Undo or Redo of a step whose note is not loaded, and the new note action reading the newest
-  note. A wait takes in every reply that comes before the one waited for, in the order they were sent, and lays out
+  note. Going to a note reads its first screen and waits for it, when the loaded blocks do not hold its start or end
+  before that screen does (#1084). A wait takes in every reply that comes before the one waited for, in the order they were sent, and lays out
   every block they brought, since the key acts on them.
 - **For a remote change**, where the interface thread takes one in from the sync engine: it waits for
   `ApplyRemoteChange`, and first for the save of any unsaved edit the change meets, so that no save is sent between

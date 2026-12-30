@@ -7,7 +7,7 @@ use crate::describing::Role;
 use crate::dialog::draw_panel_surface;
 use crate::view_tree::{
     DrawContext, Length, Placing, ScrollViewOptions, Style, View, animation, column,
-    component_set_up_by, component_set_up_later, leaf, scroll_view, shown_when_set_up_by,
+    component_set_up_by, leaf, scroll_view, shown_when_set_up_by,
 };
 
 mod motion;
@@ -19,7 +19,8 @@ use placing::{
     FILLING_ITS_ROOM, PanelHost, behind_sheet_style, moved_style, panel_parts_style, room_style,
     scrolled_body_style,
 };
-use sheet_parts::{dragging_the_sheet, pulling_the_sheet, sheet_foot, sheet_header};
+pub use sheet_parts::panel_title;
+use sheet_parts::{dragging_the_sheet, pulling_the_sheet, sheet_header};
 
 /// What a [`panel`] holds and is called.
 #[derive(Debug)]
@@ -37,29 +38,6 @@ pub struct PanelContent<A> {
     pub close: A,
     /// What it holds, laid out at the panel's width.
     pub body: View<A>,
-    /// What a sheet shows under its body, in place while the body scrolls. A floating panel never sets it up.
-    pub foot: Option<PanelFoot<A>>,
-}
-
-/// The foot of a [`panel`] that is a sheet: a component set up while the panel is one.
-pub struct PanelFoot<A> {
-    set_up: Box<dyn Fn() -> View<A>>,
-}
-
-impl<A> std::fmt::Debug for PanelFoot<A> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("PanelFoot").finish_non_exhaustive()
-    }
-}
-
-impl<A: 'static> PanelFoot<A> {
-    /// The foot that `set_up` sets up, given `props`, as [`crate::component`] does.
-    #[must_use]
-    pub fn new<P: Copy + 'static>(name: &'static str, props: P, set_up: fn(P) -> View<A>) -> Self {
-        Self {
-            set_up: component_set_up_later(name, props, set_up),
-        }
-    }
 }
 
 fn draw_panel(host: &PanelHost, context: &DrawContext, display_list: &mut DisplayList) {
@@ -89,7 +67,7 @@ fn draw_panel(host: &PanelHost, context: &DrawContext, display_list: &mut Displa
 /// on scrolling. It fades in and out as a dialog does.
 ///
 /// With a finger it is a sheet over the whole app area below what the platform covers at the top, with a header that
-/// holds its title and Done, its body, which scrolls, and its foot, all clear of what the platform and an on-screen
+/// holds its title and Done, and its body, which scrolls, both clear of what the platform and an on-screen
 /// keyboard cover. It rises as it opens and falls as it closes on the theme's spring. A drag down from its header,
 /// or from its body scrolled to the top, moves it with the finger, and closes it when let go past a third of its height
 /// or moving down faster than 600 pixels a second.
@@ -105,7 +83,6 @@ pub fn panel<A: Clone + 'static>(content: PanelContent<A>) -> View<A> {
         line_length,
         close,
         body,
-        foot,
     } = content;
     let host = Reactive::new_for_kit("panel host", PanelHost::BEFORE_THE_HOST_IS_KNOWN);
     let theme = derived_for_kit("panel theme", move || host.with(|host| host.theme));
@@ -125,14 +102,10 @@ pub fn panel<A: Clone + 'static>(content: PanelContent<A>) -> View<A> {
             dragging_the_sheet(header, close.clone(), host, motion)
         })
     });
-    let mut parts = vec![header, scrolled_body];
-    parts.extend(
-        foot.map(|foot| shown_when_set_up_by(is_sheet, move || sheet_foot((foot.set_up)(), theme))),
-    );
     let shown_panel = animation(
         motion.come(),
         |come| faded(*come),
-        column(parts).style_from(host, panel_parts_style),
+        column((header, scrolled_body)).style_from(host, panel_parts_style),
     )
     .named(name)
     .style(FILLING_ITS_ROOM)

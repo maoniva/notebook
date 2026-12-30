@@ -1,8 +1,9 @@
-# With a finger the settings pane's sheet shows the custom format's field at a finger's size, and a pattern typed there
-# is stored.
+# With a finger the settings pane shows the custom format's field at a finger's size, and a pattern typed there is
+# stored. The keyboard covers the foot of the iPhone's sheet and the field scrolls clear of it. A first drag down only puts
+# the keyboard away, as UIKit has it, and the next closes the pane.
 note written 2025-12-20
   body "Milk"
-host ios leaving scrolling to the app
+host ios
 app area 390 by 700
 launched at 2026-12-24 09:00:00
 setting note_date_shown "written"
@@ -10,29 +11,34 @@ setting note_date_format "d.M.yy"
 
 refresh
 press keys for appearance
-wait 600 ms
 refresh
-finger down at 20 450
-finger moves to 20 400
+finger pans 2000 pixels up at 20 200 in sheet
+finger pans 240 pixels down at 20 200 in sheet
 refresh
-finger moves to 20 60
-refresh
-wait 200 ms
-finger up at 20 60
-refresh
-finger down at 20 450
-finger moves to 20 400
-refresh
-finger moves to 20 60
-refresh
-wait 200 ms
-finger up at 20 60
-refresh
-expect text field "Custom format" at 20 78, 350 by 36
+expect text field "Custom format" at 20 110, 350 by 36 in sheet
+expect text input requests start, changed geometry, stop
 tap text field "Custom format"
 refresh
 expect focus on text field "Custom format"
+expect text input requests start, raise keyboard
+keyboard covers 300 pixels of sheet and makes it 100 pixels taller
+wait 1000 ms
+refresh
+expect text field "Custom format" at 20 64, 350 by 36 in sheet
 type " EEEE"
 refresh
 expect text "24.12.26 Thursday" is plain
+expect library setting note_date_format "d.M.yy EEEE"
+
+platform ends text input
+keyboard uncovers sheet
+wait 1000 ms
+refresh
+expect sheet 390 by 300
+expect focus on text field "Custom format"
+person dismisses sheet
+wait 1000 ms
+refresh
+expect no sheet
+expect no dialog "Appearance"
 expect library setting note_date_format "d.M.yy EEEE"

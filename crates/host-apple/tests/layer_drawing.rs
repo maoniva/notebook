@@ -5,7 +5,7 @@ use drawing::{ClippedPlace, Colour, DisplayItem, DisplayList, FrameSize, Platfor
 use drawing_skia::{Image, RendererPreparation, TextureLike};
 use geometry::{Point, Rect, Scale, Size};
 use host_apple::{FinishedFrames, LayerDrawing, NotPresented, WarmUpStep, WarmUpViewDrawn};
-use host_contract::Frame;
+use host_contract::{Frame, SheetFrame};
 use host_shared::FrameLog;
 use objc2_metal::MTLPixelFormat;
 use text_layout::{EmojiSizing, FontFamily, Fonts, Paragraph, ParagraphStyle, TextColours};
@@ -23,6 +23,7 @@ const fn frame(display_list: DisplayList) -> Frame {
         size: Size::new(20.0, 10.0),
         scale: Scale(2.0),
         display_list,
+        sheet: None,
     }
 }
 
@@ -97,6 +98,35 @@ fn a_frame_with_something_over_the_selection_views_is_drawn_in_two_stretches_and
     assert_eq!(stretches_of(with_selection_views_under(&[red])), 2);
     assert_eq!(stretches_of(with_selection_views_under(&[])), 1);
     assert_eq!(stretches_of(filled(Colour::opaque(0, 0, 200))), 1);
+}
+
+#[test]
+fn what_a_sheet_draws_after_its_selection_views_goes_onto_the_layer_over_them() {
+    let red = DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, 0.0), Size::new(10.0, 5.0)),
+        colour: Colour::opaque(200, 0, 0),
+    };
+    let mut drawing = layer_drawing();
+    let layers = drawing.sheet_layers();
+    let mut stretches_and_whether_the_upper_shows = |display_list| {
+        let sheet = SheetFrame {
+            size: Size::new(20.0, 10.0),
+            display_list,
+        };
+        let drawn = drawing
+            .draw_sheet(&sheet, Scale(2.0), &layers)
+            .expect("the sheet is presented");
+        (drawn.stretches, !layers.over_selection().isHidden())
+    };
+
+    assert_eq!(
+        stretches_and_whether_the_upper_shows(with_selection_views_under(&[red])),
+        (2, true)
+    );
+    assert_eq!(
+        stretches_and_whether_the_upper_shows(with_selection_views_under(&[])),
+        (1, false)
+    );
 }
 
 #[test]

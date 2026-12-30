@@ -2,6 +2,7 @@ use crate::script::clipboard_steps::ClipboardStep;
 use crate::script::described_steps::DescribedStep;
 use crate::script::menu_bar_steps::MenuBarStep;
 use crate::script::scroller_steps::ScrollerStep;
+use crate::script::sheet_steps::SheetStep;
 use crate::script::sidebar_steps::SidebarStep;
 use crate::script::spelling_steps::SpellingStep;
 use crate::script::steps::Step;
@@ -20,6 +21,10 @@ impl Step {
             Self::Scroller(step) => scroller_step_is_expectation(step),
             Self::Sidebar(step) => sidebar_step_is_expectation(step),
             Self::MenuBar(step) => menu_bar_step_is_expectation(step),
+            Self::Sheet(step) => {
+                !matches!(step, SheetStep::PersonDismisses | SheetStep::Keyboard(_))
+            }
+            Self::DayPicker(step) => step.is_expectation(),
             Self::Described(step) => described_step_is_expectation(step),
             Self::Spelling(step) => spelling_step_is_expectation(step),
             Self::Sync(step) => sync_step_is_expectation(step),

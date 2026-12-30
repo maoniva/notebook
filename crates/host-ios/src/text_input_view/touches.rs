@@ -1,3 +1,4 @@
+use geometry::Point;
 use host_contract::{
     EventOutcome, HitKind, Modifiers, PointerButton, PointerEvent, PointerId, PointerKind,
     PointerPhase, ScrollAxis,
@@ -11,10 +12,9 @@ use objc2_ui_kit::{UIEvent, UIGestureRecognizer, UIPanGestureRecognizer, UITouch
 
 use super::TextInputView;
 use super::ivars::{AppTouch, WatchedTouch};
-use super::tap_watch::TapWatch;
 use crate::caret_tap::CaretPlace;
 use crate::frame_watcher::{FrameCause, tell_frame_watcher};
-use crate::gesture_ending::end_gesture;
+use crate::scroll_view::is_pan_of_the_window;
 use host_apple::time_since_event;
 
 const SINGLE_TAP_OF_TEXT_INTERACTION: &str = "UITextInteractionNameSingleTap";
@@ -29,6 +29,10 @@ impl TextInputView {
         } else {
             self.kind_where_gesture_started(recognizer) != Some(HitKind::Toolbar)
                 && self.app_touches_let_pans_begin()
+                && self.sheet().map_or_else(
+                    || !is_pan_of_the_window(recognizer),
+                    |sheet| sheet.lets_pan_begin(recognizer),
+                )
         };
         // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on the superclass as
         // here, and is called with the arguments UIKit passed.
@@ -37,13 +41,6 @@ impl TextInputView {
 
     fn app_touches_let_pans_begin(&self) -> bool {
         (self.ivars().app_touches.borrow().iter()).all(|touch| touch.lets_pans_begin)
-    }
-
-    fn is_text_gesture(&self, recognizer: &UIGestureRecognizer) -> bool {
-        let view: &UIView = self.as_ref();
-        recognizer
-            .view()
-            .is_some_and(|recognizer_view| std::ptr::eq(&raw const *recognizer_view, view))
     }
 
     /// Whether `recognizer` is `notebook_pan`, the notebook scroll view's pan, starting where the app answers
@@ -106,12 +103,13 @@ impl TextInputView {
                 .load()
                 .and_then(|scroll_view| {
                     scroll_view.with_host(|host, _| {
-                        let scrollers = host.scrollers();
+                        let mut scrollers = (host.scrollers().into_iter())
+                            .filter(|scroller| !scroller.lies_in_sheet_area());
                         let outside = scrollers
-                            .first()
+                            .next()
                             .is_some_and(|first| !first.region.contains(point));
                         outside
-                            || scrollers.iter().skip(1).any(|child| {
+                            || scrollers.any(|child| {
                                 child.axis == ScrollAxis::Vertical && child.region.contains(point)
                             })
                     })
@@ -143,14 +141,17 @@ impl TextInputView {
     }
 
     /// Passes the app the touches that start on a control, on the toolbar or where the app keeps pans from scrollers
-    /// (`HitKind::KeepsPans`), and the rest on to the platform. A touch on the text, a selection handle or the paper, or
-    /// one on a control or where the app keeps pans that the app did not take, goes to the platform and is watched by
-    /// the app as well, which may take it for a pan of its own as it moves, such as the phone's strip of sidebars, but
-    /// not from a selection handle. A touch the app took on `HitKind::ControlLettingPans` is still a scroll view's to
-    /// pan with, which cancels it. A touch on the toolbar that the app did not take goes to the platform alone, and the
-    /// app is told it was cancelled.
+    /// (`HitKind::KeepsPans`), and the rest on to the platform. A touch on the text, a selection handle or the paper,
+    /// or one on a control or where the app keeps pans that the app did not take, goes to the platform and is watched
+    /// by the app as well, which may take it for a pan of its own as it moves, such as the phone's strip of sidebars,
+    /// but not from a selection handle. A touch the app took on `HitKind::ControlLettingPans` is still a scroll view's
+    /// to pan with, which cancels it. A touch on the toolbar that the app did not take goes to the platform alone, and
+    /// the app is told it was cancelled. The platform's gestures over the text that have not begun and that no other
+    /// finger is on let go of a touch the app took, since those that wait for a second tap would keep its lift from the
+    /// app for 0.3 s.
     pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
-        tell_watcher_of_touch(event);
+        tell_watcher_of_touch(event, PointerPhase::Down);
+        self.tell_sheet_of_fingers(touches, PointerPhase::Down);
         let mut passed_on = Vec::new();
         for touch in touches {
             let kind = self.hit_kind_in_view(touch.locationInView(Some(self.as_ref())));
@@ -168,6 +169,7 @@ impl TextInputView {
                     id: touch_id(&touch),
                     lets_pans_begin: kind == Some(HitKind::ControlLettingPans),
                 });
+                self.end_waiting_text_gestures_of(&touch);
                 if kind == Some(HitKind::Toolbar) {
                     self.ivars()
                         .toolbar_touches
@@ -203,10 +205,12 @@ impl TextInputView {
     }
 
     /// Passes the app the moves of the touches it took, and the rest on to the platform. A watched touch whose move the
-    /// app takes, as the start of its own pan, becomes the app's: the platform is told it was cancelled, and its gestures
-    /// over the text let go of it. The app hears first of a drag of the selection the platform began with the same move.
+    /// app takes, as the start of its own pan, becomes the app's: the platform is told it was cancelled, and its
+    /// gestures over the text let go of it. The app hears first of a drag of the selection the platform began with the
+    /// same move.
     pub fn touches_moved_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
-        tell_watcher_of_touch(event);
+        tell_watcher_of_touch(event, PointerPhase::Move);
+        self.tell_sheet_of_fingers(touches, PointerPhase::Move);
         if let Some(watch) = self.ivars().tap_watch.get() {
             watch.see_finger(touches);
         }
@@ -228,7 +232,7 @@ impl TextInputView {
         } else {
             PointerPhase::Up
         };
-        tell_watcher_of_touch(event);
+        tell_watcher_of_touch(event, phase);
         let tapped_caret = self
             .ivars()
             .tap_watch
@@ -293,7 +297,7 @@ impl TextInputView {
         self.hit_kind_at(self.app_point_of(place)?)
     }
 
-    fn hit_kind_at(&self, point: geometry::Point) -> Option<HitKind> {
+    fn hit_kind_at(&self, point: Point) -> Option<HitKind> {
         let scroll_view = self.ivars().scroll_view.load()?;
         scroll_view.with_host(|host, _| host.hit_kind(point))
     }
@@ -336,17 +340,6 @@ impl TextInputView {
             let () = unsafe { msg_send![super(self), touchesCancelled: &*taken, withEvent: event] };
         }
         rest
-    }
-
-    fn end_text_gestures_of(&self, touch: &UITouch) {
-        let recognizers = touch.gestureRecognizers();
-        for recognizer in recognizers.iter().flat_map(|all| all.iter()) {
-            let object: &AnyObject = recognizer.as_ref();
-            let is_tap_watch = object.downcast_ref::<TapWatch>().is_some();
-            if self.is_text_gesture(&recognizer) && !is_tap_watch && recognizer.isEnabled() {
-                end_gesture(&recognizer);
-            }
-        }
     }
 
     fn send_watched_touch_ends(&self, touches: &NSSet<UITouch>, phase: PointerPhase) {
@@ -398,17 +391,7 @@ impl TextInputView {
         let Some(position) = self.app_point_of(touch.locationInView(Some(self.as_ref()))) else {
             return EventOutcome::Ignored;
         };
-        let button = matches!(phase, PointerPhase::Down | PointerPhase::Up)
-            .then_some(PointerButton::Primary);
-        let pointer = PointerEvent {
-            pointer: PointerId(u64::try_from(touch_id(touch)).unwrap_or(u64::MAX)),
-            kind: PointerKind::Finger,
-            phase,
-            position,
-            button,
-            modifiers: Modifiers::NONE,
-            told_late_by: time_since_event(touch.timestamp()),
-        };
+        let pointer = finger_event(touch, phase, position);
         self.ivars()
             .scroll_view
             .load()
@@ -436,16 +419,32 @@ fn is_platform_single_tap(recognizer: &UIGestureRecognizer) -> bool {
         .is_some_and(|name| name.to_string() == SINGLE_TAP_OF_TEXT_INTERACTION)
 }
 
-fn tell_watcher_of_touch(event: Option<&UIEvent>) {
+/// What the app is told of `touch` in `phase` at `position` of the app.
+pub fn finger_event(touch: &UITouch, phase: PointerPhase, position: Point) -> PointerEvent {
+    PointerEvent {
+        pointer: PointerId(u64::try_from(touch_id(touch)).unwrap_or(u64::MAX)),
+        kind: PointerKind::Finger,
+        phase,
+        position,
+        button: matches!(phase, PointerPhase::Down | PointerPhase::Up)
+            .then_some(PointerButton::Primary),
+        modifiers: Modifiers::NONE,
+        told_late_by: time_since_event(touch.timestamp()),
+    }
+}
+
+/// Tells the frame watcher, if there is one, that a finger in `phase` asks for a frame.
+pub fn tell_watcher_of_touch(event: Option<&UIEvent>, phase: PointerPhase) {
     tell_frame_watcher(|watcher| {
         watcher.frame_asked(FrameCause::Touch);
         if let Some(event) = event {
-            watcher.touch_arrived(event.timestamp());
+            watcher.touch_arrived(event.timestamp(), phase);
         }
     });
 }
 
-fn touch_id(touch: &UITouch) -> usize {
+/// What tells `touch` from every other finger that is down.
+pub fn touch_id(touch: &UITouch) -> usize {
     std::ptr::from_ref(touch).addr()
 }
 

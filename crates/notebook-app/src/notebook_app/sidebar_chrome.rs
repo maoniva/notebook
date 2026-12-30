@@ -8,7 +8,7 @@ use interface_kit::{
 use notebook_editor::{ChromeRegion, Sidebar};
 use reactive_values::{Derived, Reactive, Readable, derived};
 
-use super::{AppNews, WHOLE_AREA};
+use super::AppNews;
 use crate::shell::{ControlUsedByKey, NotebookShell, side_of};
 
 #[derive(Clone, Copy, Debug)]
@@ -50,7 +50,7 @@ impl FadedChrome<Colour> {
             column(Vec::new())
                 .named(name)
                 .fill_from(self.drawn, |fill, _| *fill)
-                .style(WHOLE_AREA),
+                .style(Style::WHOLE_AREA),
         )
     }
 }
@@ -131,7 +131,7 @@ impl SidebarButtonValues {
                     draw_sidebar_button(drawn.as_ref(), context, display_list);
                 })
                 .on_release(AppNews::SidebarButtonPressed(self.sidebar))
-                .style(WHOLE_AREA),
+                .style(Style::WHOLE_AREA),
         );
         let view = column(vec![drawing])
             .named(names.view)

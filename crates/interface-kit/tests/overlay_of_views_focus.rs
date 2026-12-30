@@ -1,10 +1,10 @@
 use host_contract::{
     App, Haptics, HostEventKind, Key, KeyEvent, NamedKey, PointerPhase, RequestId, ServiceResult,
 };
-use interface_kit::{ControlId, KitApp, Role, View, button, column, shown_when};
+use interface_kit::{ControlId, KitApp, Role, Style, View, button, column, shown_when};
 use reactive_values::Reactive;
 
-use crate::support::{NoProps, WHOLE_AREA, mouse_at, outlines_of_focus_rings};
+use crate::support::{NoProps, mouse_at, outlines_of_focus_rings};
 use crate::view_tree::logged_app::{
     BUTTON, Log, Logged, Model, Values, focused, letter, log_view, logged, press_key, started, tab,
 };
@@ -28,7 +28,7 @@ fn overlay_with_close(_: NoProps) -> View<Logged> {
         .style(BUTTON)
         .describe(Role::Button, "Close")
         .on_press(Logged::Pressed("close")),))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn text_area_under_an_overlay(values: &Values) -> View<Logged> {
@@ -116,7 +116,7 @@ fn overlay_with_a_vanishing_button(props: LogProps) -> View<Logged> {
         NoProps,
         vanishing_button,
     ),))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn page_under_a_vanishing_button(values: &Values) -> View<Logged> {

@@ -3,7 +3,7 @@
 
 note
   body "We saw teh post"
-host macos desktop with a spell checker
+host macos desktop with a spell checker, macos desktop with a spell checker showing the platform's menus
 app area 800 by 600
 launched at 2026-12-25 09:00:00
 
@@ -14,6 +14,7 @@ refresh
 refresh
 expect misspelled words underlined "teh" at 195.79,286.33 width 22.67
 right click at 205 276
+clipboard answers
 refresh
 click menu item "Ignore Spelling"
 refresh

@@ -10,21 +10,21 @@
 //! glass, faded part way when its opacity says so, and a [`scrolled_bar`] scrolls them sideways inside the bar when it
 //! is narrower than they are. A button shows letters, a word, a [`Picture`] or a plus, and can be shown on and can be
 //! disabled, and a segmented control slides its raised fill to a newly chosen segment. A [`Fade`] says how opaque a
-//! control fading in and out is. A [`KitScroller`] is no control: it turns scrolling into the motion of one region along
-//! one axis, through the host's scroller where the host has scrollers and with momentum of its own where it has none,
-//! for the [`scroll_view`] or the leaf that holds it. [`side_panels`] lays a middle
-//! part out between a sidebar on each side, moved by their groups' offsets: their [`SidePanelsPlace`] opens and closes
-//! them on a [`SpringValue`] and asks the host for a wider window when there is no room, and the view drags them wider
-//! and narrower by their inner edges. [`panes`] lays panes side by side, moved only by their
-//! group offset: a finger pans between them, they settle on one, and their [`PanesPlace`] shows the one asked for. A [`list`] shows rows of one
-//! height in a column that scrolls, sets up only the rows in view, marks one and reveals a row over an [`Eased`] scroll. A [`HeaderButtonDrawing`] is
-//! a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A [`calendar`] shows a month to choose a day from,
-//! with Cancel and Set beside the control it opened from. A
-//! [`panel`] floats at the top right of the app area, over the views it leaves in sight, or with a finger rises as a
-//! sheet over all of it below what the platform covers at the top, and scrolls what its user lays on it. Every size,
-//! colour and timing comes from its [`Theme`], whose [`ControlSizes`] depend on the pointer. Each control says what it
-//! is and what it is called, as a [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a
-//! screen reader could read.
+//! control fading in and out is. A [`KitScroller`] is no control: it turns scrolling into the motion of one region
+//! along one axis, through the host's scroller where the host has scrollers and with momentum of its own where it has
+//! none, for the [`scroll_view`] or the leaf that holds it. [`side_panels`] lays a middle part out between a sidebar on
+//! each side, moved by their groups' offsets: their [`SidePanelsPlace`] opens and closes them on a [`SpringValue`] and
+//! asks the host for a wider window when there is no room, and the view drags them wider and narrower by their inner
+//! edges. [`panes`] lays panes side by side, moved only by their group offset: a finger pans between them, they settle
+//! on one, and their [`PanesPlace`] shows the one asked for. A [`list`] shows rows of one height in a column that
+//! scrolls, sets up only the rows in view, marks one and reveals a row over an [`Eased`] scroll. A
+//! [`HeaderButtonDrawing`] is a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A
+//! [`calendar`] shows a month to choose a day from, with Cancel and Set beside the control it opened from, and a
+//! [`day_picker`] hands that to a host that shows one of the platform's. A [`panel`] floats at the top right of the app
+//! area, over the views it leaves in sight, or with a finger rises as a sheet over all of it below what the platform
+//! covers at the top, and scrolls what its user lays on it. Every size, colour and timing comes from its [`Theme`],
+//! whose [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
+//! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
 
 mod animation;
 mod bar_button_content;
@@ -34,11 +34,13 @@ mod bar_items;
 mod bar_motion;
 mod bar_segments;
 mod bar_views;
+mod bottom_fade;
 mod calendar;
 mod calendar_panel;
 mod centring;
 mod choice;
 mod continuous_corner;
+mod day_picker;
 mod describing;
 mod dialog;
 mod eased;
@@ -46,8 +48,10 @@ mod easing;
 mod fade;
 mod floating_control;
 mod form;
+mod header_band;
 mod header_button;
 mod keyboard_focus;
+mod keys_among_choices;
 mod kit_scroller;
 mod menu;
 mod menu_row;
@@ -75,15 +79,17 @@ pub use animation::{
 };
 pub use bar_button_content::{BarButtonContent, Letters};
 pub use bar_coming::{BarComing, bar_coming, bar_group_numbers, bar_look};
-pub use bar_drawing::draw_glass;
+pub use bar_drawing::{draw_floating_glass, draw_glass};
 pub use bar_items::{BarItemSized, BarItems, bar_items_by_key, bar_size};
 pub use bar_motion::{BarAppearance, BarLook, BarMotion, GrowTimes, Spring};
 pub use bar_segments::{BarSegment, bar_segmented_control};
 pub use bar_views::{BarScroll, bar, bar_button, bar_divider, scrolled_bar};
+pub use bottom_fade::{BottomFade, bottom_fade};
 pub use calendar::{CalendarContent, CalendarDay, CalendarWords, Weekday};
 pub use calendar_panel::{CalendarEvents, CalendarShown, calendar};
 pub use choice::{ChoiceSegment, choice};
 pub use continuous_corner::continuous_corner_path;
+pub use day_picker::{DayPickerEvents, DayPickerShown, day_picker};
 pub use describing::{
     CONTROL_STATES, ControlDescription, ControlDescriptions, ControlId, ControlState,
     ControlStates, DescribedControls, DescribesControls, PlaceInSet, Role, ValueSteps,
@@ -95,25 +101,25 @@ pub use dialog::{
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
 pub use fade::{Fade, FadeTimes};
-pub use floating_control::{
-    ControlsFade, FloatingControlDrawing, FloatingControlSizes, draw_floating_label,
-    floating_label_size,
-};
+pub use floating_control::{FloatingControlDrawing, FloatingControlSizes};
 pub use form::{
     FormWordsKind, form, form_button, form_group, form_lines, form_row, form_row_across, form_words,
 };
+pub use header_band::header_band;
 pub use header_button::{HeaderButtonDrawing, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, opens_menu, presses_button};
+pub use keys_among_choices::{KeyAmongChoices, MoveAmongChoices};
 pub use kit_scroller::{
     FINGER_DRAG_DISTANCE, KitScroller, KitScrollerPlace, KitScrollerResponse, is_host_scroller_move,
 };
 pub use menu::{
-    MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpenedBy, MenuShown, menu,
+    MenuButton, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpenedBy, MenuShown,
+    menu,
 };
 pub use menu_row::{MenuRowValue, menu_row};
 pub use one_line::{cut_to_width, width_of};
 pub use outline::rounded_path;
-pub use panel::{PanelContent, PanelFoot, panel};
+pub use panel::{PanelContent, panel, panel_title};
 pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use room::uncovered_room;
@@ -131,12 +137,13 @@ pub use text_field::{
 };
 pub use theme::{ControlSizes, Theme};
 pub use view_tree::{
-    Alignment, Children, Direction, DrawContext, FocusRequest, FocusRequestWithRaise, FocusSeen,
-    GroupNumbers, KitApp, KitParts, LayerKind, Leaf, LeafContext, LeafSharedState, Length,
-    ListLook, ListRooms, ListRow, ListRowLines, ListRowLook, ListRows, OverlayOfViews,
-    PasteControlLook, Placing, Property, RowAction, RowActionShows, RowGlide, RowReveal, RowSwipe,
-    ScrollViewOptions, StillViews, Store, StoreParts, Style, TextLook, View, ViewsSeen, animation,
-    animation_with, button, column, component, cut_text, draw_labels_in_system_font,
-    draw_list_row_action, leaf, list, list_row_action_places, paste_control_slot, row, scroll_view,
-    shown_when, store, text, views_by_key, with_kit_fonts,
+    Alignment, Children, Direction, DrawContext, FingerRestForMenu, FocusRequest,
+    FocusRequestWithRaise, FocusSeen, GroupNumbers, KitApp, KitParts, LayerKind, Leaf, LeafContext,
+    LeafSharedState, Length, ListLook, ListRooms, ListRow, ListRowLines, ListRowLook, ListRows,
+    OverlayOfViews, PageBehindSheet, PasteControlLook, Placing, PlatformSheet, Property,
+    RevealPace, RowAction, RowGlide, RowReveal, RowSwipe, ScrollViewOptions, StillViews, Store,
+    StoreParts, Style, TextLook, View, ViewsSeen, animation, animation_with, button, column,
+    component, cut_text, draw_labels_in_system_font, draw_list_row_action, leaf, list,
+    list_row_action_places, paste_control_slot, row, scroll_view, shown_when, store, text,
+    views_by_key, with_kit_fonts,
 };

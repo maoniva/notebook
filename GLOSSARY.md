@@ -294,7 +294,8 @@ _Avoid_: Guess
 
 **Notebook height**:
 The height of a whole notebook view: every note view and note separator, any blank paper kept above the first
-note, any room kept below the last note for an on-screen keyboard or the new note control, and any room past the end.
+note, any room kept below the last note for an on-screen keyboard, a platform sheet, the last note info
+header or the new note control, and any room past the end.
 _Avoid_: Spine, height map
 _Not in code_: spine, height map
 
@@ -324,6 +325,17 @@ so that the block keeps that distance. It is also what is saved so that a notebo
 _Avoid_: Scroll anchor, pin; anchor on its own
 _Not in code_: scroll anchor
 
+**Note being read**:
+The note whose row the note list marks: the one the person went to last, until they scroll the notebook view, and
+otherwise the one at the reading line.
+_Avoid_: Selected note, active note
+
+**Reading line**:
+The height in the notebook view that says which note a scrolled notebook is at: the first whose blocks end below it. It
+is the top of the viewport. Where the last notes are too short for the last one to reach that, it goes down to the last
+note's last line as the viewport nears the notebook's end.
+_Avoid_: Scroll line, focus line
+
 **Text size**:
 The size of body text a person chooses; headings scale from it. It is part of the text layout environment. On screen
 its setting is labelled "Font size".
@@ -332,8 +344,9 @@ _Avoid_: Zoom
 **Text layout environment**:
 Everything outside a notebook's content that changes where lines break and how tall blocks are: the width given to
 text, the text size, the fonts, the weight, the line height, the space below body blocks and between list items,
-the first line indent, and whether a note date shows, its size and the space below it. The same content in the same
-text layout environment always lays out the same way.
+the first line indent, whether a note date shows, its size and the space below it, and the narrow room beside the
+text: what can be seen between the text and the screen's side, where that is narrower than the default side margin. The
+same content in the same text layout environment always lays out the same way.
 _Avoid_: Layout key, layout context, metrics
 _Not in code_: layout key
 
@@ -343,6 +356,11 @@ the bar when it is wider than the bar.
 _Avoid_: Pill, capsule, formatting bar
 _Not in code_: formatting bar
 
+**Spelling bar**:
+The bar of choices beside a misspelled word tapped with a finger: the spellings suggested for it, and Ignore. It looks
+and moves as the toolbar does, but is another bar, and as wide as its choices.
+_Avoid_: Spelling menu, suggestion bar
+
 **List control**:
 The toolbar's one control for list kinds. It shows the list kind a press gives next, in the order bullet, dash,
 numbered, checkbox, none.
@@ -351,8 +369,14 @@ _Not in code_: list button, list toggle
 
 **Edit menu**:
 The platform's own menu of editing commands beside a selection, such as the one iOS shows. Notebook shows it only when
-the person asks for it from the toolbar. The Edit menu of the Mac's menu bar is always "the menu bar's Edit menu".
+the person asks for it from the toolbar, but for a field in the platform sheet, beside which it shows by itself. The
+Edit menu of the Mac's menu bar is always "the menu bar's Edit menu".
 _Avoid_: Callout, context menu (for this menu)
+
+**Context menu**:
+The menu a right-click in the notebook view opens for the text under it or the selection. Notebook says what it holds, and
+on the Mac it is the platform's own. The iPhone has none.
+_Avoid_: Right-click menu, popup
 
 **Menu bar**:
 The platform's bar of menus at the top of the screen, which the Mac has. Notebook puts New Note, the items of the menu
@@ -416,6 +440,11 @@ The list of the current notebook's notes in the notes sidebar, one row for each 
 Deleted while it shows them.
 _Avoid_: Notes list, table of contents
 _Not in code_: notes list, table of contents
+
+**Note list heading**:
+The words at the top of the note list on the iPhone, which scroll with its rows: the current notebook's name, or
+"Recently Deleted" while the note list shows that.
+_Avoid_: Title, header; heading on its own, which is a kind of block
 
 **Note list filter menu**:
 The menu that chooses what the note list shows and in which order: the note orders, Recently Deleted as a tick, and
@@ -487,8 +516,9 @@ _Avoid_: Scope, sync flag
 _Not in code_: sync flag
 
 **Settings pane**:
-The surface that shows the settings and changes them over the app: a floating panel under a mouse, a sheet with a
-finger. Its page of theme settings is titled "Appearance".
+The surface that shows the settings and changes them over the app: a floating panel on the Mac and on Linux, and on the
+iPhone a sheet of the platform's, about as tall as its keyboard, with the notebook view in sight above it. Its page of
+theme settings is titled "Appearance", a title the iPhone does not show.
 _Avoid_: Settings sheet, settings window, preferences
 _Not in code_: settings sheet, settings window
 
@@ -508,16 +538,17 @@ A control for an amount: a rounded bar that holds its setting's name and value a
 the value. A drag or a press sets it, and a double-click or double tap puts it back at its default.
 _Avoid_: Adjuster, range input, stepper (for this)
 
-**Appearance preview**:
-A sample notebook view pinned at the foot of the settings pane with a finger, drawn from fixed text, never from the
-library, so that a person sees each change while the pane covers their notebook.
-_Avoid_: Preview on its own, sample, live preview
-
 **Text width**:
 The widest a block's text is laid out, however wide the app area. It is part of the text layout environment, and on
 screen its setting is labelled "Note width".
 _Avoid_: Note width (in code), line width, column width
 _Not in code_: note width
+
+**Side margin**:
+The least room between a note's text and each side of the screen, which a person chooses where the primary pointer is a
+finger; elsewhere it is always the default. On screen its setting is labelled "Margin". With a finger, where the
+platform covers more of a side, the text keeps clear of what is covered instead.
+_Avoid_: Margin (on its own, in code), padding, gutter
 
 ### Sync
 

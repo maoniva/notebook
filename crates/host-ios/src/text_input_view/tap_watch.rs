@@ -3,15 +3,11 @@ use std::time::{Duration, Instant};
 
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
-use objc2::{
-    ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send,
-};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
 use objc2_core_foundation::CGPoint;
-use objc2_foundation::{NSObject, NSObjectProtocol, NSSet};
+use objc2_foundation::{NSObject, NSSet};
 use objc2_quartz_core::CACurrentMediaTime;
-use objc2_ui_kit::{
-    UIEvent, UIGestureRecognizer, UIGestureRecognizerState, UIScrollView, UITouch, UIView,
-};
+use objc2_ui_kit::{UIEvent, UIGestureRecognizer, UIGestureRecognizerState, UITouch, UIView};
 
 use super::TextInputView;
 use crate::caret_tap::{CaretTap, FingerPoint};
@@ -214,7 +210,8 @@ impl TapWatch {
     }
 
     /// Notes where the finger of `touches` is and whether it drives a gesture of the platform's over the text by now,
-    /// and tells the text input view.
+    /// and tells the text input view. A gesture on a view around the text is none, such as a scroll view's pan or one
+    /// of `UIKit`'s sheet over the app.
     pub fn see_finger(&self, touches: &NSSet<UITouch>) {
         let touch = (touches.count() == 1)
             .then(|| touches.anyObject())
@@ -228,6 +225,7 @@ impl TapWatch {
             });
         }
         let gestures = touch.and_then(|touch| touch.gestureRecognizers());
+        let text_input_view = self.view();
         let text_gesture_began =
             gestures
                 .iter()
@@ -236,11 +234,12 @@ impl TapWatch {
                     let state = gesture.state();
                     let moving = state == UIGestureRecognizerState::Began
                         || state == UIGestureRecognizerState::Changed;
-                    let on_a_scroll_view = gesture
+                    let over_the_text = gesture
                         .view()
-                        .is_some_and(|view| view.isKindOfClass(UIScrollView::class()));
+                        .zip(text_input_view.as_ref())
+                        .is_some_and(|(view, text)| view.isDescendantOfView(text));
                     let object: &AnyObject = gesture.as_ref();
-                    moving && !on_a_scroll_view && !std::ptr::eq(object, self.as_ref())
+                    moving && over_the_text && !std::ptr::eq(object, self.as_ref())
                 });
         if text_gesture_began {
             self.ivars().text_gesture_began.set(true);

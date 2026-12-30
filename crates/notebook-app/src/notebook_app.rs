@@ -2,35 +2,33 @@ use std::cell::{Ref, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use geometry::Point;
+use geometry::{Point, Rect};
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind, HostRequest,
-    HostTime, TextInputDocument, ThreadWaker, WindowPlace,
+    App, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind, HostEvent, HostEventKind,
+    HostRequest, HostTime, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use interface_kit::{
-    ControlDescriptions, DescribesControls, KitApp, KitParts, Length, OverlayOfViews, Placing,
-    RowGlide, RowReveal, SidePanelsPlace, Style, View, column, component, current_event_time,
-    panes_place, shown_when, side_panels_place,
+    ControlDescriptions, DescribesControls, KitApp, KitParts, Length, MenuEvents, RowGlide,
+    RowReveal, SidePanelsPlace, Style, View, column, component, current_event_time, panes_place,
+    shown_when, side_panels_place,
 };
 use notebook_info_sidebar::{HeaderNote, InfoSidebarLook};
 use notebook_model::Time;
 use notebook_notes_sidebar::NotesFound;
-use notebook_settings_pane::SettingsPaneAction;
 use notebook_store::Storage;
-use notebook_toolbar::toolbar_views;
+use notebook_toolbar::{SpellingBarValues, toolbar_views};
 use reactive_values::{Reactive, Worker};
 
 use crate::interface_values::{InterfaceValues, make_interface_values};
 use crate::shell::{NotebookShell, SearchRequestWaiting, is_taken_by_the_app};
 use app_news::AppNews;
-use appearance_preview_leaf::settings_pane_with_appearance_preview;
 use notes_sidebar_values::NotesSidebarValues;
 use sidebar_chrome::{SidePanelsSources, SidebarChromeValues};
 use toolbar_values::ToolbarValues;
 pub use value_stamps::KeptValuesChangedAt;
 
 mod app_news;
-mod appearance_preview_leaf;
+mod context_menu_value;
 mod covered_top_value;
 mod host_values;
 mod new_note_control_view;
@@ -39,10 +37,10 @@ mod notebook_view_leaf;
 mod notes_sidebar_values;
 mod readers;
 mod settings_events;
+mod settings_pane_views;
 mod settings_values;
 mod sidebar_chrome;
 mod sidebar_views;
-mod spelling_menu_value;
 mod stamping;
 mod strip_values;
 mod text_input;
@@ -66,7 +64,8 @@ struct RootValues {
     notes_found: Worker<NotesFound>,
     info_sidebar_look: Reactive<InfoSidebarLook>,
     info_sidebar_notes: Reactive<Vec<HeaderNote>>,
-    spelling_menu: spelling_menu_value::SpellingMenuValue,
+    context_menu: context_menu_value::ContextMenuValue,
+    spelling_bar: SpellingBarValues,
     warm_up_dialog: warm_up_dialog::WarmUpDialogValue,
     host: host_values::HostValues,
     strip: strip_values::StripValues,
@@ -114,7 +113,8 @@ fn make_values(shell: &SharedShell) -> RootValues {
             "info sidebar notes",
             shell.borrow().info_sidebar_notes().to_vec(),
         ),
-        spelling_menu: spelling_menu_value::SpellingMenuValue::new(),
+        context_menu: context_menu_value::ContextMenuValue::new(),
+        spelling_bar: SpellingBarValues::not_shown(),
         warm_up_dialog: warm_up_dialog::WarmUpDialogValue::new(),
         host,
         strip,
@@ -164,6 +164,8 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
             shell.borrow_mut().choose_in_notes_sidebar_menu(item);
         }
         AppNews::NotesSidebarMenuClosed => shell.borrow_mut().forget_notes_sidebar_menus(),
+        AppNews::ContextMenuChose(item) => shell.borrow_mut().choose_in_context_menu(item),
+        AppNews::ContextMenuClosed => shell.borrow_mut().close_context_menu(),
         AppNews::SpellingMenuChose(item) => shell.borrow_mut().choose_in_spelling_menu(item),
         AppNews::SpellingMenuClosed => shell.borrow_mut().forget_spelling_menu(),
         AppNews::NotesSidebarDialogAnswered(answer) => {
@@ -178,8 +180,8 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
         AppNews::NoteActionsPressed(note) => shell.borrow_mut().press_note_actions(note),
         AppNews::NoteActionChose(item) => shell.borrow_mut().choose_note_action(item),
         AppNews::NoteActionsClosed => shell.borrow_mut().close_note_actions_menu(),
-        AppNews::WrittenDateCancelled => shell.borrow_mut().cancel_written_date_calendar(),
-        AppNews::WrittenDaySet(day) => shell.borrow_mut().set_written_day_from_calendar(day),
+        AppNews::WrittenDateCancelled => shell.borrow_mut().cancel_written_date(),
+        AppNews::WrittenDaySet(day) => shell.borrow_mut().set_written_day_picked(day),
         AppNews::NoteActionsDialogAnswered(answer) => {
             shell.borrow_mut().answer_note_actions_dialog(&answer);
         }
@@ -209,13 +211,6 @@ fn keeps_last_frame(shell: &SharedShell) -> bool {
     shell.borrow().drawn_frame_kept()
 }
 
-const WHOLE_AREA: Style = Style {
-    width: Length::Fill,
-    height: Length::Fill,
-    placing: Placing::At(Point::new(0.0, 0.0)),
-    ..Style::COLUMN
-};
-
 const ROOT_VIEW_AND_MAIN_CONTROL: &str = "notebook";
 
 fn root(values: &RootValues) -> View<AppNews> {
@@ -230,15 +225,15 @@ fn root(values: &RootValues) -> View<AppNews> {
             sidebar_views::strip_props(values),
             |props| sidebar_views::strip_panes(&props),
         )
-        .style(WHOLE_AREA),
+        .style(Style::WHOLE_AREA),
         shown_when(
             values.sidebars_beside,
             "side panels",
             sidebar_views::side_panels_props(values),
             |props| sidebar_views::beside_panels(&props),
         )
-        .style(WHOLE_AREA),
-        component("toolbar views", values.toolbar.props(), toolbar_views).style(WHOLE_AREA),
+        .style(Style::WHOLE_AREA),
+        component("toolbar views", values.toolbar.props(), toolbar_views).style(Style::WHOLE_AREA),
         values.covered_top.view(),
     ])
     .named(ROOT_VIEW_AND_MAIN_CONTROL)
@@ -248,19 +243,15 @@ fn root(values: &RootValues) -> View<AppNews> {
         height: Length::Fill,
         ..Style::COLUMN
     });
-    let views = values.spelling_menu.menu_over(views).overlay_of_views(
-        values.interface.settings_pane_open,
-        "settings pane overlay",
-        values.settings.settings_pane_with_appearance_preview_props(
-            values.interface.custom_note_date_format,
-            values.notebook_view.shell(),
-            values.host,
-        ),
-        OverlayOfViews {
-            set_up: settings_pane_with_appearance_preview,
-            close: AppNews::SettingsPane(SettingsPaneAction::Close),
+    let views = values.context_menu.menu_over(views);
+    let views = values.spelling_bar.bar_over(
+        views,
+        MenuEvents {
+            chosen: AppNews::SpellingMenuChose,
+            closed: || AppNews::SpellingMenuClosed,
         },
     );
+    let views = settings_pane_views::settings_pane_over(views, values);
     values.warm_up_dialog.dialog_over(views)
 }
 
@@ -323,9 +314,9 @@ fn root(values: &RootValues) -> View<AppNews> {
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
 /// close once storage has answered. A save carries the exact note heights and the viewport anchor, and the app
 /// waits for its answer; one storage refuses is tried again 5 s later. A close request whose save storage refuses
-/// keeps the window open and tries again every 500 ms, closing once a save is taken or 5 s after the request. An input method's composing text is drawn in
-/// its block, underlined, and goes into it as one edit and one undo step when the composition ends, which a press, a
-/// key the app acts on, leaving the screen or closing makes happen first.
+/// keeps the window open and tries again every 500 ms, closing once a save is taken or 5 s after the request. An input
+/// method's composing text is drawn in its block, underlined, and goes into it as one edit and one undo step when the
+/// composition ends, which a press, a key the app acts on, leaving the screen or closing makes happen first.
 ///
 /// It lays out at the text size in effect in the current notebook: the notebook's own, else the library's for this
 /// device, else the platform's size of body text the host reports. The keys for a larger and a smaller text size step
@@ -406,9 +397,8 @@ impl App for NotebookApp {
                     .choice_in_place_of_key_over_settings_pane(&event)
             })
             .unwrap_or(event);
-        self.shell
-            .borrow_mut()
-            .drop_spelling_menu_awaited_at(&event);
+        let event = (self.shell.borrow_mut()).with_primary_button_while_spelling_bar_is_open(event);
+        self.shell.borrow_mut().leave_menus_over_text_at(&event);
         self.shell
             .borrow_mut()
             .follow_finger_with_easing_text(&event);
@@ -448,7 +438,7 @@ impl App for NotebookApp {
     }
 
     fn takes_keys_before_text_input(&self) -> bool {
-        self.kit.takes_keys_before_text_input()
+        self.kit.takes_keys_before_text_input() || self.shell().spelling_bar_is_open()
     }
 
     fn hit_kind(&self, point: Point) -> HitKind {
@@ -457,6 +447,14 @@ impl App for NotebookApp {
 
     fn is_bare_paper(&self, point: Point) -> bool {
         self.kit.is_bare_paper(point)
+    }
+
+    fn held_row(&self) -> Option<HeldRow> {
+        self.kit.held_row()
+    }
+
+    fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
+        self.kit.place_of_row(row)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

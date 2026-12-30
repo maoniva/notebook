@@ -1,12 +1,15 @@
 use host_contract::{HitKind, HostTime, PointerEvent};
-use interface_kit::{Pane, Role, SidePanelsPlace, View, column, component, panes, side_panels};
-use notebook_editor::Sidebar;
+use interface_kit::{
+    Pane, Role, SidePanelsPlace, Style, View, column, component, panes, side_panels,
+};
+use notebook_editor::{Sidebar, SidebarArrangement};
 use notebook_info_sidebar::{
-    HeaderNote, InfoSidebarLook, InfoSidebarProps, NoteActionsEvents, info_sidebar,
+    HeaderNote, InfoSidebarLook, InfoSidebarProps, NoteActionsEvents, info_sidebar_beside,
+    info_sidebar_on_strip,
 };
 use notebook_notes_sidebar::{
     NoteListLook, NoteListProps, NoteRow, NoteRowPress, NotesFound, NotesSidebarLook,
-    NotesSidebarProps, SwitcherLook, notes_sidebar,
+    NotesSidebarProps, SwitcherLook, notes_sidebar_beside, notes_sidebar_on_strip,
 };
 use std::rc::Rc;
 
@@ -16,7 +19,7 @@ use super::new_note_control_view::NewNoteControlValues;
 use super::notebook_view_leaf::NotebookViewValues;
 use super::sidebar_chrome::SidebarChromeValues;
 use super::strip_values::StripValues;
-use super::{AppNews, RootValues, WHOLE_AREA};
+use super::{AppNews, RootValues};
 use crate::interface_values::InterfaceValues;
 use crate::shell::{
     ControlUsedByKey, INFO_SIDEBAR, SearchAsked, SearchRequestWaiting, ask_for_search,
@@ -56,7 +59,7 @@ impl SidebarValues {
         }
     }
 
-    fn notes_sidebar_views(self) -> View<AppNews> {
+    fn notes_sidebar_views(self, arrangement: SidebarArrangement) -> View<AppNews> {
         let props = NotesSidebarProps {
             look: self.notes_sidebar,
             pressed: AppNews::NotesSidebarButtonPressed,
@@ -87,10 +90,18 @@ impl SidebarValues {
                 },
             },
         };
-        component("notes sidebar", props, notes_sidebar).named("notes sidebar views")
+        component(
+            "notes sidebar",
+            props,
+            match arrangement {
+                SidebarArrangement::Beside => notes_sidebar_beside,
+                SidebarArrangement::Strip => notes_sidebar_on_strip,
+            },
+        )
+        .named("notes sidebar views")
     }
 
-    fn info_sidebar_views(self) -> View<AppNews> {
+    fn info_sidebar_views(self, arrangement: SidebarArrangement) -> View<AppNews> {
         let props = InfoSidebarProps {
             look: self.info_sidebar_look,
             notes: self.info_sidebar_notes,
@@ -109,7 +120,15 @@ impl SidebarValues {
             },
             control_pressed: AppNews::InfoSidebarControlPressed,
         };
-        component("info sidebar", props, info_sidebar).named("info sidebar views")
+        component(
+            "info sidebar",
+            props,
+            match arrangement {
+                SidebarArrangement::Beside => info_sidebar_beside,
+                SidebarArrangement::Strip => info_sidebar_on_strip,
+            },
+        )
+        .named("info sidebar views")
     }
 }
 
@@ -153,7 +172,12 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
         vec![
             Pane {
                 name: "strip notes sidebar",
-                view: described_sidebar(Sidebar::Notes, props.sidebars.notes_sidebar_views()),
+                view: described_sidebar(
+                    Sidebar::Notes,
+                    props
+                        .sidebars
+                        .notes_sidebar_views(SidebarArrangement::Strip),
+                ),
             },
             Pane {
                 name: "strip notebook view",
@@ -162,11 +186,14 @@ pub(super) fn strip_panes(props: &StripProps) -> View<AppNews> {
                     props.new_note_control.view_in_pane(),
                     props.strip.bottom_fade_view(),
                 ])
-                .style(WHOLE_AREA),
+                .style(Style::WHOLE_AREA),
             },
             Pane {
                 name: "strip info sidebar",
-                view: described_sidebar(Sidebar::Info, props.sidebars.info_sidebar_views()),
+                view: described_sidebar(
+                    Sidebar::Info,
+                    props.sidebars.info_sidebar_views(SidebarArrangement::Strip),
+                ),
             },
         ],
     )
@@ -187,7 +214,7 @@ fn described_sidebar(sidebar: Sidebar, sidebar_views: View<AppNews>) -> View<App
     };
     column((sidebar_views,))
         .named(name)
-        .style(WHOLE_AREA)
+        .style(Style::WHOLE_AREA)
         .hit_kind(HitKind::Control)
         .bare_paper()
         .describe(Role::Group, label)
@@ -203,7 +230,9 @@ pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
                 Sidebar::Notes,
                 vec![
                     chrome.notes_panel.view("notes sidebar panel drawing"),
-                    props.sidebars.notes_sidebar_views(),
+                    props
+                        .sidebars
+                        .notes_sidebar_views(SidebarArrangement::Beside),
                 ],
             ),
             column(Vec::new()),
@@ -211,7 +240,9 @@ pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
                 Sidebar::Info,
                 vec![
                     chrome.info_panel.view("info sidebar panel drawing"),
-                    props.sidebars.info_sidebar_views(),
+                    props
+                        .sidebars
+                        .info_sidebar_views(SidebarArrangement::Beside),
                 ],
             ),
             AppNews::SidebarEdgePointer,
@@ -219,11 +250,11 @@ pub(super) fn beside_panels(props: &SidePanelsProps) -> View<AppNews> {
         chrome.notes_button.view(),
         chrome.info_button.view(),
     ])
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn described_desktop_sidebar(sidebar: Sidebar, sidebar_views: Vec<View<AppNews>>) -> View<AppNews> {
-    described_sidebar(sidebar, column(sidebar_views).style(WHOLE_AREA))
+    described_sidebar(sidebar, column(sidebar_views).style(Style::WHOLE_AREA))
         .on_pointer(desktop_sidebar_pointer)
 }
 

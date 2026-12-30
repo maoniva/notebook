@@ -1,0 +1,64 @@
+# On the iPhone, with the notes as close as they go, the notebook view keeps room below the last note while the info
+# sidebar is open, so that the last note info header can be scrolled clear above the controls at the sidebar's foot,
+# 34 above them here. The room follows what the home indicator covers. Opening the sidebar moves no
+# text. Once it closes, the room goes over 250 ms, and the notebook view ends where it did.
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+host ios
+app area 400 by 400
+launched at 2026-12-27 09:00:00
+setting note_spacing 0
+
+refresh
+covered insets 0 0 34 0
+refresh
+move scroller notebook to 10000 settled
+refresh
+expect notebook height 1043
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
+expect button "Appearance" at 176 306, 46 by 46
+expect group 12 "Note Dates" at 160 340, 240 by 44
+move scroller notebook to 10000 settled
+refresh
+expect notebook height 1155
+expect group 12 "Note Dates" at 160 228, 240 by 44
+
+# The room the home indicator no longer covers is given up over 250 ms, and comes back at once.
+covered insets 0 0 0 0
+refresh
+wait 300 ms
+refresh
+expect notebook height 1121
+covered insets 0 0 34 0
+refresh
+expect notebook height 1155
+finger pans 200 pixels right at 200 100
+wait 1000 ms
+refresh
+wait 300 ms
+refresh
+expect notebook height 1043

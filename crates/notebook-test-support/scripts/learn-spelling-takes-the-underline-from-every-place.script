@@ -4,7 +4,7 @@
 note
   body "I recieve teh post"
   body "They recieve teh Teh too"
-host linux desktop with a spell checker
+host linux desktop with a spell checker, macos desktop with a spell checker showing the platform's menus
 app area 800 by 600
 launched at 2026-12-25 09:00:00
 
@@ -15,8 +15,9 @@ expect spelling learned none
 expect spelling asked about "I recieve teh post" "They recieve teh Teh too"
 expect misspelled words underlined "recieve" at 137.35,272.33 width 54.67, "teh" at 200.7,272.33 width 22.67, "recieve" at 172.94,306.33 width 54.67, "teh" at 236.29,306.33 width 22.67, "Teh" at 266.43,306.33 width 26.67
 right click at 210 262
+clipboard answers
 refresh
-expect menu "teh" holds menu item "the", menu item "ten", menu item "Learn Spelling", menu item "Ignore Spelling"
+expect menu "teh" holds menu item "the", menu item "ten", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 spell checker holds answers
 click menu item "Learn Spelling"
 refresh

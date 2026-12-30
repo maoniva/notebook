@@ -1,10 +1,12 @@
-use drawing::{Colour, DisplayItem, DisplayList};
-use geometry::{Point, Rect, Size, pixels_from_whole_u32, whole_pixels_covering};
+use geometry::{Insets, Point, Rect, whole_pixels_covering};
 use host_contract::{HostRequest, HostState, HostTime};
-use interface_kit::{OpenSidebars, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces};
+use interface_kit::{BottomFade, OpenSidebars, PanesPlace, PanesRoom, SidebarPlace, SidebarPlaces};
+use notebook_drawing::NOTES_SIDEBAR_WIDTHS;
 use notebook_editor::{Action, SidebarArrangement};
 
 use super::NotebookShell;
+use super::note_list::NoteListAwaits;
+use super::sidebars::sides_of;
 use crate::environment::paper;
 use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 
@@ -12,39 +14,11 @@ use crate::theme::BOTTOM_FADE_BEYOND_COVERED;
 /// notebook view the whole width, and the info sidebar 0.6 of it.
 pub const STRIP_SHARES: [f64; 3] = [1.0, 1.0, 0.6];
 
-/// The rows of paper over the bottom of the strip's notebook view, each more opaque than the one above it, so that
-/// the notes fade out above the part of the screen the host covers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct StripBottomFade {
-    /// How many device-independent rows it fades over, up from the bottom.
-    pub depth: u32,
-    /// The paper it fades to.
-    pub paper: Colour,
-}
-
-impl StripBottomFade {
-    /// The fade over the bottom of the strip's notebook view in `state`, below the part the host covers.
-    pub fn over_notebook_view(state: &HostState) -> Self {
-        Self {
-            depth: whole_pixels_covering(state.area.covered.bottom + BOTTOM_FADE_BEYOND_COVERED),
-            paper: paper(state),
-        }
-    }
-
-    /// Draws it over the bottom of `size`.
-    pub fn draw(self, size: Size, display_list: &mut DisplayList) {
-        let Self { depth, paper } = self;
-        for row in 0..depth {
-            let share = f64::from(row + 1) / f64::from(depth + 1);
-            let alpha = geometry::opacity_nearest(f64::from(paper.alpha) * share);
-            display_list.push(DisplayItem::FillRect {
-                rect: Rect::new(
-                    Point::new(0.0, size.height - pixels_from_whole_u32(depth - row)),
-                    Size::new(size.width, 1.0),
-                ),
-                colour: Colour { alpha, ..paper },
-            });
-        }
+/// The fade over the bottom of each pane of the strip in `state`: over the part the host covers and a little above it.
+pub fn strip_bottom_fade(state: &HostState) -> BottomFade {
+    BottomFade {
+        depth: whole_pixels_covering(state.area.covered.bottom + BOTTOM_FADE_BEYOND_COVERED),
+        paper: paper(state),
     }
 }
 
@@ -86,16 +60,33 @@ impl NotebookShell {
         self.sidebars.laid_out_strip().is_some()
     }
 
+    pub(super) fn sidebar_bottom_fade(&self, state: &HostState) -> Option<BottomFade> {
+        self.sidebars_on_strip().then(|| strip_bottom_fade(state))
+    }
+
     pub(super) fn open_strip(&mut self, state: &HostState, time: HostTime) {
+        let notes_sidebar_was_open =
+            (self.library.sidebars_at_open().notes).is_some_and(|notes| notes.open);
+        let open = notebook_editor::OpenSidebars {
+            notes: notes_sidebar_was_open && !self.launch_opens_at_a_new_note(),
+            info: false,
+        };
         self.model = self
             .model
             .clone()
-            .with_sidebar_arrangement(SidebarArrangement::Strip);
+            .with_sidebar_arrangement(SidebarArrangement::Strip)
+            .with_open_sidebars(open);
+        if open.notes != notes_sidebar_was_open {
+            self.save_whether_notes_sidebar_is_open(open.notes);
+        }
         let place = self.sidebars.strip_place.expect(
             "the strip's place is made with the root's values, before the host starts the app",
         );
-        place.rest_in(strip_room(state), STRIP_NOTEBOOK_VIEW);
+        place.rest_in(strip_room(state), pane_of(sides_of(open)));
         self.sidebars.strip_laid_out = true;
+        if open.notes && state.area.covered == Insets::ZERO {
+            self.sidebars.note_list_awaits = NoteListAwaits::FirstCoveredParts;
+        }
         self.note_text_column_laid_out(state);
         self.make_notebook_switcher();
         self.make_note_list(time);
@@ -116,9 +107,15 @@ impl NotebookShell {
             return false;
         };
         strip.show(pane_of(open));
+        self.save_whether_notes_sidebar_is_open(open.left);
         self.follow_text_column();
         self.keep_note_list_in_place(time);
         true
+    }
+
+    fn save_whether_notes_sidebar_is_open(&mut self, open: bool) {
+        self.library
+            .keep_notes_sidebar_open(open, u32::from(NOTES_SIDEBAR_WIDTHS.first));
     }
 
     pub(super) fn jump_strip_to_open_sidebars(&self, open: OpenSidebars) {
@@ -167,10 +164,7 @@ impl NotebookShell {
         let left = self
             .strip_places()
             .map_or(0.0, |places| places.middle.origin.x.clamp(0.0, area.width));
-        Rect::new(
-            Point::new(left, 0.0),
-            Size::new(area.width - left, area.height),
-        )
+        Rect::new(Point::new(left, 0.0), area)
     }
 
     pub(super) fn strip_side_panes_hold(&self, point: Point) -> bool {

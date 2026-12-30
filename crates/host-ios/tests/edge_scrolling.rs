@@ -1,6 +1,10 @@
+use geometry::Insets;
+use host_contract::SheetArea;
 use host_ios::{
     EdgeScrollRules, EdgeScrolling, FLOATING_CARET_EDGE_RULES, HANDLE_EDGE_RULES, SeenSpan,
 };
+
+use crate::support::{SHEET, region_in_sheet};
 
 const SEEN: SeenSpan = SeenSpan {
     top: 62.0,
@@ -203,5 +207,48 @@ fn a_floating_caret_held_at_the_top_scrolls_up_as_fast_as_at_the_bottom() {
         [
             -75.0, -105.0, -150.0, -210.0, -270.0, -300.0, -300.0, -300.0
         ]
+    );
+}
+
+#[test]
+fn a_scroller_that_fills_the_sheet_is_seen_down_to_what_is_covered_at_its_foot() {
+    let seen = SeenSpan::of_sheet_scroller(region_in_sheet(0.0, 234.0), SHEET);
+
+    assert_eq!(
+        seen,
+        SeenSpan {
+            top: 0.0,
+            bottom: 200.0
+        }
+    );
+}
+
+#[test]
+fn a_scroller_in_the_sheet_is_seen_down_to_the_keyboard_counted_from_its_own_top() {
+    let under_a_keyboard = SheetArea {
+        covered: Insets::new(0.0, 0.0, 84.0, 0.0),
+        ..SHEET
+    };
+    let seen = SeenSpan::of_sheet_scroller(region_in_sheet(40.0, 194.0), under_a_keyboard);
+
+    assert_eq!(
+        seen,
+        SeenSpan {
+            top: 0.0,
+            bottom: 110.0
+        }
+    );
+}
+
+#[test]
+fn a_short_scroller_in_the_sheet_is_seen_down_to_its_own_foot() {
+    let seen = SeenSpan::of_sheet_scroller(region_in_sheet(40.0, 60.0), SHEET);
+
+    assert_eq!(
+        seen,
+        SeenSpan {
+            top: 0.0,
+            bottom: 60.0
+        }
     );
 }

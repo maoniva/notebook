@@ -1,8 +1,10 @@
 use std::time::Duration;
 
+use geometry::Point;
+
 use crate::{
-    HostState, KeyEvent, PointerEvent, RequestId, ScrollEvent, ScrollerName, ServiceResult,
-    TextCommand, WindowPlace,
+    HeldRowId, HostState, KeyEvent, PointerEvent, RequestId, ScrollEvent, ScrollerName,
+    ServiceResult, TextCommand, WindowPlace,
 };
 
 /// A time on the host's clock: how long since the host started. It is monotonic and never the wall clock.
@@ -55,6 +57,7 @@ pub enum HostEventKind {
     /// The platform would show its own edit menu now, as it does when the person selects text or taps the caret
     /// where it already is. A host whose [`HostAbilities::edit_menu`](crate::HostAbilities) is
     /// [`EditMenu::OnRequest`](crate::EditMenu::OnRequest) sends this in place of showing it.
+    /// Beside a field in the platform sheet it shows the menu and sends nothing.
     EditMenuWanted {
         /// It follows a short tap that left the selection as it was, such as a tap on the caret in place.
         after_tap_in_place: bool,
@@ -78,8 +81,8 @@ pub enum HostEventKind {
     /// and draws no caret or selection of its own any more. The app has not stopped text input: a tap on the text takes
     /// it up again. A host sends this from what its platform says of the text input and never from the keyboard's
     /// height, which a hardware keyboard leaves at none, and does not send it after the app's own
-    /// [`TextInputRequest::Stop`](crate::TextInputRequest::Stop). As text input is taken up again with a caret, the host
-    /// sets that caret anew through the text input document, so that the app knows it is drawn again.
+    /// [`TextInputRequest::Stop`](crate::TextInputRequest::Stop). As text input is taken up again with a caret, the
+    /// host sets that caret anew through the text input document, so that the app knows it is drawn again.
     TextInputEnded,
     /// The person pressed the platform's own paste control, laid where the last frame's slot for it
     /// ([`PlatformViewSlot::PasteControl`](crate::PlatformViewSlot::PasteControl)) said, on a host whose
@@ -87,6 +90,32 @@ pub enum HostEventKind {
     /// platform lets the app read the clipboard for this paste without asking the person, as for its own paste
     /// command.
     PlatformPasteControlPressed,
+    /// The person dismissed the platform sheet, or the platform took it away or could not show it, and it is gone: the
+    /// state the app was sent last has none. It does not follow the app's own
+    /// [`HostRequest::CloseSheet`](crate::HostRequest::CloseSheet).
+    SheetDismissed,
+    /// The platform lifts the row [`App::held_row`](crate::App::held_row) gave from its list, since the finger stayed
+    /// on it, and shows its menu beside it. The app asks for that menu with
+    /// [`ServiceRequest::ShowMenu`](crate::ServiceRequest::ShowMenu) in this call or in the frame the host draws right
+    /// after it, and leaves the row out of what it draws until [`HostEventKind::LiftedRowBack`]. When it asks for none,
+    /// no menu shows and the row goes back.
+    HeldRowLifted {
+        /// Which row it is.
+        id: HeldRowId,
+        /// Where in the app area the finger is held.
+        at: Point,
+    },
+    /// The platform puts the lifted row back in its list, or the row is gone with it, so the app draws it again. What
+    /// the platform still shows of it fades over what the app draws.
+    LiftedRowBack,
+    /// The text in the field of an alert the platform shows changed, however the person changed it. The app answers
+    /// with [`HostRequest::AlertFieldChecked`](crate::HostRequest::AlertFieldChecked) among the requests of this call.
+    AlertTextChanged {
+        /// The [`ServiceRequest::ShowAlert`](crate::ServiceRequest::ShowAlert) that asked for the alert.
+        alert: RequestId,
+        /// All the text the field holds now.
+        text: String,
+    },
     /// The reply to a host service request.
     ServiceReply {
         /// The id the request was sent with.

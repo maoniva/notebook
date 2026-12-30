@@ -1,0 +1,64 @@
+# On a host that lifts the row a finger is held on, as the iPhone's does, the list leaves the lifted row out while its
+# menu is open. A sync that takes the lifted row's note away closes the menu and leaves neither the row nor its place
+# behind. A hit of a search is lifted as a row of the note list is.
+devices A B
+notebook "Journal"
+note
+  body "Plan the launch"
+note
+  body "Order paper"
+# `drive` skips it, since the script driver's window draws the kit's menus.
+host ios showing the platform's menus
+app area 400 by 800
+launched at 2026-01-01 12:00:00
+
+on A: refresh
+on B: refresh
+sync all
+on A: refresh
+on B: refresh
+on A: finger pans 300 pixels right at 50 400
+on A: wait 1000 ms
+on A: refresh
+on B: finger pans 300 pixels right at 50 400
+on B: wait 1000 ms
+on B: refresh
+on B: expect list "Note List" holds list row "Plan the launch", list row "Order paper" marked
+on B: finger down at 150 86
+on B: wait 500 ms
+on B: refresh
+on B: expect menu "Plan the launch" at 150 86, 0 by 0
+on B: expect drawn in 12 54 376 by 64 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800 and no others
+
+on A: finger down at 200 86
+on A: finger moves to 212 86
+on A: finger moves to 330 86
+on A: finger up at 330 86
+on A: refresh
+on A: tap button "Delete"
+on A: refresh
+sync A
+sync B
+on B: refresh
+on B: wait 400 ms
+on B: refresh
+on B: expect no menu "Plan the launch"
+on B: expect list "Note List" holds list row "Order paper" marked
+on B: expect drawn in 20 58 4 by 4 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, filled path marked row fill 12 54 376 by 64 and no others
+on B: finger up at 150 86
+
+on B: tap button "Search"
+on B: wait 250 ms
+on B: refresh
+on B: type "paper"
+on B: refresh
+on B: expect list "Note List" holds list row "Order paper" marked
+on B: finger down at 150 86
+on B: wait 500 ms
+on B: refresh
+on B: expect menu "Order paper" at 150 86, 0 by 0
+on B: expect drawn in 12 54 376 by 64 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800 and no others
+on B: tap at 150 400
+on B: refresh
+on B: expect no menu "Order paper"
+on B: expect drawn in 20 58 4 by 4 fill paper 0 0 400 by 800, fill paper 0 0 400 by 800, filled path marked row fill 12 54 376 by 64 and no others

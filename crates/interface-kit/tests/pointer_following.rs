@@ -55,16 +55,9 @@ fn heard_by_leaf_under_pad() -> Vec<PointerPhase> {
     HEARD_BY_LEAF_UNDER_PAD.with_borrow(Clone::clone)
 }
 
-const WHOLE_AREA: Style = Style {
-    width: Length::Fill,
-    height: Length::Fill,
-    placing: Placing::At(Point::new(0.0, 0.0)),
-    ..Style::COLUMN
-};
-
 fn pad_over_a_leaf() -> View<FollowAction> {
     column(vec![
-        leaf("leaf under pad", PointerTakingLeafUnderPad).style(WHOLE_AREA),
+        leaf("leaf under pad", PointerTakingLeafUnderPad).style(Style::WHOLE_AREA),
         column(()).named("pad").style(PAD).on_pointer(followed),
     ])
 }

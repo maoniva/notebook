@@ -18,6 +18,8 @@ expect strip offset 400
 platform selects 0 to 5
 platform asks for edit menu
 refresh
+wait 400 ms
+refresh
 expect toolbar opacity 255
 finger down on list row 1
 refresh

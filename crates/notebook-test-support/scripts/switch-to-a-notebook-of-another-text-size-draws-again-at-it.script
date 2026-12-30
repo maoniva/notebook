@@ -26,18 +26,20 @@ expect block tops 332 366
 click menu button "Journal"
 click menu item "Work"
 refresh
-expect menu button "Work" reads "1 note"
+expect menu button "Work" is plain
+expect list "Note List" counts 1 rows
 expect text size 24
 expect block tops 321 369
-expect drawn again notebook view, note list row 12539749497759801991, shown when, shown when, shown when, note list delete, notebook switcher drawing, notes sidebar menu
+expect drawn again notebook view, note list row 12539749497759801991, shown when, shown when, notebook switcher drawing, notebook switcher, notes sidebar menu
 
 click menu button "Work"
 click menu item "Journal"
 refresh
-expect menu button "Journal" reads "1 note"
+expect menu button "Journal" is plain
+expect list "Note List" counts 1 rows
 expect text size 17
 expect block tops 332 366
-expect drawn again notebook view, note list row 7216025584097764656, shown when, shown when, shown when, note list delete, notebook switcher drawing, notes sidebar menu
+expect drawn again notebook view, note list row 7216025584097764656, shown when, shown when, notebook switcher drawing, notebook switcher, notes sidebar menu
 
 wait 1000 ms
 refresh

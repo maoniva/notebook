@@ -10,14 +10,8 @@ fn note(number: u8) -> NoteId {
 
 const ROOM: HeaderRoom = HeaderRoom {
     pin_top: 54.0,
-    cut_top: 54.0,
+    top: 0.0,
     bottom: 600.0,
-};
-
-const ROOM_ON_A_PHONE: HeaderRoom = HeaderRoom {
-    pin_top: 59.0,
-    cut_top: 0.0,
-    bottom: 800.0,
 };
 
 fn content(number: u8, top: f32, bottom: f32) -> NoteContentOnScreen {
@@ -52,7 +46,7 @@ fn the_header_of_a_note_shorter_than_it_is_level_with_the_note_s_top() {
 }
 
 #[test]
-fn the_header_of_the_note_being_read_stays_pinned_below_the_top() {
+fn the_header_of_a_note_whose_text_runs_on_stays_pinned_below_the_top() {
     assert_eq!(
         place_headers(&[content(1, -400.0, 500.0)], ROOM),
         [header(1, 54.0)]
@@ -100,18 +94,10 @@ fn a_header_is_placed_until_all_of_it_is_past_the_bottom() {
 }
 
 #[test]
-fn a_header_is_placed_until_all_of_it_is_past_the_cut_at_the_top() {
+fn a_header_is_placed_until_all_of_it_is_past_the_top() {
     assert_eq!(
-        place_headers(&[content(1, -900.0, 55.0)], ROOM),
-        [header(1, 11.0)]
-    );
-    assert_eq!(place_headers(&[content(1, -900.0, 54.0)], ROOM), []);
-    assert_eq!(
-        place_headers(&[content(1, -900.0, 1.0)], ROOM_ON_A_PHONE),
+        place_headers(&[content(1, -900.0, 1.0)], ROOM),
         [header(1, -43.0)]
     );
-    assert_eq!(
-        place_headers(&[content(1, -900.0, 0.0)], ROOM_ON_A_PHONE),
-        []
-    );
+    assert_eq!(place_headers(&[content(1, -900.0, 0.0)], ROOM), []);
 }

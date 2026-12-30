@@ -4,7 +4,7 @@ use notebook_model::Time;
 
 use crate::script::Failure;
 use crate::script::block_lines::{BlockLine, read_block_line};
-use crate::script::launch_time::utc_time;
+use crate::script::launch_time::{days_since_epoch, utc_time};
 use crate::script::run::CountingStart;
 use crate::script::words::{Values, Word, match_phrase};
 use crate::script::written_library::{
@@ -376,12 +376,7 @@ fn read_note_dates(values: &mut Values<'_>) -> Result<WrittenNoteDates, String> 
     if values.next_is("written") {
         values.exactly("written")?;
         let date = values.word("a written day as yyyy-mm-dd")?;
-        let millis = utc_time(&date.text, "00:00:00")?.unix_millis();
-        dates.written = Some(
-            i32::try_from(millis.div_euclid(86_400_000)).map_err(|error| {
-                format!("the written day {} is out of range: {error}", date.text)
-            })?,
-        );
+        dates.written = Some(days_since_epoch(&date.text)?);
     }
     if values.next_is("modified") {
         values.exactly("modified")?;

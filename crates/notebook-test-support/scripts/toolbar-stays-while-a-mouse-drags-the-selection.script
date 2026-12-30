@@ -3,7 +3,7 @@
 # own never says the platform drags the selection, and the app ignores it if it does
 # (`toolbar-ignores-a-platform-selection-drag-with-a-mouse`).
 #
-# The toolbar floats 8 above the line, centred on the selection, as `toolbar-on-a-right-click` works out.
+# The toolbar floats 8 above the line, centred on the selection, as `toolbar-bold` works out.
 
 note
   body "Lunch with Sam on March 14 at noon."

@@ -228,8 +228,12 @@ impl KeyboardFocus {
         self.scroll_to_focus = ScrollToFocus::Waits;
     }
 
+    pub(crate) const fn scroll_to_focus_waits(&self) -> bool {
+        matches!(self.scroll_to_focus, ScrollToFocus::Waits)
+    }
+
     pub(crate) const fn want_the_scroll_that_waits(&mut self) {
-        if matches!(self.scroll_to_focus, ScrollToFocus::Waits) {
+        if self.scroll_to_focus_waits() {
             self.scroll_to_focus = ScrollToFocus::Wanted;
         }
     }

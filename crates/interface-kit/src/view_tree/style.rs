@@ -77,6 +77,14 @@ pub struct Style {
 }
 
 impl Style {
+    /// A column that fills its parent from the corner, over whatever else its parent holds.
+    pub const WHOLE_AREA: Self = Self {
+        width: Length::Fill,
+        height: Length::Fill,
+        placing: Placing::At(Point::new(0.0, 0.0)),
+        ..Self::COLUMN
+    };
+
     /// A column as long as its children, which stretches them across.
     pub const COLUMN: Self = Self {
         direction: Direction::Column,

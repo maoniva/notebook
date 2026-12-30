@@ -24,7 +24,8 @@ There are two sides and three paths between them.
    host service, a change to text input, a move of a scroller the host owns.
 3. **Queries in.** A few questions need an answer at once, because the platform asks them and waits: everything the
    platform's input system asks of the text (`App::text_input`, which hands out a `TextInputDocument`), the frame
-   itself (`App::draw_frame`), what lies under a point (`App::hit_kind`) and, once before the window opens, where to
+   itself (`App::draw_frame`), what lies under a point (`App::hit_kind`), which row a finger rests on and where a
+   row lies (`App::held_row`, `App::place_of_row`) and, once before the window opens, where to
    open it (`App::window_place_at_open`). The host is the only one that asks.
 
 Everything runs on the host's main thread, which is the interface thread of `docs/architecture.md`. The app need not
@@ -82,6 +83,7 @@ HostState
   area:        AppArea
   abilities:   HostAbilities
   preferences: Preferences
+  sheet:       Option<SheetArea>    // while a platform sheet shows (docs/design/platform-sheet.md)
 ```
 
 ### `AppArea`: the room the app has
@@ -91,7 +93,7 @@ HostState
 | `size: Size` | The size given to the app: the window's inside on the desktop, the whole screen or the app's part of it on iOS. It may be fractional when the scale is. | winit's inner size divided by the scale | the window's content view's bounds, which reach the top of the window | the root view's bounds |
 | `scale: Scale` | The screen's density | winit's scale factor | the window's `backingScaleFactor` | `UIScreen` and trait collection scale |
 | `covered: Insets` | How far in from each edge the platform draws over the app area or makes it unsafe to use: the status bar, the home indicator, a notch, rounded corners, window controls drawn over the content. The app may draw there, but nothing a person must reach or read goes there. | zero | the title bar's band at the top, where the window's buttons sit over the content: the content view's height less the height of the window's `contentLayoutRect` | the safe area insets |
-| `keyboard: Option<Rect>` | The part of the app area that an on-screen keyboard covers, clipped to the area. `None` when no on-screen keyboard shows, which includes a hardware keyboard. A floating keyboard on a large screen is a rectangle that touches no edge. | always `None` | always `None` | from `keyboardLayoutGuide`, read at each screen refresh while the keyboard moves (under "Settled by the iOS editor") |
+| `keyboard: Option<Rect>` | The part of the app area that an on-screen keyboard covers, clipped to the area. `None` when no on-screen keyboard shows, which includes a hardware keyboard, and while the one that shows belongs to the platform sheet: that one is told in `SheetArea::covered` (`docs/design/platform-sheet.md`). A floating keyboard on a large screen is a rectangle that touches no edge. | always `None` | always `None` | from `keyboardLayoutGuide`, read at each screen refresh while the keyboard moves (under "Settled by the iOS editor") |
 
 - **`window_buttons: Option<Rect>`**, a fifth field, is the rectangle of the window's own buttons where the platform
   draws them over the app area: the three buttons at the top left of a macOS window, and `None` in full screen,
@@ -103,7 +105,8 @@ HostState
   (it stayed exactly 76 points above the keyboard). Here the caret stays as far above the keyboard as the toolbar
   reaches below a caret, 65 pixels on a phone, and the notebook view keeps that much room below the last note.
   There is no animation curve in the contract.
-- **One app area per host.** A second window is a row in `docs/not-yet.md`.
+- **One app area per host.** The inside of a platform sheet is a second area beside it
+  (`docs/design/platform-sheet.md`). A second window is a row in `docs/not-yet.md`.
 
 ### `Preferences`: settings the person chose on the platform
 
@@ -152,6 +155,7 @@ gains a trackpad, a laptop's touch screen is touched.
 | `Lifecycle(CloseRequested)` | The person asked to close the window | Saves, with when it was left, and sends `HostRequest::Close` once the save is done. The host closes only then. iOS never sends it. |
 | `WindowFocus(bool)` | The window gained or lost the keyboard's focus. A window has no focus until the first `WindowFocus(true)`, so a host sends one when its window opens with the focus, also when the platform reports that focus before the app has started, as AppKit can. | Draws and blinks the caret only while focused, and hides it while unfocused, as the platforms' own text views do; the selection is drawn either way. A host that draws the caret (`draws_caret`) shows or hides its own. |
 | `Wake` | The time the app asked for with `WakeAt` has come | Runs its timers: the caret blink, a delayed save, the end of a double click |
+| `SheetDismissed` | The person dismissed the platform sheet, or the platform took it away or could not show it, and it is gone (`docs/design/platform-sheet.md`). The state sent last before it has no sheet. | Takes the sheet's views away, as if it had closed the sheet |
 | `WokenByThread` | A thread of the app's called the `ThreadWaker` the host gave it (below) | Takes in what its threads left, such as replies from storage, and asks for a frame if that changes what it draws |
 
 - **`WakeAt(HostTime)`** asks for one `Wake` event at or after that time. The app keeps its own timers and asks only
@@ -348,7 +352,8 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   scaled, turned or faded, since a host lays its view unscaled, unturned and unfaded, and inside no layer group but one
   at the top level, the root's, which a renderer that keeps layers keeps per stretch. The display list refuses any
   other place in debug builds, as an item is pushed. A slot's place is in the coordinates of what holds it, and
-  `DisplayList::slots` and the split give each slot in the app area.
+  `DisplayList::slots` and the split give each slot in the coordinates of the list's top level: the app area's, or for
+  the sheet's list those of the sheet from its own corner (`docs/design/platform-sheet.md`).
 - **Only a host with the view is given its slot.** The app emits a slot only where `HostAbilities` say the host has
   the view: the selection views where `draws_selection` is `true`, and the paste control where `paste_control` is
   `Platform`. On the Mac and Linux a frame holds no slot, and the host draws it onto one surface. The test host fails
@@ -362,20 +367,21 @@ ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
   selection views, it draws onto the layer under them alone, toolbar and all. It takes only the slot's depth: UIKit
   places its selection views itself, from the geometry the text input reports, and the slot's place waits for a host
   that lays them by it.
-- **The paste control's slot** ends the root's list, over everything, where a host whose `paste_control` is
-  `Platform` lays the platform's own paste control over the toolbar's Paste control. Its `ClippedPlace` is the
-  control's whole rectangle in the app area and the rounded rectangle that clips it, the toolbar's bar, so that a
-  control scrolled partly out of the bar shows only its part inside, as the toolbar's own controls do. `ink` and
-  `fill` are the colours the app draws its own words in and behind, `fill` opaque, so the platform's control follows
-  the app's appearance rather than resolving the platform's colours itself. Since a slot sits in no group that fades
-  or scales, it carries the toolbar's own: `opacity`, from 0 to 255, is how much of the toolbar under it shows as it
-  fades, and the host shows that much of the platform's control, so that it fades with the bar; `scaling` is how the
-  toolbar is scaled about a point as it grows in or shrinks away, with a finger (`docs/design/toolbar.md`), and the
-  place and the clip are at the toolbar's whole size, and the host scales the platform's control, clip and all, about
-  that point, so that it stays on the bar. `takes_presses` is `false` until the toolbar has come wholly and while it
-  goes, when it takes no press on its own control: the host's control then takes no touch, which goes where it would
-  without the control. A press on the control comes back as `HostEventKind::PlatformPasteControlPressed`. The frame
-  holds no such slot when there is no control to lay or none of it would show.
+- **The paste control's slot** ends the root's list, or the sheet's for one in a platform sheet, over everything, where
+  a host whose `paste_control` is `Platform` lays the platform's own paste control over the toolbar's Paste control. Its
+  `ClippedPlace` is the control's whole rectangle, in the area whose list holds the slot, and the rounded rectangle that
+  clips it, the toolbar's bar, so that a control scrolled partly out of the bar shows only its part inside, as the
+  toolbar's own controls do. `ink` and `fill` are the colours the app draws its own words in and behind, `fill` opaque,
+  so the platform's control follows the app's appearance rather than resolving the platform's colours itself. Since a
+  slot sits in no group that fades or scales, it carries the toolbar's own: `opacity`, from 0 to 255, is how much of the
+  toolbar under it shows as it fades, and the host shows that much of the platform's control, so that it fades with the
+  bar; `scaling` is how the toolbar is scaled about a point as it grows in or shrinks away, with a finger
+  (`docs/design/toolbar.md`), and the place and the clip are at the toolbar's whole size, and the host scales the
+  platform's control, clip and all, about that point, so that it stays on the bar. `takes_presses` is `false` until the
+  toolbar has come wholly and while it goes, when it takes no press on its own control: the host's control then takes no
+  touch, which goes where it would without the control. A press on the control comes back as
+  `HostEventKind::PlatformPasteControlPressed`. The frame holds no such slot when there is no control to lay or none of
+  it would show.
 - `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
   current time if it cannot. Animations compute their state from it.
 - `Frame::size` and `Frame::scale` repeat the `AppArea` the app drew for. A host that is in the middle of a resize
@@ -603,6 +609,11 @@ ScrollerMove { KeepMotion, Animate, Jump }
 - **Every `SetScroller` describes the scroller whole**, so the platform scroller never shows a region, an extent or
   an offset from one layout beside another from the next. The app sends one whenever anything in it changed, which
   for a scroller that floats beside the selection is every frame, and the host changes only what differs.
+- **On iOS the bar lies at the right edge of the region of a scroller that scrolls up and down**, and the region may
+  reach past the app area, so the app moves the bar off the screen by moving the region. The host puts the window's first
+  scroller's bar there by the insets of its indicator, and a child's scroll view is as large as its region. The macOS
+  host reads no region for the window's first scroller's bar, since that region is always the whole app area there,
+  and frames a child's scroll view at its region too. A host without scrollers, such as Linux's, shows no bar.
 - **The extent** is the full length that scrolls along the axis; for the notebook's scroller, `notebook-app` works it
   out from the notebook height and the margins. **The offset** is how far the scroller is moved from its start;
   `notebook-app` turns the notebook scroller's offset into the viewport offset.
@@ -774,11 +785,13 @@ InputChanges     { text: bool, selection: bool, geometry: bool }
   elsewhere. The host tells its platform to let go of the composition, then calls `end_composing` itself, so the
   composing text stays, even on a platform whose way of letting go throws the text away.
 - `Start` while text input is already started changes the content type.
-- **`RaiseKeyboard`** is for a place the person is to type in at once without having tapped the text, such as a
-  note just made, the first note an empty library gets, a blank note a launch opens to, or the start or end of a
-  note the person tapped the paper above or below. It comes only while text input is started. A host whose
-  platform raises an on-screen keyboard only on a tap on the text raises it as that tap would; every other host
-  already takes the keys once text input is started, and does nothing.
+- **`RaiseKeyboard`** is for a place the person is to type in at once without having tapped the text, such as a note
+  just made, the first note an empty library gets, a blank note a launch opens to, or the start or end of a note the
+  person tapped the paper above or below. The kit also sends it for a tap on the field that takes the text input after
+  `TextInputEnded`, as the field keeps the focus and the platform's gestures leave it a tap beside its text (#972). A
+  finger that is taken away or moves off raises nothing. It comes only while text input is started. A host whose
+  platform raises an on-screen keyboard only on a tap on the text raises it as that tap would; every other host already
+  takes the keys once text input is started, and does nothing.
 - **`TextInputEnded`** is the other way round: the platform ended text input the app has not stopped, as when the person
   dismisses the on-screen keyboard wholly (#948). The selection then ends: it becomes a caret at its selection head that
   nothing draws, the toolbar hides, and composing text stays as text. The app does the same as the notebook view sends
@@ -844,7 +857,7 @@ missing. The last column is the gap, and how it is resolved.
 | `Changed { geometry }` | Not asked: UIKit asks for rectangles when it needs them; the host has `UITextSelectionDisplayInteraction` draw the caret and selection again | `invalidateCharacterCoordinates` | `updateCursorAnchorInfo`, when the input method asked with `requestCursorUpdates` | `ImeRequest::Update` with the caret rectangle | `updateControlBounds`, `updateSelectionBounds` | None |
 | `EndComposing` | `unmarkText` on the document, then `textDidChange:` | `NSTextInputContext.discardMarkedText`, then the host calls `end_composing` itself | `InputMethodManager.restartInput` | `ImeRequest::Disable` then `Enable`, which throws winit's composition away, so the host calls `end_composing` itself | detach and attach the `EditContext` | X11 through IBus would send `Reset`: the IBus row |
 | `TextCommand` event | `deleteBackward`, `insertText:("\n")` (taken as `replace_range`), standard edit actions (`copy:`, `cut:`, `paste:`, `selectAll:`, `toggleBoldface:`) | `doCommandBySelector:`; a selector the contract has no command for, such as `insertTab:` or `moveToBeginningOfLine:`, is dropped | `sendKeyEvent`, `performEditorAction`, `performContextMenuAction` | Not sent: keys arrive as `KeyEvent`s and the app maps them with `key_conventions` | `beforeinput` input types, `cut`, `copy`, `paste` | None |
-| `EditMenuWanted` event | `editMenuForTextRange:suggestedActions:`, answered with an empty menu; `after_tap_in_place` from a gesture recognizer that recognizes nothing and watches every touch on the text input view | Not sent: AppKit has no edit menu of its own beside the text | Not sent | Not sent | Not sent | None |
+| `EditMenuWanted` event | `editMenuForTextRange:suggestedActions:`, answered with an empty menu, or for a field in the platform sheet with UIKit's own and no event; `after_tap_in_place` from a gesture recognizer that recognizes nothing and watches every touch on the text input view | Not sent: AppKit has no edit menu of its own beside the text | Not sent | Not sent | Not sent | None |
 | `PlatformSelectionDragStarted`, `PlatformSelectionDragEnded` events | The same watching gesture recognizer: started once one finger's touch drives a gesture of UIKit's over the text that has begun or changed, such as a selection handle's drag or the loupe, and ended when that finger lifts or is cancelled | Not sent: the app runs the selection gestures | Not sent | Not sent | Not sent | None |
 | `KeyboardCaretFloatStarted`, `KeyboardCaretFloatEnded` events | `beginFloatingCursorAtPoint:` and `endFloatingCursor`, while the keyboard's space bar is held and dragged | Not sent: no keyboard floats the caret | Not sent | Not sent | Not sent | None |
 | `TextInputEnded` event | `resignFirstResponder` of the text input view, but after `Stop` | Not sent: no on-screen keyboard to dismiss | `onFinishInput`, when the person dismisses the keyboard | Not sent | `blur` of the element, when the person dismisses the keyboard | None |
@@ -881,11 +894,14 @@ Phase 1 needs two services, the clipboard and haptics, and Phase 3 adds the key 
 | `ReadClipboard { formats: Vec<String> }` | `ClipboardRead(ClipboardContent)` | What paste reads |
 | `PlayHaptic(Haptic)` | `HapticPlayed` | Sent only to a host whose `haptics` is `Played` (below). The app waits for nothing in the reply. |
 | `ReadSecrets { store }`, `WriteSecret { store, account, bytes }`, `DeleteSecret { store, account }` | `SecretsRead(Vec<Secret>)`; `SecretWritten` or `SecretAlreadyThere(bytes)`; `SecretDeleted` | The host's key store, which never overwrites a secret: `docs/design/sync.md`, "The host's key store" |
-| `CheckClipboard { formats: Vec<String> }` | `ClipboardChecked(bool)` | Whether the clipboard holds any of the formats, without reading it, so the platform does not ask the person to allow a paste. Asked for a finger's toolbar, which shows Paste only while it is `true` (`docs/design/toolbar.md`). A host that cannot tell answers `Failed(Unavailable)`. |
+| `CheckClipboard { formats: Vec<String> }` | `ClipboardChecked(bool)` | Whether the clipboard holds any of the formats, without reading it, so the platform does not ask the person to allow a paste. Asked for a finger's toolbar, which shows Paste only while it is `true` (`docs/design/toolbar.md`). Asked too as the context menu opens, which dims Paste only when it is `false`. A host that cannot tell answers `Failed(Unavailable)`. |
 | `FindMisspelledWords { text }` | `MisspelledWordsFound(Vec<Range<usize>>)` | The misspelled words of a block's text, as UTF-8 bytes of it, in order. Sent only to a host whose `spell_checker` is not `None` (`docs/design/spelling.md`). |
 | `SuggestSpellings { text, word }` | `SpellingsSuggested(Vec<String>)` | The spellings suggested for one word of a block's text, best first, or none. Sent only to a host whose `spell_checker` is not `None`. |
 | `ReplaceTyped { text, replaceable: Range<usize>, corrected_words: CorrectedWords, with_capitals: bool }` | `TypedReplaced(Vec<PlatformReplacement>)` | What the platform puts in place of the text just typed, `replaceable` of a block's text: each a range within it and the text put there, in order and not overlapping. A corrected word is among them only where `corrected_words` allow it: `NoWord`, or `AllBut` the words named, each matched as it is written. A capital at a sentence's start is among them only `with_capitals`. Every other kind follows the platform's own switch, which the host reads as it answers (`docs/design/spelling.md`, "Platform replacements"). Sent to a host with `FindsAndSuggests` too, only while the person has chosen capitals on, which answers with the capital at a sentence's start alone ("The capitals switch" there). |
 | `LearnSpelling { word }` | `SpellingLearned` | The word is put in the person's own dictionary. Sent only to a host whose `spell_checker` is `FindsAndReplaces`. Every `FindMisspelledWords` sent after it knows of it. |
+| `ShowMenu(PlatformMenu)` | `MenuClosed { chosen: Option<usize> }` | A menu of the platform's, answered when it closes. Sent only to a host whose `menus` is `Platform` or `PlatformWithButtonRows` (under "Menus the platform shows"). |
+| `ShowAlert(Box<PlatformAlert>)` | `AlertAnswered(AlertAnswer)` | An alert of the platform's, answered when it closes. Sent only to a host whose `alerts` is `Platform` (under "Alerts the platform shows"). |
+| `ShowDayPicker(PlatformDayPicker)` | `DayPicked(Option<DaysSinceEpoch>)` | A day picker of the platform's, answered when it closes. Sent only to a host whose `day_pickers` is `Platform` (under "Day pickers the platform shows"). |
 
 ```
 ClipboardContent        { representations: Vec<ClipboardRepresentation> }
@@ -941,6 +957,241 @@ its platform gives that moment:
 Opening a link and the primary selection on Linux will be services of the same shape, each a row in
 `docs/not-yet.md`.
 
+### Menus the platform shows
+
+ADR 0024 gives iOS and macOS their own menus. The app describes every menu as data already, for the kit's menu view
+(`docs/design/components.md`, "The menu"). On a host whose `menus` is `Platform` or `PlatformWithButtonRows`, that view
+hands the data over instead of drawing it:
+
+```
+ServiceRequest::ShowMenu(PlatformMenu)
+PlatformMenu { label: String, entries: Vec<PlatformMenuEntry>, anchor: MenuAnchor }
+PlatformMenuEntry::Item(PlatformMenuItem) | Submenu { label, entries } | ButtonRow(Vec<PlatformMenuButton>) | Separator
+PlatformMenuItem { label: String, second_line: Option<String>, picture: Option<MenuPicture>, checked: bool,
+                   enabled: bool, destructive: bool }
+PlatformMenuButton { item: PlatformMenuItem, short_label: String }
+MenuPicture::Plus | Pencil | TrashCan
+MenuAnchor::Control { rect: Rect, gap: f32 } | Point(Point) | PointOverText(Point)
+ServiceResult::MenuClosed { chosen: Option<usize> }
+HostRequest::CloseMenu(RequestId)
+```
+
+- **It is a service** because it has the shape of one: asked once, answered once, later. The reply comes when the
+  menu closes, however long that takes. `chosen` is the place of the item among all the menu's items, from 0, counted
+  top to bottom with a submenu's in the place of the line that opens it (`PlatformMenu::items`). It is `None` when the
+  menu closed with nothing chosen. A place, and not a name, since two items may read the same, as two notebooks may.
+  The places follow the data, wherever the platform shows an item, as iOS shows a row of buttons first.
+- **A `ButtonRow`** (#1105) is a row of buttons side by side, each its item's picture over `short_label`. The item's
+  `label` stays the whole one, which a screen reader reads. Only a host whose `menus` is `PlatformWithButtonRows` is
+  handed one. For every other the kit lists the row's items in its place, without those the app keeps out of a list, so
+  no host has to tell the two apart (`docs/design/components.md`, "The menu").
+- **A picture** is named by what it shows, and a host that shows it chooses the drawing, as iOS and macOS do a system symbol
+  (`host_apple::menu_symbol_name`).
+- **The menu opens after the host's call has returned.** `AppKit` runs a loop of its own inside the call that opens a
+  menu, until it closes. Opened while the host still holds the app, it would keep every wake, reply and frame waiting.
+  So the host keeps the request, and opens the menu from a turn of its main loop in which it holds nothing.
+- **Everything but the menu's own input goes on while it is open**: wakes, thread wakes, replies, frames and changes of
+  state all reach the app, so saving and sync go on.
+- **The menu's input is the platform's.** The pointer and the keys the menu takes are not sent, nor is the press outside
+  that closes it. Which item is highlighted at the start, which keys move and what a letter finds are the platform's too.
+- **A press that is down as the menu opens ends with a pointer `Cancel`**, since the platform follows it into the menu
+  from then on: UIKit takes the app's touch away, and `AppKit` keeps the mouse's release. The app takes the
+  `Cancel` as the end of its press, as it takes any other. The app keeps deciding when a press or a hold opens a menu,
+  except for a held row, where a platform that lifts it decides (under "Rows the platform lifts").
+- **The app plays no haptic for a menu**, also not for one a held finger opens, so that none comes twice. iOS plays
+  its own as it lifts a held row. That is not checked here, since a simulator plays none (#1075).
+- **`CloseMenu`** closes a menu whose opener is gone, such as a note row a sync removed. The request is still answered, with
+  `chosen: None`. A menu that waits to open is then never opened. One for a menu that closed already does nothing, since the
+  two can cross, and the app ignores a reply about a menu whose opener is gone.
+- **One menu is open at a time.** A host asked for a second opens it once the first closed.
+- **The warm-up waits** while a menu waits or is open (`AppActivity::shown_by_platform_open`), since a warm-up's view that
+  shows other sidebars drops the menu's opener, which would close the menu under the person's pointer.
+- **A menu the host cannot place**, as with no window or no screen, is answered `Failed(Unavailable)`, which the kit takes
+  as closed with nothing chosen.
+- **`anchor`** lies in the app area. The platform places the menu beside a control's rectangle or at the point, and may
+  let it leave the window. `gap` is how far the kit's theme keeps a menu from its control, so that the host holds no
+  size of its own. On iOS the same rectangle is where an empty `UIButton` goes whose `performPrimaryAction` opens the
+  menu, a new one for each opening, which leaves its view once its menu has gone from the screen: one button moved to
+  the next place while its last menu still closes takes that menu along, and the next flies in from there (#1086), and a
+  point gets a button 2 points wide around it (`docs/research/ios-native-menus.md`). There the close is heard from
+  `willEndForConfiguration`, after a chosen item's own handler, so the host knows then what to answer. UIKit puts the
+  menu over its button or beside it, so iOS leaves `gap` out, and the entries keep the app's order also where the menu
+  opens upwards, in place of iOS's own, which puts the first nearest the finger. A row of buttons is the exception: iOS
+  shows it at the menu's top wherever the app lists it and whichever way the menu opens, with a line under it, as the
+  menus of iOS's own apps do. UIKit opens the menu from the button's place as Core Animation last committed it, so the
+  host commits the new place before it opens one. The commit may lay out, and the app may close the menu in that pass,
+  so the host takes the menu only after it (`ScrollerHost::next_menu_to_open`). When the app closes a menu just as the
+  host takes it, one that waits behind it opens in a turn of its own, after a button is placed for it. The button is an
+  accessibility element, with the menu's label, only while its menu shows. UIKit says that a menu displays before
+  `performPrimaryAction` returns, on iOS 26.5 in the simulator, and the host relies on it: a menu not said to display by
+  then is answered as not shown.
+- **`PointOverText`** is a point over the text the menu acts on, which is what the text input document has selected. The
+  Mac opens such a menu with `popUpContextMenu`, so that `AppKit` adds what it adds to a text view's: AutoFill, and
+  Services while text is selected. The content view gives a service the selected text as plain text
+  (`validRequestorForSendType:returnType:`), and puts what the service gives back over the selection by
+  `replace_range_as_own_step`. Services in the Mac's own menus reach the selection of a focused text field of the
+  app's the same way, since it is the document's selection too. A choice among `AppKit`'s own items is told as nothing
+  chosen. Every other host takes it as `Point`.
+- **A menu from text** is never asked for: the kit draws it on every host (`docs/design/components.md`, "The menu").
+- **A host whose `menus` is `Drawn`** gets no `ShowMenu`, and the kit draws the menu.
+
+| | Linux desktop | macOS | iOS | Test host |
+|---|---|---|---|---|
+| `menus` | `Drawn` | `Platform`: `NSMenu` | `PlatformWithButtonRows`: `UIMenu` | either; a script's host line says which |
+| A ticked, greyed and destructive item | | the item's `state`, `isEnabled` false, and its label in `systemRedColor`, but over the highlight in the colour of every label there | the action's `state`, and its `Disabled` and `Destructive` attributes | kept for a script to read |
+| A second line | | the item's `subtitle`, from macOS 14.4; left out before. `AppKit` puts it after the label in the item's accessibility label, as "Journal, 3 notes": seen once on macOS 26.6.2, in a program outside Notebook | the action's `subtitle`, which `UIKit` puts after the title in the accessibility label, as "Journal, 3 notes" (`tools/ios-scenarios/s50-platform-menus.sh` checks it) | kept for a script to read |
+| A row of buttons | | never handed one | an inline `UIMenu` whose `preferredElementSize` is `Medium`, each action titled with the short label, its `accessibilityLabel` the whole one without its ellipsis | kept for a script to read, on a host that shows rows |
+| An item's picture | | the item's `image`, the system's symbol `plus`, `pencil` or `trash`, which `AppKit` draws in the ink of the menu's words, over the highlight too; the host colours only the words of a deletion red. In a menu with a picture, each line without one has an empty `image` of the widest one's size, since `AppKit` lines words up only between two separators | the action's `image`, the system's symbol `plus`, `pencil` or `trash` | kept for a script to read in a row of buttons |
+
+### Rows the platform lifts
+
+On a host whose `held_rows` is `LiftedByPlatform`, the platform times a finger held on a row of a list, raises the row
+and opens its menu beside it (#1092, ADR 0024). The app keeps saying which row that is, what it looks like and what its
+menu holds:
+
+```
+App::held_row() -> Option<HeldRow>
+App::place_of_row(HeldRowId) -> Option<Rect>
+HeldRow { id: HeldRowId, rect: Rect, corner_radius: f32, display_list: DisplayList }
+HostEventKind::HeldRowLifted { id: HeldRowId, at: Point }
+HostEventKind::LiftedRowBack
+```
+
+- **`held_row`** is the row a finger rests on whose menu would open, and `None` once the finger has scrolled, swiped or
+  panned. The host asks as the platform starts to follow the finger, before anything is lifted. The host keeps the rule
+  that one menu opens at a time: it lifts nothing while a menu, an alert or a day picker of the platform's is open or waits to
+  open, and looks again just before it sends `HeldRowLifted`, since another finger may have opened one meanwhile. The display
+  list holds what the app draws for the row, with its background.
+- **`HeldRowLifted`** comes as the platform opens the menu. The app takes the finger's press as ended, asks for the
+  menu with `ShowMenu`, in this call or in the frame the host draws right after it, and leaves the row out of its
+  frames. The host shows that menu beside the row and passes over the menu's anchor. When the app asks for none, as
+  when the row has gone, the host opens nothing and sends `LiftedRowBack` at once.
+- **`LiftedRowBack`** comes as the platform puts the row back, after `MenuClosed`, and the app draws the row again. What the
+  platform still shows of the row fades over it.
+- **`place_of_row`** says where the row lies as of the last frame, for the platform to put it back there and to keep it
+  over its place while the strip or the list still moves. It is `None` once the row has left its list, or lies so far
+  out of sight that the list keeps no view of it.
+- **The iOS host** has one `UIContextMenuInteraction` on the root view. UIKit copies no Metal layer into what it lifts,
+  so the host draws the row off the screen, reads the picture back, and gives UIKit an image view that lies over the
+  row's place. As the menu closes that view goes behind the app's drawing, the app draws its row again, and UIKit is
+  given an empty view in the row's place to fade to (`docs/research/ios-native-menus.md`, "The row lifted by iOS").
+  It closes the menu as the app goes to the background, where UIKit would leave the row up. A row held while the last
+  one still fades is lifted as any other: the host ends the last lift then. The last row's picture stays behind the app's
+  drawing until UIKit is done, and no longer follows the list or the strip.
+
+### Alerts the platform shows
+
+ADR 0024 gives iOS and macOS their own alerts too. The app describes every dialog as data already, for the kit's dialog
+view (`docs/design/components.md`, "The dialog"). On a host whose `alerts` is `Platform`, that view hands the data over
+instead of drawing it, as the menu view does:
+
+```
+ServiceRequest::ShowAlert(Box<PlatformAlert>)
+PlatformAlert { title: String, message: Option<String>, field: Option<AlertField>, buttons: Vec<AlertButton> }
+AlertField { text: String, placeholder: String, label: String, check: AlertFieldCheck }
+AlertFieldCheck::Accepted | Refused { problem: Option<String> }
+AlertButton { label: String, kind: AlertButtonKind }
+AlertButtonKind::Cancel | Default | Destructive
+HostEventKind::AlertTextChanged { alert: RequestId, text: String }
+HostRequest::AlertFieldChecked(RequestId, AlertFieldCheck)
+ServiceResult::AlertAnswered(AlertAnswer)
+AlertAnswer { button: Option<usize>, text: Option<String> }
+HostRequest::CloseAlert(RequestId)
+```
+
+- **It is a service**, for the reasons a menu is one. The reply comes when the alert closes: `button` is the place of
+  the button pressed among `buttons`, from 0, and `text` is all the text its field held then. `button` is `None` when
+  the alert closed with no button pressed, which the kit takes as a press of `Cancel`. So it does `Failed(Unavailable)`,
+  the reply for an alert the host cannot place, as with no window.
+- **The alert opens after the host's call has returned**, and everything but its own input goes on while it is open:
+  wakes, replies, frames and changes of state reach the app, so saving and sync go on. The host never runs an alert in a
+  loop of its own.
+- **The alert's input is the platform's.** While it is open no pointer or key reaches the app, and the app takes no text
+  input: it sends `Stop` in the call it asks in, or before. Which of the two comes first in that call's requests does
+  not matter, since the alert opens after the call has returned. A press that is down as the alert opens ends with a
+  pointer `Cancel`. A press outside the alert does nothing.
+- **Which key presses what:** Escape presses the `Cancel` button. Return presses a `Default` button that is not
+  disabled, and never a `Destructive` one. In an alert with no `Default` button UIKit's Return would press the
+  `Destructive` one, so `host-ios` makes `Cancel` the preferred action there, which Return then presses and iOS draws
+  as the emphasized one. `host-macos` gives `AppKit` the keys itself, and gives Return to no button there; Space presses
+  the focused button, which is `Cancel`. Return and Escape typed in the field press the same buttons. The kit's own
+  dialog differs: there Return on a focused `Destructive` button presses it.
+- **The field** opens with the keyboard's focus and `text` selected. The host sends `AlertTextChanged` with all the text
+  the field holds each time it changes, however it was changed: typed, composed, pasted or dictated. The app answers
+  with `AlertFieldChecked` among the requests of that same call, so the host never shows a check of older text. An
+  Apple host shows a check only as that answer, and one sent in any other call shows nothing. While it is `Refused` the
+  `Default` button is disabled (`PlatformAlert::disables`), and `problem`, when there is one, shows in the alert.
+  `AlertField::check` is the check of the text it opens with: a dialog may open refusing its text with no problem to
+  show yet. The app checks what it is answered once more, and trusts no host to have disabled a button.
+- **The Mac's menu bar** stays in reach while an alert is open. Cut, Copy, Paste, Select All, Undo and Redo then act on
+  the alert's field, and every other item of the app's is greyed, but for Quit, which closes the alert and quits.
+- **`CloseAlert`** closes an alert whose opener is gone, as when a sync takes the note or the notebook away, or the app
+  comes back after long away. The request is still answered, with `button: None`. The app asks for it
+  before it starts text input again in the same call. An alert that waits to open is then
+  never opened. One for an alert that closed already does nothing, since the two can cross.
+- **An answer the app refuses:** a dialog stays open until its opener closes it. When the opener keeps it open after an
+  answer that was not `Cancel`, the kit asks for the alert again, with the text it was answered.
+- **One alert is open at a time.** A host asked for a second opens it once the first closed. One asked for by a menu's
+  item opens after that menu closed, and a menu asked for while an alert is open opens after that alert closed. When
+  both are asked for in one call the menu opens first, whichever was asked first, and the alert once it closed.
+  Nothing in the app asks for both. The rule is there so that every host does the same: `host-apple` keeps it for iOS
+  and macOS, and the test host does as they do.
+- **An Apple host opens an alert once it has followed what the app asked of text input** (`ScrollerHost::take_alert_to_open`),
+  so that UIKit and AppKit find no text of the app's with the keyboard, which they would give it back to afterwards. The
+  app asks for the keyboard again itself where the kit's dialog would leave it up.
+- **It follows the app's own appearance**, as asked with `SetAppearance`, and shows over a platform sheet, which stays
+  open behind it.
+- **The warm-up waits** while an alert waits or is open, as for a menu (`AppActivity::shown_by_platform_open`).
+- **A dialog with no `Cancel` button** is never asked for: the kit draws it on every host, since an alert that
+  closed with no button pressed would leave it unanswered.
+
+| | Linux desktop | macOS | iOS | Test host |
+|---|---|---|---|---|
+| `alerts` | `Drawn` | `Platform`: `NSAlert` as a sheet on the window, `Cancel` left of the other button, and under it where a label is too long for half the alert | `Platform`: `UIAlertController`, over whatever shows then, such as the platform sheet | either; a script's host line says which |
+| The field | | one `NSTextField` as the alert's `accessoryView`, in its single-line mode, so that a line break pasted becomes a space, as in the kit's. The host also follows its editor's selection, since `AppKit` tells of no change made by composing text or by undo | the alert's own, from `addTextFieldWithConfigurationHandler:`, with no capitals, correction or spelling of the platform's, as the kit's | its text, and whether it is all selected |
+| The problem with the text | | in place of the alert's message, and the alert grows to hold it | in place of the alert's message | kept for a script to read |
+| `CloseAlert` | | ends the sheet, as a press of `Cancel` does | closes it with no animation, so that a sheet the app closes in the same call can go too | closed at once |
+
+### Day pickers the platform shows
+
+On the iPhone the owner asked for a note's written day to be set in iOS's own calendar (#1097, ADR 0024). An alert holds
+no calendar, so a host has a second ability for it. On a host whose `day_pickers` is `Platform` the app opens the kit's
+`day_picker` view (`docs/design/components.md`, "The calendar"), which draws nothing and hands the host what it shows:
+
+```
+ServiceRequest::ShowDayPicker(PlatformDayPicker)
+PlatformDayPicker { label: String, day: DaysSinceEpoch }
+DaysSinceEpoch(i32)
+ServiceResult::DayPicked(Option<DaysSinceEpoch>)
+HostRequest::CloseDayPicker(RequestId)
+```
+
+- **It is a service**, answered when the picker closes: with the day it showed when the person pressed Done, or with
+  `None` when they pressed Cancel, dragged it down or pressed outside it, or when the app closed it. A day tapped is told to nobody before
+  Done. `Failed(Unavailable)`, the reply for a picker the host cannot place, counts as `None`.
+- **A day has no time and no time zone.** It is counted from 1 January 1970 by the Gregorian calendar, whatever calendar
+  the person's region uses to show it. The host turns the day tapped into that count, so that it is the same day in any
+  time zone, around midnight and where the clocks change. `host-ios` works in the time zone the picker opened in, also
+  if the device's changes meanwhile: it gives the platform the noon of the day to open on and counts the day of the
+  moment the platform gives back by that zone's offset then (`day_in_zone.rs`).
+- **Any day can be picked**, as in the kit's calendar, so the picker has no limits. The platform marks today itself and
+  takes the week's first day and the names from the person's region.
+- **It opens and closes by the rules of an alert** (above): after the host's call has returned, with wakes, replies and
+  frames going on meanwhile; with no pointer or key reaching the app and the app taking no text input, for which it sends
+  `Stop` in the call it asks in or before; a press that is down ends with a pointer `Cancel`; and it follows the
+  app's own appearance. `CloseDayPicker` works as `CloseAlert` does, and comes before a `Start` of text input in the same call.
+  They differ in one case, a close the app asks for while the sheet still goes down after a press: an alert answers with
+  the button pressed, and a day picker with no day, though Done was pressed.
+- **One menu, alert or day picker is open at a time.** A day picker asked for while a menu or an alert is open opens
+  once that closed, and when several are asked for in one call the menu opens first, then the alert, then the picker.
+- **The warm-up waits** while a day picker waits or is open, as for an alert.
+- **It is no platform sheet** (`docs/design/platform-sheet.md`), though iOS shows it in one: the app draws nothing in
+  it, so it has no area of the app's.
+
+| | Linux desktop | macOS | iOS | Test host |
+|---|---|---|---|---|
+| `day_pickers` | `Drawn` | `Drawn`: the owner chose the kit's calendar beside the note | `Platform`: a `UIDatePicker` in its inline style in a sheet as tall as six weeks need, in which the calendar scrolls where the screen is lower, as with the iPhone on its side, under a bar with the label, Cancel and Done. The month and the year change by a swipe, the arrows or the platform's wheels. `CloseDayPicker` closes it with no animation, as an alert | either; a script's host line says which |
+
 ### Requests that are not services
 
 | Request | What it asks |
@@ -953,8 +1204,14 @@ Opening a link and the primary selection on Linux will be services of the same s
 | `TextInput(TextInputRequest)` | As under "Text input" |
 | `SetScroller(Scroller)`, `RemoveScroller(ScrollerName)` | As under "Scrolling" |
 | `Close` | Close the window, after `CloseRequested` |
+| `ShowSheet { height }`, `CloseSheet` | Show a platform sheet for views of the app, and close it (`docs/design/platform-sheet.md`). Sent only to a host whose `sheets` is `Shown`. |
 | `ShowEditMenu` | Show the platform's edit menu at the selection, without cut, copy, paste and select all. Sent only to a host whose `edit_menu` is `OnRequest` (below, and `docs/design/toolbar.md`). |
+| `LookUp(TextToLookUp)` | Show the platform's panel of what it knows of a text, such as its definition: `text`, where it starts on its first line's baseline (`baseline_start`), or where the pointer was pressed when that lies outside the app area or is not laid out, and `text_size`, since the Mac draws the text again, lit, over the app's. Sent only to a host whose `text_look_up` is `Panel`. |
 | `SetMenuBar(MenuBar)` | As under "The menu bar" |
+| `CloseMenu(RequestId)` | Close the menu this `ShowMenu` asked for (under "Menus the platform shows"). Its reply still comes. |
+| `CloseAlert(RequestId)` | Close the alert this `ShowAlert` asked for (under "Alerts the platform shows"). Its reply still comes. |
+| `CloseDayPicker(RequestId)` | Close the day picker this `ShowDayPicker` asked for (under "Day pickers the platform shows"). Its reply still comes. |
+| `AlertFieldChecked(RequestId, AlertFieldCheck)` | What the app says of the text in an alert's field, in answer to `AlertTextChanged` (under "Alerts the platform shows") |
 | `SetAppearance(AppearanceAsked)` | As under "The appearance the platform draws in" |
 
 None of these has a reply. Their effect shows in later events.
@@ -1048,19 +1305,19 @@ A host whose platform runs its own gestures over the text (`handles_selection_ge
 `UITextInteraction`) asks this before letting such a gesture begin, so a tap on the toolbar reaches the app and a
 tap on a note reaches the platform's selection gestures. Hosts that run no gestures of their own never ask.
 
-The app answers `TextTakingTaps` over a misspelled word whose tap opens its spelling menu (`docs/design/spelling.md`,
+The app answers `TextTakingTaps` over a misspelled word whose tap opens its spelling bar (`docs/design/spelling.md`,
 "The iPhone"). It is text, and the platform's gestures begin there but for its single tap, which the host refuses, so
 the tap is the app's and brings no menu of the platform's. The host tells by the recognizer's name.
 
-The app answers `Toolbar` over the toolbar and its menu, so a host lets no text gesture of the platform begin there,
-and a finger's pan that starts there scrolls the notebook nothing, whatever its direction (the owner's rule, 21
-November 2026). Over the toolbar's row, a scroller of its own, the row takes a pan along its axis and none goes on to
-its parent; over the parts of the toolbar no scroller covers, such as its menu, the scroller under it lets no pan
-begin. On iOS the notebook's scroll view refuses its own pan wherever one starts over `Toolbar`. A wheel's or a
-trackpad's scroll over the toolbar keeps the nesting rule under "Scrolling".
+The app answers `Toolbar` over the toolbar and its menu, and over the spelling bar, so a host lets no text gesture
+of the platform begin there, and a finger's pan that starts there scrolls the notebook nothing, whatever its direction
+(the owner's rule, 21 November 2026). Over the toolbar's row or the spelling bar's, a scroller of its own, the row takes
+a pan along its axis and none goes on to its parent; over the parts of the toolbar no scroller covers, such as its menu,
+the scroller under it lets no pan begin. On iOS the notebook's scroll view refuses its own pan wherever one starts over
+`Toolbar`. A wheel's or a trackpad's scroll over the toolbar keeps the nesting rule under "Scrolling".
 
 The app answers `KeepsPans` over a surface of its own that lies over scrollers and scrolls none of them, as the header
-and the foot of the kit's sheet do, and the view behind the sheet, which shows above it and where a drag has moved it
+of the kit's sheet does, and the view behind the sheet, which shows above it and where a drag has moved it
 down from; the sheet's body answers `Control` where no view in it says otherwise. A finger's pan that starts there
 begins on no scroller, whichever lie under it and whatever its direction, so no scroller takes the finger from the app
 and its moves keep coming: on iOS the notebook's scroll view and each child refuse their pan there, and a touch whose
@@ -1092,6 +1349,13 @@ of a touch otherwise keeps every pan of the notebook's scroll view from beginnin
 nothing (#1039); `s43-pan-from-a-note-info-headers-buttons` in `tools/ios-scenarios/` shows it. The rows of the note
 list need no such answer: a child scroll view's pan takes a touch the app holds.
 
+On iOS a view that holds text input has gestures of `UITextInteraction`, and those that wait for a second tap keep a
+finger's lift from the view for 0.3 s. A finger the app takes over that view, as on the info sidebar's buttons, is
+taken from them as it goes down, so the app hears of the lift at once (#1089), as
+`s56-finger-answers` in `tools/ios-scenarios/` measures. A gesture that has begun, such as a drag of the selection, or
+that has another finger on it, goes on. A control over a child scroll view, such as the new note control over the note
+list, never had them.
+
 A host whose title bar lies over the app area, the macOS one, asks `is_bare_paper` whether a drag from a point may move
 the window. It is a question of its own since `hit_kind` says more of some bare points: the paper beside the text is
 `Text`, as a tap there places the caret, and an open sidebar is `Control` all over, as it keeps the pointer from the
@@ -1112,11 +1376,17 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `handles_selection_gestures: bool` | | `false` | `false` | `true`: tap, double tap, long press and handle drags | When `true`, the app starts no selection gesture of its own; the platform moves the selection through `set_selection` |
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `Played`: `NSHapticFeedbackManager` | `Played`: `UIImpactFeedbackGenerator` and `UISelectionFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms, and as a list drag lifts and changes where it would land (under "Haptics") |
-| `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which the app takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
-| `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
+| `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which a focused text field of the kit's takes as Paste, in the app area or the platform sheet, and which the app otherwise takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
+| `menus: Menus` | `Drawn`, `Platform`, `PlatformWithButtonRows` | `Drawn` | `Platform` | `PlatformWithButtonRows` | When not `Drawn`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu from text (under "Menus the platform shows") |
+| `held_rows: HeldRows` | `TimedByApp`, `LiftedByPlatform` | `TimedByApp` | `TimedByApp` | `LiftedByPlatform`: a `UIContextMenuInteraction` | When `LiftedByPlatform`, a list times no finger's hold itself, and opens a row's menu when the host says the row is lifted (under "Rows the platform lifts") |
+| `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Platform` | When `Platform`, the kit's dialog view draws nothing and asks for the alert with `ShowAlert`, but for a dialog with no `Cancel` button (under "Alerts the platform shows") |
+| `day_pickers: DayPickers` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform` | When `Platform`, the app asks for a note's written day with `ShowDayPicker` in place of the kit's calendar (under "Day pickers the platform shows") |
+| `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself in the app area, only beside a field in the platform sheet, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
+| `text_look_up: TextLookUp` | `None`, `Panel` | `None` | `Panel`: `showDefinitionForAttributedString:atPoint:` | `None` | When `Panel`, the context menu offers Look Up, which sends `LookUp` (`docs/design/toolbar.md`, "The context menu") |
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
 | `secrets: Secrets` | `Shared`, `DeviceOnly`, `Unavailable` | `DeviceOnly`: files in the data folder | `Unavailable` until it is signed with a profile | `Shared`: iCloud Keychain | When `Unavailable`, the app starts no sync and holds no sync status (`docs/design/sync.md`, "The host's key store") |
 | `key_conventions: KeyConventions` | `CommandKey`, `ControlKey` | `ControlKey` | `CommandKey` | `CommandKey` | Which keys move and select by word and by line, and which modifier makes a shortcut: `CommandKey` is ⌘ for shortcuts, ⌥ for words and ⌘ for line ends; `ControlKey` is Ctrl for shortcuts and words, and Home and End for line ends |
+| `sheets: Sheets` | `NotShown`, `Shown` | `NotShown` | `NotShown` | `Shown`: a `UISheetPresentationController` | Whether the app may show views of its own in a sheet of the platform's, which adds a second area beside the app area (`docs/design/platform-sheet.md`) |
 | `window_growth: WindowGrowth` | `EitherSide`, `RightSide`, `Never` | `EitherSide` on X11, `RightSide` on Wayland, `Never` while maximised or full screen | `EitherSide`, `Never` in full screen | `Never` | Whether to ask for room with `GrowWindow` when a sidebar opens with none beside the text, and on which side; where none can come, the text column narrows instead (under "The window's least size and growing it") |
 | `spell_checker: SpellChecker` | `None`, `FindsAndSuggests`, `FindsAndReplaces` | `None` | `FindsAndReplaces`: the shared `NSSpellChecker` | `FindsAndSuggests`: a `UITextChecker`, asked in each of the person's languages | When not `None`, the app asks for the misspelled words of the blocks near the viewport and underlines them, and for the spellings to suggest for one. With `FindsAndSuggests` a finger's tap on one opens the app's menu, and the platform's keyboard replaces typed text (`docs/design/spelling.md`) |
 | `settings_platform: &'static str` | At most 16 characters of `a-z0-9`, never empty | `linux` | `macos` | `ios` | The name a setting's value is stored and sent under when it goes only to the devices of one platform, such as the font weight. It is data: shared code compares it with stored names and never with a literal, and never branches on it (`docs/design/settings.md`, "What the host contract gains") |
@@ -1276,11 +1546,11 @@ code units with the platforms' way of placing inserted and marked text, and the 
   item holds the scroll view still with nothing more from the host: the touch the app took never begins the scroll
   view's pan (under "Settled by the iOS editor").
 - **When the keyboard rises.** `Start` lets the text input view become first responder and gives UIKit the content
-  type, but does not make it first responder: the keyboard rises when the person taps the text and
-  `UITextInteraction` makes the view first responder, as the old app did, or when the app sends `RaiseKeyboard`,
-  which makes it first responder unless it is already. The app may start text input at launch without the keyboard
-  covering the notebook, and raises it at launch only when the launch opens to a blank note. `Stop` resigns first
-  responder, which lowers the keyboard.
+  type, but does not make it first responder: the keyboard rises when the person taps the text and `UITextInteraction`
+  makes the view first responder, as the old app did, or when the app sends `RaiseKeyboard`, also for a tap on a field
+  of the kit's whose keyboard the platform put away, which makes it first responder unless it is already. The app may
+  start text input at launch without the keyboard covering the notebook, and raises it at launch only when the launch
+  opens to a blank note. `Stop` resigns first responder, which lowers the keyboard.
 - **When the text input ends.** `resignFirstResponder` tells the app `TextInputEnded`, unless `Stop` made the view give
   it up. A drag of the text that takes the keyboard off the screen ends so, and one part way and back does not
   (`docs/research/ios-keyboard-dismissal-selection.md`). `UITextView` keeps its range undrawn there where the app's
@@ -1346,22 +1616,32 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   `Lifecycle(Background)` and `Lifecycle(Foreground)` the host draws nothing: a frame the app asks for then is owed,
   and drawn once at the first layout pass after the scene is back, as is one the graphics card gave no drawable for.
 - **The keyboard.** A hidden view in the root view reaches from the top of the root's `keyboardLayoutGuide`, with
-  `usesBottomSafeArea` off, to the root's bottom. From `UIKeyboardWillChangeFrameNotification`, and from the moment
-  the person starts to drag the scroll view, a `CADisplayLink` reads that view's presentation layer at each refresh,
-  and the host reports `AppArea::keyboard` in a `StateChanged` whenever its top moved, until it has stayed still for
-  two refreshes (and the drag has ended). The `Reveal` the app asks for in that frame is applied in the same pass, so
-  the caret stays 108 px above the keyboard's top as it rises. The scroll view lowers the keyboard interactively
-  (`UIScrollViewKeyboardDismissModeInteractive`), and the guide follows the finger frame by frame while it drags. When
-  a drag that stopped part way is let go, UIKit lays the guide out at the keyboard's end at once, with no animation,
-  and animates only the keyboard the rest of the way, so the guide alone would jump (#507). A second hidden view
-  therefore animates, at each notification, from where the keyboard shows to the end the notification gives, with its
-  duration and curve; it is read in place of the guide's view while it runs and the guide's view is laid out where it
-  shows, and the guide's view is read otherwise (`KeyboardTops`). A notification with no end or no duration, and the
-  start of a drag, stop that animation. The app reveals the caret only when the keyboard rises and no finger drags the
-  text: a keyboard going down, or rising under a finger as it moves back up, leaves the text where the finger holds
-  it, and so does a keyboard rising back over a caret that was already under it before the rise, as when a stopped
-  drag is let go. Ending a drag does not reveal the caret by itself; typing does. Once the last
-  finger has lifted, the text eases to where it lies without the keyboard (`docs/design/scroll-view.md`).
+  `usesBottomSafeArea` off, to the root's bottom. From `UIKeyboardWillChangeFrameNotification`, and from the moment the
+  person starts to drag the scroll view, a `CADisplayLink` works out at each refresh where that view will be once the
+  frame drawn for the refresh is on screen, and the host reports `AppArea::keyboard` in a `StateChanged` whenever its
+  top moved, until it has stayed still for two refreshes (and the drag has ended). Where the view is now would be a
+  frame late, and what the app draws at the keyboard's top would trail it by up to 30 points (#1090). The place comes
+  from the `CASpringAnimation`s UIKit moves the view with (`SpringMove`), and is what the view's presentation layer
+  shows now where UIKit moves it another way or a finger drags it. A device shows a frame at the refresh after the one
+  it is drawn for; the simulator puts it together with the keyboard about 8 ms after its own, so the host counts with
+  that there. A layout pass works it out too, before it draws, since UIKit can lay the view out in a refresh before the
+  display link calls and then leaves the link out of it. The app itself eases nothing on top of the reported place. A
+  keyboard raised for a field in the platform sheet is not reported there, where it is `None`, but in
+  `SheetArea::covered` (`docs/design/platform-sheet.md`, "On iOS"). The `Reveal` the app asks for in that frame is
+  applied in the same pass, so the caret stays 108 px above the keyboard's top as it rises. The scroll view lowers the
+  keyboard interactively (`UIScrollViewKeyboardDismissModeInteractive`), and the guide follows the finger frame by frame
+  while it drags. When a drag that stopped part way is let go, UIKit lays the guide out at the keyboard's end at once,
+  with no animation, and animates only the keyboard the rest of the way, so the guide alone would jump (#507). A second
+  hidden view therefore animates, at each notification, from where the keyboard shows to the end the notification gives,
+  with its duration and curve; it is read in place of the guide's view while it runs and the guide's view is laid out
+  where it shows, and the guide's view is read otherwise (`KeyboardTops`). A notification with no end or no duration,
+  and the start of a drag, stop that animation. One with an end and no duration, as when the emoji keyboard takes the
+  letters' place, is reported at once, since the keyboard is there in the very next frame, unless a finger drags the
+  keyboard. The app reveals the caret only when the keyboard rises and no finger drags the text: a keyboard going down,
+  or rising under a finger as it moves back up, leaves the text where the finger holds it, and so does a keyboard rising
+  back over a caret that was already under it before the rise, as when a stopped drag is let go. Ending a drag does not
+  reveal the caret by itself; typing does. Once the last finger has lifted, the text eases to where it lies without the
+  keyboard (`docs/design/scroll-view.md`).
 - **Paste.** No `UIPasteControl`: the toolbar has no paste control (spec question 9). Paste comes only through
   UIKit's `paste:`, from the platform's edit menu, which `UITextInteraction` shows beside the caret or a selection,
   and from ⌘V on a hardware keyboard, which the host hands to UIKit rather than to the app (below). `paste:` reaches
@@ -1377,6 +1657,9 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   and icons stay readable. A `UIVisualEffectView` of the system's material there showed a flat band: UIKit's materials
   do not sample the app's Metal layer, in the simulator with `framebufferOnly` on or off, while a UIKit view under one
   showed through blurred (the screenshots are under `/var/tmp/notebook-rust/implement-spec/status-bar-blur/`).
+- **What the platform covers** is read from the root view, which the scroll view fills. UIKit tells the scroll view of
+  its own insets only after the first layout pass, so read there, the first frames of an app that opened at the note
+  list drew the filter button 62 points too high and the rows and the controls at the foot 34 too low (#1201).
 - **Frame rate.** The bundle sets `CADisableMinimumFrameDurationOnPhone`, and from the start of a drag of the scroll
   view until its momentum ends, as while the keyboard moves or a selection handle scrolls the view at an edge, a
   display link asks for `MOVING_REFRESH_RATES`, 80 to 120 refreshes a second, so that UIKit runs the layout pass that
@@ -1515,9 +1798,9 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   goes to the app as a `KeyEvent` first, and to the text input system when the app ignores it, or back to `AppKit`
   while text input is stopped, so the menu's ⌘Q still quits; its release follows it to the app. The keys that type go
   to the app first too while it answers `takes_keys_before_text_input`, unless text is composed: the kit answers so
-  while a menu or a calendar is open, since the text under it goes on holding text input, and Return would otherwise
-  put a line break over the word selected under the menu (#717). The rest is the iOS
-  host's rule (under "Settled by the iOS text input"), and the two share the text input part of `ScrollerHost` and
+  while a menu or a calendar is open, and the app while the spelling bar is, since the text under it goes on holding
+  text input, and Return would otherwise put a line break over the word selected under the menu (#717). The rest is the
+  iOS host's rule (under "Settled by the iOS text input"), and the two share the text input part of `ScrollerHost` and
   `Utf16Document`. A key held with ⌘ or ⌃ has no `text`.
 - **The mouse.** The content view takes `mouseDown:`, `mouseDragged:`, `mouseUp:`, the right button's and, through
   a tracking area over its visible rectangle while the window is the key window, `mouseMoved:`, `mouseEntered:` and
@@ -1526,6 +1809,14 @@ follows the iOS host wherever AppKit allows, since both own a platform scroller.
   set as the cursor at once, as the cursor of the clip view, and again at `cursorUpdate:`.
 - **Wakes.** `ScrollerHost` keeps the last `WakeAt`, and the content view sets one `NSTimer` for it on the main run
   loop in its common modes, so a wake comes during a live scroll too.
+- **Menus.** `ScrollerHost` keeps each `ShowMenu` until the content view opens it, from a run loop source of its own,
+  when it holds nothing of the app's. `popUpMenuPositioningItem:atLocation:inView:` then runs the menu's loop, in
+  which the wake timer, the thread wakes and the layout passes go on, since each is in the run loop's common modes. The
+  menu goes the anchor's gap below its control, or as far above it where the part of the screen windows may cover has no room below
+  and has it above, with the control's leading edge as its own; a context menu's corner is at its point. It takes the
+  window's appearance. Each item's tag is its place, which `platformMenuItemChosen:` gives the content view before the
+  call returns, and `CloseMenu` calls `cancelTracking`. On macOS 26.6 the wakes and frames went on at their pace
+  while a menu was open, and the arrows, a letter, Return and Escape did as in every menu of the Mac's.
 - **The clipboard** is the general `NSPasteboard`, answered when the layout pass ends: plain text is
   `public.utf8-plain-text`, and every other format the pasteboard type of the same name.
 - **The window's place.** The host asks the app where to open the window before it makes it, and gives the window's
@@ -1622,12 +1913,15 @@ pub enum HostEventKind {
     KeyboardCaretFloatEnded,
     TextInputEnded,
     PlatformPasteControlPressed,
+    SheetDismissed,
     ServiceReply { id: RequestId, result: ServiceResult },
     WindowPlaced(WindowPlace),
+    AlertTextChanged { alert: RequestId, text: String },
 }
 pub enum EventOutcome { Handled, Ignored }
 
-pub struct HostState { pub area: AppArea, pub abilities: HostAbilities, pub preferences: Preferences }
+pub struct HostState { pub area: AppArea, pub abilities: HostAbilities, pub preferences: Preferences, pub sheet: Option<SheetArea> }
+pub struct SheetArea { pub size: Size, pub covered: Insets }   // CORNER, place(), in_app_area_coordinates(), is_place_of()
 pub struct AppArea { pub size: Size, pub scale: Scale, pub covered: Insets, pub keyboard: Option<Rect> }
 pub struct HostAbilities {
     pub primary_pointer: PointerKind,
@@ -1638,6 +1932,10 @@ pub struct HostAbilities {
     pub key_conventions: KeyConventions,        // CommandKey, ControlKey
     pub haptics: Haptics,                       // Played, NotPlayed
     pub covered_top: CoveredTop,                // Backed, TextOnly
+    pub sheets: Sheets,                         // NotShown, Shown
+    pub menus: Menus,                           // Drawn, Platform
+    pub alerts: Alerts,                         // Drawn, Platform
+    pub day_pickers: DayPickers,                // Drawn, Platform
     pub spell_checker: SpellChecker,            // None, FindsAndSuggests, FindsAndReplaces
 }
 pub struct Preferences {
@@ -1655,7 +1953,8 @@ pub struct WindowPlace { pub size: Size, pub position: Option<ScreenPosition>, p
 pub struct ScreenPosition { pub x: i32, pub y: i32 }
 
 pub struct FrameRequest { pub time: HostTime }
-pub struct Frame { pub size: Size, pub scale: Scale, pub display_list: DisplayList }
+pub struct Frame { pub size: Size, pub scale: Scale, pub display_list: DisplayList, pub sheet: Option<SheetFrame> }
+pub struct SheetFrame { pub size: Size, pub display_list: DisplayList }
 
 pub enum HostRequest {
     Frame,
@@ -1665,6 +1964,12 @@ pub enum HostRequest {
     SetScroller(Scroller),                      // under "Scrolling"
     RemoveScroller(ScrollerName),
     Service { id: RequestId, service: ServiceRequest },
+    ShowSheet { height: f32 },
+    CloseSheet,
+    CloseMenu(RequestId),
+    CloseAlert(RequestId),
+    CloseDayPicker(RequestId),
+    AlertFieldChecked(RequestId, AlertFieldCheck),
     Close,
 }
 ```
@@ -1702,6 +2007,8 @@ against the same promises a real host keeps:
   size in a `StateChanged`. It does not widen an area under the least size, so a test may use any area. A `GrowWindow` its `window_growth` does not allow panics.
 - **Full screen:** `enter_full_screen` takes away what the macOS host no longer reports there, the band at the top, the
   window's own buttons and the window's growth, and `leave_full_screen` gives them back. The area keeps its size.
+- **The platform sheet:** on a host whose `sheets` is `Shown` it reports the sheet area as soon as the app asks for a
+  sheet, takes it away as soon as the app closes it, and dismisses it when the test says, as the person does.
 - **State changes:** the test can send a new `HostState`, with any mix of abilities, a new size, scale, covered
   insets or keyboard.
 - **Frames out:** the screen refreshes only when the test calls `refresh`, which draws a frame if the app asked for
@@ -1710,6 +2017,24 @@ against the same promises a real host keeps:
   `drawing-skia`'s processor target on the calling thread alone, is drawn only when a test asks, at one image pixel per pixel.
 - **Requests out:** every request the app made, in order, for the test to read. Services are answered when the test
   answers them; the key store's, from a `TestKeyStore` the test gives it, when the test asks it to answer them.
+- **Menus of the platform's:** on a state whose `menus` is `Platform` or `PlatformWithButtonRows` it holds the menu a
+  `ShowMenu` asked for as open until the test chooses an item or closes it, or the app sends `CloseMenu`. As on a real platform, a press outside it or
+  Escape closes it, no pointer or key reaches the app while it is open, and a mouse button or finger that was down when
+  it opened is cancelled. It opens as the call that asked for it is over. A `ShowMenu` on a state whose `menus` is
+  `Drawn` panics, and so does one that holds a `ButtonRow` on a state whose `menus` is `Platform`.
+- **Rows of the platform's lifting:** on a state whose `held_rows` is `LiftedByPlatform` it lifts the row `held_row`
+  gives once the first finger down has rested for 500 ms, takes the menu asked for in that call or in the frame after
+  it, and sends `LiftedRowBack` once that menu has closed.
+- **Alerts of the platform's:** on a state whose `alerts` is `Platform` it holds the alert a `ShowAlert` asked for as
+  open until the test presses a button of it, or the app sends `CloseAlert`. No pointer or key reaches the app
+  meanwhile: Escape and Return press what "Alerts the platform shows" says, and text, Backspace and select all go to its
+  field, whose caret stays at the end. One asked for while a menu or another alert is open opens once that closed. A
+  press of a disabled button panics, as does a `ShowAlert` on a state whose `alerts` is `Drawn`, a changed text the app
+  does not check, and text input that is started as an alert opens or while it is open.
+- **Day pickers of the platform's:** on a state whose `day_pickers` is `Platform` it holds the day picker a
+  `ShowDayPicker` asked for as open, with the day picked in it, until the test presses Done or gives it up, or the app
+  sends `CloseDayPicker`. It takes every pointer and key meanwhile and does nothing with them. It panics as for alerts:
+  on a `ShowDayPicker` where `day_pickers` is `Drawn`, and on text input started as one opens or while it is open.
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a unit
   boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a service request
   id is never used twice, `Close` comes only after `CloseRequested`, a change made through the document is never

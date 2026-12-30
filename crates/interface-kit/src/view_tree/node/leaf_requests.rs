@@ -9,11 +9,7 @@ impl<A: Clone + 'static> Node<A> {
         if self.holds.only_plain_views {
             return;
         }
-        if let Some(leaf) = self
-            .leaf
-            .as_ref()
-            .filter(|_| !self.is_hidden_until_its_row_is_hovered())
-        {
+        if let Some(leaf) = self.leaf.as_ref() {
             leaf.advance(time);
         }
         for child in &self.children {
@@ -27,11 +23,10 @@ impl<A: Clone + 'static> Node<A> {
         if self.holds.only_plain_views {
             return;
         }
-        if let Some(leaf) = self
-            .leaf
-            .as_ref()
-            .filter(|_| !self.is_hidden_until_its_row_is_hovered())
-        {
+        if let Some(leaf) = self.leaf.as_ref() {
+            leaf.ask_unprompted(&mut |service| {
+                kit_requests.ask_for(leaf, self.drawn_place, service)
+            });
             let first_new = requests.len();
             leaf.drain_requests(requests);
             kit_requests.drained_by(leaf, self.drawn_place, &requests[first_new..]);

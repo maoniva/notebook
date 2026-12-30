@@ -64,13 +64,6 @@ const ADD: f32 = 130.0;
 const RENAME: f32 = 240.0;
 const REMOVE: f32 = 350.0;
 
-const WHOLE_AREA: Style = Style {
-    width: Length::Fill,
-    height: Length::Fill,
-    placing: Placing::At(Point::new(0.0, 0.0)),
-    ..Style::COLUMN
-};
-
 const fn placed(item: &Item) -> Style {
     Style {
         placing: Placing::At(Point::new(20.0, item.top)),
@@ -120,7 +113,7 @@ fn buttons_and_items(values: &Values) -> View<Action> {
     })
     .collect::<Vec<_>>();
     column(vec![
-        column(buttons).named("buttons").style(WHOLE_AREA),
+        column(buttons).named("buttons").style(Style::WHOLE_AREA),
         views_by_key(
             "item",
             values.items,
@@ -132,7 +125,7 @@ fn buttons_and_items(values: &Values) -> View<Action> {
                 on_menu: None,
             },
         )
-        .style(WHOLE_AREA),
+        .style(Style::WHOLE_AREA),
     ])
     .named("root")
 }

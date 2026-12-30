@@ -1,0 +1,92 @@
+# On a host that shows alerts of the platform's own, the dialogs of the notebook switcher are those. New Notebook… opens
+# refusing its empty name without saying why. Rename Notebook… opens with the current name selected, and a name that is
+# empty or taken is refused as it is typed. Delete Notebook… names the notebook and what goes with it. Cancel leaves
+# everything as it was, and each answer gives the caret and the text input back to the notebook view.
+notebook "Journal"
+note
+  body "Monday"
+notebook "Work"
+note
+  body "Plan the launch"
+# `drive` skips it, since the script driver's window draws the kit's dialogs.
+host macos desktop showing the platform's menus and alerts, linux desktop showing the platform's menus and alerts
+app area 1200 by 800
+launched at 2026-01-01 12:00:00
+sidebars at first launch of the app
+
+refresh
+window gains focus
+refresh
+click menu button "Journal"
+click menu item "New Notebook…"
+refresh
+expect dialog "New Notebook" holds text field "Name" focused, button "Cancel", button "Create" disabled
+expect text field "Name" has no problem
+type "Travel"
+expect button "Create" is plain
+click at 900 600
+expect handled
+press keys for "new note"
+expect dialog "New Notebook" is modal
+click button "Cancel"
+refresh
+expect no dialog "New Notebook"
+expect focus on text area "Notebook"
+expect menu button "Journal" is plain
+expect list "Note List" counts 1 rows
+
+click menu button "Journal"
+click menu item "Rename Notebook…"
+refresh
+expect text field "Name" reads "Journal"
+expect field selection 0 to 7
+press key backspace
+expect text field "Name" has problem "A notebook needs a name."
+expect button "Rename" is disabled
+type "wORK"
+expect text field "Name" has problem "There is already a notebook named “Work”."
+press key return
+expect dialog "Rename Notebook" is modal
+input method commits " Diary"
+expect text field "Name" reads "wORK Diary"
+expect text field "Name" has no problem
+press key return
+refresh
+expect no dialog "Rename Notebook"
+expect menu button "wORK Diary" is plain
+
+press keys for "move to notebook end"
+type "!"
+expect note 1 blocks body "Monday!"
+
+click menu button "wORK Diary"
+click menu item "Delete Notebook…"
+refresh
+expect dialog "Delete “wORK Diary”?" holds text "Its 1 note is deleted with it, for good, and cannot be brought back.", button "Cancel", button "Delete" destructive
+press key return
+expect dialog "Delete “wORK Diary”?" is modal
+press key escape
+refresh
+expect menu button "wORK Diary" is plain
+
+click menu button "wORK Diary"
+click menu item "New Notebook…"
+refresh
+type "Travel"
+click button "Create"
+refresh
+expect menu button "Travel" is plain
+type "Pack"
+expect note 1 blocks body "Pack"
+
+click menu button "Travel"
+click menu item "Delete Notebook…"
+refresh
+click button "Delete"
+refresh
+expect no menu button "Travel"
+wait 1000 ms
+refresh
+expect library notebooks "Work" with 1 note, "wORK Diary" with 1 note
+wait 400 ms
+refresh

@@ -4,24 +4,33 @@
 //! requests the app queued after every call. `docs/design/host-contract.md` gives the rules both sides keep.
 
 mod app;
+mod clipboard_content;
 mod emoji_font;
 mod event;
+mod held_row;
 mod input;
 mod menu_bar;
+mod platform_alert;
+mod platform_day_picker;
+mod platform_menu;
 mod request;
 mod scroller;
+mod sheet;
 mod state;
 mod system_font;
 mod text_input;
+mod text_to_look_up;
 mod thread_waker;
 mod time_zone_offsets;
 mod utf16;
 mod window_place;
 
 pub use app::{App, EventOutcome, Frame, FrameRequest, HitKind};
+pub use clipboard_content::{ClipboardContent, ClipboardRepresentation, PLAIN_TEXT_FORMAT};
 pub use drawing::{ClippedPlace, PlatformPasteControl, PlatformViewSlot};
 pub use emoji_font::{EmojiFont, EmojiFontSizing};
 pub use event::{HostEvent, HostEventKind, HostTime, Lifecycle, ScrollerMotion};
+pub use held_row::{HeldRow, HeldRowId};
 pub use input::{
     Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent,
     PointerId, PointerPhase, ScrollDelta, ScrollEvent, ScrollPhase, TextCommand, can_be_typed,
@@ -29,22 +38,32 @@ pub use input::{
 pub use menu_bar::{
     MenuBar, MenuBarEntry, MenuBarItem, MenuBarItemEnabled, MenuBarKey, MenuBarMenu,
 };
+pub use platform_alert::{
+    AlertAnswer, AlertButton, AlertButtonKind, AlertField, AlertFieldCheck, PlatformAlert,
+};
+pub use platform_day_picker::{DaysSinceEpoch, PlatformDayPicker};
+pub use platform_menu::{
+    MenuAnchor, MenuPicture, PlatformMenu, PlatformMenuButton, PlatformMenuEntry, PlatformMenuItem,
+};
 pub use request::{
-    AppearanceAsked, Capitalize, ClipboardContent, ClipboardRepresentation, CorrectedWords, Haptic,
-    HostRequest, InputChanges, InputContentType, PLAIN_TEXT_FORMAT, PlatformReplacement,
-    PointerShape, RequestId, ReturnKey, Secret, SecretBytes, SecretStore, ServiceFailure,
-    ServiceRequest, ServiceResult, TextInputRequest, WindowGrowthMotion,
+    AppearanceAsked, Capitalize, CorrectedWords, Haptic, HostRequest, InputChanges,
+    InputContentType, PlatformReplacement, PointerShape, RequestId, ReturnKey, Secret, SecretBytes,
+    SecretStore, ServiceFailure, ServiceRequest, ServiceResult, TextInputRequest,
+    WindowGrowthMotion,
 };
 pub use scroller::{ScrollAxis, ScrollBar, Scroller, ScrollerMove, ScrollerName};
+pub use sheet::{SheetArea, SheetFrame, Sheets};
 pub use state::{
-    AppArea, Appearance, CoveredTop, EditMenu, Haptics, HostAbilities, HostState, KeyConventions,
-    PasteControl, PointerKind, Preferences, Scrolling, Secrets, SpellChecker, WindowGrowth,
+    Alerts, AppArea, Appearance, CoveredTop, DayPickers, EditMenu, Haptics, HeldRows,
+    HostAbilities, HostState, KeyConventions, Menus, PasteControl, PointerKind, Preferences,
+    Scrolling, Secrets, SpellChecker, TextLookUp, WindowGrowth,
 };
 pub use system_font::SystemFontFiles;
 pub use text_input::{
     ComposingClause, Composition, InputOffset, InputRange, InputSelection, RangeRect,
     TextDirection, TextInputDocument, TextUnit, WritingDirection,
 };
+pub use text_to_look_up::TextToLookUp;
 pub use thread_waker::ThreadWaker;
 pub use time_zone_offsets::{TimeZoneOffsetChange, TimeZoneOffsets};
 pub use utf16::{input_offset_from_utf16, utf16_from_input_offset};

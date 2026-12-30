@@ -31,20 +31,3 @@ fn a_rectangle_fading_down_covers_black_with_white_at_its_top_and_none_at_its_bo
     assert_eq!(pixel(&image, 5, 109), [1, 1, 1, 255]);
     assert_eq!(pixel(&image, 5, 115), [0, 0, 0, 255]);
 }
-
-#[test]
-fn a_rectangle_fading_up_covers_black_with_none_at_its_top_and_white_at_its_bottom() {
-    let image = drawn(
-        &black_behind(DisplayItem::FillRectFadingUp {
-            rect: FADING_RECT,
-            colour: Colour::WHITE,
-        }),
-        10,
-        120,
-    );
-    assert_eq!(pixel(&image, 5, 5), [0, 0, 0, 255]);
-    assert_eq!(pixel(&image, 5, 10), [1, 1, 1, 255]);
-    assert_eq!(pixel(&image, 5, 60), [129, 129, 129, 255]);
-    assert_eq!(pixel(&image, 5, 109), [254, 254, 254, 255]);
-    assert_eq!(pixel(&image, 5, 115), [0, 0, 0, 255]);
-}

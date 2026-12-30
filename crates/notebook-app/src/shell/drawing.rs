@@ -6,8 +6,8 @@ use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size, Vector};
 use host_contract::{CoveredTop, HostState, HostTime};
 use notebook_drawing::{
-    DrawnViewport, NoteDateLayout, NotesShift, ViewportContents, ViewportPicture, draw_caret,
-    draw_composing_underlines, draw_viewport_with_moved_blocks,
+    DrawnViewport, NoteDateLayout, NotesShift, TextColumn, ViewportContents, ViewportPicture,
+    draw_caret, draw_composing_underlines, draw_viewport_with_moved_blocks,
 };
 use notebook_editor::InterfaceModel;
 use notebook_model::{BlockId, NoteId};
@@ -181,7 +181,7 @@ impl NotebookShell {
             return 0.0;
         };
         let strip_shift = self.strip_places().map_or(0, |_| {
-            let own_column = crate::environment::TextColumn {
+            let own_column = TextColumn {
                 left: 0.0,
                 ..self.text_column(state)
             };

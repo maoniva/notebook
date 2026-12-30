@@ -43,11 +43,8 @@ pub struct InfoSidebarLook {
     pub content: Rect,
     /// The part of the app area the sidebar covers now.
     pub shown: Rect,
-    /// The highest a header of a note being read rises.
+    /// The highest a header rises while its note's text runs on below it.
     pub pin_top: f32,
-    /// Where the headers are cut at the top: the pin top below a header band, or the top of the app area on a phone's
-    /// strip, where the paper fades them out.
-    pub cut_top: f32,
     /// The wall clock's time now, which relative dates count from.
     pub now: Time,
     /// The time zone the dates are written in.
@@ -75,7 +72,6 @@ impl InfoSidebarLook {
         content: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
         shown: Rect::new(Point::new(0.0, 0.0), Size::new(0.0, 0.0)),
         pin_top: 0.0,
-        cut_top: 0.0,
         now: Time::from_unix_millis(0),
         time_zone: TimeZone::UTC,
         dates_read: DatesRead::Full,
@@ -86,17 +82,6 @@ impl InfoSidebarLook {
         note_count: 0,
         controls: None,
     };
-
-    /// The part of the sidebar that shows below the cut at the top, which clips the headers.
-    #[must_use]
-    pub fn clip(&self) -> Rect {
-        let top = self.shown.origin.y.max(self.cut_top);
-        let bottom = self.shown.origin.y + self.shown.size.height;
-        Rect::new(
-            Point::new(self.shown.origin.x, top),
-            Size::new(self.shown.size.width, (bottom - top).max(0.0)),
-        )
-    }
 
     pub(crate) fn note_actions_size(&self) -> Size {
         Size::new(
@@ -158,16 +143,16 @@ impl ShownHeader {
 
 /// The headers that show for `notes` as `look` lays them out.
 ///
-/// `notes` are in notebook order, with the one after the last in view when there is one. Each note has a header while any
-/// of the header is in view, holding the note's Created line, or Written when a written day is set, and its Edited line,
-/// its dates in words at the look's time now.
+/// `notes` are in notebook order, with the one after the last in view when there is one. Each note has a header while
+/// any of the header is in view, holding the note's Created line, or Written when a written day is set, and its Edited
+/// line, its dates in words at the look's time now.
 #[must_use]
 pub fn shown_headers(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownHeader> {
     let contents: Vec<NoteContentOnScreen> =
         notes.iter().map(|note| note.content_on_screen).collect();
     let room = HeaderRoom {
         pin_top: look.pin_top,
-        cut_top: look.cut_top,
+        top: look.content.origin.y,
         bottom: look.content.origin.y + look.content.size.height,
     };
     place_headers(&contents, room)

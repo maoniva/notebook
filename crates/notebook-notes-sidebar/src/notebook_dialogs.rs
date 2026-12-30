@@ -1,7 +1,6 @@
 use interface_kit::{ControlId, DialogBody, DialogButton, DialogButtonKind, DialogContent};
-use notebook_model::NotebookNameProblem;
+use notebook_model::{NotebookId, NotebookNameProblem, NotebookSummary};
 
-use crate::LibraryNotebooks;
 use crate::dialog_buttons::{CANCEL, CONFIRM};
 
 /// The id the notebook dialogs are described with.
@@ -12,10 +11,21 @@ pub const NOTEBOOK_DIALOG: ControlId = ControlId::new("notebook dialog", 0);
 pub enum NotebookDialogKind {
     /// New Notebook…: asks for a name.
     New,
-    /// Rename Notebook…: asks for a name, starting from the current one.
-    Rename,
-    /// Delete Notebook…: asks first.
-    Delete,
+    /// Rename Notebook…: asks for a name, starting from the one this notebook has.
+    Rename(NotebookId),
+    /// Delete Notebook…: asks before this notebook is deleted.
+    Delete(NotebookId),
+}
+
+impl NotebookDialogKind {
+    /// The notebook it renames or deletes, or `None` when it makes one.
+    #[must_use]
+    pub const fn notebook(self) -> Option<NotebookId> {
+        match self {
+            Self::New => None,
+            Self::Rename(notebook) | Self::Delete(notebook) => Some(notebook),
+        }
+    }
 }
 
 /// What a notebook dialog is shown about.
@@ -23,9 +33,9 @@ pub enum NotebookDialogKind {
 pub struct NotebookDialogScene<'a> {
     /// Which dialog it is.
     pub kind: NotebookDialogKind,
-    /// Every notebook of the library and the current one, which the dialog is about.
-    pub notebooks: LibraryNotebooks<'a>,
-    /// How many of the current notebook's notes are in Recently Deleted, which deleting it deletes too.
+    /// Every notebook of the library.
+    pub notebooks: &'a [NotebookSummary],
+    /// How many of the notes of the notebook it asks about are in Recently Deleted, which deleting it deletes too.
     pub deleted_note_count: u64,
 }
 
@@ -43,14 +53,9 @@ pub enum NotebookDialogAnswer {
 }
 
 pub fn notebook_dialog_content(scene: NotebookDialogScene<'_>) -> DialogContent {
-    let LibraryNotebooks {
-        all: notebooks,
-        current,
-    } = scene.notebooks;
-    let current_summary = notebooks
-        .iter()
-        .find(|notebook| Some(notebook.id) == current);
-    let current_name = current_summary.map_or("", |notebook| notebook.name.as_str());
+    let asked_about =
+        (scene.notebooks.iter()).find(|notebook| Some(notebook.id) == scene.kind.notebook());
+    let name = asked_about.map_or("", |notebook| notebook.name.as_str());
     let name_field = |text: &str| DialogBody::TextField {
         text: text.to_owned(),
         placeholder: "Name".to_owned(),
@@ -67,22 +72,21 @@ pub fn notebook_dialog_content(scene: NotebookDialogScene<'_>) -> DialogContent 
                 button(CONFIRM, "Create", DialogButtonKind::Default),
             ],
         },
-        NotebookDialogKind::Rename => DialogContent {
+        NotebookDialogKind::Rename(_) => DialogContent {
             id: NOTEBOOK_DIALOG,
             title: "Rename Notebook".to_owned(),
             message: None,
-            body: name_field(current_name),
+            body: name_field(name),
             buttons: vec![
                 button(CANCEL, "Cancel", DialogButtonKind::Cancel),
                 button(CONFIRM, "Rename", DialogButtonKind::Default),
             ],
         },
-        NotebookDialogKind::Delete => DialogContent {
+        NotebookDialogKind::Delete(_) => DialogContent {
             id: NOTEBOOK_DIALOG,
-            title: format!("Delete “{current_name}”?"),
+            title: format!("Delete “{name}”?"),
             message: Some(deleted_for_good(
-                current_summary.map_or(0, |notebook| notebook.note_count)
-                    + scene.deleted_note_count,
+                asked_about.map_or(0, |notebook| notebook.note_count) + scene.deleted_note_count,
             )),
             body: DialogBody::Nothing,
             buttons: vec![

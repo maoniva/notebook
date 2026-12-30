@@ -57,9 +57,6 @@ impl Dialog {
                 );
             }
         }
-        if let Some(calendar) = self.calendar.as_ref() {
-            calendar.draw(items);
-        }
     }
 
     fn draw_button(&self, index: usize, placed: &PlacedButton, items: &mut DisplayList) {

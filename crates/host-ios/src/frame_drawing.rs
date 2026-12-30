@@ -2,11 +2,12 @@ use std::time::Instant;
 
 use drawing::{DisplayList, FrameSize};
 use drawing_skia::GraphicsCardRenderer;
-use host_contract::{App, Frame, HostTime};
+use host_contract::{App, Frame, HeldRow, HostTime};
 use objc2::rc::Retained;
 use objc2_core_foundation::CGRect;
+use objc2_foundation::NSData;
 use objc2_quartz_core::CATransaction;
-use objc2_ui_kit::UIView;
+use objc2_ui_kit::{UIImage, UIView};
 
 use super::frame_watcher::{FrameCause, FrameTimes, frames_watched, tell_frame_watcher};
 use super::layout_pass_work::LayoutPassWork;
@@ -15,9 +16,16 @@ use geometry::Scale;
 use host_apple::{LayerDrawing, ScrollerHost, WarmUpStep, note_graphics_card_ready};
 use host_shared::FrameLog;
 
+mod sheet_drawing;
+
+use sheet_drawing::SheetDrawing;
+
 /// The app's frames drawn on the graphics card onto a `CAMetalLayer` that lies over the drawing view, presented with
 /// the commit that also moves the scroll view, and the stretches of each frame after its slot for the selection views
-/// onto a second one in the view laid over the scroll view, over UIKit's selection views.
+/// onto a second one in a view that lies in the scroll view's content, over UIKit's selection views and under the
+/// notebook's scroll bar, and stays where the screen shows it as the scroll view moves. While a platform sheet shows,
+/// what the frame draws in it goes onto a layer in the sheet, with the same commit. Of the app area and the sheet, only
+/// what changed is drawn.
 ///
 /// A frame is drawn only while the scene can be seen. One the app asks for while it cannot, or one the graphics card
 /// gives no drawable for, is owed, and drawn at the next layout pass once the scene can be seen again. At most one
@@ -32,6 +40,7 @@ pub struct FrameDrawing {
     frame_owed: bool,
     visible: bool,
     presents: OnePresentPerCommit,
+    sheet: Option<SheetDrawing>,
 }
 
 impl FrameDrawing {
@@ -50,6 +59,7 @@ impl FrameDrawing {
             frame_owed: true,
             visible: true,
             presents: OnePresentPerCommit::new(),
+            sheet: None,
         }
     }
 
@@ -73,6 +83,9 @@ impl FrameDrawing {
         if visible && !self.visible {
             self.frame_owed = true;
             self.last_presented = None;
+            if let Some(sheet) = &mut self.sheet {
+                sheet.forget_last_presented();
+            }
         }
         self.visible = visible;
     }
@@ -107,6 +120,22 @@ impl FrameDrawing {
         Some(layer_drawing.warm_up_step(next_view, scale, size, readied))
     }
 
+    /// A picture of what the app draws for `row` at `scale`.
+    ///
+    /// # Errors
+    ///
+    /// Why there is none, in words for a log.
+    pub fn picture_of_held_row(
+        &mut self,
+        row: &HeldRow,
+        scale: Scale,
+    ) -> Result<Retained<UIImage>, String> {
+        let layer_drawing = (self.layer_drawing.as_mut()).ok_or("the renderer is not ready")?;
+        let picture = layer_drawing.picture_of_held_row(row, scale)?;
+        UIImage::imageWithData_scale(&NSData::with_bytes(&picture.into_png()), f64::from(scale.0))
+            .ok_or_else(|| "UIKit made no image of it".to_owned())
+    }
+
     /// Whether the frame on screen is behind the app's: one is owed, so what the app last laid out is not yet shown.
     pub const fn frame_owed(&self) -> bool {
         self.frame_owed
@@ -137,8 +166,8 @@ impl FrameDrawing {
     }
 
     /// Draws and presents the app's frame if the app asked for one or one is owed, the scene can be seen and the
-    /// graphics card is ready, keeping the layer's frame equal to the drawing view's bounds. A frame equal to the last one presented
-    /// is not drawn again.
+    /// graphics card is ready, keeping the layer's frame equal to the drawing view's bounds. Of a frame, neither the
+    /// app area nor the sheet is drawn again when it equals the last one presented.
     pub fn draw_if_wanted<A: App>(
         &mut self,
         host: &mut ScrollerHost<A>,
@@ -159,7 +188,7 @@ impl FrameDrawing {
     fn draw<A: App>(
         &mut self,
         host: &mut ScrollerHost<A>,
-        frame_log: Option<&mut FrameLog>,
+        mut frame_log: Option<&mut FrameLog>,
         now: HostTime,
     ) -> bool {
         let bounds = self.drawing_view.bounds();
@@ -168,13 +197,27 @@ impl FrameDrawing {
         };
         let frame_started = Instant::now();
         let frame = host.frame(now);
-        if self.last_presented.as_ref() == Some(&frame) {
+        let sheet_shown = self.sheet.as_mut().is_none_or(|sheet| {
+            sheet.show(
+                &frame,
+                layer_drawing,
+                &mut self.presents,
+                frame_log.as_deref_mut(),
+            )
+        });
+        let area_already_shown = (self.last_presented.as_ref()).is_some_and(|last| {
+            last.size == frame.size
+                && last.scale == frame.scale
+                && last.display_list == frame.display_list
+        });
+        if area_already_shown {
+            self.last_presented = Some(frame);
             if let Some(frame_log) = frame_log {
                 frame_log.happening("frame already presented", "");
             }
             self.presents.note_already_on_screen();
             tell_frame_watcher(|watcher| watcher.frame_unchanged());
-            return true;
+            return sheet_shown;
         }
         let frame_drawn = Instant::now();
         fit_layer(layer_drawing, bounds);
@@ -184,6 +227,7 @@ impl FrameDrawing {
                 Ok(drawn) => {
                     frame_log.frame_presented(frame_started, frame_drawn);
                     frame_log.frame_stretches(drawn.stretches, drawn.splitting);
+                    frame_log.frame_drawing_parts(drawn.parts);
                 }
                 Err(not_presented) => {
                     frame_log.happening("frame not presented", &not_presented.reason());
@@ -202,7 +246,7 @@ impl FrameDrawing {
             self.presents.note_presented();
         }
         self.last_presented = was_presented.then_some(frame);
-        was_presented
+        was_presented && sheet_shown
     }
 }
 

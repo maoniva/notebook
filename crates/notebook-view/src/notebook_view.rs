@@ -34,6 +34,15 @@ pub struct LaidOutBlock {
     pub height: u32,
 }
 
+/// How many pixels at each end of the viewport the platform covers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CoveredEnds {
+    /// At the viewport's top, as a status bar does.
+    pub top: u32,
+    /// At its foot, as a home indicator does.
+    pub bottom: u32,
+}
+
 /// Blocks next to each other in notebook order, each laid out.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct LaidOutRun {
@@ -57,9 +66,9 @@ pub struct LaidOutRun {
 ///
 /// A short note's margins follow its size: when an edit changes them, its note view's top keeps its place on screen
 /// in place of the viewport anchor's block, if that block is in the note, so the note's text moves by as much as its
-/// top margin changes. While margins are held, as while an on-screen keyboard is up, each note an edit changes keeps the
-/// margins it had before its first change. Held margins can be given up a share at a time, and the room below the last
-/// note taken away a part at a time, so that the text eases into place once the keyboard is gone.
+/// top margin changes. While margins are held, as while an on-screen keyboard is up, each note an edit changes keeps
+/// the margins it had before its first change. Held margins can be given up a share at a time, and the room below the
+/// last note taken away a part at a time, so that the text eases into place once the keyboard is gone.
 #[derive(Clone, Debug)]
 pub struct NotebookView {
     pub(crate) notes: Vec<NoteEntry>,
@@ -283,16 +292,28 @@ impl NotebookView {
         )
     }
 
-    /// The viewport offset that goes to `note`: its note view's top, or less where its top margin is shorter than the
-    /// `covered_top` pixels at the top of the viewport, so that its note date, or its first block when no note date
-    /// shows, lies just below them. `None` when the view holds no such note.
+    /// The viewport offset that goes to `note`, so that as much of it as fits shows between the `covered` ends of the
+    /// viewport. `None` when the view holds no such note.
+    ///
+    /// That is its note view's top. A note whose last block would then end below the room between them is scrolled on
+    /// until it ends there, but no further than one line of body text below the covered top to its note date, or to its
+    /// first block when no note date shows. Where its top margin is shorter than the covered top and that line, the
+    /// viewport stops before the note view's top, with the line above the note whatever its height.
     #[must_use]
-    pub fn viewport_offset_at_note(&self, note: NoteId, covered_top: u32) -> Option<u64> {
+    pub fn viewport_offset_at_note(&self, note: NoteId, covered: CoveredEnds) -> Option<u64> {
         let content = self.placed.note_content(note)?;
-        let clear = content
+        let offset_with_a_line_above_note_start = content
             .note_date_top()
-            .saturating_sub(u64::from(covered_top));
-        Some(self.note_view_top(note)?.min(clear))
+            .saturating_sub(u64::from(covered.top) + self.margins.spacing.line_height_in_pixels());
+        let offset_with_note_end_clear = (content.bottom() + u64::from(covered.bottom))
+            .saturating_sub(u64::from(self.viewport_height));
+        let offset_with_top_margin = self
+            .note_view_top(note)?
+            .min(offset_with_a_line_above_note_start);
+        Some(
+            offset_with_note_end_clear
+                .clamp(offset_with_top_margin, offset_with_a_line_above_note_start),
+        )
     }
 
     /// The top of each note separator, in notebook order.
@@ -350,7 +371,7 @@ impl NotebookView {
         self.viewport_offset + u64::from(self.viewport_height)
     }
 
-    fn largest_viewport_offset(&self) -> u64 {
+    pub(crate) fn largest_viewport_offset(&self) -> u64 {
         self.placed
             .notebook_height
             .saturating_sub(u64::from(self.viewport_height))

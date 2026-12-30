@@ -15,7 +15,9 @@ use stored_images::DrawnOn;
 use crate::script::input_method_steps::InputMethodInput;
 use crate::script::mouse_leave_and_cancel_steps::MouseLeaveOrCancel;
 use crate::script::mouse_phase::MousePhase;
+use platform_menus_and_sheets::PlatformMenusAndSheetsHost;
 
+pub mod platform_menus_and_sheets;
 mod test_host;
 
 /// A host a script runs against: the test host, or a real host's window driven by a program.
@@ -23,7 +25,7 @@ mod test_host;
 /// The runner takes every step of a script through these calls, so a step means the same on each host
 /// (`docs/design/driving-a-host.md`). An error is a failure of the host itself, such as a window system that stops
 /// answering, and fails the step that met it.
-pub trait ScriptHost {
+pub trait ScriptHost: PlatformMenusAndSheetsHost {
     /// The app, to read.
     fn app(&self) -> &NotebookApp;
 
@@ -432,8 +434,8 @@ pub trait ScriptHost {
         Err("this host cannot tell where the app lays the platform's paste control".to_owned())
     }
 
-    /// Presses the platform's own paste control the last frame's slot laid, which comes to the app as the platform's paste
-    /// command.
+    /// Presses the platform's own paste control the last frame's slot laid, which comes to the app as the platform's
+    /// paste command.
     ///
     /// # Errors
     ///

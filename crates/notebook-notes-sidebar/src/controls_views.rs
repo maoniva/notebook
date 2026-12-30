@@ -1,13 +1,13 @@
-use drawing::DisplayList;
-use geometry::Rect;
+use drawing::{DisplayItem, DisplayList, Group};
+use geometry::{Rect, Size, Vector};
 use host_contract::HitKind;
 use interface_kit::{
-    ControlId, DrawContext, FloatingControlDrawing, Picture, PictureStep, Role, TextFieldEvents,
-    View, column, draw_floating_label, opens_menu, presses_button, shown_when,
+    ControlId, DrawContext, FingerRestForMenu, FloatingControlDrawing, Picture, PictureStep, Role,
+    Style, TextFieldEvents, View, column, opens_menu, presses_button, shown_when,
     text_field_following,
 };
 use notebook_editor::SearchMode;
-use reactive_values::{Derived, Readable, derived};
+use reactive_values::{Readable, derived};
 
 use crate::SwitcherLook;
 use crate::controls::{CLOSE_SEARCH_BUTTON, NEW_NOTE_BUTTON, NotesSidebarControls, SEARCH_BUTTON};
@@ -15,8 +15,7 @@ use crate::search_field::{MAGNIFYING_GLASS, SEARCH_FIELD, SEARCH_LABEL, search_f
 use crate::sidebar_dialogs::NotesSidebarDialogOpener;
 use crate::sidebar_menus::NotesSidebarMenuOpener;
 use crate::sidebar_views::{
-    NOTES_SIDEBAR, NotesSidebarButton, NotesSidebarLook, NotesSidebarProps, WHOLE_AREA,
-    WithOverlays, placed_at,
+    NOTES_SIDEBAR, NotesSidebarButton, NotesSidebarLook, NotesSidebarProps, WithOverlays, placed_at,
 };
 use crate::theme::PLUS_TURNED_TO_CLOSE;
 
@@ -33,25 +32,15 @@ const PLUS: Picture = Picture {
     ],
 };
 
-/// The notes sidebar controls over the sidebar's foot, with the paper the note list fades into under them and, above
-/// the search field, how many notes the search found.
+/// The notes sidebar controls over the sidebar's foot.
 pub fn notes_sidebar_controls<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
-    let look = props.look;
     let switcher = props.switcher;
     column(vec![
-        controls_fade(look),
         in_search_mode(props, SearchMode::Off, "search button shown", search_button),
         in_search_mode(props, SearchMode::On, "search field shown", search_field),
-        shown_when(
-            look.map(|look| search_count(look).is_some()),
-            "search count shown",
-            props,
-            search_count_label,
-        )
-        .style(WHOLE_AREA),
         column(())
             .named("notebook switcher drawing")
-            .style(WHOLE_AREA)
+            .style(Style::WHOLE_AREA)
             .draw_from(switcher, |switcher, _, display_list| {
                 switcher.draw(display_list);
             }),
@@ -61,7 +50,7 @@ pub fn notes_sidebar_controls<A: Clone + 'static>(props: NotesSidebarProps<A>) -
             props,
             notebook_switcher,
         )
-        .style(WHOLE_AREA),
+        .style(Style::WHOLE_AREA),
         in_search_mode(
             props,
             SearchMode::Off,
@@ -76,7 +65,7 @@ pub fn notes_sidebar_controls<A: Clone + 'static>(props: NotesSidebarProps<A>) -
         ),
     ])
     .named("notes sidebar controls")
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn in_search_mode<A: Clone + 'static>(
@@ -92,20 +81,7 @@ fn in_search_mode<A: Clone + 'static>(
                 .is_some_and(|controls| controls.search_mode == search_mode)
         })
     });
-    shown_when(in_mode, name, props, control).style(WHOLE_AREA)
-}
-
-fn controls_fade<A: 'static>(look: Derived<NotesSidebarLook>) -> View<A> {
-    column(())
-        .named("notes sidebar controls fade")
-        .style_from(look, |look| {
-            placed_at(place_of(look, |controls| controls.fade().place()))
-        })
-        .draw_from(look, |look, _, display_list| {
-            if let Some(controls) = look.controls {
-                controls.fade().draw(display_list);
-            }
-        })
+    shown_when(in_mode, name, props, control).style(Style::WHOLE_AREA)
 }
 
 fn place_of(
@@ -175,14 +151,8 @@ fn trailing_control<A: Clone + 'static>(
             placed_at(place_of(look, NotesSidebarControls::new_note))
         })
         .draw_from(props.look, |look, context, display_list| {
-            let grown = look.controls.map_or(0.0, |controls| controls.search_grown);
-            draw_control(
-                look,
-                PLUS,
-                grown * PLUS_TURNED_TO_CLOSE,
-                context,
-                display_list,
-            );
+            let turned = look.controls.map_or(0.0, |controls| controls.plus_turned());
+            draw_control(look, PLUS, turned, context, display_list);
         })
 }
 
@@ -194,14 +164,46 @@ fn draw_control(
     display_list: &mut DisplayList,
 ) {
     if let Some(controls) = look.controls {
-        FloatingControlDrawing {
-            size: context.size(),
-            picture,
-            picture_turned,
-            on: false,
-            held: context.held(),
+        drawing_of_round_control(context.size(), picture, picture_turned, context.held())
+            .draw(&controls.theme, display_list);
+    }
+}
+
+const fn drawing_of_round_control(
+    size: Size,
+    picture: Picture,
+    picture_turned: f32,
+    held: bool,
+) -> FloatingControlDrawing {
+    FloatingControlDrawing {
+        size,
+        picture,
+        picture_turned,
+        on: false,
+        held,
+    }
+}
+
+impl NotesSidebarControls {
+    /// Adds the search button, the notebook switcher as `switcher` shows it and the new note button to a display list,
+    /// each where it lies as far as the search button has grown, none of them pressed, as they look outside search
+    /// mode: for a renderer's warm-up.
+    pub fn draw_still(&self, switcher: &SwitcherLook, display_list: &mut DisplayList) {
+        for (place, picture, picture_turned) in [
+            (self.search(), MAGNIFYING_GLASS, 0.0),
+            (self.new_note(), PLUS, self.plus_turned()),
+        ] {
+            let mut control = DisplayList::new();
+            drawing_of_round_control(place.size, picture, picture_turned, false)
+                .draw(&self.theme, &mut control);
+            let offset = Vector::new(place.origin.x, place.origin.y);
+            display_list.push(DisplayItem::Group(Group::new(control).moved(offset)));
         }
-        .draw(&controls.theme, display_list);
+        switcher.draw(display_list);
+    }
+
+    fn plus_turned(&self) -> f32 {
+        self.search_grown * PLUS_TURNED_TO_CLOSE
     }
 }
 
@@ -222,46 +224,25 @@ fn search_field<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     .describe_in(NOTES_SIDEBAR)
 }
 
-fn search_count(look: &NotesSidebarLook) -> Option<String> {
-    look.controls?.search_count()
-}
-
-fn search_count_label<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
-    let look = props.look;
-    column(())
-        .named("search count")
-        .style_from(look, |look| {
-            placed_at(
-                look.controls
-                    .and_then(|controls| controls.search_count_place()),
-            )
-        })
-        .draw_from(look, |look, _, display_list| {
-            if let Some((controls, count)) = look.controls.zip(search_count(look)) {
-                draw_floating_label(&count, &controls.theme, display_list);
-            }
-        })
-        .describe(
-            Role::Text,
-            look.map(|look| search_count(look).unwrap_or_default()),
-        )
-        .described_where_shown()
-        .describe_in(NOTES_SIDEBAR)
-}
-
 fn notebook_switcher<A: Clone + 'static>(props: NotesSidebarProps<A>) -> View<A> {
     let switcher = props.switcher;
     column(())
         .named("notebook switcher")
         .style_from(switcher, |switcher| placed_at(switcher.rect()))
+        .draw_from(switcher, |switcher, context, display_list| {
+            if context.held() {
+                switcher.draw_held(display_list);
+            }
+        })
         .hit_kind(HitKind::Control)
         .on_press_or_finger_release((props.pressed)(NotesSidebarButton::NotebookSwitcher))
+        .shown_held_by_a_finger_only()
+        .opens_menu_under_a_resting_finger(FingerRestForMenu::OnAStillButton)
         .on_keys(
             opens_menu,
             (props.used_by_key)(NotesSidebarButton::NotebookSwitcher),
         )
         .describe(Role::MenuButton, switcher.map(SwitcherLook::name))
-        .describe_value(switcher.map(SwitcherLook::counted))
         .describe_states_from(switcher, SwitcherLook::states)
         .describe_in(NOTES_SIDEBAR)
         .with_menu(props, NotesSidebarMenuOpener::NotebookSwitcher)

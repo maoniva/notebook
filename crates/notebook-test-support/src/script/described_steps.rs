@@ -4,6 +4,7 @@ use geometry::{Point, Rect, Size};
 use interface_kit::{ControlState, Role, ValueSteps};
 
 use crate::script::pointer_place::PointerStep;
+use crate::script::sheet_steps::rect_in_its_area;
 use crate::script::steps::{ReadStep, Step};
 use crate::script::words::Values;
 
@@ -83,6 +84,7 @@ pub const ROLE_WORDS: &[(&str, Role)] = &[
     ("dialog", Role::Dialog),
     ("calendar", Role::Calendar),
     ("day", Role::Day),
+    ("heading", Role::Heading),
     ("text", Role::Text),
     ("text area", Role::TextArea),
 ];
@@ -268,7 +270,10 @@ fn rect(values: &mut Values) -> Result<Rect, String> {
     let width = values.number("a width in pixels")?;
     values.exactly("by")?;
     let height = values.number("a height in pixels")?;
-    Ok(Rect::new(Point::new(x, y), Size::new(width, height)))
+    rect_in_its_area(
+        Rect::new(Point::new(x, y), Size::new(width, height)),
+        values,
+    )
 }
 
 fn states(values: &mut Values) -> Result<Vec<ControlState>, String> {

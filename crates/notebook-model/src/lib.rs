@@ -1,13 +1,13 @@
-//! The values that make up what a person writes: ids, order keys, blocks, spans, text offsets, text positions,
-//! selections and fragments, the list numbering and where a block stands in its list, the note preview that stands for
-//! a note, the note order, and what a notebook may be named; the summaries the sidebars show of a note, a notebook, a
-//! note in Recently Deleted and a search hit; the time zone a person is in, with the words a date is written in there;
-//! the plain values of a setting that storage, the merge and a record share, with the rows of the settings' tables
-//! that storage reads and a save writes; and the words the person ignored.
+//! The values that make up what a person writes: ids and the making of new ones, order keys, blocks, spans, text
+//! offsets, text positions, selections and fragments, the list numbering and where a block stands in its list, the note
+//! preview that stands for a note, the note order, and what a notebook may be named; the summaries the sidebars show of
+//! a note, a notebook, a note in Recently Deleted and a search hit; the time zone a person is in, with the words a date
+//! is written in there; the plain values of a setting that storage, the merge and a record share, with the rows of the
+//! settings' tables that storage reads and a save writes; and the words the person ignored.
 //!
-//! Every value here is pure: nothing reads the clock, makes random numbers or does input or output. Ids and times
-//! are made from values passed in from outside, so a test with a fixed clock and fixed random bytes gets fixed
-//! values.
+//! Every value here is pure: nothing reads the clock, asks the system for randomness or does input or output. The time
+//! of a new id is passed in, and its random part follows from a seed passed in, so a test with a fixed clock and a
+//! fixed seed gets fixed ids.
 
 mod block;
 mod civil_day;
@@ -18,6 +18,7 @@ mod id;
 mod ignored_words;
 mod list_numbering;
 mod list_places;
+mod new_ids;
 mod note_order;
 mod note_preview;
 mod notebook_name;
@@ -40,6 +41,7 @@ pub use id::{BlockId, Id, IdTextError, NoteId, NotebookId, Time};
 pub use ignored_words::IgnoredWords;
 pub use list_numbering::{ListNumbering, ListNumberingAbove};
 pub use list_places::{ListPlace, list_places};
+pub use new_ids::NewIds;
 pub use note_order::{NoteDates, NoteOrder};
 pub use note_preview::{NOTE_PREVIEW_CHARACTERS, note_preview};
 pub use notebook_name::{

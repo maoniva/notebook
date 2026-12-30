@@ -41,6 +41,7 @@ fn drawn_by(views: &mut StillViews<Action>) -> Frame {
         size: WINDOW,
         scale: Scale(1.0),
         display_list,
+        sheet: None,
     }
 }
 

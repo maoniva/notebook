@@ -1,0 +1,89 @@
+# On a host that shows menus, as the iPhone's does, a tap on the notebook switcher, the note list filter button, Note
+# Actions or the row Format opens the platform's own menu, with the items the kit's has. Choosing an item acts as it does
+# in the kit's menu, and a press outside closes the menu and does nothing else.
+notebook "Journal"
+note modified at 2026-01-05 09:00:00
+  body "Monday"
+note modified at 2026-01-04 09:00:00
+  body "Tuesday"
+notebook "Work"
+note
+  body "Plan the launch"
+# `drive` skips it, since the script driver's window draws the kit's menus.
+host ios showing the platform's menus
+app area 400 by 800
+launched at 2026-01-06 12:00:00
+setting note_date_shown "written"
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+tap menu button "Journal"
+expect handled
+refresh
+expect menu "Journal" holds menu item "Journal" on, menu item "Work", group "Button Row"
+expect menu item "Journal" reads "2 notes"
+expect menu item "Work" reads "1 note"
+tap at 200 300
+refresh
+expect no menu "Journal"
+expect strip offset 400
+expect menu button "Journal" is plain
+expect list "Note List" counts 2 rows
+tap menu button "Journal"
+refresh
+tap menu item "Work"
+expect handled
+refresh
+expect no menu "Journal"
+expect strip offset 400
+expect menu button "Work" is plain
+expect list "Note List" counts 1 rows
+tap menu button "Work"
+refresh
+tap menu item "Journal"
+refresh
+
+tap menu button "Note List Filter"
+refresh
+expect menu "Note List Filter" holds menu item "Written" on, menu item "Created", menu item "Edited", menu item "Recently Deleted"
+tap menu item "Edited"
+refresh
+expect no menu "Note List Filter"
+expect list "Note List" holds list row "Tuesday" marked, list row "Monday"
+
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+finger pans 300 pixels left at 350 400
+wait 1000 ms
+refresh
+tap menu button "Note Actions"
+refresh
+expect menu "Note Actions" holds menu item "Set Written Date", menu item "Delete Note" destructive, menu item "Created" disabled, menu item "Written" disabled, menu item "Edited" disabled
+tap menu item "Set Written Date"
+wait 400 ms
+refresh
+expect calendar "Written Date" in menu button "Note Actions" reads "January 2026"
+tap button "Cancel"
+wait 400 ms
+refresh
+
+tap button "Appearance"
+wait 1000 ms
+refresh
+wait 1000 ms
+refresh
+finger pans 688 pixels up at 100 200 in sheet
+wait 1000 ms
+refresh
+expect menu button "Format" at 242 170, 138 by 36 in sheet
+tap menu button "Format"
+refresh
+expect menu "Format" holds menu item "January 6, 2026" on, menu item "Tuesday, January 6, 2026", menu item "Tue, Jan 6, 2026", menu item "Jan 6, 2026", menu item "6 January 2026", menu item "1/6/26", menu item "2026-01-06", menu item "Custom"
+tap menu item "6 January 2026"
+refresh
+expect no menu "Format"
+expect menu button "Format" reads "6 January 2026"

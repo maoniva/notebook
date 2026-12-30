@@ -1,0 +1,35 @@
+# A finger that drags a sheet of the platform's down while its field has the keyboard makes the sheet shorter, until the
+# field would lie under the keyboard. The sheet's scroller stays where the finger has it, so that the platform goes on
+# dragging the sheet. Let go, the sheet is as tall as it was, and nothing has scrolled. Where the keyboard still covers
+# the field once the finger lets the scroller go, the scroller moves to show it.
+controls sheet
+host ios
+app area 390 by 600
+
+refresh
+click button "Open Sheet"
+refresh
+finger down at 100 174 in sheet
+finger up at 100 174 in sheet
+refresh
+keyboard covers 340 pixels of sheet and makes it 340 pixels taller
+refresh
+expect text field "Word" at 20 156, 240 by 36 in sheet
+
+move scroller "page sheet" to 0 dragging
+keyboard covers 340 pixels of sheet and makes it 260 pixels taller
+refresh
+expect scroller "page sheet" at 0 of 760
+expect text field "Word" at 20 156, 240 by 36 in sheet
+keyboard covers 340 pixels of sheet and makes it 340 pixels taller
+move scroller "page sheet" to 0 settled
+refresh
+expect scroller "page sheet" at 0 of 760
+
+move scroller "page sheet" to 0 dragging
+keyboard covers 340 pixels of sheet and makes it 260 pixels taller
+refresh
+expect text field "Word" at 20 156, 240 by 36 in sheet
+move scroller "page sheet" to 0 settled
+refresh
+expect text field "Word" at 20 84, 240 by 36 in sheet

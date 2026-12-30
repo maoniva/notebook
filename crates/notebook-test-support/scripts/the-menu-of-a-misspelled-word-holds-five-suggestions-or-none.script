@@ -2,7 +2,7 @@
 
 note
   body "Try another somethign now"
-host linux desktop with a spell checker
+host linux desktop with a spell checker, macos desktop with a spell checker showing the platform's menus
 app area 800 by 600
 launched at 2026-12-25 09:00:00
 
@@ -11,18 +11,20 @@ refresh
 refresh
 spell checker holds answers
 right click at 240 276
+clipboard answers
 spell checker answers
 refresh
-expect menu "somethign" holds menu item "something", menu item "some thing", menu item "somethings", menu item "seething", menu item "soothing", menu item "Learn Spelling", menu item "Ignore Spelling"
+expect menu "somethign" holds menu item "something", menu item "some thing", menu item "somethings", menu item "seething", menu item "soothing", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 press key escape
 refresh
 wait 400 ms
 refresh
 
 right click at 240 276
+clipboard answers
 spell checker refuses
 refresh
-expect menu "somethign" holds menu item "No Suggestions" disabled, menu item "Learn Spelling", menu item "Ignore Spelling"
+expect menu "somethign" holds menu item "No Suggestions" disabled, menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
 press key escape
 refresh
 wait 400 ms

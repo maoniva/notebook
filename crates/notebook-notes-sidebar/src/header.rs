@@ -10,6 +10,7 @@ use interface_kit::{
 use notebook_editor::NoteListShows;
 use notebook_model::NoteOrder;
 
+use crate::note_list::RECENTLY_DELETED;
 use crate::sidebar_menus::{NotesSidebarMenu, NotesSidebarMenuItem, NotesSidebarMenuOpener};
 
 use crate::{NotesSidebarControls, NotesSidebarLook};
@@ -44,8 +45,9 @@ pub struct NotesSidebarHeaderPlace {
     pub content: Rect,
     /// The part of the app area the sidebar covers now.
     pub shown: Rect,
-    /// The top of the button that opens the sidebar.
-    pub buttons_top: f32,
+    /// The top of the button that opens the sidebar, in the sidebar's coordinates, which the header's button lines up
+    /// with.
+    pub sidebar_button_top: f32,
 }
 
 /// What the note list filter menu offers: the note orders and Recently Deleted, each ticked while it is in use, and
@@ -62,12 +64,22 @@ pub struct NoteListFilterMenuOffers {
 
 /// The room on a phone's strip from the sidebar's top to the first row, which clears the header's button below the
 /// `covered_top` the platform covers.
-#[must_use]
 pub fn strip_room_above_rows(covered_top: f32) -> f32 {
     covered_top
         + STRIP_HEADER_BUTTON_BELOW_COVERED_TOP
         + STRIP_HEADER_BUTTON_SIDE
         + STRIP_ROWS_BELOW_HEADER_BUTTON
+}
+
+/// How far below the sidebar's top the middle of the header's button lies on a phone's strip that keeps
+/// `room_above_rows` clear, which [`strip_room_above_rows`] gives.
+pub fn strip_header_button_middle(room_above_rows: f32) -> f32 {
+    room_above_rows - STRIP_ROWS_BELOW_HEADER_BUTTON - STRIP_HEADER_BUTTON_SIDE / 2.0
+}
+
+/// How far the header's button starts from the leading side of a phone's strip `content_width` wide.
+pub fn strip_header_button_left(content_width: f32) -> f32 {
+    content_width - STRIP_HEADER_SIDE_ROOM - STRIP_HEADER_BUTTON_SIDE
 }
 
 /// The top of the notes sidebar: the place its view draws the note list filter button at, and the button's menu.
@@ -105,7 +117,7 @@ impl NotesSidebarHeader {
         let width = f32::from(self.theme.sizes.sidebar_button_width);
         let left = content.origin.x + content.size.width - HEADER_BUTTON_GAP_TO_EDGE - width;
         self.note_list_filter = Some(shown_button(
-            Point::new(left, place.buttons_top),
+            Point::new(left, place.sidebar_button_top),
             place.shown,
             LINES_GETTING_SHORTER,
             &self.theme,
@@ -118,7 +130,7 @@ impl NotesSidebarHeader {
         let side = STRIP_HEADER_BUTTON_SIDE;
         self.note_list_filter = Some(shown_button(
             Point::new(
-                content.origin.x + content.size.width - STRIP_HEADER_SIDE_ROOM - side,
+                content.origin.x + strip_header_button_left(content.size.width),
                 content.origin.y + covered_top + STRIP_HEADER_BUTTON_BELOW_COVERED_TOP,
             ),
             shown,
@@ -157,7 +169,7 @@ impl NotesSidebarHeader {
             .collect();
         items.push(MenuItem::Section);
         items.push(
-            MenuItem::item(NotesSidebarMenuItem::RecentlyDeleted, "Recently Deleted")
+            MenuItem::item(NotesSidebarMenuItem::RecentlyDeleted, RECENTLY_DELETED)
                 .checked(shows_deleted),
         );
         if shows_deleted && offers.any_deleted {
@@ -203,7 +215,16 @@ impl NotesSidebarHeader {
             note_list_filter_menu_open,
             controls,
             opacity,
+            header_band_height: self.band_height(),
             strip_paper: None,
+        }
+    }
+
+    const fn band_height(&self) -> u16 {
+        if self.note_list_filter.is_some() && !self.button_in_circle {
+            self.theme.sizes.header_band_height
+        } else {
+            0
         }
     }
 }

@@ -1,5 +1,7 @@
-use interface_kit::ControlId;
-use notebook_model::NoteId;
+use interface_kit::{ControlId, DialogAnswer};
+use notebook_model::{NoteId, NotebookId};
+
+use crate::dialog_buttons::is_confirmed;
 
 /// The id the note dialogs are described with.
 pub const NOTE_DIALOG: ControlId = ControlId::new("note dialog", 0);
@@ -21,6 +23,18 @@ pub enum NoteDialogAsks {
         /// Its note preview, `None` for a blank note.
         preview: Option<String>,
     },
-    /// Whether to delete every note in Recently Deleted for good.
-    DeleteAll,
+    /// Whether to delete every note in a notebook's Recently Deleted for good.
+    DeleteAll {
+        /// The notebook.
+        notebook: NotebookId,
+    },
+}
+
+impl NoteDialogAsks {
+    /// What to do once a note dialog that asks this is answered with `answer`: what it asks, or `None` when it was
+    /// cancelled.
+    #[must_use]
+    pub fn confirmed_by(self, answer: &DialogAnswer) -> Option<Self> {
+        is_confirmed(answer).then_some(self)
+    }
 }

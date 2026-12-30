@@ -1,20 +1,17 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use geometry::{Point, Size};
+use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, AppArea, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostTime, Key, KeyEvent, NamedKey, PointerEvent, PointerId, TextInputDocument,
-    ThreadWaker,
+    App, AppArea, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind, HostEvent,
+    HostEventKind, HostRequest, HostTime, PointerEvent, PointerId, TextInputDocument, ThreadWaker,
 };
 use part_timing::{time_part, time_part_and_its_steps, time_step};
-use reactive_values::{
-    Reactive, ScopeOwner, revision, scope, set_interface_thread_wake, take_in_answers,
-};
+use reactive_values::{ScopeOwner, revision, scope, set_interface_thread_wake, take_in_answers};
 use taffy::TaffyTree;
 
 use crate::animation::set_current_frame_time;
-use crate::describing::{ControlDescriptions, ControlId, DescribedControls, DescribesControls};
+use crate::describing::{ControlDescriptions, ControlId, DescribesControls};
 use crate::keyboard_focus::KeyboardFocus;
 use crate::theme::Theme;
 use crate::view_tree::dragging::BegunDrag;
@@ -22,7 +19,7 @@ use crate::view_tree::layer::{LayerKind, ROOT_PATH};
 use crate::view_tree::leaf::{FrameValues, Leaf};
 use crate::view_tree::leaf_context::KitRequests;
 use crate::view_tree::leaf_document::LeafDocument;
-use crate::view_tree::node::{HostStateSeen, KeyTaken, Layouts, Node};
+use crate::view_tree::node::{HostStateSeen, Layouts, Node};
 use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::sent::{ActionRecord, Sent};
 use crate::view_tree::view::View;
@@ -38,9 +35,12 @@ mod following;
 mod frame_parts;
 mod held_presses;
 mod hit_kinds;
+pub(super) mod hold_wakes;
+mod key_routing;
 mod laying_out;
 mod leaf_events;
 mod leaf_hover;
+mod lifted_rows;
 mod overlay_closing;
 mod overlay_events;
 mod overlay_views;
@@ -48,11 +48,13 @@ mod overlays_mounted;
 
 use overlays_mounted::OverlaysMounted;
 mod panes_fingers;
+mod raising_the_keyboard_again;
 mod readers;
 mod routing;
 mod row_holds;
 mod scroller_pulls;
 mod scrolling_to_focus;
+mod sheet;
 mod timed_parts;
 mod views_followers;
 mod warming_up;
@@ -161,6 +163,7 @@ pub struct KitApp<M, V, A> {
     drawn_again: Vec<String>,
     dragging: Option<BegunDrag<A>>,
     row_hold: Option<row_holds::RowHold>,
+    lifted_row: Option<HeldRowId>,
     pointer_with_taken_press: Option<PointerId>,
     touched_panes: Option<PanesParts<A>>,
     focus_requests: views_followers::FocusRequestsHeld,
@@ -199,10 +202,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             keeps_last_frame,
         } = parts;
         let ((values, frame, (tree, every_pointer)), root_scope) = scope("root", || {
-            let frame = FrameValues {
-                time: Reactive::new_for_kit("frame time", HostTime::default()),
-                device_scale: Reactive::new_for_kit("device pixel scale", 1.0_f32),
-            };
+            let frame = FrameValues::before_the_first_frame();
             set_current_frame_time(frame.time, HostTime::default());
             let values = make_values(&model);
             let mut root_view = root(&values);
@@ -240,6 +240,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             drawn_again: Vec::new(),
             dragging: None,
             row_hold: None,
+            lifted_row: None,
             pointer_with_taken_press: None,
             touched_panes: None,
             focus_requests: views_followers::FocusRequestsHeld::default(),
@@ -257,89 +258,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .expect("the model is back once its action is applied")
     }
 
-    fn focus_keys(&mut self, key: &KeyEvent) -> bool {
-        if !self.focus.may_move_on(key) {
-            return false;
-        }
-        if !KeyboardFocus::is_moved_by(key) {
-            let focused = self.focus.focused();
-            if focused != self.focus.main() && !self.describes_enabled(focused) {
-                self.focus.keep_among(&self.described_controls());
-            }
-            return false;
-        }
-        let described = self.checked_descriptions();
-        self.focus.keep_among(&DescribedControls::of(&described));
-        let overlay_stops = KeyboardFocus::moves_among_stops(key)
-            .then(|| self.describe_topmost_overlay_of_views())
-            .flatten();
-        self.focus
-            .handle_key(key, overlay_stops.as_ref().unwrap_or(&described))
-    }
-
-    fn route_key(&mut self, key: &KeyEvent) -> bool {
-        let escape = key.key == Key::Named(NamedKey::Escape);
-        if !escape && self.focus_keys(key) {
-            return true;
-        }
-        if escape && self.offer_key_to_held_leaf(key) {
-            return true;
-        }
-        self.route_key_to_views(key) || (escape && self.focus_keys(key))
-    }
-
-    fn route_key_to_views(&mut self, key: &KeyEvent) -> bool {
-        let focused = self.focus.focused();
-        let taken_in_topmost_overlay = self
-            .overlays_mounted
-            .open_overlays_of_views(&self.tree)
-            .last()
-            .map_or(KeyTaken::NotHere, |topmost| {
-                topmost.offer_key(focused, key, &mut self.requests)
-            });
-        let taken = match taken_in_topmost_overlay {
-            KeyTaken::NotHere | KeyTaken::Ignored => {
-                if self.escape_closes_overlay_of_views(key) {
-                    return true;
-                }
-                self.offer_key_under_topmost_overlay_of_views(focused, key)
-            }
-            _ => taken_in_topmost_overlay,
-        };
-        match taken {
-            KeyTaken::ByFocused => {
-                self.focus.key_used();
-                true
-            }
-            KeyTaken::ByViewAround | KeyTaken::ByLeafInside => true,
-            KeyTaken::NotHere if self.focus.focused() == self.focus.main() => {
-                self.tree.take_key_as_focused(key, &mut self.requests)
-            }
-            KeyTaken::NotHere | KeyTaken::Ignored => false,
-        }
-    }
-
-    fn offer_key_under_topmost_overlay_of_views(
-        &mut self,
-        focused: ControlId,
-        key: &KeyEvent,
-    ) -> KeyTaken {
-        self.overlays_mounted
-            .open_overlays_of_views(&self.tree)
-            .into_iter()
-            .rev()
-            .skip(1)
-            .map(|lower| lower.offer_key(focused, key, &mut self.requests))
-            .find(|taken| !matches!(taken, KeyTaken::NotHere | KeyTaken::Ignored))
-            .unwrap_or_else(|| {
-                if self.an_overlay_of_views_keeps_key(key) {
-                    KeyTaken::ByViewAround
-                } else {
-                    self.tree.offer_key(focused, key, &mut self.requests)
-                }
-            })
-    }
-
     fn route_to_views(&mut self, event: &HostEvent) -> bool {
         match &event.kind {
             HostEventKind::Pointer(pointer) => self.route_pointer(pointer, event.time),
@@ -349,6 +267,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 let views = self.overlays_mounted.views_at(&self.tree, scroll.position);
                 views.scroll_at(scroll, &mut self.requests)
             }
+            HostEventKind::SheetDismissed => self.close_dismissed_sheet(),
+            HostEventKind::HeldRowLifted { id, at } => self.lift_held_row(*id, *at),
+            HostEventKind::LiftedRowBack => self.put_lifted_row_back(),
             _ if is_platform_editing_or_menu_bar_choice(event) => self.route_platform_event(event),
             _ => false,
         }
@@ -372,11 +293,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             focus: self.focus_seen(),
         };
         self.take_written_text_input();
+        self.requests.wakes_asked.follow_wake(event);
         self.take_finger_held(event.time);
+        self.open_menu_under_a_resting_finger(event);
         self.follow_window_focus(event);
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.follow_host_state(state);
         }
+        self.follow_takers_keyboard(event);
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();
         }
@@ -414,7 +338,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 self.lay_out_after_event(area);
             }
         }
-        if self.tree.take_reveals(event.time) {
+        if self.tree.take_reveals(event.time) || self.waiting_scroll_to_focus_may_go_on_after(event)
+        {
             self.want_frame();
         }
         outcome
@@ -465,6 +390,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
 
     fn is_bare_paper(&self, point: Point) -> bool {
         self.topmost_bare_paper(point)
+    }
+
+    fn held_row(&self) -> Option<HeldRow> {
+        self.row_under_a_finger()
+    }
+
+    fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
+        self.tree.place_of_row(row)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

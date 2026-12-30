@@ -1,0 +1,44 @@
+# On the iPhone, with the text and its lines as small as they go and the notes as close, a note of one line is far less
+# tall than its note info header. The last note info header can still be scrolled clear above the controls at the
+# sidebar's foot.
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+host ios
+app area 400 by 400
+launched at 2026-12-27 09:00:00
+setting note_spacing 0
+setting text_size 10
+setting line_height 10000
+
+refresh
+covered insets 0 0 34 0
+finger pans 200 pixels left at 300 200
+wait 1000 ms
+refresh
+move scroller notebook to 10000 settled
+refresh
+expect notebook height 535
+expect button "Appearance" at 176 306, 46 by 46
+expect group 12 "Note Dates" at 160 249, 240 by 44

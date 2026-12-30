@@ -1,21 +1,37 @@
 use std::sync::Arc;
 
 use drawing::FrameSize;
-use geometry::{
-    Insets, Rect, Scale, Size, pixels_from_f64, whole_pixels_nearest, whole_pixels_u16,
-};
+use geometry::{Insets, Rect, Scale, Size, device_pixels_nearest, pixels_from_f64};
 use host_contract::{
     App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
     HostRequest, HostState, HostTime, Lifecycle, Preferences, Scroller, ScrollerMotion,
-    ScrollerMove, ScrollerName, ServiceRequest,
+    ScrollerName,
 };
 use host_shared::{ThreadWakes, offer_thread_working_time_to_time_limit};
 
+mod held_rows;
+mod keyboard;
+mod platform_alerts;
+mod platform_day_pickers;
+mod platform_menus;
 mod platform_requests;
+mod scroller_changes;
+mod sheet;
+mod shown_by_platform;
+mod shown_in_turn;
+mod slots;
 mod text_input;
 
+pub use platform_alerts::AlertsToFollow;
+pub use platform_day_pickers::DayPickersToFollow;
+pub use platform_menus::{MenuEnd, MenusToFollow};
 use platform_requests::PlatformRequests;
 pub use platform_requests::WindowChange;
+pub use sheet::SheetChange;
+use sheet::SheetFollowing;
+pub use shown_by_platform::ShownByPlatformToFollow;
+use slots::SlotsFollowing;
+pub use slots::{SlotArea, SlotInArea};
 use text_input::TextInputFollowing;
 
 /// The size of the view the app draws into, in points, how many device pixels make one point, and how far in from
@@ -105,6 +121,9 @@ pub struct ScrollerHost<A: App> {
     close_requested: bool,
     close_wanted: bool,
     text_input: TextInputFollowing,
+    keyboard_over_app_area: Option<Rect>,
+    sheet: SheetFollowing,
+    slots: SlotsFollowing,
     thread_wakes: Arc<ThreadWakes>,
 }
 
@@ -138,6 +157,7 @@ impl<A: App> ScrollerHost<A> {
             area: app_area(view),
             abilities,
             preferences,
+            sheet: None,
         };
         let mut host = Self {
             app,
@@ -151,6 +171,9 @@ impl<A: App> ScrollerHost<A> {
             close_requested: false,
             close_wanted: false,
             text_input: TextInputFollowing::default(),
+            keyboard_over_app_area: None,
+            sheet: SheetFollowing::default(),
+            slots: SlotsFollowing::default(),
             thread_wakes: Arc::new(ThreadWakes::default()),
         };
         offer_thread_working_time_to_time_limit();
@@ -179,6 +202,7 @@ impl<A: App> ScrollerHost<A> {
                 kind: HostEventKind::WokenByThread,
             });
             self.take_app_requests();
+            self.tell_of_sheet_closed_or_asked_for_again(now);
         }
         self.pass_late_answers(now);
     }
@@ -199,12 +223,13 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// Whether the host has something to do in the next layout pass: a frame to draw, a change of a scroller to
-    /// hand over, a host service to answer or a request of text input to follow.
+    /// hand over, a host service to answer, a request of text input to follow or a sheet to show or close.
     pub const fn wants_layout(&self) -> bool {
         self.frame_wanted
             || !self.scroller_changes.is_empty()
             || !self.platform.services_to_answer.is_empty()
             || self.wants_text_input_followed()
+            || self.sheet.has_change()
     }
 
     /// Every request the app made since the last call, in order, for a host made with [`Self::driven`].
@@ -222,15 +247,6 @@ impl<A: App> ScrollerHost<A> {
             keyboard: self.state.area.keyboard,
             ..app_area(view)
         };
-        self.deliver(now, HostEventKind::StateChanged(self.state.clone()))
-    }
-
-    /// Tells the app the part of its area an on-screen keyboard covers, or that none does, if that changed.
-    pub fn set_keyboard(&mut self, keyboard: Option<Rect>, now: HostTime) -> EventOutcome {
-        if keyboard == self.state.area.keyboard {
-            return EventOutcome::Ignored;
-        }
-        self.state.area.keyboard = keyboard;
         self.deliver(now, HostEventKind::StateChanged(self.state.clone()))
     }
 
@@ -333,8 +349,9 @@ impl<A: App> ScrollerHost<A> {
     pub fn frame(&mut self, now: HostTime) -> Frame {
         self.frame_wanted = false;
         let frame = self.app.draw_frame(FrameRequest { time: now });
-        self.platform.paste_control = frame.display_list.paste_control_slot();
+        self.slots.follow(&frame);
         self.take_app_requests();
+        self.tell_of_sheet_closed_or_asked_for_again(now);
         self.pass_thread_wakes(now);
         frame
     }
@@ -344,14 +361,15 @@ impl<A: App> ScrollerHost<A> {
     /// A frame drawn for an earlier size is drawn as it is, clipped or with nothing beyond it, and never stretched.
     pub fn frame_size(&self) -> FrameSize {
         FrameSize {
-            width: device_pixels(self.view.width, self.view.scale),
-            height: device_pixels(self.view.height, self.view.scale),
+            width: device_pixels_nearest(self.view.width, self.view.scale),
+            height: device_pixels_nearest(self.view.height, self.view.scale),
         }
     }
 
     fn deliver(&mut self, now: HostTime, kind: HostEventKind) -> EventOutcome {
         let outcome = self.app.handle_event(HostEvent { time: now, kind });
         self.take_app_requests();
+        self.tell_of_sheet_closed_or_asked_for_again(now);
         self.pass_thread_wakes(now);
         outcome
     }
@@ -366,12 +384,12 @@ impl<A: App> ScrollerHost<A> {
             match request {
                 HostRequest::Frame => self.frame_wanted = true,
                 HostRequest::Service { id, service } => {
-                    if let ServiceRequest::ReadClipboard { formats }
-                    | ServiceRequest::CheckClipboard { formats } = &service
-                    {
-                        self.platform.pasted_formats = Some(formats.clone());
-                    }
-                    self.platform.services_to_answer.push((id, service));
+                    self.platform.keep_service_to_answer(id, service);
+                }
+                HostRequest::CloseMenu(id) => self.platform.close_menu(id),
+                HostRequest::CloseAlert(id) => self.platform.close_alert(id),
+                HostRequest::AlertFieldChecked(id, check) => {
+                    self.platform.alerts.keep_field_check(id, check);
                 }
                 HostRequest::SetScroller(scroller) => self.keep_scroller_change(scroller),
                 HostRequest::RemoveScroller(name) => self.keep_scroller_removal(name),
@@ -379,6 +397,7 @@ impl<A: App> ScrollerHost<A> {
                 HostRequest::TextInput(request) => self.keep_text_input_request(request),
                 HostRequest::WakeAt(time) => self.platform.wake_at = Some(time),
                 HostRequest::PointerShape(shape) => self.platform.pointer_shape = Some(shape),
+                HostRequest::LookUp(text) => self.platform.text_to_look_up = Some(text),
                 HostRequest::ShowEditMenu => self.platform.edit_menu_wanted = true,
                 HostRequest::SetMinimumWindowSize(size) => {
                     self.platform.change_window(WindowChange::LeastSize(size));
@@ -404,76 +423,11 @@ impl<A: App> ScrollerHost<A> {
                 }
                 HostRequest::SetAppearance(appearance) => self.platform.set_appearance(appearance),
                 HostRequest::SetMenuBar(menu_bar) => self.platform.set_menu_bar(menu_bar),
+                HostRequest::ShowSheet { height } => self.sheet.show(height),
+                HostRequest::CloseSheet => self.sheet.close(),
+                HostRequest::CloseDayPicker(id) => self.platform.close_day_picker(id),
             }
         }
-    }
-}
-
-impl<A: App> ScrollerHost<A> {
-    fn keep_scroller_change(&mut self, scroller: Scroller) {
-        let pending = self
-            .scroller_changes
-            .iter_mut()
-            .find_map(|change| match change {
-                ScrollerChange::Set {
-                    scroller: kept,
-                    offset_moved,
-                } if kept.name == scroller.name => Some((kept, offset_moved)),
-                _ => None,
-            });
-        let known = self
-            .scrollers
-            .iter_mut()
-            .find(|known| known.name == scroller.name);
-        let applied = known.map(|known| {
-            known.set = scroller;
-            known.scroller_offset
-        });
-        let moved = |jumped_before: bool| {
-            if jumped_before || scroller.moved != ScrollerMove::KeepMotion {
-                ScrollerMove::Jump
-            } else {
-                ScrollerMove::KeepMotion
-            }
-        };
-        if let Some((kept, offset_moved)) = pending {
-            let offset_before = if *offset_moved {
-                Some(kept.scroller_offset)
-            } else {
-                applied
-            };
-            *offset_moved |= offset_before
-                .is_none_or(|before| before.total_cmp(&scroller.scroller_offset).is_ne());
-            *kept = Scroller {
-                moved: moved(kept.moved == ScrollerMove::Jump),
-                ..scroller
-            };
-            return;
-        }
-        if applied.is_none() {
-            self.scrollers.push(ScrollerPlace {
-                name: scroller.name,
-                set: scroller,
-                scroller_offset: scroller.scroller_offset,
-                motion: None,
-            });
-        }
-        self.scroller_changes.push(ScrollerChange::Set {
-            scroller: Scroller {
-                moved: moved(false),
-                ..scroller
-            },
-            offset_moved: applied
-                .is_none_or(|before| before.total_cmp(&scroller.scroller_offset).is_ne()),
-        });
-    }
-
-    fn keep_scroller_removal(&mut self, name: ScrollerName) {
-        self.scrollers.retain(|known| known.name != name);
-        self.scroller_changes.retain(|change| {
-            !matches!(change, ScrollerChange::Set { scroller, .. } if scroller.name == name)
-        });
-        self.scroller_changes.push(ScrollerChange::Removed(name));
     }
 }
 
@@ -485,8 +439,4 @@ fn app_area(view: ViewSize) -> AppArea {
         keyboard: None,
         window_buttons: view.window_buttons,
     }
-}
-
-fn device_pixels(points: f64, scale: f64) -> u16 {
-    whole_pixels_u16(u32::try_from(whole_pixels_nearest(points * scale)).unwrap_or(0))
 }

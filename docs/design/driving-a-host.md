@@ -62,6 +62,9 @@ replaces, and shares everything else with it.
   the host's layout pass, the same function the content view's `layout` runs, and presents to the drawing layer, a
   `CAMetalLayer` drawn on the graphics card. The driven window keeps each frame readable, so the image it hands the
   driver is the frame presented, read back from the graphics card (ADR 0010).
+  It reports `menus: Drawn` where the program reports `Platform`, since the loop of an open `NSMenu` would hold the
+  driver, and `alerts: Drawn` too, since the driver has no step that presses a button of an `NSAlert` or types in its
+  field. So its scripts run with the kit's menus and dialogs.
   Since the host owns its scrollers, a move of a scroller puts the scroll view of that name where the step says, with
   the motion it names, and the host tells the app as its layout pass does. A scroll event is made as the system makes
   one, in both axes, and given to the `scrollWheel:` of the scroll view under the mouse. Keys, the mouse and text input go to the host's own handling, the
@@ -134,6 +137,7 @@ where the two traces differ. `docs/research/macos-scrolling.md` holds the first 
 | `scroller-moved`, `scroller-extent` | When the clip view's bounds change, and when the length that scrolls or the height shown changes |
 | `frame-drawn` | When the app finishes drawing and presenting a frame, with how long it took |
 | `committed` | At the end of the event loop's turn, after Core Animation's commit, when the scroll view is somewhere new, with the knob's place |
+| `menu` | In the scroll `menu-openings`, when a menu is asked for by the release of the click on its button, first shown, dismissed with Escape, and gone |
 
 The scroll a trace plays is given inside the program, one input at each refresh that calls back within its first half.
 A window on a display other than the main one is called back on the main display's beat, and an input that came later
@@ -145,6 +149,22 @@ the pressed mouse past an end and holds it there: `NSTextView`'s own tracking lo
 and the app's view is given them. None needs a permission from macOS. `NSScrollView` ignores momentum it did not make,
 so momentum is traced only from a person's own scroll, the scroll `by-hand`, which plays nothing and ends when the
 window is closed.
+
+The scroll `menu-openings` opens the note list filter's menu and dismisses it eleven times, to compare the platform's
+menus with the kit's on one host. A trace runs the program as it ships, with the platform's menus, where a script's
+driven window has the kit's; with `NOTEBOOK_TRACED_MENUS=kit` the app is told that its host has no menus, and nothing
+else differs. A menu the kit draws is shown at the commit of the first frame that draws any of it, though faint, and
+gone at the commit of the first that draws none. A menu of the platform's is shown while the window server lists a
+menu's window of the program's that is not clear. A thread of its own asks for that about every millisecond, only
+between an input and what it waits for, since the main thread is inside the menu's own loop. The times to compare are
+therefore to a menu's first sight, and leave out how long it takes to be fully there. The two ends are not quite the
+same: the kit's frame is committed up to a refresh before the screen shows it, so a difference of less than a refresh
+says nothing.
+
+The refreshes missed are those of which the main thread was not told in time, from the click to Escape and from Escape
+to the next click. They say that the main thread was held up, by whichever menu. They do not say whether the platform's
+menu, which the main thread does not draw, moved smoothly, nor whether the graphics card finished a frame of the kit's
+late, which the trace's `frame-finished` and `frames-lost` entries hold.
 
 A comparison counts a frame as late when it reached the screen at a later refresh than the first refresh after the
 earliest input it showed, and it compares where the scroll view was after each input, how far it went past each end,

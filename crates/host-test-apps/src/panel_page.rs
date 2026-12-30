@@ -1,14 +1,16 @@
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::ScrollerName;
 use interface_kit::{
-    Alignment, Length, OverlayOfViews, PanelContent, PanelFoot, Role, Style, TextFieldEvents,
-    TextFieldLook, TextFieldShape, View, column, panel, text, text_field,
+    Alignment, Length, OverlayOfViews, PanelContent, Role, Style, TextFieldEvents, TextFieldLook,
+    TextFieldShape, View, column, panel, text, text_field,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
 use crate::list_page::{ListPageRow, rows_list};
-use crate::menu_page::{LABEL, WHOLE_AREA, fill_paper, page_button, page_line, style_around_words};
+use crate::menu_page::{
+    FILLS_ITS_PARENT, LABEL, fill_paper, page_button, page_line, style_around_words,
+};
 
 /// Where the panel page's Open Panel button lies.
 pub const OPEN_PANEL_BUTTON: Rect = Rect::new(Point::new(20.0, 16.0), Size::new(120.0, 28.0));
@@ -22,7 +24,6 @@ pub const PANEL_BODY_HEIGHT: f32 = 420.0;
 const PRESSED_LINE: Point = Point::new(160.0, 21.0);
 const PRESSED_LINE_WIDTH: f32 = 150.0;
 const BODY_PADDING: f32 = 16.0;
-const FOOT_PADDING: f32 = 12.0;
 const BODY_GAP: f32 = 8.0;
 const LINE_HEIGHT: f32 = 20.0;
 const LINE_NAMES: [&str; 14] = [
@@ -152,22 +153,13 @@ fn panel_lines() -> View<ControlsAction> {
     column(lines)
 }
 
-fn page_panel_foot(_: PanelPageValues) -> View<ControlsAction> {
-    column((panel_button("foot button", "Foot"),)).style(Style {
-        padding: Insets::new(FOOT_PADDING, BODY_PADDING, FOOT_PADDING, BODY_PADDING),
-        align_children: Alignment::Start,
-        ..Style::COLUMN
-    })
-}
-
-fn page_panel(values: PanelPageValues) -> View<ControlsAction> {
+fn page_panel(_: PanelPageValues) -> View<ControlsAction> {
     panel(PanelContent {
         name: "panel",
         title: "Panel",
         scroller: ScrollerName("panel"),
         line_length: LINE_HEIGHT,
         close: ControlsAction::Panel(PanelAction::Close),
-        foot: Some(PanelFoot::new("panel foot", values, page_panel_foot)),
         body: column((
             panel_button("first button", "First"),
             panel_field(),
@@ -187,7 +179,7 @@ fn page_panel(values: PanelPageValues) -> View<ControlsAction> {
 
 /// The panel page: a button "Open Panel" that opens the kit's panel, titled "Panel", over a list of `rows`, marked as
 /// `marked` says, across the app area. The panel holds a button "First", a text field "Word", fourteen lines and a
-/// button "Last", and as a sheet its foot holds a button "Foot"; a line beside the button that opens it says which of
+/// button "Last"; a line beside the button that opens it says which of
 /// its buttons was pressed last.
 pub fn panel_page(
     values: PanelPageValues,
@@ -226,7 +218,7 @@ pub fn panel_page(
     .named("panel page")
     .style(Style {
         padding: Insets::new(PANEL_PAGE_LIST_TOP, 0.0, 0.0, 0.0),
-        ..WHOLE_AREA
+        ..FILLS_ITS_PARENT
     })
     .draw(fill_paper)
 }

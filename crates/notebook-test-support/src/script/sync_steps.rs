@@ -1,4 +1,3 @@
-use notebook_app::sync_status_name;
 use notebook_sync_contract::SyncStatus;
 
 use crate::script::recorded_storage::LibraryWrite;
@@ -88,7 +87,7 @@ fn sync_status_choices(and: &str) -> String {
 }
 
 const fn sync_status_named(status: SyncStatus) -> (&'static str, SyncStatus) {
-    (sync_status_name(status), status)
+    (status.name(), status)
 }
 
 pub const SYNC_STEPS: &[(&str, ReadStep)] = &[

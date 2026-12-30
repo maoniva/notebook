@@ -34,7 +34,7 @@ undo step.
 ## Words this note uses
 
 `GLOSSARY.md` holds setting, reach, settings pane, theme, appearance mode, text width, text size, note spacing, note
-separator, note date, slider, appearance preview and selection end. These are for how the code is built:
+separator, note date, slider and selection end. These are for how the code is built:
 
 - **Settings holder**: what a setting's value belongs to, the library or one notebook.
 - **Synced value**: a value in the table that syncs. **Device value**: a value in the table that does not.
@@ -78,6 +78,7 @@ a record hold. The rows are in the spec's order, which is the pane's.
 | `text_size` | Font size | whole pixels | 10 to 32 | the host's `body_text_size`: 13 on the Mac and Linux, 17 on the iPhone | this device |
 | `line_height` | Line height | ten-thousandths of the text size | 10000 to 25000 | 15294 | every device |
 | `text_width` | Note width | whole pixels | 400 to 1200 | 544 | every device |
+| `side_margin` | Margin | whole pixels | 4 to 48 | 24 | this device |
 | `block_spacing` | Paragraph spacing | ten-thousandths of a line | 0 to 10000 | 3077 | every device |
 | `first_line_indent` | First line indent | ten-thousandths of the width of the digit 0 | 0 to 100000 | 0 | every device |
 | `list_item_spacing` | List item spacing | ten-thousandths of a line | 0 to 10000 | 3077 | every device |
@@ -175,6 +176,28 @@ and rounded once, at the end:
   margin on each side where that is narrower. Where the primary pointer is a finger the row is not shown and the
   setting is not read (#201): the column is at most its default, 544, so an iPhone in landscape or a wide touch screen
   keeps today's column, and a width chosen on the Mac travels to the iPhone without changing its look.
+- **The side margin** (#1103) is the other half: shown, as "Margin" in Note width's place, and read only where the
+  primary pointer is a finger. Elsewhere it is its default, 24. The text column is the room less the side margin on each
+  side, still at most 544 wide and in the middle. Where the platform covers more of a side than the side margin, as the
+  camera's cut-out does in landscape, the text keeps clear of what is covered instead.
+  - Its least is 4 and not 0. At 0 half of the caret's width is off the screen at the start and at the end of a full
+    line, 1 pixel of 2 at a text size of 17 and 2 of 4 at 32, and so are the tails of italic letters: EB Garamond's f and
+    j reach 0.2 of their size left of where they start, which is 3.4 pixels at 17. At a text size of 17, 4 shows
+    both whole with no rule for the edge. The caret is whole at every text size, but a longer tail still loses its tip:
+    1.2 pixels of a large heading's at 17, and 2.4 of body text's at 32 (`docs/not-yet.md`).
+  - Bullets, dashes, checkboxes and numbers keep their places beside their items' text. A number wider than its step has
+    always reached into the side margin. Where that is narrower than 24, the item moves right by as much of the number as
+    24 would have shown and it does not, so the whole number is on the screen. At a text size of 32 and a margin of 4,
+    that is 7 pixels for item 20, which then stands out of line with item 19. A whole number was chosen over the usual
+    place, since a number cut short reads as another number. A child block of such an item does not move with it
+    (`docs/not-yet.md`).
+  - A tap on the paper beside the text does what it does at 24, but beside a checkbox or a wide list number: its reach
+    goes as far left of it as ever, which at 4 is all the paper there is for an item at the least indent and at ordinary
+    text sizes, so a tap at the edge goes to the checkbox or the number and not to the text.
+  - Where the room beside the text is narrower than 24, the caret stops at the end of it after spaces typed on past the
+    end of a full line. Elsewhere, as on the desktop, it goes on past the text with each space.
+  - The text is laid out again when only what the platform covers at the sides changes, as when an iPhone turns and
+    tells its size and its covered parts apart.
 - **Note spacing.** Each margin of a note view is one line of body text at 0, what it is today at 10000, and evenly
   in between: `line + note_spacing / 10000 × (today's margin − line)`, rounded. Today's margin still depends on the
   viewport's height and the note's (`notebook-view`, `NoteViewMargins`). The new note control, the margins' clicks and
@@ -189,15 +212,31 @@ and rounded once, at the end:
     none covers another. In a run of such notes each gives way to the next, so the differences add up: with starts 34
     apart, each header lies 10 further above its note than the one after it, and all of them move as a note comes into
     reach below the view.
-  - A header is pinned at its pin top, 54 beside the notebook view, and leaves with its note's last line. There, a note
-    whose text ends less than a header below the pin top therefore shows only the foot of its header, cut at the pin
-    top. At 0%, at the start of the notebook, that is a first note of one or two lines. One line is the worst: the note
-    starts at 26, so its header ends at 70 and 16 of the 44 pixels show; two lines lose 4 pixels. Any other note that
-    short is cut the same once it is scrolled that near the top. Another note's header comes whole again by scrolling
-    up; the first note's does at a wider spacing or once the note is longer.
-  - Going to a note puts its note view's top at the top of the viewport. Where the platform covers more of the top than
-    the top margin, as an iPhone's status bar or a Mac window's title bar does, the viewport stops earlier, so the first line lies just below the
-    covered part.
+  - A note info header is pinned at its pin top, 12 below the header band and so at 54 beside the notebook view, and
+    leaves with its note's last line. There, a note that starts above the pin top and whose text ends less than a note
+    info header, 44, below it therefore has its note info header above the pin top, whole. Only where the text ends less
+    than 32 below the pin top does the note info header reach under the header band, 42 tall, which takes the presses
+    there ("The desktop: three parts side by side" in `docs/design/sidebars.md`). At 0%, at the start of the notebook, a
+    first note of one or two lines has its note info header above the pin top: with one line it starts at 26, so 16 of
+    its 44 pixels lie under the band, and with one paragraph on two lines at 42, clear of it. Any other note's note info
+    header does the same once the end of its text is scrolled that near the top.
+  - Going to a note shows as much of it as fits between what the platform covers at the top of the viewport, as an
+    iPhone's status bar or a Mac window's title bar does, and at its foot, as the home indicator does (#1084). An
+    on-screen keyboard does not count (`docs/open-questions/0030-going-to-a-note-with-the-keyboard-up.md`). The margins stay as they are, there to be scrolled to:
+    - Its note view's top goes to the top of the viewport while the note's last block then ends clear of what is
+      covered at the foot.
+    - A note whose end that would push off the screen is scrolled on until its last block ends just clear of what is
+      covered at the foot, so all of it shows.
+    - It is scrolled on only until one line of body text, at the text size and line height in effect, is left between
+      the covered top and its first line, or its note date where it has one (#1114). A note too tall for the room
+      opens there, and so does one whose end would fit only without that line.
+    - Where the top margin is shorter than the covered top and that line together, the viewport stops earlier, with the
+      line above the note whether the note fits or not, so the place does not jump as a note grows. At a note spacing of
+      0% the line is the whole top margin, and nothing of the note above shows below the covered top.
+    - The notebook's two ends stop the viewport as ever. At a low note spacing on an iPhone the first note's first line
+      therefore stays under the status bar (`docs/open-questions/0023-the-first-line-under-the-status-bar.md`), and
+      a last note that only just fits can keep up to 8 pixels under the home indicator, whose 34 are more than a bottom
+      margin of 26.
 - **The note separator** is drawn at `note_separator_opacity` / 10000 of its colour's opacity, and `40 +
   note_separator_width / 10000 × (text column − 40)` wide, centred in the text column. At an opacity of 0 nothing is
   drawn and its space stays. A section break is drawn as it is today.
@@ -561,7 +600,7 @@ by a view inside another is shown over it and closes alone (#760, `docs/design/c
 
 **`panel`** (#197): a view over the app area that holds what its user lays on it, set up in its opener's scope and laid
 out on top as an overlay of views, on the kit's scroll view and animation views, with a dialog's surface. Its user gives
-its title, its body, a foot for a finger, and the action that closes it. Both its arrangements are built
+its title, its body and the action that closes it. Both its arrangements are built
 (`docs/design/components.md`, "The panel"). Phase 4.3's
 transcription dialog and prompt editor may use it later and add what they need then.
 
@@ -570,7 +609,8 @@ transcription dialog and prompt editor may use it later and add what they need t
     opens the info sidebar, 320 wide, as tall as its content and at most the room; its body scrolls inside it. Corners
     of the dialog's radius, its hairline and its shadow.
   - **A sheet**, with a finger: over the whole app area below `covered_top`, with a header holding its title and
-    Done, a scrolling body, and its user's foot, which stays in place while the body scrolls.
+    Done, which stays in place while the body scrolls. No host shows it since the iPhone's settings pane lies in a
+    sheet of the platform's (#973); it is what a touch host without sheets would show.
 - **No scrim when floating.** The notebook behind it is the person's preview, and a dimmed notebook would show a look
   they did not choose. The views behind it go on scrolling by the wheel and the trackpad, and are drawn as they
   change. A press outside closes it and reaches nothing else.
@@ -617,8 +657,9 @@ The stepper, the switch and the swatch of the November note are not built; the p
 ## The settings pane
 
 `notebook-settings-pane`, a screen crate under rule 27, on screen code, and rule 28, on blocking work, of
-`docs/architecture.md`: a set-up function that returns the kit's panel titled "Appearance", holding one form.
-`notebook-app` sets it up in the root's scope, hands it the settings in effect, and applies the actions it names.
+`docs/architecture.md`: a set-up function that returns the kit's panel titled "Appearance", holding one form, and
+another that returns the same form for the iPhone's sheet. `notebook-app` sets it up in the root's scope, hands it the
+settings in effect, and applies the actions it names.
 
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
   Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height
@@ -637,7 +678,7 @@ The stepper, the switch and the swatch of the November note are not built; the p
   event or frame, of the day. An open menu keeps the items and the check mark it opened with until it closes. The menu's last
   item is Custom ("The custom format", below).
   Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown where the primary pointer is
-  a finger. Format, Opacity, Size and Space below show only while Show is not None.
+  a finger, and Margin only there. Format, Opacity, Size and Space below show only while Show is not None.
 - **The custom format** (#707, `custom_note_date_format.rs`). The row Format reads "Custom" for a stored pattern none of
   the seven has, and once Custom is chosen, which stores nothing. Below the row are then a text field, "Custom format",
   holding the pattern in use, so it starts from the format before; today's date in that pattern, in the person's time
@@ -650,31 +691,42 @@ The stepper, the switch and the swatch of the November note are not built; the p
     when that pattern returns.
   - Escape in the field puts a text that does not read back to the pattern in use, and closes the pane when the text
     reads. Return does nothing.
-- **A slider's words.** The text size and the note width in pixels, such as "13" and "544"; the line height as a
+- **A slider's words.** The text size, the note width and the margin in pixels, such as "13" and "544"; the line height as a
   factor, such as "1.53"; the spacings in lines, such as "0.3"; the first line indent in widths of 0, such as "1.5";
   the note spacing as a percentage; the opacities from 0 to 1, such as "0.6"; the divider width and the date's size as
   percentages.
-- **A slider's step** is 1 pixel for the text size and 10 for the note width, 0.01 for the line height, 0.1 of a line
+- **A slider's step** is 1 pixel for the text size and the margin and 10 for the note width, 0.01 for the line height, 0.1 of a line
   for the spacings, half a width of 0 for the first line indent, 5% for the note spacing and the divider width, 0.1 for
   the opacities of the divider and the note date, and 1% for the note date's size.
 - **It shows and writes the library's values**, whatever the current notebook holds, since no interface sets a
   notebook's yet. A row follows the library's value as it changes, from a remote change too.
-- **The appearance preview** (#710, `appearance_preview.rs` in `notebook-settings-pane`, its leaf in `notebook-app`): with a finger, the sheet's foot holds a
-  notebook view drawn by the notebook view's own layout and drawing from fixed sample text, which is not in the library:
-  the end of one note, the separator, then a note with its date, a heading, two body blocks and a list of three items. It
-  is described as "Preview", taking no focus and no caret. Under a mouse there is none: the notebook is the preview.
-  - It is a third of the height nothing covers, so it shrinks while the on-screen keyboard is up, and its paper goes
-    down to the bottom edge under what the platform covers there.
-  - It follows every setting at once in the mode in effect. The sample note was written on 19 December 2026, whatever
-    the day, and shows no date while Show is None.
-  - It moves to the part the setting being changed affects and stays there: the heading for the font, the weight, the
-    font size and the line height; the gap between the body blocks for their spacing and the first line indent; the list;
-    the separator; or the note date. Mode and Reset Appearance leave it where it is, and so does a remote change. The
-    shell holds the part beside the settings in effect, not the interface model, since a change of a setting alone moves
-    it, and each opening of the pane starts it at the heading.
-  - The note spacing is scaled by its height against the app area's, and with it the one line a note keeps at the
-    closest spacing, so each step of the slider moves the sample notes and they lie as close, for the appearance
-    preview's height, as the notes do for the app area's.
+- **On the iPhone it lies in a sheet of the platform's** (#973, `settings_pane_in_sheet.rs`,
+  `docs/design/platform-sheet.md`), 300 pixels tall and with that about as tall as the keyboard, so the notebook above
+  it shows each change as the person makes it.
+  - Over it, 10 pixels from the sheet's top and trailing edges, floats a tick, a floating control described as the
+    button "Done". It has a hairline, which the controls over the sidebars' feet do without
+    (`docs/design/components.md`, "A floating control"). The page scrolls over the whole sheet, so its
+    rows show up to the sheet's top edge, under the tick. This is the owner's choice over a strip that rows end at, and
+    a press on the tick is the tick's alone.
+  - The page starts with room as tall as the panel's header, so that scrolled to its top no row lies under the tick. In
+    that room, on the tick's line and level with the labels, lies the title "Appearance" (`panel_title`), in the type of
+    the panel's title and described as a heading. It scrolls with the settings. A pull down from their top moves the
+    sheet, and the title with it.
+  - It draws no paper. The background is the platform's (`docs/design/platform-sheet.md`), glass from iOS 26 on, over
+    which the labels and values are in the kit's ink and the sliders, choices and the field have the kit's fills.
+  - The tick, Escape and a drag down that finds the page at its top close it. With the keyboard up for the custom
+    format's field, `UIKit` takes a first drag down to put the keyboard away, and the next closes the pane.
+  - The page behind it can only be scrolled (`PageBehindSheet::OnlyScrolls`): a press there edits, selects, opens and
+    closes nothing, and leaves the focus in the pane, so the keyboard stays down. While the custom format's field has
+    the keyboard, `UIKit` dims the page and it can't be scrolled either. The strip takes no pan, as while any settings
+    pane or dialog shows, and a pull of the notebook past its end makes no new note.
+  - The notebook view keeps room for the sheet below its last note (`docs/design/scroll-view.md`), so the end of the
+    notebook can be read above it.
+  - The place kept as a setting changes the layout is the caret's block only where the caret shows above the sheet. A
+    caret hidden under it is out of sight, so the viewport anchor's block is kept then ("What a saved note height is
+    keyed by").
+  - `notebook-app` chooses by `HostAbilities::sheets` (`settings_pane_views.rs`), so a host without sheets shows the
+    kit's panel.
 
 **In the interface model**: whether the settings pane is open, and the text in the custom format's field, none until
 Custom is chosen or a text is typed there. The actions:
@@ -698,14 +750,14 @@ the interface for them, when it comes, adds its actions and nothing beneath them
 - **While it shows** the chrome does not hide, no caret is drawn, and the toolbar is gone; they come back as it
   closes. The model keeps whether the toolbar shows and answers that it is hidden meanwhile, so it comes back over the
   same selection.
-- **Keys while it shows.** The kit's panel keeps every key, so `NotebookApp` turns a key for an action that applies
-  over the pane, its own key and the text size keys, into the choice of the menu bar's item of that name, as the Mac
-  sends it (`NamedAction::applies_over_the_settings_pane`). While a dialog asks, the pane's own among them, the pane's
-  key and menu item do nothing. While the menu of a row is open, such as Format's, they close the menu and the pane
-  together, whichever way the menu was opened, and the focus goes back to the notebook view, as when the pane closes
-  alone (#832).
+- **Keys while it shows.** The panel and the sheet keep every key, so `NotebookApp` turns a key for an action that
+  applies over the pane, its own key and the text size keys, into the choice of the menu bar's item of that name, as the
+  Mac sends it (`NamedAction::applies_over_the_settings_pane`). While a dialog asks, the pane's own among them, the
+  pane's key and menu item do nothing. While the menu of a row is open, such as Format's, they close the menu and the
+  pane together, whichever way the menu was opened, and the focus goes back to the notebook view, as when the pane
+  closes alone (#832).
 - **Its scroller** on a host that owns its scrollers lies wholly inside the notebook's and clear of the note list's
-  under a mouse, and with a finger wholly inside the pane of the strip that fills the screen, as the scripts
+  under a mouse, and in the iPhone's sheet spans the sheet area, as the scripts
   `settings-pane-scroller-lies-clear-of-the-sidebars-on-macos` and
   `settings-pane-opens-from-the-info-sidebar-with-a-finger` show.
 - **Focus.** The notebook view's focus is `false` meanwhile, and typing into a field of the pane is not the model's
@@ -863,7 +915,8 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
 
 - **What enters it.** The font, the weight, the line height, the block spacing, the list item spacing and the
   first line indent, and of the note date whether it shows, its size and its space below. The text width and the text
-  size already do. Not the note spacing, the separator's opacity and width, the note date's words, format and opacity,
+  size already do. So does the room beside the text where it is narrower than 24, since a wide list number then moves its
+  item (`TextLayoutEnvironment::fingerprint`), which leaves the heights saved at the default side margin valid. Not the note spacing, the separator's opacity and width, the note date's words, format and opacity,
   or the mode, since none changes a note height. Margins are not part of a note height.
 - **They enter the fingerprint**, and `layout_environments` keeps its columns. `notebook-drawing` mixes the values in
   effect into `text-layout`'s 8 bytes, in a fixed order, to make the 8 bytes storage is given. Storage only ever
@@ -886,7 +939,7 @@ and an 8 byte `layout_fingerprint` that `text-layout` makes from the layout libr
   the four looks used last (`docs/open-questions/0022-saved-note-heights-when-notebooks-have-their-own-look.md`).
 - **Speed.** A budget for a change of one layout setting on the large generated library, set from three runs, in
   `xtask/src/speed_budgets.rs` with its runs in `docs/speed-measurements.md` (#201), and one for a finger's drag of a
-  slider over the appearance preview (#710), set from three runs with the processor kept busy between the moves (#319).
+  slider in the iPhone's sheet (#973), measured with the processor kept busy between the moves (#319).
 
 ## What the host contract gains
 
@@ -1005,9 +1058,8 @@ pane in the real program on Linux, drags a slider and finds its value kept after
 | 1, opening it | `settings-pane-opens-from-the-macs-application-menu`, `settings-pane-opens-and-closes-by-its-key` |
 | 2, the iPhone's button | `settings-pane-opens-from-the-info-sidebar-with-a-finger` |
 | 3, the notebook in view and scrolling | `settings-pane-lets-the-notebook-scroll-behind-it`, `panel-floats-at-the-top-right-of-a-wide-room` |
-| 4, closing it | `settings-pane-opens-and-closes-by-its-key`, `settings-pane-opens-from-the-info-sidebar-with-a-finger`, `settings-pane-closed-by-a-pan-from-its-header-over-the-note-list` |
-| 5, the preview at the foot | `appearance-preview-stays-in-place-while-the-settings-scroll` |
-| 6, the part a setting changes | the scripts `appearance-preview-follows-...` |
+| 4, closing it | `settings-pane-opens-and-closes-by-its-key`, `settings-pane-in-the-iphone-s-sheet-leaves-the-notebook-only-its-scrolling` |
+| 5 and 6, the preview at the foot | Replaced by the person's own notebook above the iPhone's sheet (#940, story 7): `settings-pane-in-the-iphone-s-sheet-leaves-the-notebook-only-its-scrolling`, `settings-pane-in-the-iphone-s-sheet-keeps-the-place-in-view-while-sizes-change` |
 | 7, the notebook follows a slider | `settings-pane-font-size-and-its-keys-follow-each-other`, `settings-changed-in-the-middle-of-a-notebook-keep-the-anchor` |
 | 8, one slider put back | `slider-put-at-its-default-by-a-double-click`, `slider-put-at-its-default-by-a-double-tap`, `slider-caught-at-its-default-plays-one-haptic` |
 | 9, scrolling past sliders | `slider-passes-a-finger-s-upward-drag-to-the-scroll-view` |
@@ -1111,5 +1163,6 @@ type and the sync section under "After Phase 4" in `docs/roadmap.md`.
 | #832 | The row Format | "The settings pane", the seven formats, and the pane's key while a menu is open |
 | #707 | How the note date reads | `note_date_format`, "Dates" for a custom pattern, "The settings pane", the custom format |
 | #708 | Selecting and copying the note date | "The note date in a selection" |
-| #710 | The appearance preview | "The settings pane", the appearance preview |
+| #710 | The appearance preview, taken out by #973 | |
+| #973 | The settings pane in the iPhone's sheet | "The settings pane", on the iPhone |
 | #203 | Closing checks | "Testing", end to end, the Mac and the iPhone, the rows for `docs/not-yet.md` |

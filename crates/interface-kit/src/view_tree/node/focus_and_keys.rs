@@ -20,7 +20,8 @@ pub enum KeyTaken {
     ByFocused,
     /// A view around the focused one took it.
     ByViewAround,
-    /// A leaf inside the focused view that describes nothing took it, which leaves whether the focus is drawn as it was.
+    /// A leaf inside the focused view that describes nothing took it, which leaves whether the focus is drawn as it
+    /// was.
     ByLeafInside,
 }
 
@@ -338,7 +339,7 @@ impl<A: Clone + 'static> Node<A> {
         focused: KeyboardAndWindowFocus,
         descriptions: &mut ControlDescriptions,
     ) {
-        if self.is_hidden() {
+        if self.reach.is_out_of_reach() {
             return;
         }
         let place = self.drawn_place;

@@ -1,5 +1,8 @@
-//! Tests of `cargo xtask check`, `speed`, `drawing-scenarios` and `touches-sync`, each run on a small fixture workspace, and of `tools/sync-library-key.py`, `tools/warm-worktree.sh`, `tools/precheck.sh`,
-//! `tools/check-finding-commits.py` and `tools/check-commit-message.py`, run on folders under `/var/tmp`.
+//! Tests of `cargo xtask check`, `speed`, `drawing-scenarios` and `touches-sync`, each run on a small fixture
+//! workspace, and of `tools/run-ios-scenarios.py`, `tools/ios-scenarios/refreshes_without_a_frame.py`,
+//! `tools/sync-library-key.py`, `tools/sync-mac.sh`, `tools/mac-agent-display.sh`, `tools/warm-worktree.sh`,
+//! `tools/precheck.sh`, `tools/check-finding-commits.py` and `tools/check-commit-message.py`, run on folders under
+//! `/var/tmp`.
 
 mod app_identifiers;
 mod blocking_work;
@@ -20,12 +23,14 @@ mod handle_escapes;
 mod heavy_libraries;
 mod instruction_counts;
 mod instruction_counts_recounted;
+mod ios_scenario_runs;
 mod kit_crates;
 mod layer_order;
 mod layer_picture;
 mod layers_file;
 mod library_versions;
 mod lint_markers;
+mod mac_idle_wait;
 mod named_dependencies;
 mod no_settings;
 mod not_yet_rows;
@@ -37,6 +42,7 @@ mod program_main;
 mod protected_data_folder_guards;
 mod protected_data_folders;
 mod queued_builds;
+mod refreshes_without_a_frame;
 mod scenario_log;
 mod scratch;
 mod scroller_requests;
@@ -52,6 +58,7 @@ mod speed_while_pulling;
 mod sync_engine;
 mod sync_exports;
 mod sync_library_key;
+mod sync_mac;
 mod task_rows;
 mod touches_sync;
 mod trim_build_folders;

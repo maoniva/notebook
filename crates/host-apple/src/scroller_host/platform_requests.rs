@@ -2,17 +2,20 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use host_contract::{
     App, AppearanceAsked, EventOutcome, HostEventKind, HostTime, MenuBar, PointerShape, RequestId,
-    ScrollEvent, ServiceRequest, WindowGrowth, WindowPlace,
+    ScrollEvent, ServiceRequest, TextToLookUp, WindowGrowth, WindowPlace,
 };
 
 use geometry::Size;
 
 use super::ScrollerHost;
-use host_contract::ServiceResult;
+use super::platform_alerts::PlatformAlerts;
+use super::shown_in_turn::ShownInTurn;
+use host_contract::{AlertAnswer, PlatformDayPicker, PlatformMenu, ServiceResult};
 
 use host_shared::{
     PlatformClipboard, PlatformHaptics, PlatformKeyStore, PlatformServices, PlatformSpellChecker,
-    PlatformSpellingSuggester, ReplacementsAskedFor, capital_at_sentence_start, service_result,
+    PlatformSpellingSuggester, PressesUnderShownByPlatform, ReplacementsAskedFor,
+    capital_at_sentence_start, service_result,
 };
 
 #[derive(Debug, Default)]
@@ -23,10 +26,14 @@ pub(super) struct PlatformRequests {
     key_store: Option<Box<dyn PlatformKeyStore>>,
     spelling: PlatformSpelling,
     late_answers: LateAnswers,
+    pub(super) menus: ShownInTurn<PlatformMenu>,
+    pub(super) alerts: PlatformAlerts,
+    pub(super) day_pickers: ShownInTurn<PlatformDayPicker>,
+    pub(super) presses: PressesUnderShownByPlatform,
     pub(super) wake_at: Option<HostTime>,
     pub(super) pointer_shape: Option<PointerShape>,
     pub(super) edit_menu_wanted: bool,
-    pub(super) paste_control: Option<host_contract::PlatformPasteControl>,
+    pub(super) text_to_look_up: Option<TextToLookUp>,
     pub(super) pasted_formats: Option<Vec<String>>,
     window_place: Option<WindowPlace>,
     window_changes: Vec<WindowChange>,
@@ -73,6 +80,40 @@ impl PlatformRequests {
     pub(super) fn set_menu_bar(&mut self, menu_bar: MenuBar) {
         self.menu_bar = menu_bar;
         self.menu_bar_changed = true;
+    }
+
+    pub(super) fn keep_service_to_answer(&mut self, id: RequestId, service: ServiceRequest) {
+        match service {
+            ServiceRequest::ShowMenu(menu) => self.menus.wait_to_open(id, menu),
+            ServiceRequest::ShowAlert(alert) => self.alerts.shown.wait_to_open(id, *alert),
+            ServiceRequest::ShowDayPicker(picker) => self.day_pickers.wait_to_open(id, picker),
+            ServiceRequest::ReadClipboard { ref formats }
+            | ServiceRequest::CheckClipboard { ref formats } => {
+                self.pasted_formats = Some(formats.clone());
+                self.services_to_answer.push((id, service));
+            }
+            _ => self.services_to_answer.push((id, service)),
+        }
+    }
+
+    pub(super) fn close_menu(&mut self, id: RequestId) {
+        if self.menus.close_and_say_if_it_still_waited(id) {
+            self.late_answers
+                .keep(id, ServiceResult::MenuClosed { chosen: None });
+        }
+    }
+
+    pub(super) fn close_alert(&mut self, id: RequestId) {
+        if self.alerts.shown.close_and_say_if_it_still_waited(id) {
+            self.late_answers
+                .keep(id, ServiceResult::AlertAnswered(AlertAnswer::default()));
+        }
+    }
+
+    pub(super) fn close_day_picker(&mut self, id: RequestId) {
+        if self.day_pickers.close_and_say_if_it_still_waited(id) {
+            self.late_answers.keep(id, ServiceResult::DayPicked(None));
+        }
     }
 
     pub(super) const fn set_appearance(&mut self, appearance: AppearanceAsked) {
@@ -124,8 +165,8 @@ impl<A: App> ScrollerHost<A> {
         self.platform.key_store = Some(key_store);
     }
 
-    /// Has the app's requests about spelling carried out by `spell_checker` from now on, in place of answering that none
-    /// is available. Each answer reaches the app when [`Self::pass_thread_wakes`] is called after it came.
+    /// Has the app's requests about spelling carried out by `spell_checker` from now on, in place of answering that
+    /// none is available. Each answer reaches the app when [`Self::pass_thread_wakes`] is called after it came.
     pub fn use_spell_checker(&mut self, spell_checker: Box<dyn PlatformSpellChecker>) {
         self.platform.spelling = PlatformSpelling::FindsAndReplaces(spell_checker);
     }
@@ -218,15 +259,15 @@ impl<A: App> ScrollerHost<A> {
         std::mem::replace(&mut self.platform.edit_menu_wanted, false)
     }
 
+    /// The text the app asked the platform to show what it knows of since the last call, which the caller shows.
+    pub const fn take_text_to_look_up(&mut self) -> Option<TextToLookUp> {
+        self.platform.text_to_look_up.take()
+    }
+
     /// The formats the app last asked to read from or check the clipboard for, since the last call: those it pastes,
     /// which the platform's paste control accepts.
     pub const fn take_pasted_formats(&mut self) -> Option<Vec<String>> {
         self.platform.pasted_formats.take()
-    }
-
-    /// Where and how the last frame asked for the platform's paste control, or `None`.
-    pub const fn paste_control(&self) -> Option<host_contract::PlatformPasteControl> {
-        self.platform.paste_control
     }
 
     /// Tells the app where the window is, unless that is where it was last reported.
@@ -376,7 +417,10 @@ fn ask_spell_checker(
         | ServiceRequest::CheckClipboard { .. }
         | ServiceRequest::ReadSecrets { .. }
         | ServiceRequest::WriteSecret { .. }
-        | ServiceRequest::DeleteSecret { .. } => return false,
+        | ServiceRequest::DeleteSecret { .. }
+        | ServiceRequest::ShowMenu(_)
+        | ServiceRequest::ShowAlert(_)
+        | ServiceRequest::ShowDayPicker(_) => return false,
     }
     true
 }

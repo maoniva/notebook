@@ -1,3 +1,6 @@
+use std::rc::Rc;
+use std::time::Duration;
+
 use host_contract::{Haptic, PointerKind};
 
 use crate::view_tree::property::Property;
@@ -65,6 +68,29 @@ pub enum FingerPresses {
     NearestTheFinger,
 }
 
+/// How long a finger rests on a button that opens a menu before the menu opens under it.
+///
+/// It counts on a host whose platform shows the menus, and is as long as iOS's own menu buttons wait
+/// (`docs/research/ios-native-menus.md`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FingerRestForMenu {
+    /// On a button no scroller moves: 150 ms.
+    OnAStillButton,
+    /// On a button that scrolls with what is around it, whose finger may be about to scroll: 300 ms.
+    OnAScrolledButton,
+}
+
+impl FingerRestForMenu {
+    /// How long it is.
+    #[must_use]
+    pub const fn duration(self) -> Duration {
+        match self {
+            Self::OnAStillButton => Duration::from_millis(150),
+            Self::OnAScrolledButton => Duration::from_millis(300),
+        }
+    }
+}
+
 /// Whether a secondary press on a view goes to what lies under it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SecondaryPresses {
@@ -75,12 +101,15 @@ pub enum SecondaryPresses {
 }
 
 /// How a view takes presses: the haptic its press plays, whether it takes one now, and where a finger's press and a
-/// secondary press on it go.
+/// secondary press on it go, how long a finger rests on it before the menu it opens does, and whether only a finger's
+/// press shows it held.
 pub struct PressTaking {
     pub haptic: Option<Haptic>,
     pub enabled_from: Option<Box<dyn Fn() -> bool>>,
     pub finger_presses: FingerPresses,
     pub secondary_presses: SecondaryPresses,
+    pub finger_rest_for_menu: Option<FingerRestForMenu>,
+    pub shown_held_by_a_finger_only: bool,
 }
 
 impl PressTaking {
@@ -89,6 +118,8 @@ impl PressTaking {
         enabled_from: None,
         finger_presses: FingerPresses::UnderTheFinger,
         secondary_presses: SecondaryPresses::Kept,
+        finger_rest_for_menu: None,
+        shown_held_by_a_finger_only: false,
     };
 }
 
@@ -99,6 +130,15 @@ impl<A> View<A> {
         self.press = Some(ViewPressParts::new(
             PressSends::OnDown,
             Sent::Action(action),
+        ));
+        self
+    }
+
+    #[must_use]
+    pub(crate) fn takes_presses_and_sends_nothing(mut self) -> Self {
+        self.press = Some(ViewPressParts::new(
+            PressSends::OnDown,
+            Sent::ToStore(Rc::new(|_| None)),
         ));
         self
     }
@@ -134,6 +174,24 @@ impl<A> View<A> {
             PressSends::OnRelease,
             Sent::Action(action),
         ));
+        self
+    }
+
+    /// The view, whose press opens a menu, sending what a finger's lift over it sends already once the finger has
+    /// rested on it for as long as `rest` says, on a host whose platform shows the menus, which then follows the finger
+    /// into the menu. The lift then sends nothing. Where the kit draws the menus the finger's lift opens them, as
+    /// without this.
+    #[must_use]
+    pub const fn opens_menu_under_a_resting_finger(mut self, rest: FingerRestForMenu) -> Self {
+        self.press_taking.finger_rest_for_menu = Some(rest);
+        self
+    }
+
+    /// The view shown held ([`DrawContext::held`](crate::DrawContext::held)) only under a finger's press, and not under
+    /// a mouse's. It is for a view whose mouse press sends its action as it goes down.
+    #[must_use]
+    pub const fn shown_held_by_a_finger_only(mut self) -> Self {
+        self.press_taking.shown_held_by_a_finger_only = true;
         self
     }
 

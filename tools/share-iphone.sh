@@ -269,7 +269,7 @@ if [ -z "$binary" ]; then
         else
             use_no_built_in_sync_server
         fi
-        IPHONEOS_DEPLOYMENT_TARGET=17.0 livetree task --medium -- \
+        IPHONEOS_DEPLOYMENT_TARGET=17.4 livetree task --medium -- \
             cargo build --locked --release -j 2 -p notebook-ios --target aarch64-apple-ios
     elif [ -n "$measuring_listener" ]; then
         NOTEBOOK_MEASURING_LISTENER=$measuring_listener \

@@ -1,11 +1,12 @@
 use drawing::Colour;
-use host_contract::{Appearance, HostState, PointerKind};
-use text_layout::{ParagraphStyle, TextColours};
+use text_layout::ParagraphStyle;
 
 mod bar_motions;
+mod choosing_theme;
 mod control_sizes;
+mod label_colours;
 
-use bar_motions::{FINGER_BAR_MOTION, MOUSE_BAR_MOTION};
+use bar_motions::MOUSE_BAR_MOTION;
 
 use crate::{BarMotion, CoastTimes, Easing, FadeTimes, FloatingControlSizes, SpringTimes};
 
@@ -28,6 +29,14 @@ pub struct Theme {
     pub row_edge: Colour,
     /// The see-through fill of a row behind its controls.
     pub row_fill: Colour,
+    /// The fill of a floating control, such as those over a sidebar's foot: the row fill, closer to opaque, since what
+    /// scrolls under the sidebars' controls does not fade there and its words would show through theirs.
+    pub floating_control_fill: Colour,
+    /// Whether the controls that float over a sidebar, and a text field in their look, have the row's hairline edge
+    /// round them. Without one their fill and their shadow alone set them off from what is under them. A control drawn
+    /// by [`FloatingControlDrawing::draw_with_hairline`](crate::FloatingControlDrawing::draw_with_hairline) has one
+    /// always.
+    pub floating_control_has_hairline: bool,
     /// The colour of a row's soft shadow where it is deepest. The shadow falls
     /// [`ControlSizes::row_shadow_drop`] below the row, blurred by [`ControlSizes::row_shadow_blur_deviation`], and
     /// is drawn only outside the row, so that the row's see-through fill shows the paper with no shadow in it.
@@ -63,6 +72,9 @@ pub struct Theme {
     pub coast: CoastTimes,
     /// The fill of a list's marked row: about halfway between the paper and the menu highlight fill, opaque.
     pub marked_row_fill: Colour,
+    /// The outline of the list row a menu was opened on, while the menu shows: opaque, as clear on the marked row's
+    /// fill as on the paper.
+    pub list_row_outline: Colour,
     /// Words a person reads beside the main ones: a list row's second line.
     pub secondary_ink: Colour,
     /// How long a list takes to scroll a row into view, in milliseconds, easing out as a cubic.
@@ -157,6 +169,8 @@ pub struct ControlSizes {
     pub sidebar_button_picture_size: u16,
     /// The radius of the corners of the fill of the button that opens a sidebar, while a press holds it.
     pub sidebar_button_corner_radius: u16,
+    /// How tall the header band at the top of a sidebar beside the middle part is.
+    pub header_band_height: u16,
     /// The room kept clear above and below the label of the kit's button view.
     pub view_button_padding_vertical: u16,
     /// The room kept clear left and right of the label of the kit's button view.
@@ -177,16 +191,14 @@ pub struct ControlSizes {
     pub list_line_gap: u16,
     /// The radius of the continuous corners of a list's marked row.
     pub list_marked_corner_radius: u16,
-    /// The width and height of a list row's action that always shows.
+    /// How thick the outline of the list row a menu was opened on is, inside the row.
+    pub list_row_outline_width: u16,
+    /// The width and height of a list row's action.
     pub list_action_size: u16,
-    /// The width and height of the picture on a list row's action that always shows.
+    /// The width and height of the picture on a list row's action.
     pub list_action_picture_size: u16,
     /// The room between a list row's actions, and between its lines and its first action.
     pub list_action_gap: u16,
-    /// The width and height of a list row's action that shows under the mouse.
-    pub list_hover_action_size: u16,
-    /// The width and height of the picture on a list row's action that shows under the mouse.
-    pub list_hover_action_picture_size: u16,
     /// How wide the picture a finger's swipe of a row uncovers is.
     pub list_swipe_picture_size: u16,
     /// The type of a control's letters.
@@ -346,6 +358,22 @@ const fn with_alpha(colour: Colour, alpha: u8) -> Colour {
 const LIGHT_INK: Colour = Colour::opaque(55, 52, 44);
 const DARK_INK: Colour = Colour::opaque(224, 224, 224);
 
+const FLOATING_CONTROL_OPACITY: u8 = 250;
+
+const LIGHT_ROW_FILL: Colour = Colour {
+    red: 255,
+    green: 254,
+    blue: 252,
+    alpha: 235,
+};
+
+const DARK_ROW_FILL: Colour = Colour {
+    red: 28,
+    green: 27,
+    blue: 24,
+    alpha: 235,
+};
+
 impl Theme {
     /// Dark ink on a light row, for a mouse.
     pub const LIGHT: Self = Self {
@@ -358,12 +386,9 @@ impl Theme {
         bar_motion: MOUSE_BAR_MOTION,
         segment_slide_millis: 220,
         row_edge: with_alpha(LIGHT_INK, 31),
-        row_fill: Colour {
-            red: 255,
-            green: 254,
-            blue: 252,
-            alpha: 235,
-        },
+        row_fill: LIGHT_ROW_FILL,
+        floating_control_fill: with_alpha(LIGHT_ROW_FILL, FLOATING_CONTROL_OPACITY),
+        floating_control_has_hairline: false,
         row_shadow: Colour {
             red: 0,
             green: 0,
@@ -389,6 +414,7 @@ impl Theme {
             time_constant_millis: 325,
         },
         marked_row_fill: Colour::opaque(248, 247, 245),
+        list_row_outline: LIGHT_INK,
         secondary_ink: with_alpha(LIGHT_INK, 128),
         list_reveal_millis: 180,
         row_return_spring: SpringTimes {
@@ -419,12 +445,8 @@ impl Theme {
     /// Light ink on a dark row, for a mouse.
     pub const DARK: Self = Self {
         row_edge: with_alpha(DARK_INK, 31),
-        row_fill: Colour {
-            red: 28,
-            green: 27,
-            blue: 24,
-            alpha: 235,
-        },
+        row_fill: DARK_ROW_FILL,
+        floating_control_fill: with_alpha(DARK_ROW_FILL, FLOATING_CONTROL_OPACITY),
         row_shadow: Colour {
             red: 0,
             green: 0,
@@ -443,6 +465,7 @@ impl Theme {
         disabled_ink: Colour::opaque(101, 99, 94),
         label_highlight: Colour::opaque(94, 80, 24),
         marked_row_fill: Colour::opaque(22, 21, 19),
+        list_row_outline: Colour::opaque(240, 239, 236),
         secondary_ink: with_alpha(DARK_INK, 128),
         panel_fill: Colour::opaque(28, 27, 24),
         destructive: Colour::opaque(255, 105, 97),
@@ -457,44 +480,4 @@ impl Theme {
         },
         ..Self::LIGHT
     };
-
-    /// The theme of `appearance`: [`Self::LIGHT`] or [`Self::DARK`].
-    #[must_use]
-    pub const fn for_appearance(appearance: Appearance) -> Self {
-        match appearance {
-            Appearance::Light => Self::LIGHT,
-            Appearance::Dark => Self::DARK,
-        }
-    }
-
-    /// The theme of the host's appearance mode in `state`, sized for its primary pointer.
-    #[must_use]
-    pub const fn for_host(state: &HostState) -> Self {
-        Self::for_appearance(state.preferences.appearance)
-            .for_pointer(state.abilities.primary_pointer)
-    }
-
-    /// This theme for `pointer`: sized for it, with the motion of a bar of controls on its platform.
-    #[must_use]
-    pub const fn for_pointer(self, pointer: PointerKind) -> Self {
-        Self {
-            sizes: ControlSizes::for_pointer(pointer),
-            bar_motion: match pointer {
-                PointerKind::Finger => FINGER_BAR_MOTION,
-                PointerKind::Mouse | PointerKind::Pen => MOUSE_BAR_MOTION,
-            },
-            ..self
-        }
-    }
-
-    pub(crate) const fn ink_for(&self, enabled: bool) -> Colour {
-        if enabled { self.ink } else { self.disabled_ink }
-    }
-
-    pub(crate) const fn label_colours(&self, enabled: bool) -> TextColours {
-        TextColours {
-            ink: self.ink_for(enabled),
-            highlight: self.label_highlight,
-        }
-    }
 }

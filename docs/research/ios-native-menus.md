@@ -12,7 +12,10 @@ button the app draws and takes the press of itself, and from a held row (#940, A
 | **Rows, another way:** can the app time the hold itself and open the menu as a button's? | **Yes, and this is the better one.** Nothing dims, and after the first opening it comes 15 to 35 ms later than the kit's at the same hold. The menu opens to the right of the finger and mostly above it. |
 | Is it as fast as the kit's menu? | **No.** After the finger lifts, the menu is first seen about 140 ms later against the kit's 45 ms, and the main thread misses 3 refreshes at each opening against the kit's none. The first opening in a launch takes longer with either. Opening as the finger goes down, as `UIButton` does, hands the menu over 59 to 70 ms after that, about when a quick tap lifts. |
 
-The speed goes to the owner under #940's rule that a noticeably slower menu does.
+Buttons are built so. Rows are not since #1092: a held row is lifted by `UIContextMenuInteraction`, dimming and all, as the
+owner wished ("The row lifted by iOS", below).
+
+The owner decided on 28 December 2026 to use native menus and to measure their speed no further (#1078).
 
 ## What ran
 
@@ -117,13 +120,79 @@ down**, which open as the finger goes down and are timed from there. A row's is 
 
 ## What the build should take from it
 
-- The host keeps one empty `UIButton` for menus, puts it over the anchor the app gives, sets its menu and calls
-  `performPrimaryAction`. The same path serves buttons and rows, and the app keeps its own press and hold.
-- Open a button's menu as the finger goes down, as `UIButton` does. It gives pressing and sliding, and the finger's
-  own time on the glass covers part of the wait.
-- For a row, try the anchor that puts the menu where the kit's opens, such as the row's own rectangle.
+- The host makes an empty `UIButton` for each opening, puts it over the anchor the app gives, sets its menu, calls
+  `performPrimaryAction`, and takes it away once the menu has left the screen: one kept for every menu let a menu fly in
+  from the last one (#1086, below). The app keeps its own press.
+- Open a button's menu under the finger still down, once it has rested as long as `UIButton` waits: 150 ms, or 300 ms
+  on a button that scrolls (#1086, below). It gives pressing and sliding, and the finger's own time on the glass covers
+  part of the wait.
 - The first opening in a launch costs more, about 60 to 160 ms for **action**. Whether that can be paid ahead of time
   is not known.
+
+## How long iOS's own buttons wait
+
+Measured on 29 December 2026 for #1086, in the iPhone 17 Pro simulator on iOS 26.5, with a small app of its own that holds
+three plain `UIButton`s with a menu as their primary action: one on a plain view, one in a scroll view, and one in a
+scroll view with `delaysContentTouches` off. From the finger's touch to `willDisplayMenu`, two runs each:
+
+| | On a plain view | In a scroll view | In a scroll view that delays no touches |
+|---|---|---|---|
+| Looks pressed | 5, 16 ms | 160, 167 ms | 3, 10 ms |
+| Held still, the menu displays | 177, 168 ms | 311, 318 ms | 307, 311 ms |
+| Tapped, lifted after 54 to 75 ms | 1 ms after the lift | 1 to 3 ms after it | 2 to 3 ms after it |
+| Dragged after 30 ms | no menu | no menu | no menu |
+| Dragged after 150 ms | a menu | no menu | no menu |
+
+So iOS waits 150 ms, and 300 ms where the finger may be about to scroll, and not at all for a tap. The app does the same with
+its own press and `performPrimaryAction` (`docs/design/components.md`, "The menu row"), and the finger slides on into the
+menu and chooses by lifting. No native button takes the touch, so the strip's pan and the scrollers keep theirs. On
+films of the screen, from the button looking pressed until its menu was seen, with a finger held still:
+
+| Waits 150 ms | | Waits 300 ms | |
+|---|---|---|---|
+| plain `UIButton` | 397, 323 ms | plain `UIButton`, in a scroll view | 495, 510 ms |
+| note list filter button | 343 ms | Note Actions | 487 ms |
+| notebook switcher | 270 ms | | |
+
+`tools/ios-scenarios/s55-menu-button-held.sh` films the app's. It also slides the finger on from each of the four buttons to an
+item, which lifting there chooses; a slide from Note Actions scrolls no notebook.
+
+## A menu that flew in from the last one
+
+The host first kept one empty button for every menu, as this note advised. Filmed on 29 December 2026 for #1086, the
+switcher's menu opened 0.1 s after a tap closed the filter's came out of the filter's, shrinking in the top right corner, and
+crossed the screen to the foot, and the filter's likewise from the foot. Opened once the other had wholly gone, each grew from its own
+button. With a button for each opening, taken away once its menu has gone, each grows from its own either way
+(`tools/ios-scenarios/s53-menus-grow-from-their-buttons.sh`).
+
+## The row lifted by iOS
+
+Found on 28 and 29 December 2026 while building #1092, in the iPhone 17 Pro simulator on iOS 26.5, from films of the
+screen and a log of the interaction's calls.
+
+![A row, the marked row, both in dark, a row of Recently Deleted and a search hit, each lifted](ios-native-menus/lifted-rows.png)
+
+- **The order of the calls.** The configuration is asked for about 150 ms after the finger goes down, and the highlight
+  preview some 20 ms later. The action provider is called about 570 ms after the configuration, as the menu opens. As it
+  closes come `willEndForConfiguration`, the dismissal preview in the same moment, and the animator's completion about
+  1 s later. For a finger lifted before the menu, `willEndForConfiguration` comes with an animator whose completion runs
+  at once, and neither the action provider nor the dismissal preview is asked for.
+  When the action provider gives no menu, `willEndForConfiguration` and its completion come at once too, within 2 ms,
+  and the row is back in the list as it was.
+- **What UIKit can lift.** A preview over a view with a Metal layer lifts blank: UIKit copies nothing of it. A view outside
+  the hierarchy fades in place of rising. Until the menu opens UIKit raises the view itself, so one behind the app's drawing does
+  not show rising. An image view that lies over the row in the hierarchy lifts as it looks.
+- **What UIKit shows follows the view's container.** Moving the superview of the previewed view moves the lifted row on its way
+  back, so it lands on its row while the strip or the list still moves.
+- **The way back.** On a tap outside, UIKit empties the lifted row in the first frame of the way back, whether the dismissal preview
+  is the first preview, a new one of the same view, or one of another view, and the new preview fades in from nothing. So the row was
+  without its text for a frame or two. An empty view as the target, over the row that the app draws again at once, never loses the text.
+- **After a choice** the source view, once it is over the app's drawing, covers a dialog the choice opened for up to 1 s. Put behind
+  the app's drawing as the menu closes, it does not show, and UIKit's copy fades in about 0.1 s.
+- **A tap on the lifted row** closes the menu, and so does a tap beside it. **Going to another app** closes nothing: the
+  menu and the row were still up on the way back, so the host closes them as the app goes to the background.
+
+`tools/ios-scenarios/s51-held-note-list-row.sh` checks and films the app's.
 
 ## What it did not test
 

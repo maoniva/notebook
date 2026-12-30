@@ -2,7 +2,7 @@ use host_contract::HostRequest;
 use notebook_editor::NoteListShows;
 use notebook_editor::{Action, NamedAction};
 use notebook_notes_sidebar::{
-    CountedNotes, LibraryNotebooks, NoteDialogAsks, NoteListFilterMenuOffers, NotebookDialogKind,
+    LibraryNotebooks, NoteDialogAsks, NoteListFilterMenuOffers, NotebookDialogKind,
     NotebookSwitcher, NotesSidebarControls, NotesSidebarMenu, NotesSidebarMenuItem, SwitcherPlace,
 };
 
@@ -25,20 +25,8 @@ impl NotebookShell {
             switcher.hide();
             return;
         };
-        let counted = match self.model.note_list_shows() {
-            NoteListShows::Notes => CountedNotes::Notes(notebook.notes.len()),
-            NoteListShows::RecentlyDeleted => {
-                CountedNotes::Deleted(self.library.deleted_notes().len())
-            }
-        };
         switcher.place(
-            SwitcherPlace {
-                rect: controls.notebook_switcher(),
-                width_at_rest: controls.notebook_switcher_at_rest().size.width,
-                search_mode: controls.search_mode,
-                name: &notebook.name,
-                counted,
-            },
+            SwitcherPlace::among(controls, &notebook.name),
             &mut self.fonts,
         );
     }
@@ -58,10 +46,10 @@ impl NotebookShell {
                 return self.open_notebook_dialog(NotebookDialogKind::New, time);
             }
             NotesSidebarMenuItem::RenameNotebook => {
-                return self.open_notebook_dialog(NotebookDialogKind::Rename, time);
+                return self.open_dialog_about_current_notebook(NotebookDialogKind::Rename, time);
             }
             NotesSidebarMenuItem::DeleteNotebook => {
-                return self.open_notebook_dialog(NotebookDialogKind::Delete, time);
+                return self.open_dialog_about_current_notebook(NotebookDialogKind::Delete, time);
             }
             NotesSidebarMenuItem::NoteOrder(order) => {
                 Action::Named(NamedAction::SetNoteOrder(order))
@@ -73,7 +61,10 @@ impl NotebookShell {
                 })
             }
             NotesSidebarMenuItem::DeleteAll => {
-                return self.open_note_dialog(NoteDialogAsks::DeleteAll);
+                if let Some(notebook) = self.model.current_notebook() {
+                    self.open_note_dialog(NoteDialogAsks::DeleteAll { notebook });
+                }
+                return;
             }
         };
         self.end_composition_for_own_change();
@@ -131,7 +122,7 @@ impl NotebookShell {
     pub(super) fn close_open_menu(&mut self) {
         self.close_note_actions();
         self.forget_notes_sidebar_menus();
-        self.forget_spelling_menu();
+        self.forget_menus_over_text();
     }
 
     pub(super) fn close_menus_and_dialogs_of_sidebars(&mut self) {

@@ -2,38 +2,43 @@ use std::cell::{Cell, RefCell};
 use std::time::Instant;
 
 use drawing_skia::GraphicsCardRenderer;
-use host_contract::{
-    App, HostAbilities, HostTime, Lifecycle, PointerButton, PointerPhase, TimeZoneOffsets,
-};
+use host_contract::{App, HostTime, PointerPhase, TimeZoneOffsets};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, NSObjectProtocol, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
-use objc2_app_kit::{NSEvent, NSMenuItem, NSResponder, NSTextInputClient, NSView};
+use objc2_app_kit::{
+    NSControl, NSControlTextEditingDelegate, NSEvent, NSMenu, NSMenuDelegate, NSMenuItem,
+    NSPasteboard, NSPasteboardType, NSResponder, NSServicesMenuRequestor, NSTextFieldDelegate,
+    NSTextInputClient, NSTextView, NSView,
+};
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSAttributedStringKey, NSObject, NSPoint, NSRange, NSRect, NSTimer,
+    NSArray, NSAttributedString, NSAttributedStringKey, NSNotification, NSObject, NSPoint, NSRange,
+    NSRect, NSString, NSTimer,
 };
 
 use super::application::stop_application;
 use super::host_input::KeysToApp;
-use super::host_views::{HostViews, lay_out_pass, preferences_of, view_size_of, window_growth_of};
-use super::macos_abilities;
+use super::host_views::HostViews;
+use super::platform_menu::show_highlight;
 use super::scroll_view::HostScrollView;
 use super::text_input_client::marked_text_attributes;
-use host_apple::{
-    MainThreadWake, ScrollerHost, StartingState, signed_for_keychain, system_time_zone_offsets,
-};
+use host_apple::{MainThreadWake, ScrollerHost, system_time_zone_offsets};
 use host_shared::{FirstUse, FrameLog, WarmUp};
 
 mod following;
 mod input;
+mod laying_out;
 mod menu_bar_items;
 mod mouse;
 mod placing;
+mod platform_alerts;
+mod platform_menus;
 mod platform_services;
+mod text_services;
 mod warming_up;
 
 use following::Following;
-use platform_services::use_platform_services;
+use text_services::register_for_text_services;
 
 /// What the content view starts with: the app, waiting for the first layout pass, when the program started, and
 /// the renderer its frames are drawn with.
@@ -122,7 +127,7 @@ define_class!(
 
         #[unsafe(method(mouseDown:))]
         fn mouse_down(&self, event: &NSEvent) {
-            self.press_mouse(event);
+            self.press_main_button(event);
         }
 
         #[unsafe(method(mouseDragged:))]
@@ -132,7 +137,7 @@ define_class!(
 
         #[unsafe(method(mouseUp:))]
         fn mouse_up(&self, event: &NSEvent) {
-            self.release_mouse(event);
+            self.release_main_button(event);
         }
 
         #[unsafe(method(rightMouseDown:))]
@@ -142,7 +147,7 @@ define_class!(
 
         #[unsafe(method(rightMouseUp:))]
         fn right_mouse_up(&self, event: &NSEvent) {
-            self.send_mouse(event, PointerPhase::Up, Some(PointerButton::Secondary));
+            self.release_secondary_button(event);
         }
 
         #[unsafe(method(mouseMoved:))]
@@ -180,13 +185,74 @@ define_class!(
             self.choose_menu_bar_item(item);
         }
 
+        #[unsafe(method(platformMenuItemChosen:))]
+        fn platform_menu_item_chosen(&self, item: &NSMenuItem) {
+            self.choose_platform_menu_item(item);
+        }
+
+        #[unsafe(method(alertFieldSelectionChanged:))]
+        fn alert_field_selection_changed(&self, _notification: &NSNotification) {
+            self.follow_selection_in_alert_field();
+        }
+
         #[unsafe(method(validateMenuItem:))]
         fn validate_menu_item(&self, item: &NSMenuItem) -> bool {
             self.menu_bar_item_is_enabled(item)
         }
+
+        #[unsafe(method_id(validRequestorForSendType:returnType:))]
+        fn valid_requestor(
+            &self,
+            send_type: Option<&NSString>,
+            return_type: Option<&NSString>,
+        ) -> Option<Retained<AnyObject>> {
+            self.requestor_for_service(send_type, return_type)
+        }
     }
 
     unsafe impl NSObjectProtocol for HostContentView {}
+
+    unsafe impl NSMenuDelegate for HostContentView {
+        #[unsafe(method(menu:willHighlightItem:))]
+        fn menu_will_highlight_item(&self, menu: &NSMenu, item: Option<&NSMenuItem>) {
+            show_highlight(menu, item);
+        }
+    }
+
+    unsafe impl NSControlTextEditingDelegate for HostContentView {
+        #[unsafe(method(controlTextDidChange:))]
+        fn control_text_did_change(&self, _notification: &NSNotification) {
+            self.tell_of_alert_text();
+        }
+
+        #[unsafe(method(control:textView:doCommandBySelector:))]
+        fn control_text_view_do_command(
+            &self,
+            _control: &NSControl,
+            _text_view: &NSTextView,
+            selector: Sel,
+        ) -> bool {
+            self.press_alert_button_for(selector)
+        }
+    }
+
+    unsafe impl NSTextFieldDelegate for HostContentView {}
+
+    unsafe impl NSServicesMenuRequestor for HostContentView {
+        #[unsafe(method(writeSelectionToPasteboard:types:))]
+        fn write_selection_to_pasteboard(
+            &self,
+            pasteboard: &NSPasteboard,
+            _types: &NSArray<NSPasteboardType>,
+        ) -> bool {
+            self.write_selection_for_service(pasteboard)
+        }
+
+        #[unsafe(method(readSelectionFromPasteboard:))]
+        fn read_selection_from_pasteboard(&self, pasteboard: &NSPasteboard) -> bool {
+            self.read_selection_from_service(pasteboard)
+        }
+    }
 
     unsafe impl NSTextInputClient for HostContentView {
         #[unsafe(method(insertText:replacementRange:))]
@@ -300,6 +366,7 @@ impl HostContentView {
         content_view.setNeedsLayout(true);
         content_view.track_the_mouse();
         content_view.follow_system_changes();
+        register_for_text_services(mtm);
         let weak_content_view = Weak::new(&*content_view);
         content_view
             .ivars()
@@ -327,29 +394,6 @@ impl HostContentView {
         self.with_host(|host, now| {
             host.set_focus(focused, now);
         });
-    }
-
-    /// Tells the app the window became hidden or visible, if that changed.
-    pub fn set_visible(&self, visible: bool) {
-        let changed = {
-            let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
-                return;
-            };
-            let changed = running.visible != visible;
-            running.visible = visible;
-            changed
-        };
-        if changed {
-            let lifecycle = if visible {
-                Lifecycle::Foreground
-            } else {
-                Lifecycle::Background
-            };
-            self.with_host(|host, now| host.set_lifecycle(lifecycle, now));
-            if visible {
-                self.setNeedsLayout(true);
-            }
-        }
     }
 
     fn with_host<R>(
@@ -382,96 +426,6 @@ impl HostContentView {
         Some(answer)
     }
 
-    fn lay_out(&self) {
-        let wants_close = {
-            let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
-                return;
-            };
-            self.lay_out_running(&mut running)
-        };
-        self.follow_app();
-        if wants_close {
-            self.end_program();
-        }
-    }
-
-    fn start_host(
-        &self,
-        app: Box<dyn App>,
-        starting: StartingState,
-        now: HostTime,
-    ) -> ScrollerHost<Box<dyn App>> {
-        let keeps_secrets = starting.abilities.secrets == host_contract::Secrets::Shared;
-        let mut host = ScrollerHost::new(app, starting, now);
-        use_platform_services(&mut host, keeps_secrets);
-        let content_view = Weak::new(self);
-        let wake = MainThreadWake::new(self.mtm(), move || {
-            if let Some(content_view) = content_view.load() {
-                content_view.note_happening("woken by a thread", "");
-                let host_wants_layout = content_view.with_host(|host, now| {
-                    host.pass_thread_wakes(now);
-                    host.wants_layout()
-                });
-                if host_wants_layout.unwrap_or(true) {
-                    content_view.layoutSubtreeIfNeeded();
-                }
-            }
-        });
-        host.signal_thread_wakes_with(move || wake.wake());
-        host
-    }
-
-    fn lay_out_running(&self, running: &mut Running) -> bool {
-        let Some(view) = view_size_of(self) else {
-            return false;
-        };
-        let now = HostTime(running.timing.started.elapsed());
-        let preferences = preferences_of(self, self.ivars().time_zone.borrow().clone());
-        let window_growth = window_growth_of(self);
-        let host = match (running.host.as_mut(), running.waiting_app.take()) {
-            (Some(host), _) => {
-                host.resize(view, now);
-                host.set_preferences(preferences, now);
-                host.set_window_growth(window_growth, now);
-                host
-            }
-            (None, Some(app)) => {
-                let mut host = self.start_host(
-                    app,
-                    StartingState {
-                        view,
-                        abilities: HostAbilities {
-                            window_growth,
-                            ..macos_abilities(signed_for_keychain())
-                        },
-                        preferences,
-                        window_focused: self.ivars().window_focused.get(),
-                    },
-                    now,
-                );
-                if let Some(place) = self.window_place_now() {
-                    host.report_window_place(place, now);
-                }
-                running.host.insert(host)
-            }
-            (None, None) => return false,
-        };
-        let presented = lay_out_pass(
-            host,
-            &mut running.views,
-            now,
-            running.timing.frame_log.as_mut(),
-        );
-        if host.wants_layout()
-            && let Some(lay_out_again) = self.ivars().lay_out_again.get()
-        {
-            lay_out_again.wake();
-        }
-        let wants_close = host.wants_close();
-        self.after_lay_out_pass(running, presented);
-        wants_close
-    }
-
     /// Whether the app agreed to close the window and the program is ending.
     pub fn has_ended(&self) -> bool {
         self.ivars().ended.get()
@@ -487,6 +441,8 @@ impl HostContentView {
         } else {
             eprintln!("notebook: the frames left to finish went uncounted: the window was busy");
         }
+        self.close_open_menu();
+        self.close_open_alert();
         if let Some(window) = self.window() {
             window.close();
         }

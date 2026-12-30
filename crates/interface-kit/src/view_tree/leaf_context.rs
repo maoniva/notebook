@@ -5,14 +5,17 @@ use geometry::Point;
 use host_contract::{Haptic, HostRequest, RequestId, ServiceRequest};
 
 use crate::describing::moved_to_place;
+use crate::view_tree::kit_app::hold_wakes::WakesAsked;
 use crate::view_tree::leaf::Leaf;
 use crate::view_tree::sent::{Sent, SentMap};
 
 const FIRST_KIT_REQUEST_ID: u64 = 1 << 32;
 
-/// What the views asked for while the kit handled an event: actions for the app or a store between a view and the root, and requests for the host, each
-/// service's reply owed to the leaf that asked.
+/// What the views asked for while the kit handled an event: actions for the app or a store between a view and the root,
+/// and requests for the host, each service's reply owed to the leaf that asked. It also keeps, from event to event,
+/// which wakes the kit has asked for.
 pub struct KitRequests<A> {
+    pub(crate) wakes_asked: WakesAsked,
     actions: Vec<Sent<A>>,
     host_requests: Vec<HostRequest>,
     next_request_id: u64,
@@ -24,6 +27,7 @@ pub struct KitRequests<A> {
 impl<A> KitRequests<A> {
     pub(crate) fn new() -> Self {
         Self {
+            wakes_asked: WakesAsked::default(),
             actions: Vec::new(),
             host_requests: Vec::new(),
             next_request_id: FIRST_KIT_REQUEST_ID,
@@ -69,7 +73,17 @@ impl<A> KitRequests<A> {
     }
 
     pub(crate) fn drain_host_requests(&mut self, requests: &mut Vec<HostRequest>) {
+        self.put_closed_alerts_and_day_pickers_first();
         requests.append(&mut self.host_requests);
+    }
+
+    fn put_closed_alerts_and_day_pickers_first(&mut self) {
+        self.host_requests.sort_by_key(|request| {
+            !matches!(
+                request,
+                HostRequest::CloseAlert(_) | HostRequest::CloseDayPicker(_)
+            )
+        });
     }
 
     pub(crate) fn ask_for(
@@ -117,6 +131,11 @@ impl<A> KitRequests<A> {
 
     pub(crate) fn take_drainer(&mut self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
         live_leaf_of(&mut self.drainers, id)
+    }
+
+    pub(crate) fn asker_still_waiting(&self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {
+        let (leaf, place) = self.askers.get(&id)?;
+        leaf.upgrade().map(|leaf| (leaf, *place))
     }
 
     pub(crate) fn take_asker(&mut self, id: RequestId) -> Option<(Rc<dyn Leaf<A>>, Point)> {

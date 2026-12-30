@@ -1,0 +1,118 @@
+# In a window 800 tall with nothing covered, a note opened from the note list shows as much of itself as fits. A block
+# of one line is 34 tall, its line 26 and the space below it 8.
+# - A note of one line fits with its margins, so its note view's top, 0, is at the top of the viewport.
+# - A note of 22 lines is 748 tall and fits, but its top margin of 200 would push its end off the screen. It ends at 1749,
+#   so the viewport goes to 1749 - 800 = 949.
+# - A note of 30 lines does not fit, so one line, 26, is left above its first line, at 2150: 2150 - 26 = 2124.
+# The top margin of 200 is still there above the first line to scroll up to.
+#
+# The copy of a note and a note restored open the same way: the copy ends at 2898, and the restored note's first line is
+# at 3299, so the viewport goes to 3299 - 26 = 3273.
+note
+  body "Milk"
+note
+  body "Tuesday line 1"
+  body "Tuesday line 2"
+  body "Tuesday line 3"
+  body "Tuesday line 4"
+  body "Tuesday line 5"
+  body "Tuesday line 6"
+  body "Tuesday line 7"
+  body "Tuesday line 8"
+  body "Tuesday line 9"
+  body "Tuesday line 10"
+  body "Tuesday line 11"
+  body "Tuesday line 12"
+  body "Tuesday line 13"
+  body "Tuesday line 14"
+  body "Tuesday line 15"
+  body "Tuesday line 16"
+  body "Tuesday line 17"
+  body "Tuesday line 18"
+  body "Tuesday line 19"
+  body "Tuesday line 20"
+  body "Tuesday line 21"
+  body "Tuesday line 22"
+note
+  body "Wednesday line 1"
+  body "Wednesday line 2"
+  body "Wednesday line 3"
+  body "Wednesday line 4"
+  body "Wednesday line 5"
+  body "Wednesday line 6"
+  body "Wednesday line 7"
+  body "Wednesday line 8"
+  body "Wednesday line 9"
+  body "Wednesday line 10"
+  body "Wednesday line 11"
+  body "Wednesday line 12"
+  body "Wednesday line 13"
+  body "Wednesday line 14"
+  body "Wednesday line 15"
+  body "Wednesday line 16"
+  body "Wednesday line 17"
+  body "Wednesday line 18"
+  body "Wednesday line 19"
+  body "Wednesday line 20"
+  body "Wednesday line 21"
+  body "Wednesday line 22"
+  body "Wednesday line 23"
+  body "Wednesday line 24"
+  body "Wednesday line 25"
+  body "Wednesday line 26"
+  body "Wednesday line 27"
+  body "Wednesday line 28"
+  body "Wednesday line 29"
+  body "Wednesday line 30"
+note
+  body "Eggs"
+host linux desktop
+app area 1200 by 800
+launched at 2026-12-28 09:00:00
+sidebars at first launch of the app
+
+refresh
+click list row "Milk"
+refresh
+expect viewport offset 0
+expect block tops 346
+click list row "Tuesday line 1"
+refresh
+expect viewport offset 949
+expect block tops 1001 1035 1069 1103 1137 1171 1205 1239 1273 1307 1341 1375 1409 1443 1477 1511 1545 1579 1613 1647 1681 1715
+click list row "Wednesday line 1"
+refresh
+expect viewport offset 2124
+expect block tops 2150 2184 2218 2252 2286 2320 2354 2388 2422 2456 2490 2524 2558 2592 2626 2660 2694 2728 2762 2796 2830 2864 2898
+scroll 200 pixels up at 700 400
+refresh
+expect viewport offset 1924
+expect block tops 2150 2184 2218 2252 2286 2320 2354 2388 2422 2456 2490 2524 2558 2592 2626 2660 2694
+
+right click list row "Tuesday line 1"
+refresh
+click menu item "Duplicate"
+refresh
+expect caret at note 3 block 1 offset 0
+expect viewport offset 2098
+
+right click list row "Wednesday line 1"
+refresh
+click menu item "Delete"
+refresh
+click button "Delete"
+refresh
+wait 300 ms
+refresh
+click menu button "Note List Filter"
+refresh
+click menu item "Recently Deleted"
+refresh
+click button "Restore" in list row "Wednesday line 1"
+refresh
+expect caret at note 4 block 1 offset 0
+expect viewport offset 3273
+
+# The chrome finishes fading, so that the script ends with the app at rest.
+wait 400 ms
+refresh

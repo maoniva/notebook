@@ -6,7 +6,7 @@ use interface_kit::{
 };
 use reactive_values::Reactive;
 
-use crate::support::{NoProps, WHOLE_AREA, click, mouse_at};
+use crate::support::{NoProps, click, mouse_at};
 use crate::view_tree::frame_at;
 use crate::view_tree::logged_app::{
     BUTTON, Logged, Model, Values, described_button, focused, letter, log_view, logged, press_key,
@@ -53,7 +53,7 @@ fn upper_overlay(_: NoProps) -> View<Logged> {
         column((described_button("in upper", "in upper", BUTTON),)).style(placed_at(200.0)),
         slow_to_go(),
     ))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn lower_overlay(values: Values) -> View<Logged> {
@@ -83,7 +83,7 @@ fn lower_overlay(values: Values) -> View<Logged> {
         .style(placed_at(100.0)),
         slow_to_go(),
     ))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn lower_overlay_focused_as_it_opens(values: Values) -> View<Logged> {
@@ -91,7 +91,7 @@ fn lower_overlay_focused_as_it_opens(values: Values) -> View<Logged> {
         lower_overlay(values),
         described_button("first focused", "first focused", BUTTON).focused_at_start(),
     ))
-    .style(WHOLE_AREA)
+    .style(Style::WHOLE_AREA)
 }
 
 fn page(values: &Values) -> View<Logged> {

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use geometry::{Insets, Rect, Scale, Size};
 
-use crate::TimeZoneOffsets;
+use crate::{SheetArea, Sheets, TimeZoneOffsets};
 
 /// Everything the host reports about the room the app has, what the host does itself, and what the person chose.
 ///
@@ -16,6 +16,8 @@ pub struct HostState {
     pub abilities: HostAbilities,
     /// Settings the person chose on the platform.
     pub preferences: Preferences,
+    /// The inside of the platform sheet, or `None` while none shows.
+    pub sheet: Option<SheetArea>,
 }
 
 /// The room the app has, in app area coordinates: the origin is its top left corner.
@@ -28,7 +30,8 @@ pub struct AppArea {
     /// How far in from each edge the platform draws over the app area or makes it unsafe to use. The app may draw
     /// there, but nothing a person must reach or read goes there.
     pub covered: Insets,
-    /// The part of the app area an on-screen keyboard covers, or `None` when no on-screen keyboard shows.
+    /// The part of the app area an on-screen keyboard covers, or `None` when no on-screen keyboard shows or the one
+    /// that shows belongs to the platform sheet, which is told in [`SheetArea::covered`](crate::SheetArea::covered).
     pub keyboard: Option<Rect>,
     /// Where the platform draws the window's own buttons over the app area, such as the three at the top left of a
     /// macOS window, or `None` where it draws none there. The app keeps its own controls clear of it.
@@ -55,6 +58,14 @@ pub struct HostAbilities {
     pub key_conventions: KeyConventions,
     /// Whether the host plays haptics, so the app asks it for one as a gesture arms and disarms.
     pub haptics: Haptics,
+    /// Who shows the app's menus.
+    pub menus: Menus,
+    /// Who opens the menu of a list's row a finger is held on.
+    pub held_rows: HeldRows,
+    /// Who shows the app's dialogs.
+    pub alerts: Alerts,
+    /// Who shows what a person picks a day in.
+    pub day_pickers: DayPickers,
     /// Whether the host shows the platform's edit menu when the app asks, and under what name the app offers it.
     pub edit_menu: EditMenu,
     /// Whether a paste from the toolbar is the platform's own paste control, laid over the toolbar's Paste control.
@@ -68,6 +79,10 @@ pub struct HostAbilities {
     pub window_growth: WindowGrowth,
     /// Whether the platform has a checker that finds misspelled words, and what else the app may ask of it.
     pub spell_checker: SpellChecker,
+    /// Whether the host shows a sheet of the platform's that holds views of the app's own.
+    pub sheets: Sheets,
+    /// Whether the host shows what the platform knows of a text, such as its definition.
+    pub text_look_up: TextLookUp,
     /// The name of the platform that a setting's value travels under when it goes only to the devices of one platform,
     /// such as `macos`: at most 16 characters of `a-z0-9`, never empty, and the same on every device of the platform.
     /// Shared code stores it and compares it with stored names, and never with a name of its own.
@@ -123,7 +138,7 @@ pub enum CoveredTop {
     TextOnly,
 }
 
-/// Who draws and takes the press of the toolbar's Paste control.
+/// Who draws a Paste control, the toolbar's or one beside a field in the platform sheet, and takes the press on it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PasteControl {
     /// The app draws it, and a press on it reads the clipboard through the app.
@@ -136,6 +151,72 @@ pub enum PasteControl {
     Platform,
 }
 
+/// Who shows the app's menus: those a control opens and context menus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Menus {
+    /// The app draws them.
+    Drawn,
+    /// The host shows them as the platform's own, each asked for with
+    /// [`ServiceRequest::ShowMenu`](crate::ServiceRequest::ShowMenu). A menu from text is never asked for: the
+    /// app draws it on every host.
+    Platform,
+    /// As [`Self::Platform`], and a menu may hold rows of buttons
+    /// ([`PlatformMenuEntry::ButtonRow`](crate::PlatformMenuEntry::ButtonRow)).
+    PlatformWithButtonRows,
+}
+
+impl Menus {
+    /// Whether the host shows them as the platform's own, with rows of buttons or without.
+    #[must_use]
+    pub const fn are_the_platforms(self) -> bool {
+        match self {
+            Self::Drawn => false,
+            Self::Platform | Self::PlatformWithButtonRows => true,
+        }
+    }
+
+    /// Whether a menu may hold rows of buttons.
+    #[must_use]
+    pub const fn have_button_rows(self) -> bool {
+        match self {
+            Self::Drawn | Self::Platform => false,
+            Self::PlatformWithButtonRows => true,
+        }
+    }
+}
+
+/// Who tells that a finger was held on a list's row long enough to open the row's menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum HeldRows {
+    /// The app does, and opens the menu as any other context menu.
+    TimedByApp,
+    /// The platform does, by a gesture of its own, and lifts the row from its list beside the menu: a host asks for the
+    /// row with [`App::held_row`](crate::App::held_row) and sends
+    /// [`HostEventKind::HeldRowLifted`](crate::HostEventKind::HeldRowLifted). Only a host that shows the menus does.
+    LiftedByPlatform,
+}
+
+/// Who shows the app's dialogs, which ask one thing and wait for the answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Alerts {
+    /// The app draws them.
+    Drawn,
+    /// The host shows them as the platform's own alerts, each asked for with
+    /// [`ServiceRequest::ShowAlert`](crate::ServiceRequest::ShowAlert). A dialog with no `Cancel` button is
+    /// never asked for: the app draws it.
+    Platform,
+}
+
+/// Who shows what a person picks a day in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DayPickers {
+    /// The app draws a calendar beside the control that opens it.
+    Drawn,
+    /// The host shows the platform's own over everything, each asked for with
+    /// [`ServiceRequest::ShowDayPicker`](crate::ServiceRequest::ShowDayPicker).
+    Platform,
+}
+
 /// Whether a host shows the platform's edit menu, the menu of editing commands beside a selection.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EditMenu {
@@ -143,8 +224,19 @@ pub enum EditMenu {
     None,
     /// The host shows the platform's edit menu only when the app sends
     /// [`HostRequest::ShowEditMenu`](crate::HostRequest::ShowEditMenu), never by itself, and the app offers it under
-    /// this name, such as "Open iOS Menu".
+    /// this name, such as "Open iOS Menu". Beside a field in the platform sheet, where the app has no toolbar, the host
+    /// shows it by itself.
     OnRequest(&'static str),
+}
+
+/// Whether a host shows what the platform knows of a text the app gives it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TextLookUp {
+    /// It cannot, and the app offers nothing of it.
+    None,
+    /// The platform's panel shows it at the text, when the app sends
+    /// [`HostRequest::LookUp`](crate::HostRequest::LookUp).
+    Panel,
 }
 
 /// Whether a host plays haptics.

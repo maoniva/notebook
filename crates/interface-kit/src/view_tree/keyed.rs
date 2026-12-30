@@ -4,7 +4,8 @@ use std::rc::Rc;
 
 use reactive_values::{Derived, ValueData, derived_for_kit};
 
-use crate::view_tree::list::{KeyedRows, ListRows, RowSource};
+use crate::view_tree::keyed_rows::KeyedRows;
+use crate::view_tree::list::{ListRows, RowSource};
 use crate::view_tree::property::Property;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::View;

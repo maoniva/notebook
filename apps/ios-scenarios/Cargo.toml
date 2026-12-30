@@ -19,6 +19,7 @@ workspace = true
 host-ios = { path = "../../crates/host-ios" }
 host-ios-scenarios = { path = "../../crates/host-ios-scenarios" }
 notebook-app = { path = "../../crates/notebook-app" }
+notebook-model = { path = "../../crates/notebook-model" }
 notebook-store = { path = "../../crates/notebook-store" }
 notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }
 notebook-sync-contract = { path = "../../crates/notebook-sync-contract" }

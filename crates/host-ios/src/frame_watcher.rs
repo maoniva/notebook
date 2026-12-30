@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
-use host_contract::Frame;
+use host_contract::{Frame, PointerPhase};
 
 /// What asked for the next frame, as the host saw it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,7 +28,8 @@ pub struct FrameTimes {
     pub drawing_on_main_thread: Duration,
 }
 
-/// What a tool outside the host is told of the frames the host draws on iOS, such as the measuring build's.
+/// What a tool outside the host, such as the measuring build's, is told of the frames the host draws on iOS, and of the
+/// touches and the platform's menus.
 ///
 /// Each call comes on the main thread. With no watcher, the host makes none of the calls and asks the graphics card
 /// for nothing more than it would.
@@ -37,14 +38,16 @@ pub trait FrameWatcher {
     fn frame_asked(&self, cause: FrameCause);
     /// The host passed the app events, which took `took`.
     fn events_passed(&self, took: Duration);
-    /// A touch event the platform timed at `timestamp` seconds reached the host.
-    fn touch_arrived(&self, timestamp: f64);
+    /// A touch event the platform timed at `timestamp` seconds reached the host, with fingers in `phase`.
+    fn touch_arrived(&self, timestamp: f64, phase: PointerPhase);
     /// A layout pass wants a frame.
     fn frame_wanted(&self);
     /// The frame a layout pass wanted is the one on screen already, so none was drawn.
     fn frame_unchanged(&self);
     /// The host drew a frame in `times`, and presented it unless `presented` is false.
     fn frame_drawn(&self, times: FrameTimes, presented: bool);
+    /// The platform shows a menu the host opened, `took` after the host turned to it.
+    fn platform_menu_shown(&self, took: Duration);
     /// The graphics card finished frames the host presented, each taking its time from the start of drawing it, in
     /// the order presented, after giving up `lost` older ones whose finishing it will never report.
     fn frames_finished(&self, drawing_times: &[Duration], lost: u32);
@@ -61,6 +64,11 @@ thread_local! {
 /// Tells `watcher` of every frame the host draws on this thread from now on, in place of any watcher before it.
 pub fn watch_frames(watcher: Rc<dyn FrameWatcher>) {
     WATCHER.with_borrow_mut(|slot| *slot = Some(watcher));
+}
+
+/// Removes the watcher, so that none is told of anything from now on.
+pub fn stop_watching_frames() {
+    WATCHER.with_borrow_mut(|slot| *slot = None);
 }
 
 /// Tells the watcher, if there is one, what `tell` says, and gives what it answers.

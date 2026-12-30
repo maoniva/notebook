@@ -1,4 +1,4 @@
-# The note list deletes a note from the × that shows on its row under the mouse. A note that holds text asks first,
+# The note list deletes a note by Delete in the menu a right click opens on its row. A note that holds text asks first,
 # naming its note preview and saying it can be restored, with the focus on Cancel; Delete moves it to Recently
 # Deleted, and it leaves the note list and the notebook view, the caret going on to the next note. A blank note is
 # deleted at once, without asking, and for good: Recently Deleted holds only the note with text.
@@ -18,13 +18,11 @@ sidebars at first launch of the app
 
 refresh
 expect list "Note List" holds list row "Groceries", list row "Plan the launch", list row "New Note", list row "Call the printer" marked
-expect no button "Delete Note"
 click list row "Plan the launch"
 expect caret at note 2 block 1 offset 0
-move pointer to list row "Plan the launch"
+right click list row "Plan the launch"
 refresh
-expect list row "Plan the launch" holds button "Delete Note"
-click button "Delete Note" in list row "Plan the launch"
+click menu item "Delete"
 expect handled
 refresh
 expect dialog "Delete “Plan the launch”?" holds text "You can restore it from Recently Deleted.", button "Cancel" focused, button "Delete" destructive
@@ -43,9 +41,9 @@ expect note 3 blocks body "Call the printer"
 wait 300 ms
 refresh
 
-move pointer to list row "New Note"
+right click list row "New Note"
 refresh
-click button "Delete Note" in list row "New Note"
+click menu item "Delete"
 refresh
 expect no dialog "Delete “New Note”?"
 expect list "Note List" holds list row "Groceries", list row "Call the printer" marked
@@ -61,7 +59,6 @@ expect menu "Note List Filter" holds menu item "Written" on, menu item "Created"
 click menu item "Recently Deleted"
 refresh
 expect list "Note List" holds list row "Plan the launch"
-expect menu button "Notebook written in a script" reads "1 deleted note"
 expect note count 2
 
 # The chrome finishes fading, so that the script ends with the app at rest.

@@ -1,6 +1,6 @@
 # While the settings pane shows, the toolbar a selection brought is gone and the chrome that typing hid is back, and
-# nothing hides it. As the pane closes the toolbar comes back over the same selection, resting as the chrome does (77 of
-# 255) until the pointer is on it.
+# nothing hides it. As the pane closes the toolbar comes back whole over the same selection: the toolbar is no part of
+# the chrome and never rests at 0.3 with it.
 note
   body "Milk"
 host linux desktop
@@ -35,7 +35,7 @@ wait 400 ms
 refresh
 wait 400 ms
 refresh
-expect toolbar opacity 77
+expect toolbar opacity 255
 press keys for appearance
 wait 400 ms
 refresh
@@ -44,4 +44,4 @@ expect no caret drawn
 press keys for appearance
 wait 400 ms
 refresh
-expect toolbar opacity 77
+expect toolbar opacity 255

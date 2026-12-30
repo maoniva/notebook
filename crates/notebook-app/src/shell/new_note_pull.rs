@@ -31,6 +31,10 @@ impl NotebookShell {
         if !self.new_note_pull.follows_fingers {
             return EventOutcome::Handled;
         }
+        if self.settings_pane_lies_in_a_sheet() {
+            self.new_note_pull.pull = NewNotePull::default();
+            return EventOutcome::Handled;
+        }
         let distance = self.distance_past_end();
         let before = self.new_note_pull.pull;
         let change =
@@ -86,11 +90,7 @@ impl NotebookShell {
     }
 
     pub(super) fn play_haptic(&mut self, haptic: Haptic) {
-        if self
-            .host_state
-            .as_ref()
-            .is_some_and(|state| state.abilities.haptics == Haptics::Played)
-        {
+        if self.host_state_is(|host| host.abilities.haptics == Haptics::Played) {
             let id = self.service_ids.next_id();
             self.requests.push(HostRequest::Service {
                 id,

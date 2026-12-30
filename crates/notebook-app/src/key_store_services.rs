@@ -117,7 +117,10 @@ pub fn key_store_answer(result: ServiceResult) -> KeyStoreAnswer {
         | ServiceResult::MisspelledWordsFound(_)
         | ServiceResult::SpellingsSuggested(_)
         | ServiceResult::TypedReplaced(_)
-        | ServiceResult::SpellingLearned => {
+        | ServiceResult::SpellingLearned
+        | ServiceResult::MenuClosed { .. }
+        | ServiceResult::AlertAnswered(_)
+        | ServiceResult::DayPicked(_) => {
             KeyStoreAnswer::Failed("the host answered with another service's reply".to_owned())
         }
     }

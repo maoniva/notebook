@@ -6,7 +6,7 @@ use geometry::{Point, Size};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostRequest, HostState, HostTime, InputChanges,
     InputContentType, KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent,
-    ServiceResult, TextCommand, TextInputDocument,
+    ServiceRequest, ServiceResult, TextCommand, TextInputDocument,
 };
 
 use crate::describing::ControlDescriptions;
@@ -102,6 +102,14 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
         self.inner.drain_requests(requests);
     }
 
+    fn ask_unprompted(&self, ask: &mut dyn FnMut(ServiceRequest) -> RequestId) {
+        self.inner.ask_unprompted(ask);
+    }
+
+    fn unmount(&self, requests: &mut Vec<HostRequest>) {
+        self.inner.unmount(requests);
+    }
+
     fn hit_kind(&self, point: Point) -> Option<HitKind> {
         self.inner.hit_kind(point)
     }
@@ -112,6 +120,10 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
 
     fn text_input_content_type(&self) -> Option<InputContentType> {
         self.inner.text_input_content_type()
+    }
+
+    fn stops_text_input_under_it(&self) -> bool {
+        self.inner.stops_text_input_under_it()
     }
 
     fn takes_keys_before_text_input(&self) -> bool {
@@ -236,6 +248,7 @@ fn rows_parts_across<B: 'static, A: 'static>(
         source: rows_across(rows.source, map),
         sizes: rows.sizes,
         swiping: rows.swiping,
+        lifted: rows.lifted,
     }
 }
 
@@ -294,7 +307,6 @@ impl<B: 'static> View<B> {
             list: self.list.map(|list| list_across(list, map)),
             rows: self.rows.map(|rows| rows_parts_across(rows, map)),
             keyed: self.keyed.map(|keyed| keyed_parts_across(keyed, map)),
-            shown_while_row_hovered: self.shown_while_row_hovered,
             focused_at_start: self.focused_at_start,
             described_focus: self.described_focus,
             clipping: self.clipping,
@@ -374,6 +386,7 @@ fn overlay_opening_across<B: 'static, A: 'static>(
     OverlayOpening {
         shown_when: shown_when_across(opening.shown_when, map),
         close: opening.close.map(|close| map.sent(close)),
+        sheet: opening.sheet,
     }
 }
 
@@ -384,6 +397,7 @@ fn list_across<B: 'static, A: 'static>(list: ListParts<B>, map: &SentMap<B, A>) 
         marked: list.marked,
         revealed: list.revealed,
         swiping: list.swiping,
+        lifted: list.lifted,
         swipe: list.swipe.map(|RowSwipeParts { action, swipes }| {
             let map = map.clone();
             RowSwipeParts {

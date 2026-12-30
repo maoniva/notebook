@@ -1,0 +1,38 @@
+# A right-click on a misspelled word that is all of the selection offers its spellings and keeps the selection, whose
+# toolbar comes back as the menu closes. One in a longer selection keeps that selection and offers no spellings, since
+# the menu is about the whole of it.
+
+note
+  body "I recieve teh post"
+host linux desktop with a spell checker, macos desktop with a spell checker showing the platform's menus
+app area 800 by 600
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+refresh
+click at 160 276
+click at 160 276
+refresh
+expect selection from note 1 block 1 offset 2 to note 1 block 1 offset 9
+expect toolbar at 12 222 326 by 36
+right click at 160 276
+clipboard answers
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Learn Spelling", menu item "Ignore Spelling", menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
+expect no toolbar
+press key escape
+refresh
+expect selection from note 1 block 1 offset 2 to note 1 block 1 offset 9
+expect toolbar at 12 222 326 by 36
+
+press keys for select all
+right click at 160 276
+clipboard answers
+refresh
+expect no menu "recieve"
+expect menu "Edit" holds menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste" disabled, menu item "Paste and Match Style" disabled
+expect selection from note 1 block 1 offset 0 to note 1 block 1 offset 18
+press key escape
+wait 400 ms
+refresh

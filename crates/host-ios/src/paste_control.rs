@@ -5,8 +5,8 @@ use geometry::{Point, Rect, Scaling};
 use host_contract::{ClippedPlace, PlatformPasteControl, ScrollAxis};
 use objc2::rc::Retained;
 use objc2::runtime::ProtocolObject;
-use objc2::{MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
-use objc2_core_foundation::{CGAffineTransform, CGFloat, CGPoint, CGRect, CGSize};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send};
+use objc2_core_foundation::{CGAffineTransform, CGFloat, CGPoint, CGRect};
 use objc2_foundation::{NSObject, NSObjectProtocol};
 use objc2_ui_kit::{
     UIButtonConfigurationCornerStyle, UIColor, UIGestureRecognizer, UIGestureRecognizerDelegate,
@@ -14,13 +14,15 @@ use objc2_ui_kit::{
     UIResponder, UIView,
 };
 
-use super::scroll_view::pan_is_across;
+use super::scroll_view::{moved_rect, pan_is_across};
+use super::text_input_place::TextInputPlace;
 use super::text_input_view::TextInputView;
 
 define_class!(
     #[unsafe(super(UIView, UIResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "HostPasteControlShownPart"]
+    #[ivars = TextInputPlace]
     struct ShownPart;
 
     unsafe impl NSObjectProtocol for ShownPart {}
@@ -28,14 +30,15 @@ define_class!(
     unsafe impl UIGestureRecognizerDelegate for ShownPart {
         #[unsafe(method(gestureRecognizerShouldBegin:))]
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
-            pan_is_across(recognizer, self, ScrollAxis::Horizontal)
+            *self.ivars() == TextInputPlace::SheetArea
+                || pan_is_across(recognizer, self, ScrollAxis::Horizontal)
         }
     }
 );
 
 impl ShownPart {
-    fn new(mtm: MainThreadMarker) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(());
+    fn new(mtm: MainThreadMarker, place: TextInputPlace) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(place);
         // SAFETY: `initWithFrame:` is UIView's designated initialiser, and takes a rectangle.
         let view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: CGRect::ZERO] };
         // SAFETY: a gesture recognizer may be made with no target and no action.
@@ -52,15 +55,16 @@ impl ShownPart {
     }
 }
 
-/// UIKit's own paste control, laid over the toolbar's Paste control where the app's frame names it, so that a paste
-/// from the toolbar is the platform's own and iOS does not ask the person to allow it.
+/// UIKit's own paste control, laid over the toolbar's Paste control, or in the platform sheet, where the app's frame
+/// names it, so that a paste from there is the platform's own and iOS does not ask the person to allow it.
 ///
 /// The control sits in a view framed to the frame's clip, with its rounded corners, which clips it as the toolbar
 /// clips its own controls, so that a control scrolled partly out of the bar shows its part inside. That view sits in
 /// one framed to the part of the control that shows, so that the clip takes no touch beside the control.
 ///
 /// The control pastes as a finger lifts, however far it moved, so a pan is taken from it: a sideways one by the
-/// toolbar's row under it, and an up-and-down one by a pan of the shown part's own, which does nothing with it.
+/// toolbar's row under it, and an up-and-down one by a pan of the shown part's own, which does nothing with it. In the
+/// platform sheet, where no row lies under it, the shown part's own takes both.
 pub struct PasteControlView {
     shown_part: Retained<ShownPart>,
     clip: Retained<UIView>,
@@ -71,10 +75,11 @@ pub struct PasteControlView {
 }
 
 impl PasteControlView {
-    /// A paste control on `root`, over everything on it, hidden until a frame names its place, that pastes into
-    /// `target`. It shows the word Paste in a capsule, black on white until a frame names its colours.
+    /// A paste control on `root`, the window's root view or the platform sheet's, over everything on it, hidden until a
+    /// frame names its place, that pastes into `target`. It shows the word Paste in a capsule, black on
+    /// white until a frame names its colours.
     pub fn on(root: &UIView, target: &TextInputView, mtm: MainThreadMarker) -> Self {
-        let shown_part = ShownPart::new(mtm);
+        let shown_part = ShownPart::new(mtm, target.place());
         clip_and_clear(&shown_part);
         shown_part.setHidden(true);
         let clip = UIView::new(mtm);
@@ -94,7 +99,7 @@ impl PasteControlView {
         }
     }
 
-    /// Lays the control over the place `laid` names, in the app area, which is the root view's coordinates, in its
+    /// Lays the control over the place `laid` names, in the root view's coordinates, in its
     /// colours, at its opacity and scaled as it says, taking touches only when it takes presses, or hides it when
     /// none of it would show.
     ///
@@ -181,10 +186,7 @@ fn clip_and_clear(view: &UIView) {
 }
 
 fn set_frame(view: &UIView, rect: Rect) {
-    let frame = CGRect::new(
-        CGPoint::new(f64::from(rect.origin.x), f64::from(rect.origin.y)),
-        CGSize::new(f64::from(rect.size.width), f64::from(rect.size.height)),
-    );
+    let frame = moved_rect(rect, CGPoint::ZERO);
     if view.frame() != frame {
         view.setFrame(frame);
     }

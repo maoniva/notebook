@@ -1,7 +1,11 @@
+use geometry::Rect;
+use host_contract::SheetArea;
+
 /// How far below the top of what the scroll view shows a finger dragging a selection handle scrolls it up, in
 /// points.
 ///
-/// `UITextView` scrolled up with the finger 2 points below the status bar and not at 4 (`docs/research/edge-scrolling.md`).
+/// `UITextView` scrolled up with the finger 2 points below the status bar and not at 4
+/// (`docs/research/edge-scrolling.md`).
 pub const HANDLE_TOP_BAND: f64 = 3.0;
 
 /// How far past the bottom of what the scroll view shows a finger dragging a selection handle must be to scroll it
@@ -74,6 +78,23 @@ pub struct SeenSpan {
     pub top: f64,
     /// Where it ends: the top of the band the platform covers at the bottom, or of the keyboard.
     pub bottom: f64,
+}
+
+impl SeenSpan {
+    /// The part seen of a scroller of the platform sheet's, whose `region` lies in `sheet` in app area coordinates, in
+    /// points from the scroller's top: what the platform and its on-screen keyboard leave of it.
+    #[must_use]
+    pub fn of_sheet_scroller(region: Rect, sheet: SheetArea) -> Self {
+        let scroller_top = f64::from(SheetArea::from_app_area_coordinates(region.origin).y);
+        let uncovered = sheet.uncovered_down();
+        let top = (f64::from(uncovered.start) - scroller_top).max(0.0);
+        Self {
+            top,
+            bottom: (f64::from(uncovered.end) - scroller_top)
+                .min(f64::from(region.size.height))
+                .max(top),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

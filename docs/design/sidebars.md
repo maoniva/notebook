@@ -22,8 +22,9 @@ Every length is in pixels of the app area, which do not depend on the screen's d
 ## Words this note uses
 
 - **Text column**: the part of the app area the notebook view lays its text in, with the side margin on each side.
-  It is the whole app area's width up to the text width in effect, 544 by default, and a side margin of 24 twice
-  (`docs/design/settings.md`, "How an amount becomes pixels", and `notebook-drawing`'s `SIDE_MARGIN`).
+  It is the whole app area's width up to the text width in effect, 544 by default, and the side margin twice: 24 with
+  a mouse, and with a finger the 4 to 48 a person chooses, or what the platform covers at a side where that is more
+  (`docs/design/settings.md`, "How an amount becomes pixels", and `notebook-drawing`'s `TextColumn`).
 - **Progress**: how far a sidebar is open, from 0, closed, to 1, open.
 - **Chrome**: the sidebars, with their headers, the two buttons that open them, and the window chrome. The
   toolbar is not chrome: its own rules are in `docs/design/toolbar.md`.
@@ -154,7 +155,7 @@ as the Mac.
 | The window's least width | 440, and the width of each open sidebar |
 | The window's least height | 360 |
 | The resize handle | 16 wide, centred on the sidebar's inner edge, the whole height |
-| The header band at the top of each sidebar | 42 high |
+| The header band at the top of each sidebar, which what the sidebar scrolls runs under | 42 high |
 | The buttons that open the sidebars | 28 by 26 each |
 
 - **Which are open at a first launch.** The notes sidebar is open and the info sidebar closed. The Swift app opened
@@ -163,6 +164,17 @@ as the Mac.
 - **Each sidebar covers the app area's whole height**, the notes sidebar from the left edge and the info sidebar
   from the right, over the paper and above the notebook view. A sidebar is filled with the paper's colour, so what
   it covers does not show through at its full level.
+- **What a sidebar scrolls runs the window's whole height** (#1093), from its top edge to its bottom edge, as the
+  notebook view does, with no fade and no strip of paper at either end: the note list's rows, Recently Deleted's and
+  the search hits, and the info sidebar's note info headers. It lies behind the buttons at the top, the window's own
+  among them, and behind the controls at the foot:
+  - **The header band** (`header_band` in the kit) lies over what scrolls and under the buttons. It draws nothing
+    (#1154): the buttons at the top have no background, so a row or a note info header under them is seen whole up to
+    the window's top edge.
+  - **A press in the band** goes to its buttons or nowhere: none reaches a row or a note info header under it, a right
+    click included. The band is bare paper to the host, so the Mac's window is moved by it whatever lies under it, and
+    the wheel over it scrolls the sidebar.
+  - **The controls at the foot** are set off by a fill of their own, the theme's `floating_control_fill`.
 - **The buttons** sit at the top of the app area, the notes sidebar's 12 from the left edge and the info sidebar's
   12 from the right, each 12 from the top, and do not move with the sidebars. Where the platform draws the
   window's own buttons over the app area, the host reports their rectangle (`AppArea::window_buttons`, below), and
@@ -209,10 +221,10 @@ the model has open and 0 for a closed one, and C is the text column's width.
 4. **While an edge is dragged**, the sidebar's width is the pointer's distance from the sidebar's outer edge, less
    where in the handle it was pressed, kept within the sidebar's limits. The column is pushed aside when the edge
    reaches it. When the column has nowhere left to go, the app asks the host to grow the window on the far side
-   from the sidebar, at once, by what is lacking, and the width follows as the room arrives; the far side, because
-   then the pointer and the edge under it stay together in the app area. A drag of the info sidebar's edge
-   therefore asks for growth on the left, and only of a host that can grow there. Where the host cannot grow, the
-   drag narrows the column down to 440 and widens the sidebar no further.
+   from the sidebar, at once, by what is lacking; the far side, because then the pointer and the edge under it stay
+   together in the app area. The width follows as the room arrives, and the width it then has is the one kept. A
+   drag of the info sidebar's edge therefore asks for growth on the left, and only of a host that can grow there.
+   Where the host cannot grow, the drag narrows the column down to 440 and widens the sidebar no further.
 
 The text width follows C: `C - 48`, at least 1. It changes only under rules 1 and 2, never frame by frame while a
 sidebar moves, so a sidebar's motion never lays the notebook out again more than once.
@@ -234,15 +246,17 @@ A sidebar's content is laid out once, at its whole set width, whatever its progr
 
 ### The notes sidebar as views
 
-Rewritten by #334 (spec #308, the component kit). `notebook-notes-sidebar`'s `notes_sidebar(props)` is a function
+Rewritten by #334 (spec #308, the component kit). `notebook-notes-sidebar`'s `notes_sidebar_beside(props)`, or
+`notes_sidebar_on_strip(props)` on a phone's strip, so that neither mounts views only the other shows, is a function
 that returns the kit's views (`docs/design/components.md`). `notebook-app` sets it up once, in its root's scope,
-between the notebook view's leaf and the sidebars under it and the toolbar, the keyboard's focus
-ring, the menus and the dialogs over it. The sections below say what each part shows; this one says how it is built.
+between the notebook view's leaf and the sidebars under it and the toolbar, the keyboard's focus ring, the menus and
+the dialogs over it. The sections below say what each part shows; this one says how it is built.
 
 - **What it holds**, in the order it draws: the paper that backs it on a phone's strip; the note list, which is the
   kit's list of rows by key with four lists of which one shows, the notebook's notes or the notes found, each for a
-  mouse or a finger; the notes sidebar controls, over the paper the list fades into; and the Note List Filter button,
-  which draws its own circle under it on the strip. The whole fades with the chrome through its group numbers.
+  mouse or a finger; the header band beside the notebook view, or the paper the list fades into at its foot on the
+  strip, and the notes sidebar controls over it; and the Note List Filter button, which draws its own circle under it
+  on the strip. The whole fades with the chrome through its group numbers.
 - **Its props**, `NotesSidebarProps`: reactive values that `notebook-app` stamps after each action, event and frame's
   advance; the derived values it makes from such values, which are the looks (`NotesSidebarLook`, with the note list
   filter button, whether it sits in a circle, whether the note list shows Recently Deleted, whether the note list
@@ -274,10 +288,12 @@ ring, the menus and the dialogs over it. The sections below say what each part s
   focus goes from the notebook view to the search field the shell sends no stop, since the field's start, which goes
   first, replaces the session. A dialog is a kit overlay: while one with a field shows, the
   shell hands the text input to the dialog's field, and while one without a field shows, it stops the text input.
-- **What stays the shell's.** Where each part lies, the note list's rows, the easing of the controls and which
-  menu or dialog is open. The menus the note list filter button, a row and the notebook switcher open, and the notebook
-  and note dialogs, are kit overlays of their openers (#339), so each closes when its opener goes. The views lay out
-  at whole pixels, so each part lies at the whole pixel nearest the place the shell gives it.
+- **What stays the shell's.** Where each part lies, the note list's rows, the easing of the controls and which menu or
+  dialog is open. The menus the note list filter button, a row and the notebook switcher open, and the notebook and
+  note dialogs, are kit overlays of their openers (#339), so each closes when its opener goes. Rename Notebook, Delete
+  Notebook and Delete All close too once the notebook they ask about is no longer the current notebook, as when
+  another device deletes it, so an answer never falls on the notebook that is current in its place (#1096). The views
+  lay out at whole pixels, so each part lies at the whole pixel nearest the place the shell gives it.
 
 ### The header
 
@@ -305,22 +321,64 @@ platform's and the sidebars' own buttons:
 Built by #127 in `notebook-notes-sidebar` as `NoteList`, on the kit's list (`docs/design/components.md`, "The list"). Since
 #334 `NoteList` works out the rows and the places, and the views of `note_list` draw them and take their presses:
 
-- **Where it lies.** From the foot of the header band, 42 below the sidebar's top, to the sidebar's foot, at the
-  sidebar's whole width, with 4 kept clear above the first row. It runs under the notes sidebar controls and fades
-  there, and its last row can be scrolled to end 24 above them, or at the top of the label that counts the search hits
-  while that shows. An empty notebook shows "No Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`),
-  centred in the sidebar. A search that finds nothing shows "No Matches" in the same place, in the first line's type, as
-  the Swift app did.
+- **Where it lies.** Over the whole sidebar, from the window's top to its bottom, with its first row 4 below the header
+  band at the list's start, so 46 down. Its rows scroll under the band and under the notes sidebar controls, and its
+  last row can be scrolled to end 24 above the controls (`NOTE_LIST_ROOM_ABOVE_CONTROLS`), a search's last hit too. An
+  empty notebook shows "No Notes" over "Press ⌘N to create one" (Ctrl+N under `ControlKey`), centred in the sidebar. A
+  search that finds nothing shows "No Matches" in the same place, in the first line's type, as the Swift app did.
 - **A row** reads the note preview, or "New Note" for a blank note, over the date of the note order: the created
   time under Written and Created, and the modified time under Edited, each as the time if it is today, "Nov 22" if
   it is this year, and "Nov 22, 2025" otherwise, counted in the person's time zone (`docs/design/settings.md`,
   "Dates"); under Written, a note with a written day shows that day, as "Nov 22" or "Nov 22, 2025", even when it is
   today. A row's key is a hash of its note's id, so its `ControlId` stays the same wherever the row is.
-- **The marked row** is the row of the note being read: the note of the viewport anchor's block, worked out each
-  frame and after each event. When it changes the list reveals it over 180 ms; the first marking, as the sidebar
-  opens, reveals it at once.
+- **The marked row** is the row of the note being read, worked out each frame and after each event (#1083):
+  - **The note the person went to**: by a press on its row, by opening a search hit, or by acting at the selection head
+    in it, which is a click, a move or an extending of the selection, an edit there, or a format turned on or off for
+    what is typed next. A selection that reaches over several notes goes to its head's, a dragged one as the button is
+    let go too; letting go of a click that dragged nothing goes nowhere. So using the caret's note again after a scroll
+    marks it again. Typing that is refused, as over a note date selected alone, goes to no note. An action by its name
+    or its key goes there only when it did something and the viewport shows some of the note's text afterwards, since a
+    few, such as selecting the whole note, bring nothing into view (`Action::goes_to_note_of_selection_head`). A paste
+    goes there as the text arrives from the clipboard, and nowhere when there is nothing to put in. The note gone to
+    stays the note being read until the person scrolls the notebook view, also when they only push it on past its end,
+    and though the notebook cannot scroll its text to the top. A push past the start moves nothing and leaves it, since
+    the note at the start can be reached by scrolling. What the app does by itself goes to no note and scrolls nothing
+    in this sense: a reveal, a resize, a change of a setting, a correction of typed text, the caret placed at launch and
+    the one moved out of a note another device deleted. The new note it opens after a time away is gone to, as one the
+    person makes is.
+  - **Otherwise the note the viewport is at**: the first note whose blocks end below the reading line
+    (`NotebookView::note_at_reading_line`). The reading line is the top of the viewport, so that a note is read until
+    its last line has left. Where the notes at the end are too short for the last one to be read there, the line goes
+    evenly down the viewport over the last viewport height of scrolling, or over all there is where that is less, and
+    reaches the last note's last line at the end. So the last note is the one being read at the notebook's end, and
+    scrolling up from there crosses every note in turn, as far as pixels allow: a notebook that scrolls by fewer pixels
+    than its last screen holds notes, being barely taller than the viewport, passes some over. Where the whole notebook
+    shows and nothing scrolls, it is the last note.
+
+  The viewport anchor stays the block at the viewport's top, for layout and saving alone. When the marked row changes
+  the list reveals it over 180 ms; the first marking, as the sidebar opens, reveals it at once. The info sidebar names
+  no note as the one being read: it shows the header of every note in view, level with its text, so that of the marked
+  note is among them once its text is in view.
+- **The row a menu was opened on** has an outline while the menu shows (#1095), so that the person sees which note the
+  menu is for: the marked row's rounded rectangle, with no fill (`docs/design/components.md`, "The list"). It is there on
+  the desktop, over the kit's menu and the platform's alike, on rows of the notebook's notes, of search hits and of
+  Recently Deleted. The marked row keeps its fill under it, and the menu marks no other row and opens no note. It stays
+  on its note as the list changes under the open menu, and goes with a row that goes. It goes as the menu closes, but
+  for an item that opens a dialog over the row, such as Delete, where it stays until the dialog closes; a dialog that
+  a row's button in Recently Deleted opened brings none. With a finger's sizes no row has it.
+- **On the iPhone a held row lifts instead** (#1092), as in iOS's own apps, on rows of the notebook's notes, of search
+  hits and of Recently Deleted. iOS raises the row over the dimmed list, with the marked row's rounded corners
+  (`list_marked_corner_radius`) and a shadow, and opens the menu beside it. The lifted row is what the list showed, over
+  the paper or, for the marked row, over its fill, and its place in the list is empty until it is back. It goes back as
+  the menu closes: by a tap anywhere, the lifted row too, by a choice, or as the app goes to the background. The list
+  shows it again at once, under what iOS still shows of it and under what a choice opens, such as Delete's dialog. A row whose note goes while its menu
+  is open closes the menu and does not come back. Swiping the row, scrolling the list and panning the strip from a row
+  are as they were, and a finger that began one of them lifts nothing.
 - **A press on a row** sends `GoToNote` for its note. The note list takes the wheel and its scroller's moves over
   it, and a press on a row, before the sidebars and the notebook view.
+- **Going to a note shows as much of it as fits** between what the platform covers at the top and at the foot (#1084;
+  `docs/design/settings.md`, "Note spacing", has the rule), in every way of going to one. When the loaded blocks end inside the note's first screen, the app reads on and waits for the
+  blocks, since it cannot tell from an estimated note height whether the note fits.
 - **A new note's row glides into its place** (#135): a note a patch puts in the notebook, as New Note and an undo
   that brings a note back do, has its row start one row's pitch below its place and rise into it over 180 ms,
   easing out as a cubic (`View::glided_row`; its fade in is in `docs/not-yet.md`).
@@ -381,11 +439,12 @@ Built by #135. Since #952 a note a person emptied stays, so that Undo can always
 
 Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete, restore and purge"):
 
-- **Where a note is deleted from.** A row of the note list has an action that shows under the mouse, "Delete Note",
-  an × at its trailing end (`RowActionShows::OnHover`). A secondary press on a row opens its menu, the
-  `NoteRowMenu` of `notebook-notes-sidebar`, at the point: Delete on a note's row; Restore and Delete Permanently… on a
-  row of Recently Deleted. A note header's Note Actions menu in the info sidebar (#132) holds Delete Note too. Every
-  one of them asks the same thing of the app, `NoteListAsk::Delete(note)`.
+- **Where a note is deleted from.** A secondary press on a row of the note list, or a finger held on it, opens its
+  menu, the `NoteRowMenu` of `notebook-notes-sidebar`, at the point: Delete on a note's row; Restore and Delete
+  Permanently… on a row of Recently Deleted. A row of the notebook's notes has no button of its own, under the mouse or
+  away from it: the × it had there went, and its room to the row's words, at the owner's word (#1095). A note header's
+  Note Actions menu in the info sidebar (#132) holds Delete Note too. A row asks `NoteListAsk::Delete(note)` of the
+  app; Note Actions asks the same question in a dialog of its own, in the info sidebar.
 - **Asking first.** A note that holds text asks first, in a dialog over the note's row, a `NotesSidebarDialog` of
   `notebook-notes-sidebar`: “Delete “<note preview>”?”, "You can restore it from Recently Deleted.", Cancel and a
   destructive Delete, with the focus on Cancel. A blank note is deleted at once, without asking, and for good, as an
@@ -393,7 +452,9 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
 - **What deleting does.** The note leaves the notebook's notes, the loaded blocks and the notebook view at once, and the
   app saves at once, so the note leaves the file's reads
   before any later read is sent. When the selection is in the note, the caret goes first to the start of the next
-  note, or the note before it when it is the last, as `GoToNote` goes. A notebook's only note that holds text is
+  note, or the note before it when it is the last, as `GoToNote` goes. On a phone's strip the note list stays showing
+  when the note was deleted there, and so it does through Undo and Redo, with the keyboard down
+  (`GoFromNoteTakenOut`, #1085). A notebook's only note that holds text is
   deleted and the notebook gets a blank note for the caret, as an empty one does, with no undo step for it; its only
   note that is blank stays, as an untouched one does when it is left.
 - **Deleting a note is an undo step** of its own (#693), wherever it was deleted from. Undo takes the note out of
@@ -413,7 +474,7 @@ Built by #133, as the Swift app did (`docs/research/old-app-library.md`, "Delete
   switched. Its rows are the deleted notes in the note order, each reading the date of that order, with two actions
   that always show: Restore, an arrow turning back, and Delete Permanently, a trash can in the destructive colour. A
   press on a row itself does nothing. Nothing is marked. An empty Recently Deleted reads "No Recently Deleted Notes",
-  and the notebook switcher's count reads "1 deleted note" or "<n> deleted notes".
+  and nothing counts them.
 - **Leaving it.** Besides the tick, `SwitchNotebook`, `NewNote` and opening search go back to the notes. Choosing a note order
   does not.
 - **Restoring** puts the note back among the notebook's notes where the note order places it, with its id, its blocks
@@ -438,7 +499,8 @@ that `docs/design/storage.md` gives it ("Moving, copying and duplicating a note"
   of every other notebook by name, then Duplicate and Delete. With one notebook the two submenus are missing.
 - **Moving** takes the note out of the notebook as deleting does, with the undo steps that need it and no others
   (`UndoSteps::forget_note`), and the person stays in this
-  notebook: when the selection is in the note, the caret goes to the start of the note that took its place. The
+  notebook: when the selection is in the note, the caret goes to the start of the note that took its place, and on a
+  phone's strip the note list stays showing as it does for a deletion. The
   note keeps its id, its blocks and its created, modified and written times, and stands in the other notebook where
   the note order places it. A notebook whose only note is moved gets a blank note for the caret;
   its only note that is blank stays, as it does when it is deleted.
@@ -478,19 +540,31 @@ Built by #129 in `notebook-notes-sidebar` as `NotebookSwitcher`, the first user 
 
 - **Where it lies.** In the middle of the notes sidebar controls (below), which give its place. It keeps one size
   whatever it says, and has their look.
-- **What it shows.** The current notebook's name over the count, both from 14 in, and two chevrons at its trailing
-  end. The name is 13 on the desktop and 15 on the phone, weight 600, cut with an ellipsis to its room; the count, "1
-  note" or "<n> notes", or "1 deleted note" or "<n> deleted notes" while the note list shows Recently Deleted, is 11
-  and 13 in the secondary ink. Where the count of deleted notes is wider than that room, it is drawn as "<n> deleted"
-  and still described in full. The Swift app showed a book before the name, which is left out: the name says which
-  notebook it is.
-- **Described** as a `MenuButton` labelled with the name, the count its value, `Expanded` while its menu is open,
+- **What it shows.** The current notebook's name alone (#1098), from 14 in and in the middle of its height, and two
+  chevrons at its trailing end. The name is 13 on the desktop and 15 on the phone, weight 600, cut with an ellipsis to
+  its room. It says no count, also not of the deleted notes while the note list shows Recently Deleted. The Swift app
+  showed a book before the name, which is left out: the name says which notebook it is.
+- **Described** as a `MenuButton` labelled with the name, with no value, `Expanded` while its menu is open,
   inside the group "Notes Sidebar". It is there only outside search mode.
 - **Its menu** opens from it, above it since there is no room below, labelled with the name, and lists every notebook by
-  name without regard to case, each a `MenuItem` labelled with its name, the current one checked. A press of a mouse on
-  it, or a finger lifted from it, opens the menu, as do Return, Space, Down and Up while it has the keyboard's focus.
+  name without regard to case, each a `MenuItem` labelled with its name, the current one checked. Its count of notes is
+  its second line, "No notes", "1 note" or "<n> notes", which a screen reader reads after the name. A press of a mouse on
+  it, or a finger lifted from it or, where the platform shows the menus, resting on it for 150 ms, opens the menu, as do
+  Return, Space, Down and Up while it has the keyboard's focus.
   Choosing another notebook sends `SwitchNotebook`. A section line follows the notebooks, then New Notebook…, Rename
   Notebook… and, while there is more than one notebook, Delete Notebook…, each opening its dialog (#130, below).
+- **On the iPhone the three are a row of buttons** (#1105) at the menu's top, with a line between them and the notebooks:
+  New under a plus sign, Rename under a pencil and Delete under a trash can, in the platform's destructive look. Delete
+  is greyed while there is one notebook, so that the row keeps its three. VoiceOver reads New Notebook, Rename Notebook
+  and Delete Notebook. The switcher says once what the three are, each an item with a picture and a `MenuButton`, and
+  the host's `menus` decides between the row and the list.
+- **The counts in the menu** (#1098) are of the notes each notebook's note list shows, so never of Recently Deleted. An
+  untouched note counts in the open notebook, as its row shows there, and in no other, since it is let go of as the
+  person leaves. They are worked out from what the open library holds in memory (`OpenLibrary::notebooks`): the open
+  notebook's from its notes, and the others' from the last read of the notebooks, which each switch and each change
+  from another device makes anew, with a note moved or copied to a notebook added as it goes, also while it is unsaved.
+  So opening the menu reads nothing from storage. An open menu keeps the counts it opened with, whoever draws it: the
+  platform's cannot be told of new ones, and the kit's does as the platform's.
 - **The notebook dialogs** (#130) are the kit's dialog, shown as an overlay of the notebook switcher from the
   `NotesSidebarDialog` of `notebook-notes-sidebar` that the shell keeps while one is open (#339). New Notebook… and
   Rename Notebook… hold a field labelled "Name", Rename's starting with the current name selected; Create or Rename is
@@ -522,15 +596,21 @@ their places from the sidebar's content, and the switcher takes the width the tw
 | Above the foot, or what the platform covers of it | 14 | 10 |
 | Above an on-screen keyboard | 12 | none shows |
 
-- **Why 36 on the desktop**, where the info sidebar's are 28: the switcher holds two lines, the notebook's name over its
-  count, which 28 has no room for, and the three are one height.
-- **They look alike**, each with the shadow, see-through fill and hairline of a bar (`draw_glass`). The search button,
-  New Note and Close Search are the kit's floating controls (`FloatingControlDrawing`), with the held fill while
-  pressed. The notebook switcher is a capsule that draws itself (`SwitcherLook`), with the on fill while its menu is
-  open, and the grown search field is the kit's text field, in a capsule.
+- **Why 36 on the desktop**, where the info sidebar's are 28: the switcher held two lines, the notebook's name over
+  its count, when #956 chose it, and the three are one height. Whether they go to 28 now is
+  put off (`docs/open-questions/0031-height-of-the-notes-sidebar-controls-on-the-desktop.md`).
+- **They look alike**, each with the shadow of a bar round a see-through fill and no hairline (`draw_floating_glass`;
+  `docs/design/components.md`, "A floating control").
+  The fill is a bar's, at 98% in place of 92%, since the rows under them are not faded and at 92% showed through the
+  words of the switcher and the search field. The search
+  button, New Note and Close Search are the kit's floating controls (`FloatingControlDrawing`), with the held fill
+  while pressed. The notebook switcher is a capsule that draws itself (`SwitcherLook`), with the held fill while
+  a finger presses it and the on fill while its menu is open, and the grown search field is the kit's text field, in a
+  capsule.
 - **They take every press on them**, a right click too, so a note row under one opens no menu through it.
-- **The note list fades under them**: the paper is drawn over it from clear 24 above the controls to whole at their
-  foot, and whole below it.
+- **The note list's rows show beside, between and under them**, and their own fill sets them off. Beside the notebook
+  view the rows run on to the window's bottom with no fade. On a phone's strip they fade at the screen's bottom ("The
+  iPhone: a strip of three", "The edges").
 - **Search mode.** A press on the search button, or `StartSearch`, turns it on. The button grows into the search field
   over 250 ms, easing out as a cubic, until it ends where the switcher ended. The switcher is squeezed and fades out in
   front of it, and New Note's + turns by 45° into the X of Close Search. Close Search, Escape in an empty field, New
@@ -544,11 +624,18 @@ their places from the sidebar's content, and the switcher takes the width the tw
   stay. With none the scroll leaves search, and then the list stays under the finger rather than going to the current
   note's row. A mouse or a trackpad on the desktop scrolls the list and changes nothing of the search, and neither does
   a scroll while a dialog or the settings pane is open.
-- **The count of the search hits** is a label in a capsule over the field, "1 result" or "<n> results", since the
-  switcher, which counts the notes otherwise, is hidden then. A search that finds nothing shows none: the list says
-  "No Matches", which "0 results" would only say again.
+- **Nothing over the field counts the search hits** (#1100), as the owner asked. Each hit is described with its place
+  among them and their number (`docs/design/components.md`, "Describing"), so a screen reader can tell the number from
+  the list once a host publishes the descriptions ("What publishing them would need" there). A search that finds nothing
+  shows "No Matches" in the list.
 - **While the sidebar is put away** nothing of them moves, so it comes back with them where they go.
-- **They rise with the keyboard** over its own 250 ms, easing out, and sink as it goes.
+- **They move with the on-screen keyboard** (#1090), with no easing of their own: in each frame they stand 12 above
+  where the host says its top is, from where it reaches them at their place over the foot, as it rises, changes its
+  height and sinks. The iOS host says where the keyboard will be when the frame is shown (`docs/design/host-contract.md`,
+  "Settled by the iOS editor", "The keyboard"). The search button goes on growing into the field meanwhile.
+- **The note list's last rows move with them.** At rest at its end, the list keeps its last row clear of them as the
+  keyboard rises. Away from its end it stays where it is, and so does a list short enough to stand at its start: moving
+  it would take its first rows out of sight, and a drag brings its last ones up.
 
 ## The motion
 
@@ -616,8 +703,13 @@ The notes sidebar lies from `strip_offset - w`, the notebook view from `strip_of
 moved sideways, and so are the rectangles the text input document gives the platform.
 
 - **The model** has at most one sidebar open in this arrangement: opening one closes the other. The strip rests
-  with the notes sidebar open at w, the info sidebar open at -0.6 × w, and neither at 0. It always starts at 0;
-  what a device keeps about open sidebars belongs to the `Beside` arrangement.
+  with the notes sidebar open at w, the info sidebar open at -0.6 × w, and neither at 0. It starts at 0,
+  or at w when the app was closed from the note list (#1085): the first frame shows the note list there, with no
+  slide and the keyboard down. The device keeps this as it keeps an open notes sidebar beside the notebook view, in
+  `saved_sidebars`. Closed from the info sidebar it starts at 0. A search and Recently Deleted are not kept.
+  The iPhone tells what it covers from the first frame on (#1201). Under a host that tells it only later, of which none
+  is left (#1213), a list opened there brings the marked row back into view, at once, when the first covered parts come,
+  unless the person dragged it before then, and never for later ones.
 - **The spring** is not the desktop's, because it must carry on from the finger's speed and never pass its goal. It is
   the kit's `Motion::Settle(SettleSpring::new(16, 88))`, which the panes' animated value moves on: a spring with a
   frequency of 16 a second, damped 0.88 of critically, that stops as it first reaches the goal, and that starts from
@@ -664,26 +756,33 @@ moved sideways, and so are the rectangles the text input document gives the plat
   - where the finger went down on a view's press that took it, which sends its action as the touch goes
     down (#567). New Note, the note list filter button and the info sidebar's buttons send
     theirs on the lift, so a pan may start on them, and since #956 so does the switcher with a finger, as it fills most
-    of the sidebar's foot.
+    of the sidebar's foot. Where the platform shows the menus, a finger that rests on a menu's button opens the menu, and
+    the strip lets go of it then (#1086).
 
   As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fifth. For the fourth, the
   strip's panes view lets go of the finger before it becomes a pan once the list's `finger_leans_into_swipe` says the
   finger holds a row and has moved to the right more than up or down, so a pan to the left from a row still moves the
-  strip (#567). A row is held, not pressed, as the touch goes down, and sends its press on the lift, so it does not
-  refuse a pan as the seventh does. A finger held on a row until the row's menu opens is the menu's: the kit's panes
-  let go of its touch as the menu opens, so its later moves pan nothing, as the sixth says (#564). A menu and a dialog
-  take every press first while they show (#129, #130). A pan that starts also hides the toolbar, and on the strip a
-  sidebar that opens hides it in the model, since the toolbar belongs to the notebook view sliding aside. Text input
-  starts again with the action that settles the pan, without raising the keyboard.
+  strip (#567). A row does not swipe for a finger that goes down while the strip is leaving the note list, whichever
+  way the finger moves, so opening the list again as it slides away pans the strip and asks to delete no note
+  (#1201). A row is held, not pressed, as the touch goes down, and sends its press on the lift, so it does not refuse
+  a pan as the seventh does. A finger held on a row until the row's menu opens is the menu's: the kit's panes let go
+  of its touch as the menu opens, so its later moves pan nothing, as the sixth says (#564). On the iPhone, iOS lifts
+  the row and takes the touch itself, so the app gets a cancel (#1092). A menu and a dialog take every press first
+  while they show (#129, #130). A pan that starts also hides the toolbar, and on the strip a sidebar that opens hides
+  it in the model, since the toolbar belongs to the notebook view sliding aside. Text input starts again with the
+  action that settles the pan, without raising the keyboard.
 - **A touch while the strip settles holds it** where it is. A finger lifted without a pan lets it settle on to
   where it was going, and so does a finger held on a note row until the row's menu opens: the strip settles on under
-  the menu with the finger still down (#564).
+  the menu with the finger still down (#564). It does so too when iOS lifts the row (#1092).
 - **What moves the strip without a finger.** A press on a note list row goes to the notebook view. Changing the
   notebook goes to the notes sidebar at once, with no spring, unless the info sidebar is open, which stays. A
   change of the app area's width puts the strip at its resting place for the new width at once.
-- **The edges.** The notebook view fades into the paper over the bottom safe area and 10 more at the bottom, and at
-  the top under Phase 1's fade below the covered top, which the Swift app made 8 deep (`docs/not-yet.md`). Neither
-  sidebar draws a line at its edge.
+- **The edges.** The note list, the notebook view and the info sidebar's headers fade into the paper at the
+  screen's bottom by one rule (`strip_bottom_fade`, drawn by the kit's `BottomFade`): over the bottom safe area and
+  10 more, in rows of one pixel, each more opaque than the one above it. The controls over a sidebar's foot stand above
+  it, and it stays at the screen's bottom while an on-screen keyboard shows. At the top all three fade under Phase 1's
+  fade below the covered top, which the Swift app made 8 deep (`docs/not-yet.md`). Neither sidebar draws a line at its
+  edge.
 - **No resize, no chrome fading and no buttons** in this arrangement.
 
 ### The notes sidebar on the strip
@@ -695,11 +794,20 @@ control of the notes sidebar takes a finger's sizes, and so do its menus:
 - **The note list** fills the sidebar, with its rows 12 in from each side, so the marked row's fill is as far from the
   right of the screen as from the left. A gutter of 9 on its trailing side went with the line it was kept for (#686).
   Its first row starts T + 54 down, 8 below the note list filter button, and its last ends B + 84 up, or K + 82 while
-  the keyboard shows. Its rows scroll under the button and the controls, and fade behind the status bar under the fade
-  the notebook view has below the covered top.
-- **The note list filter button** is a floating circle 44 across, with New Note's shadow, fill and hairline
-  (`draw_glass`), and with the on fill over them while Recently Deleted shows. It lies with its trailing edge 12 in from
-  the sidebar's, at T + 2, and stays there as the list scrolls.
+  the keyboard shows. Its rows scroll under the button and the controls, and fade behind the status bar and at the
+  screen's bottom as the notebook view does.
+- **The note list filter button** is a floating circle 44 across, with New Note's shadow and fill and no hairline
+  (`draw_floating_glass`), and with the on fill over them while Recently Deleted shows. It lies with its trailing edge
+  12 in from the sidebar's, at T + 2, and stays there as the list scrolls.
+- **The current notebook's name heads the list** (#1099), in the room the button leaves empty above the first row, so no
+  row lies lower for it. It is on the button's line and level with it, starts where the rows' words do, 24 in, and is 22
+  on 28 at weight 700 in the ink. A name too long for the line is cut with an ellipsis, 12 or more before the button,
+  and described in full, as a heading. It is part of what scrolls: it goes with the rows, under the status bar's fade,
+  and comes back with them, a pull past the top too, and fades in no other way. At rest the top of its letters lies in
+  the last part of that fade, which reaches 1.5 × T and is faint there. While the list shows Recently Deleted it says
+  that. While searching it keeps the notebook's name, since the search is of that notebook, and an empty list shows it
+  as any other. It takes no press, so a tap, a scroll and a pan that start on it do what they do on the bare list. The
+  switcher at the foot shows the name as well.
 - **The foot** holds the notes sidebar controls, their foot B + 14 above the sidebar's, or K + 12 while the keyboard
   shows.
 
@@ -712,8 +820,8 @@ untouched one the notebook already ends with, with the caret in it and the noteb
 ever typed in opens at its one untouched note. Otherwise the app opens where it was. What this means for the sidebars:
 
 - **With a finger** any return counts, whether or not the platform had closed the app. The notebook view fills the
-  screen, the keyboard is asked for in the first layout, and whatever was open closes: search, Recently Deleted, the
-  settings pane, a menu, a dialog and the info sidebar.
+  screen, also when the app was closed from the note list, the keyboard is asked for in the first layout, and whatever
+  was open closes: search, Recently Deleted, the settings pane, a menu, a dialog and the info sidebar.
 - **With a mouse or a pen** only a launch counts, and the sidebars open as the device last had them. The running app
   moves nobody, however long they were in another one.
 
@@ -734,6 +842,7 @@ least size and growing it", "What no scroller takes reaches the app", and the ro
 | `HostRequest::GrowWindow { left, right, motion }` | resizes at once, moving the window left by `left` on X11; `motion` is ignored (`docs/not-yet.md`) | sets the window's frame, stepped along the spring `motion` names (#139), within the screen's visible frame | never sent | widens its area at once, up to a width the test may set |
 | A sideways trackpad gesture or wheel click that no scroller takes | already sent as `ScrollEvent`s | sent as `ScrollEvent`s, without its momentum (#139) | none: no trackpad | sent on to the app, by the nesting rule it already plays, for a wheel and for the fingers alike |
 | `HostRequest::SetMenuBar` | ignored (`docs/not-yet.md`) | the menus after the application menu (#139), and items at the top of that menu (#199) | ignored | kept for a script |
+| `ServiceRequest::ShowMenu` (#966) | never sent: the kit draws the menus | the notebook switcher's and the note list filter's menu, and every other menu of the kit's, each an `NSMenu` | the same menus, each a `UIMenu` (#968) | held for a script when its host line says so |
 | A finger's pan across the axis of the scroller under it, with no parent to take it | no fingers yet (`docs/not-yet.md`) | none | the scroller's pan does not begin, so the touch goes on as `PointerEvent`s | as iOS |
 | `AppArea::window_buttons` | `None` | the rectangle of the three window buttons; `None` in full screen | `None` | under `macos desktop`, the macOS host's for its window with an empty toolbar, 19 19, 60 by 14; otherwise `None` |
 | `PointerShape::ResizeSideways` | winit's `EwResize` | `NSCursor`'s left and right resize cursor | ignored | recorded |
@@ -758,8 +867,8 @@ field adds it to the glossary's **Interface model**.
 
 | Field | Type | What it holds | Changed by | The shell follows a change by |
 |---|---|---|---|---|
-| The open sidebars | `OpenSidebars { notes: bool, info: bool }` | Which sidebars are open: the goal, not the progress | `ToggleSidebar`, `SettleSidebars`, `GoToNote` and `SwitchNotebook` under the strip | `SidePanelsPlace::set_open`, and saving it, under `Beside`; `PanesPlace::show`, or `PanesPlace::jump_to` on a change of notebook, under `Strip` |
-| The sidebar arrangement | `SidebarArrangement` | `Beside` or `Strip`, so that `apply` knows whether one sidebar closes the other | Nothing: it is set as the model is made at `Started`, from `primary_pointer`, with both sidebars closed under `Strip` | starting its `SidePanelsPlace` or laying out its `PanesPlace` |
+| The open sidebars | `OpenSidebars { notes: bool, info: bool }` | Which sidebars are open: the goal, not the progress | `ToggleSidebar`, `SettleSidebars`, `GoToNote` and `SwitchNotebook` under the strip | `SidePanelsPlace::set_open` under `Beside`; `PanesPlace::show`, or `PanesPlace::jump_to` on a change of notebook, under `Strip`; and saving it, under `Strip` the notes sidebar's alone |
+| The sidebar arrangement | `SidebarArrangement` | `Beside` or `Strip`, so that `apply` knows whether one sidebar closes the other | Nothing: it is set as the model is made at `Started`, from `primary_pointer`; under `Strip` the notes sidebar is open when the app was closed from it, and the info sidebar closed | starting its `SidePanelsPlace` or laying out its `PanesPlace` |
 | The current notebook | `NotebookId` | Which notebook the notebook view and the note list show | `SwitchNotebook`, and the actions that make and delete a notebook | reading that notebook in place of the loaded one, and saving it |
 | The note order | `NoteOrder`: `Written`, `Created`, `Modified` | The chosen note order | `SetNoteOrder` | saving what is unsaved and the choice, then sorting the notes it holds into the new order with no read, keeping the viewport anchor's block on screen (`docs/design/storage.md`, "The note order in every read") |
 | Search mode | `SearchMode`: `Off`, `On` | Whether the search field shows in place of the search button and the notebook switcher | `StartSearch` and a `Search` for any text turn it on; `LeaveSearch`, `NewNote`, `ShowRecentlyDeleted` and `SwitchNotebook` turn it off | easing the notes sidebar controls, and moving the keyboard's focus from the search field or Close Search to the notebook view |
@@ -785,7 +894,7 @@ person presses one.
 | An open menu, an open dialog and the name typed in it, the calendar and the month it shows | The kit's controls | They end in an action or in nothing |
 | The notes found, the rows read for the note list | The search's worker value, made by `notebook-app` ("The notes sidebar as views"), and the shell | Caches of what storage answered |
 | The found word of the search hit opened last, marked in the notebook view | The shell | A mark drawn over the content, let go of when the search text changes ("Opening a search hit") |
-| Which note is being read, whose row is marked | Worked out from the notebook view each frame | It follows the viewport, which is outside the model |
+| Which note is being read, whose row is marked | The shell keeps the note the person went to until they scroll; otherwise worked out from the notebook view each frame | It follows the viewport, which is outside the model |
 | The opacity each chrome region is drawn at, and which region the pointer is over | The shell's chrome fading | Animation, and hover |
 | The minute at which relative dates were last worked out | The info sidebar | A timer |
 
@@ -828,10 +937,11 @@ Actions without a name carry what a control or a gesture made:
 | `SwitchNotebook(NotebookId)` | The notebook switcher's menu, and a sync that brings the open notebook's deletion by another device | Reads that notebook first. Sets the current notebook, lets go of the selection, the typing format and a dragged list item, hides the toolbar, goes back to `Notes` and leaves search mode (#957); a caret is placed as at launch. Under `Strip` it opens the notes sidebar unless the info sidebar is open. |
 | `MakeNotebook { name }`, `RenameCurrentNotebook { name }`, `DeleteCurrentNotebook` | A dialog's confirming button | Makes the change as an edit with no undo step, and `MakeNotebook` and `DeleteCurrentNotebook` then switch as `SwitchNotebook` does. A name that is not allowed never becomes an action: the dialog says what is wrong with it. As built (#130), these are not actions of the interface model: the loaded run holds no notebook for a patch to change, so the app makes each change on `OpenLibrary` (`make_notebook`, `rename_current_notebook`, `remove_notebook`), saved as an edit is, and then applies `SwitchNotebook` for a new notebook, with the keyboard's focus on the notebook view and the caret in its blank note, and for a deleted one, to the first other notebook by name. |
 | `GoToNote(NoteId)` | A press on a note list row, Return on the row the keyboard is on | Reads the note's first screen first, when the loaded blocks do not hold its start (`ReadFirst::NoteStart`). A caret at the start of its first block, the toolbar hidden; asks `JumpToNoteView`. Under `Strip` it closes the notes sidebar, and for a blank note asks `RaiseKeyboard`. |
+| `GoFromNoteTakenOut(NoteId)` | Deleting or moving a note that holds the caret, or a notebook's only note, and Redo of the only note's deletion; any other Redo places the caret by the undo step | As `GoToNote`, but under `Strip` with the notes sidebar open leaves it open and asks for no keyboard (#1085). |
 | `OpenSearchHit(SearchHitPlace)` | A press on a row while searching, Return on it | Reads around the block first when it is not loaded (`ReadFirst::AroundBlock`). Selects the found word, hides the toolbar and asks `ShowSearchHit`, which puts the block's top a third of the way down the viewport and marks the match (#137, "Opening a search hit"). Under `Strip` it closes the notes sidebar. |
 | `Search(String)` | The search field, as its text changes | Sets the search text, turning search mode on when there is any, and goes back to `Notes` |
 | `LeaveSearch` | Close Search, Escape in an empty search field, and a finger's scroll of the note list while the field is empty | Turns search mode off and empties the search text |
-| `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its hover action, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | `DeleteNote` is an undo step, and the others are edits with none. `RestoreNote` then goes to the note as `GoToNote` does. As built (#133), these are not actions of the interface model, for the reason the notebook's are not: a deleted note need not be loaded, so no patch of the loaded run can carry it. The note list answers a `NoteListAsk`, and the app makes the change on `OpenLibrary` (`delete_note`, `restore_note`, `delete_notes_for_good`), moving the selection first with `GoToNote` ("Deleting and Recently Deleted"). |
+| `DeleteNote(NoteId)`, `RestoreNote(NoteId)`, `DeleteNotePermanently(NoteId)`, `DeleteEveryDeletedNote` | A row's menu, its swipe, its buttons in Recently Deleted, and the dialogs that ask first | `DeleteNote` is an undo step, and the others are edits with none. `RestoreNote` then goes to the note as `GoToNote` does. As built (#133), these are not actions of the interface model, for the reason the notebook's are not: a deleted note need not be loaded, so no patch of the loaded run can carry it. The note list answers a `NoteListAsk`, and the app makes the change on `OpenLibrary` (`delete_note`, `restore_note`, `delete_notes_for_good`), moving the selection first with `GoToNote` ("Deleting and Recently Deleted"). |
 | `MoveNote { note, to }`, `CopyNote { note, to }`, `DuplicateNote(NoteId)` | A row's menu | Each an edit with no undo step. `DuplicateNote` goes to the copy. As built (#134), these are not actions of the interface model, as #130's are not: the row's menu asks `NoteListAsk::Move`, `Copy` or `Duplicate` of the app, which makes the change on `OpenLibrary` (`move_note`, `copy_note`) and saves at once ("Moving, copying and duplicating"). |
 | `SetWrittenDay { note, day }` | The calendar's Set, and Clear Written Date, with no day | An edit with no undo step that changes no block and keeps the note's modified time |
 
@@ -939,23 +1049,24 @@ while a host's scroller moves the notebook view by a fraction of a pixel a heade
 
 ### The info sidebar as views
 
-Rewritten by #335 (spec #308, the component kit). `notebook-info-sidebar`'s `info_sidebar(props)` is a function that
-returns the kit's views (`docs/design/components.md`). `notebook-app` sets it up once, in its root's scope, after the
-notes sidebar's views and under the toolbar, the keyboard's focus, the menus and the dialogs.
+Rewritten by #335 (spec #308, the component kit). `notebook-info-sidebar`'s `info_sidebar_beside(props)`, or
+`info_sidebar_on_strip(props)` on a phone's strip, is a function that returns the kit's views
+(`docs/design/components.md`). `notebook-app` sets it up once, in its root's scope, after the notes sidebar's views and
+under the toolbar, the keyboard's focus, the menus and the dialogs.
 
 - **Its props**, `InfoSidebarProps`: two reactive values that `notebook-app` stamps after each action, event and
-  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top, the cut
-  top, the wall clock's time now, how dates read, the theme, the opacity the chrome fades it to and how the controls
-  over its foot show) and the notes whose
-  headers may show, each where its content lies on screen, its place in the notebook and its dates; and the plain functions that make
-  the actions a press on a date line and on a Note Actions button send.
+  frame's advance, `InfoSidebarLook` (where the content is laid out, what of the sidebar shows, the pin top, the wall
+  clock's time now, how dates read, the theme, the opacity the chrome fades it to and how the controls over its foot
+  show) and the notes whose headers may show, each where its content lies on screen, its place in the notebook and its
+  dates; and the plain functions that make the actions a press on a date line and on a Note Actions button send.
 - **The headers are a derived value** of the look and the notes, `shown_headers`: where each header lies, by the rule
   below, and its two lines in words, worked out against the look's time now, so dates read as they did. As the notebook
   view scrolls the shell stamps the notes' new places, the derived value moves the headers, and only a header that
-  comes into view or whose words change draws again; a header that moves, or slides under the header band, draws
-  nothing again (`info-sidebar-draws-again-only-the-headers-that-change`).
+  comes into view or whose words change draws again; a header that moves, also under the header band, draws
+  nothing again (`info-sidebar-draws-again-only-the-headers-that-change`). The label of a pressed switch, while it
+  shows, draws again as another part of it comes to lie over a header.
 - **What it holds**: the kit's `views_by_key` of the headers, by a key hashed from the note's id, inside a view cut to
-  the part of the sidebar that shows below the cut top. Each header holds its two date lines, each a view drawing its
+  the part of the sidebar that shows. Each header holds its two date lines, each a view drawing its
   label and its date and sending the dates' action on a press, and its Note Actions button, which draws the kit's
   header button, filled only while a press holds it, and sends the note actions' action with the header's note. The
   whole fades with the info sidebar's chrome through its group numbers, as a group of its own over the panel and the
@@ -971,15 +1082,15 @@ notes sidebar's views and under the toolbar, the keyboard's focus, the menus and
 date when one shows, else of its first block, to `bottom`, the bottom of its last block, on screen:
 
 - A header is 44 high and its top is level with its note's, at `top`, however short the note is.
-- It is pinned: it never rises above `pin_top` while its note is being read. `pin_top` is 54 beside the notebook view,
-  the header band of 42 and 12 more, and the covered top and 12 on a phone's strip.
+- It is pinned: it never rises above `pin_top` while its note's text runs on below it. `pin_top` is 12 below the header
+  band beside the notebook view, so 54, and 12 below the covered top on a phone's strip.
 - It leaves with its note: a pinned header's bottom never passes the note's `bottom`. No header's bottom passes the top
   of the next note's header, so no two overlap.
 - So its top is `min(max(top, min(pin_top, bottom - 44)), next_header_top - 44)`.
-- It is cut at `cut_top`: `pin_top` beside the notebook view, where the header band is above it, and the top of the
-  screen on a phone's strip, where the paper fades it out under the status bar with the notes (`CoveredTopFade`), so it
-  has no hard cut there, whatever the status bar's height.
-- It is drawn while any of it lies between `cut_top` and the bottom of the app area, which it leaves as the page does.
+- As it leaves it goes on up to the top of the app area with no cut before it. Beside the notebook view it goes under
+  the header band and the info sidebar's button there, and on a phone's strip the paper fades it out under the status
+  bar with the notes (`CoveredTopFade`).
+- It is drawn while any of it lies between the top and the bottom of the app area, which it leaves as the page does.
 
 At the default note spacing the margins of a note view are at least 200 each, so the next header's top never binds: a
 pinned header goes up with its note's last line, and the next arrives level with its own note's top. At a low note
@@ -993,9 +1104,8 @@ the content's left edge: CREATED and EDITED, upper case at 10 in the ink at 26 i
 48-wide label by its date at 11 in the ink at 50 in 100. A date reads in full, as "Nov 22, 9:00 AM" with the year
 when it is not this year's, or as how long ago in its largest whole unit, as "Just now", "5m ago", "3h ago" or
 "2 weeks ago", the Swift app's words. A press on either line switches every date, and while dates read as how long
-ago the app wakes each minute to work them out again. The headers are drawn clipped to the sidebar as it shows and
-below the cut top, so a header leaving with its note's last line slides under the header band, or fades out under a
-phone's status bar.
+ago the app wakes each minute to work them out again. The headers are drawn clipped to the sidebar as it
+shows.
 
 **The written day** (#132). A note with a written day reads WRITTEN in place of CREATED, with the day alone, as
 "Dec 20" or "Dec 20, 2025" when it is not this year's. At a header's trailing side, 8 in from the sidebar's edge and
@@ -1003,7 +1113,8 @@ centred in its 44, is a button of three dots labelled "Note Actions", a menu but
 menu holds Set Written Date, Clear Written Date while a written day is set, a section line, and then, disabled, the
 note's Created, Written and Edited as full dates with the year on their second lines, Written reading "None" while
 unset. Set Written Date opens the kit's calendar titled "Written Date" at the written day, or the day the note was
-created, with today on: in its panel beside the button under a mouse, in a dialog with a finger. Set applies
+created, with today on, in its panel beside the button. On a host whose `day_pickers` is `Platform`, as the iPhone's, it
+opens the platform's day picker instead (#1097, #1152), on the same day, whose Done is Set. Set applies
 `SetWrittenDay { note, day }` and Clear Written Date the same with no day; the app saves at once, so under the
 written order the note moves in the note list and the notebook view as soon as the save is answered. The header's
 group is one stop of the keyboard's focus, and Left and Right move into it, to its date lines and its Note Actions
@@ -1013,7 +1124,7 @@ button, where Return, Space or Down opens the menu with its first item highlight
 
 | Scroll view | Name | Region | Its bar |
 |---|---|---|---|
-| The notebook's | `notebook` | The whole app area under `Beside`, as today. Under `Strip`, the part of the screen the notebook view and the info sidebar cover. | Shown |
+| The notebook's | `notebook` | The whole app area under `Beside`, as today. Under `Strip`, a screen's width and height from the notebook view's left edge, or from the screen's once the info sidebar pushes the notebook view past it. | Shown |
 | The note list's | `note list` | The list's rectangle inside the notes sidebar, while the sidebar shows at all | Shown |
 | The toolbar's row | `toolbar row` | As today | Hidden |
 
@@ -1022,12 +1133,17 @@ button, where Return, Space or Down opens the menu with its first item highlight
 - **A wheel or a trackpad over the info sidebar scrolls the notebook view**, with the platform's own momentum,
   because the info sidebar lies in the notebook scroller's region and has no scroller of its own. So does a
   finger's drag up and down in it under `Strip`.
-- The same holds over the parts of the notes sidebar that no list covers, such as its header, under `Beside`.
+- Under `Beside` the note list covers the whole notes sidebar, so a wheel anywhere over it, its header band too, goes to
+  the list first.
 - **The platform's scroll bar** for the notebook is therefore at the app area's right edge, which is the far edge
   of the info sidebar when it is open and not the edge of the text
   (`docs/open-questions/0005-notebook-scroll-bar-beside-the-info-sidebar.md`).
+- **Under `Strip` the bar moves with the notebook view towards the note list** (#1088): the region keeps its width and
+  reaches past the screen's right edge by as much as the strip has moved, and the bar with it, so none of it shows over
+  the note list. With the info sidebar open the region is the screen, and the bar is at the screen's right edge while
+  the notebook or the info sidebar is scrolled, as the owner chose on 28 December 2026.
 - Under `Strip` the notebook's region must leave out the notes sidebar, where an up-and-down pan belongs to the
-  note list or to nothing. With the notes sidebar filling the screen the region is empty, and the scroller is kept
+  note list or to nothing. With the notes sidebar filling the screen the region lies beside it, and the scroller is kept
   with nothing to take (#140), so that its offset survives and nothing is set again when the strip comes back. The
   iOS host refuses the notebook's pan where it starts outside that region.
 
@@ -1047,10 +1163,16 @@ the sidebar's chrome:
 - **They are mounted only while the sidebar shows**, so that a closed one adds one view to a frame's walks and not one
   for each control. The switches are mounted together, and on a host with no checker of spelling they too add one view.
 - **They are the kit's floating controls** (`FloatingControlDrawing`, with the theme's `FloatingControlSizes`): the
-  shadow, see-through fill and hairline of a bar, filled with the on fill while a switch is on and with the held fill
-  while pressed.
-- **The headers fade under them**: the paper is drawn over the headers from clear 24 above the buttons to whole at the
-  buttons' foot, and whole below it.
+  shadow and see-through fill of the notes sidebar's, with no hairline, filled with the on fill while a switch is on
+  and with the held fill while pressed.
+- **The note info headers show beside, between and under them**, down to the window's bottom with no fade beside the
+  notebook view.
+  On a phone's strip they fade at the screen's bottom as the notebook view does ("The edges").
+- **The last note info header scrolls clear above them** on a phone's strip, however close the notes are (#1091). While
+  the info sidebar is open, the notebook view keeps room below the last note from the foot to a note info header's
+  height above the buttons, since a note of one small line is less tall than its note info header. The last note's
+  bottom margin is taller at most note spacings, and nothing is added there. Opening the sidebar moves no text, and as
+  it closes the room goes as it does for a platform sheet (`docs/design/scroll-view.md`).
 - **Spell Check** shows on a host with a checker of spelling (`HostAbilities::spell_checker`), so Linux shows Appearance
   alone. It is a button whose state is on while spelling is checked, and names the menu bar's action, `"check
   spelling"`, so the button and the Edit menu's item are one setting, `check_spelling`
@@ -1063,6 +1185,14 @@ the sidebar's chrome:
   and starts the two seconds again. A choice in the menu bar shows none, and takes away one that shows, since its words
   no longer hold; the label goes with the sidebar too. The shell keeps what it says and wakes to start its fade; the
   fade is the kit's animated value.
+- **The label looks like plain words of the sidebar** (#1100). They are in the ink of the headers' dates, and the
+  capsule is filled with the paper at 90% (`PRESSED_SWITCH_LABEL_FILL_PERCENT`), with no hairline and no shadow, so over
+  a note's header it sets the words off and the header shows through only faintly. The headers neither move nor fade for
+  it.
+- **The capsule is drawn only where a header lies under it.** Paper laid see-through over paper gives the paper back
+  only to within one step of 255 in a channel, since a renderer rounds, so over bare paper nothing is drawn but the
+  words. A header here is its whole band, 44 tall and as wide as the sidebar, its empty parts too. The label lies
+  under the buttons, so that it cuts nothing off their shadows.
 - **Appearance** toggles the settings pane as its key does. On the strip it first closes the info sidebar, and the pane
   opens once the strip rests on the notebook view, so closing it stays there. A pan that starts meanwhile, or another
   sidebar that opens, leaves the pane closed, and so do opening the pane by its key and closing it again, and coming

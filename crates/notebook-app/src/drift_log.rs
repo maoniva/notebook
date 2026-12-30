@@ -1,10 +1,10 @@
 use std::fmt::{self, Write as _};
 use std::io::Write;
 
-use geometry::Point;
+use geometry::{Point, Rect};
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostRequest, HostTime,
-    TextInputDocument, ThreadWaker, WindowPlace,
+    App, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind, HostEvent, HostRequest,
+    HostTime, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use interface_kit::DescribesControls;
 use notebook_sync_contract::SyncStatus;
@@ -19,7 +19,7 @@ use crate::NotebookApp;
 /// how much of the viewport's height it drew as paper in place of blocks not laid out yet: a line
 /// `frame paper in place of blocks: pixels=<n>`. Each frame drawn at another viewport offset than the frame before,
 /// the first among them, writes it: a line `viewport offset: pixels=<n>`. Each frame after the engine told another
-/// sync status than the frame before writes it too, as `sync status: <status>` by its [`sync_status_name`], such as
+/// sync status than the frame before writes it too, as `sync status: <status>` by its [`SyncStatus::name`], such as
 /// `up to date`, so a run shows how far sync got. Each frame that draws the
 /// list item a list drag lifted at another place than the frame before writes `lifted item drawn at <x> <y>`, the top
 /// left corner of its first block in whole pixels of the app area, and the first frame after with none writes
@@ -167,12 +167,7 @@ impl App for DriftLog {
         let sync_status = self.app.sync_status();
         if sync_status != self.last_sync_status {
             if let Some(status) = sync_status {
-                writeln!(
-                    self.destination,
-                    "sync status: {}",
-                    sync_status_name(status)
-                )
-                .unwrap_or_default();
+                writeln!(self.destination, "sync status: {}", status.name()).unwrap_or_default();
             }
             self.last_sync_status = sync_status;
         }
@@ -201,6 +196,14 @@ impl App for DriftLog {
         self.app.is_bare_paper(point)
     }
 
+    fn held_row(&self) -> Option<HeldRow> {
+        self.app.held_row()
+    }
+
+    fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
+        self.app.place_of_row(row)
+    }
+
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         self.app.drain_requests(requests);
     }
@@ -215,18 +218,5 @@ impl App for DriftLog {
 
     fn warm_up_display_list(&mut self, number: usize) -> Option<drawing::DisplayList> {
         self.app.warm_up_display_list(number)
-    }
-}
-
-/// The name the frame log and the scripts give `status`, such as `up to date` or `some unreadable`.
-#[must_use]
-pub const fn sync_status_name(status: SyncStatus) -> &'static str {
-    match status {
-        SyncStatus::UpToDate => "up to date",
-        SyncStatus::Syncing => "syncing",
-        SyncStatus::Offline => "offline",
-        SyncStatus::Unavailable => "unavailable",
-        SyncStatus::SomeUnreadable => "some unreadable",
-        SyncStatus::NewerFormat => "newer format",
     }
 }

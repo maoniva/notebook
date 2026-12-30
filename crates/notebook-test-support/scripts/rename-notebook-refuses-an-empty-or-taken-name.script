@@ -60,7 +60,7 @@ expect button "Rename" is plain
 press key return
 refresh
 expect no dialog "Rename Notebook"
-expect menu button "Diary" reads "1 note"
+expect menu button "Diary" is plain
 expect list "Note List" holds list row "Monday" marked
 click menu button "Diary"
 refresh

@@ -61,18 +61,18 @@ type "Note"
 refresh
 wait 1000 ms
 refresh
-expect text "20 results" is plain
+expect list "Note List" counts 20 rows
 expect focus on text field "Search"
 move scroller "note list" to 700 settled
 refresh
 expect focus on text field "Search"
-expect text input requests start, changed geometry, stop, start, changed geometry, start, raise keyboard, changed geometry
+expect text input requests start, changed geometry, stop, start, changed geometry, start, raise keyboard
 
 move scroller "note list" to 720 dragging
 refresh
 expect text input requests stop, start
 expect text field "Search" reads "Note"
-expect text "20 results" is plain
+expect list "Note List" counts 20 rows
 keyboard hides
 move scroller "note list" to 760 dragging
 refresh
@@ -82,7 +82,7 @@ move scroller "note list" to 800 settled
 wait 1000 ms
 refresh
 expect text field "Search" reads "Note"
-expect scroller "note list" at 800 of 1633
+expect scroller "note list" at 800 of 1613
 
 tap text field "Search"
 refresh
@@ -97,7 +97,7 @@ expect focus on text field "Search"
 expect text field "Search" reads ""
 wait 1000 ms
 refresh
-expect text input requests changed text and selection and geometry, changed geometry
+expect text input requests changed geometry, changed text and selection and geometry
 move scroller "note list" to 400 dragging
 refresh
 expect no text field "Search"

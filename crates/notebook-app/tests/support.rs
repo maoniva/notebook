@@ -8,6 +8,7 @@ use host_contract::{
 use host_test::{TestHost, linux_desktop_state};
 use interface_kit::{ControlDescription, DescribesControls};
 use notebook_app::NotebookApp;
+use notebook_editor::OpenSidebars;
 use notebook_model::{BlockId, Time};
 use notebook_test_support::{
     Recipe, ScratchFolder, make_generated_library, start_storage_that_answers_at_once,
@@ -40,6 +41,20 @@ pub fn described_control(host: &TestHost<NotebookApp>, control: &str) -> Control
         .find(|description| description.id.control == control)
         .unwrap_or_else(|| panic!("the app describes no control `{control}`"))
         .clone()
+}
+
+/// Which sidebars are open.
+pub const fn sidebars_open(notes: bool, info: bool) -> OpenSidebars {
+    OpenSidebars { notes, info }
+}
+
+/// The middle of the first control named `control`.
+pub fn middle_of_control(host: &TestHost<NotebookApp>, control: &str) -> Point {
+    let rect = described_control(host, control).rect;
+    Point::new(
+        rect.origin.x + rect.size.width / 2.0,
+        rect.origin.y + rect.size.height / 2.0,
+    )
 }
 
 /// Presses and releases the key for `character` with `modifiers` held, and draws the frame after it.
@@ -87,7 +102,8 @@ pub fn open_small_library_with(
     open_small_library_on_with(linux_desktop_state(size), change)
 }
 
-fn open_small_library_on_with(
+/// As [`open_small_library_with`], on a host reporting `state`.
+pub fn open_small_library_on_with(
     state: HostState,
     change: impl FnOnce(NotebookApp) -> NotebookApp,
 ) -> (TestHost<NotebookApp>, ScratchFolder) {

@@ -12,8 +12,9 @@ pub enum Ask {
     Reveal(TextPosition),
     /// Jump the viewport to the start or the end of the notebook.
     JumpToNotebookEnd(NotebookEnd),
-    /// Jump the viewport so that the note's view starts at its top, or so that the note's first line lies just below
-    /// what the platform covers there, where that is more than the note's top margin.
+    /// Jump the viewport so that as much of the note as fits shows between what the platform covers at its top and
+    /// at its foot, with as much of the note's top margin as that leaves room for, and at least one line
+    /// of it.
     JumpToNoteView(NoteId),
     /// Write the content to the clipboard, and for a cut, delete `cut` once it is written.
     WriteClipboard {
@@ -30,8 +31,9 @@ pub enum Ask {
     EndPlatformComposing,
     /// Tell the platform's text input that the selection changed, or the text and the selection.
     TellTextInput(TextInputChange),
-    /// Tell the platform's text input, once it has finished the typing it is making, that the app changed the text and
-    /// the selection further, as when a typed list marker starts a list.
+    /// Tell the platform's text input, once it has finished the typing it is making, that the text and the
+    /// selection are not what the typing left: the app changed them further, as when a typed list marker starts a list,
+    /// or refused the typing, as over a note date selected alone.
     TellTextInputAfterTyping,
     /// Raise the platform's on-screen keyboard, so that the person can type at the caret at once.
     RaiseKeyboard,

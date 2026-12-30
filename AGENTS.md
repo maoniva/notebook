@@ -32,6 +32,19 @@ An app for writing notes that read as one continuous scroll, being rebuilt in Ru
   that switch a check off.
 - **Tests** check behaviour through the highest seam that shows it, against literal values, with a fixed clock.
   Most belong in scripts on the test host, in the format of `docs/design/scripts.md`.
+- **Measurements and pictures.** Show a new measurement failing on a known bad case before you report its result or
+  rest a question to the owner on it, and give both readings. Open every picture before you hand it over, and see that
+  it shows what its name says.
+- **A failing scenario.** Reproduce the failure with the shortest script of your own that shows it, fix it against that,
+  and run the whole scenario once at the end. Suspect the scenario early: open its picture, read the simulator's log and
+  try the same steps without your change. Call a failure the scenario's own only once they fail there too or, for
+  something your change adds, once the same steps work by hand. After 30 minutes on one that may be the scenario's own,
+  report what you know to the agent that gave you the work, or in your answer where there is none, and go on with the
+  rest.
+- **After a small fix**, rerun what it can reach, and a few scenarios more where it changed a part many use, such as the
+  keyboard or how the app opens. A change to words or docs needs no simulator.
+- **Time in a check.** Move the clock on instead of waiting out a time limit: `device sleeps for` in a script, `awayfor:`
+  in an iPhone scenario.
 - **Checks and review.** `livetree task check` and `lint` enforce the architecture's mechanical rules, and each
   failure names its rule. A reviewer also checks `CODING_STANDARDS.md`.
 

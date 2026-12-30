@@ -1,8 +1,8 @@
-use interface_kit::{View, column};
+use interface_kit::{Style, View, column};
 use reactive_values::{Derived, Readable, derived};
 
+use super::AppNews;
 use super::host_values::HostValues;
-use super::{AppNews, WHOLE_AREA};
 use crate::shell::CoveredTopFade;
 
 #[derive(Clone, Copy, Debug)]
@@ -27,6 +27,6 @@ impl CoveredTopValue {
                     fade.draw(context.size(), display_list);
                 }
             })
-            .style(WHOLE_AREA)
+            .style(Style::WHOLE_AREA)
     }
 }
