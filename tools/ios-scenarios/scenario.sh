@@ -21,6 +21,7 @@ case "$step" in
   launch)
     mode="$1"
     idb connect "$SCENARIO_UDID" >/dev/null
+    idb set hardware-keyboard disable --udid "$SCENARIO_UDID" >/dev/null
     xcrun simctl terminate "$SCENARIO_UDID" "$SCENARIO_BUNDLE" 2>/dev/null || true
     keyboard="$HOME/Library/Developer/CoreSimulator/Devices/$SCENARIO_UDID/data/Library/Keyboard"
     xcrun simctl spawn "$SCENARIO_UDID" launchctl kill TERM system/com.apple.TextInput.kbd 2>/dev/null || true
