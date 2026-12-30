@@ -11,6 +11,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
+- **Say where a ticket is built**: tickets are built in Claude Code's cloud, on Linux, and one with the label `build-locally` on the owner's machines. Give that label to a ticket whose work cannot be built and tested without the Mac or its simulator, such as a change of `host-ios` or `host-macos`, and to one that measures speed. Check each ticket for it before its spec's run starts; during the run its coordinator adds and removes it. Where only a last look on the Mac or in the simulator is missing, leave the label off and put that look in the spec's closing checks.
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone.
 
