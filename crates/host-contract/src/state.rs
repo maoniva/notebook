@@ -206,7 +206,7 @@ pub enum Alerts {
     Drawn,
     /// The host shows them as the platform's own alerts, each asked for with
     /// [`ServiceRequest::ShowAlert`](crate::ServiceRequest::ShowAlert). A dialog with no `Cancel` button is
-    /// never asked for: the app draws it.
+    /// never asked for, nor is one the app wants as its own there: the app draws it.
     Platform,
 }
 

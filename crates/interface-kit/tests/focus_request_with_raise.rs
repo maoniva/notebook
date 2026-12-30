@@ -1,6 +1,6 @@
 use interface_kit::{
     ControlId, DescribedControls, FocusCause, FocusRequest, FocusRequestWithRaise, FocusSeen,
-    ViewsSeen,
+    TextInputUnderOverlay, ViewsSeen,
 };
 
 const TEXT_AREA: ControlId = ControlId::new("text area", 0);
@@ -18,6 +18,7 @@ fn views_with_focus_on(focused: ControlId, controls: &[ControlId]) -> ViewsSeen 
             focused,
             ring_shows: false,
         },
+        text_input_under_overlay: TextInputUnderOverlay::LeftAsItIs,
     }
 }
 

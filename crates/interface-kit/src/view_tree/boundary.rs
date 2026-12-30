@@ -258,6 +258,17 @@ fn keyed_parts_across<B: 'static, A: 'static>(
     }
 }
 
+fn platform_leaf_across<B: 'static, A: 'static>(
+    platform: PlatformLeaf<B>,
+    map: &SentMap<B, A>,
+) -> PlatformLeaf<A> {
+    let map = map.clone();
+    PlatformLeaf {
+        choice: platform.choice,
+        leaf: Box::new(move || Some(leaf_across((platform.leaf)()?, &map))),
+    }
+}
+
 impl<B: 'static> View<B> {
     pub(crate) fn across<A: 'static>(self, map: &SentMap<B, A>) -> View<A> {
         View {
@@ -272,10 +283,7 @@ impl<B: 'static> View<B> {
                 .map(|child| child.across(map))
                 .collect(),
             leaf: self.leaf.map(|leaf| leaf_across(leaf, map)),
-            platform_leaf: (self.platform_leaf).map(|platform| PlatformLeaf {
-                choice: platform.choice,
-                leaf: leaf_across(platform.leaf, map),
-            }),
+            platform_leaf: (self.platform_leaf).map(|platform| platform_leaf_across(platform, map)),
             leaf_work: self.leaf_work,
             looks: self.looks,
             press: self.press.map(|press| press_across(press, map)),

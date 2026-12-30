@@ -736,8 +736,9 @@ changed no value and left the focus, it tells them nothing (#560); it still take
 tells them when one moved the focus. So:
 
 - `ViewsSeen::focus`, a `FocusSeen`, tells each such leaf the control the kit's focus is on and whether the kit draws
-  its ring, every time and not only when a view moved it. A leaf asks to move the focus through
-  `Leaf::take_focus_request`. The kit takes the requests each time it tells the leaves, once before telling
+  its ring, every time and not only when a view moved it. `ViewsSeen::text_input_under_overlay` tells it whether the
+  field of an open dialog holds the host's text input, or it stopped under an alert of the platform's (#1169). A leaf
+  asks to move the focus through `Leaf::take_focus_request`. The kit takes the requests each time it tells the leaves, once before telling
   them and once after, and once more after an event's actions are applied, when it asks for a frame. There are two kinds
   of request. `FocusRequest::MoveTo { control, cause }` moves the focus to a control a view describes, and
   `FocusRequest::BackToStart { cause }` moves it to the view marked focused at start, or else the main control. Of
@@ -1610,8 +1611,12 @@ pub enum TextFieldShape { Capsule, Rounded }
 
 ## The dialog
 
-The `dialog` view asks one thing and waits for the answer. While it shows it takes every key but one that types text,
-and every press, and the rest of the app area is dimmed.
+The `dialog` view asks one thing and waits for the answer.
+
+It is an adaptive component, as the menu is: `DIALOG_VERSIONS` wants the platform's on every platform, and
+`dialog_wanting` and `dialog_checking_wanting` take other versions for one use (#1169). The version is picked as the
+dialog opens. What follows is the kit's own, and the end of this section is the platform's. While the kit's shows it
+takes every key but one that types text, and every press, and the rest of the app area is dimmed.
 
 ```rust
 pub struct DialogContent {
@@ -1665,8 +1670,8 @@ pub struct DialogEvents<A> { pub answered: fn(DialogAnswer) -> A }
   problem line as the field's `problem`, and its buttons. While one shows, the script runner and a later screen
   reader take only its parts as reachable.
 
-**On a host whose alerts are the platform's** (`HostAbilities::alerts`, ADR 0024) the view draws and describes nothing,
-and holds no text input. It hands the host its title, message, field and buttons as an alert and sends `answered` with
+**The platform's version**, on a host whose alerts are the platform's (`HostAbilities::alerts`, ADR 0024), draws
+and describes nothing, and holds no text input. It hands the host its title, message, field and buttons as an alert and sends `answered` with
 what the host answers, by the same `DialogAnswer` (`docs/design/host-contract.md`, "Alerts the platform shows"). It
 checks the field's text with the same `problem` function each time the host says it changed, and shows the problem from
 the first change on. While it is open it is still modal: it takes every event the host may send. No view under it

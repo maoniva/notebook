@@ -1,0 +1,16 @@
+# A button that asks for the kit's dialog on the iPhone alone opens the platform's alert on the Mac, which has no size.
+controls dialog
+# `drive` skips it, since the script driver runs no page of controls.
+host macos desktop showing the platform's menus and alerts
+app area 400 by 400
+
+refresh
+click button "Our Rename…"
+refresh
+expect text input requests none
+expect dialog "Rename Fruit" at 0 0, 0 by 0
+type "Plums"
+click button "Rename"
+refresh
+expect no dialog "Rename Fruit"
+expect text "Fruit: Plums" is plain

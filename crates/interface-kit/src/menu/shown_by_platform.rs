@@ -4,7 +4,7 @@ use host_contract::{
 };
 
 use super::{MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuShown};
-use crate::over_everything::ShownByPlatform;
+use crate::over_everything::{OnceClosed, ShownByPlatform, UntilClosed};
 use crate::theme::Theme;
 
 /// The menu `shown` as the platform of a host in `state` shows it, sending `events` once it closed.
@@ -21,14 +21,18 @@ pub fn platform_menu<K: MenuItemKey + 'static, A: 'static>(
     };
     ShownByPlatform {
         service: ServiceRequest::ShowMenu(menu),
-        close: HostRequest::CloseMenu,
-        actions_once_closed: Box::new(move |result| {
-            chosen_among(&keys, result)
-                .map(events.chosen)
-                .into_iter()
-                .chain([(events.closed)()])
-                .collect()
-        }),
+        until_closed: UntilClosed {
+            close: HostRequest::CloseMenu,
+            check_field: None,
+            once_closed: Box::new(move |result| OnceClosed {
+                actions: chosen_among(&keys, result)
+                    .map(events.chosen)
+                    .into_iter()
+                    .chain([(events.closed)()])
+                    .collect(),
+                shown_again_by: None,
+            }),
+        },
     }
 }
 

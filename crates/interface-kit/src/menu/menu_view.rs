@@ -12,7 +12,7 @@ use super::{Menu, MenuContent, MenuFrom, MenuItemKey, MenuOpenedBy, MenuOpening,
 use crate::adaptive::adaptive_overlay;
 use crate::animation::current_event_time;
 use crate::describing::ControlDescriptions;
-use crate::over_everything::over_everything;
+use crate::over_everything::{KeptFromUnderIt, over_everything};
 use crate::picked_version::{Version, VersionChoice, VersionOnEachPlatform};
 use crate::room::room_above_keyboard;
 use crate::theme::Theme;
@@ -125,8 +125,10 @@ pub fn menu_wanting<A: 'static, K: MenuItemKey + 'static>(
         drawn_menu(shown, events),
         PlatformLeaf {
             choice: menu_version_choice(wanted),
-            leaf: over_everything(move |state| {
-                shown.with(|shown| platform_menu(shown, events, state))
+            leaf: Box::new(move || {
+                Some(over_everything(KeptFromUnderIt::Pointer, move |state| {
+                    shown.with(|shown| platform_menu(shown, events, state))
+                }))
             }),
         },
     )

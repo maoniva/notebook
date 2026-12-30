@@ -19,10 +19,12 @@ pub enum ControlsPage {
     /// "Nothing Submitted", "Submitted" and the text when Return was last pressed, or "Cancelled" after Escape. It
     /// cuts, copies and pastes plain text through the host's clipboard.
     Field,
-    /// A line of text "Fruit: Apples" and two buttons, "Rename…" at [`crate::RENAME_BUTTON`], which asks for a new
+    /// A line of text "Fruit: Apples" and four buttons: "Rename…" at [`crate::RENAME_BUTTON`], which asks for a new
     /// name in a dialog "Rename Fruit" with a text field labelled "Name", and "Throw Away…" at
     /// [`crate::THROW_AWAY_BUTTON`], which asks "Throw Away Apples?" with a destructive button. An empty name, or
-    /// "Pears" in any case, is refused with a problem, shown once the name was changed or Return pressed.
+    /// "Pears" in any case, is refused with a problem, shown once the name was changed or Return pressed. Two more,
+    /// "Our Rename…" at [`crate::OUR_RENAME_BUTTON`] and "Our Throw Away…" at [`crate::OUR_THROW_AWAY_BUTTON`], ask the
+    /// same in dialogs that are the kit's on an iPhone whose platform shows alerts too.
     Dialog,
     /// A button labelled "Choose Day" at the app area's top left, [`crate::CALENDAR_BUTTON`], whose press, Return or
     /// Space opens a calendar's panel labelled "Day" below it, with 10 November 2026 chosen and 22 November 2026 as

@@ -1089,7 +1089,7 @@ HostEventKind::LiftedRowBack
 
 ADR 0024 gives iOS and macOS their own alerts too. The app describes every dialog as data already, for the kit's dialog
 view (`docs/design/components.md`, "The dialog"). On a host whose `alerts` is `Platform`, that view hands the data over
-instead of drawing it, as the menu view does:
+instead of drawing it, as the menu view does, but for the two kinds of dialog at the end of the list below:
 
 ```
 ServiceRequest::ShowAlert(Box<PlatformAlert>)
@@ -1150,6 +1150,8 @@ HostRequest::CloseAlert(RequestId)
 - **The warm-up waits** while an alert waits or is open, as for a menu (`AppActivity::shown_by_platform_open`).
 - **A dialog with no `Cancel` button** is never asked for: the kit draws it on every host, since an alert that
   closed with no button pressed would leave it unanswered.
+- **A dialog the app wants as the kit's** on this platform is never asked for either (`docs/design/components.md`, "The
+  dialog").
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
@@ -1387,7 +1389,7 @@ reads `host_platform` (ADR 0026). Shared code reads `HostAbilities`, which the h
 | `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which a focused text field of the kit's takes as Paste, in the app area or the platform sheet, and which the app otherwise takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
 | `menus: Menus` | `Drawn`, `Platform`, `PlatformWithButtonRows` | `Drawn` | `Platform` | `PlatformWithButtonRows` | When not `Drawn`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu its use wants drawn on that platform (under "Menus the platform shows") |
 | `held_rows: HeldRows` | `TimedByApp`, `LiftedByPlatform` | `TimedByApp` | `TimedByApp` | `LiftedByPlatform`: a `UIContextMenuInteraction` | When `LiftedByPlatform`, a list times no finger's hold itself, and opens a row's menu when the host says the row is lifted (under "Rows the platform lifts") |
-| `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Platform` | When `Platform`, the kit's dialog view draws nothing and asks for the alert with `ShowAlert`, but for a dialog with no `Cancel` button (under "Alerts the platform shows") |
+| `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Platform` | When `Platform`, the kit's dialog asks for the alert with `ShowAlert` and draws nothing, but for a dialog with no `Cancel` button and one whose use wants the kit's version there (under "Alerts the platform shows") |
 | `day_pickers: DayPickers` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform` | When `Platform`, the app asks for a note's written day with `ShowDayPicker` in place of the kit's calendar (under "Day pickers the platform shows") |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself in the app area, only beside a field in the platform sheet, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
 | `text_look_up: TextLookUp` | `None`, `Panel` | `None` | `Panel`: `showDefinitionForAttributedString:atPoint:` | `None` | When `Panel`, the context menu offers Look Up, which sends `LookUp` (`docs/design/toolbar.md`, "The context menu") |
