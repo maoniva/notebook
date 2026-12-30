@@ -13,6 +13,7 @@ pub struct PaneTouch {
     pub pointer: PointerId,
     down_at: Point,
     may_pan: bool,
+    pub on_the_shown_pane: bool,
     pub pan: Option<PanesPan>,
 }
 
@@ -41,11 +42,17 @@ struct FingerSample {
 }
 
 impl PaneTouch {
-    pub const fn new(pointer: PointerId, down_at: Point, may_pan: bool) -> Self {
+    pub const fn new(
+        pointer: PointerId,
+        down_at: Point,
+        may_pan: bool,
+        on_the_shown_pane: bool,
+    ) -> Self {
         Self {
             pointer,
             down_at,
             may_pan,
+            on_the_shown_pane,
             pan: None,
         }
     }

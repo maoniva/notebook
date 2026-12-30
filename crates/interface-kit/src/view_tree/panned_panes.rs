@@ -76,12 +76,13 @@ impl<A: 'static> View<A> {
     /// ([`View::on_release`]), held as the touch goes down, does not refuse it, and a pan lets go of it. A pan starts
     /// once the finger has gone 12 from where it went down, further sideways than up or down; from then on the
     /// view takes the finger's events, moves the panes with it, and sends `on_pan_started` of the event that started
-    /// it. A finger that leans into a list row's swipe before then is left to the row, and so is a
-    /// finger held on the row, or resting on a menu's button, until its menu opens. When the finger lifts, the panes head for a resting
-    /// place, as [`PanesPlace`](crate::PanesPlace) says, and the view sends `on_settled` of the pane they settle on and the
-    /// lift's time. A touch while the panes settle holds them. Once the platform drags the selection
-    /// ([`host_contract::HostEventKind::PlatformSelectionDragStarted`]), the view lets go of the finger: panes it had
-    /// moved go back to the pane they showed, and it sends `on_settled` of that pane.
+    /// it. A finger that leans into a list row's swipe before then is left to the row, unless it went down on a pane
+    /// the panes were leaving, and so is a finger held on the row, or resting on a menu's button, until its menu opens.
+    /// When the finger lifts, the panes head for a resting place, as [`PanesPlace`](crate::PanesPlace) says, and the
+    /// view sends `on_settled` of the pane they settle on and the lift's time. A touch while the panes settle holds
+    /// them. Once the platform drags the selection ([`host_contract::HostEventKind::PlatformSelectionDragStarted`]),
+    /// the view lets go of the finger: panes it had moved go back to the pane they showed, and it sends `on_settled` of
+    /// that pane.
     ///
     /// # Panics
     ///

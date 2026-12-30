@@ -187,9 +187,9 @@ impl PanesPlace {
         self.touch_of(pointer).is_some()
     }
 
-    pub(crate) fn pans_with(self, pointer: host_contract::PointerId) -> bool {
+    pub(crate) fn leave_to_a_row_s_swipe(self, pointer: host_contract::PointerId) -> bool {
         self.touch_of(pointer)
-            .is_some_and(|touch| touch.pan.is_some())
+            .is_some_and(|touch| touch.pan.is_none() && touch.on_the_shown_pane)
     }
 
     pub(crate) fn let_go_of_unpanned_touch(self, pointer: host_contract::PointerId) -> bool {
@@ -261,6 +261,7 @@ impl PanesPlace {
                     pointer.pointer,
                     pointer.position,
                     may_pan,
+                    self.shows_the_pane_under(pointer.position.x),
                 )));
                 PanesResponse::default()
             }
@@ -268,6 +269,13 @@ impl PanesPlace {
             PointerPhase::Up | PointerPhase::Cancel => self.lift_finger(pointer, done_at),
             _ => PanesResponse::default(),
         }
+    }
+
+    fn shows_the_pane_under(self, x: f32) -> bool {
+        self.places().get(self.shown()).is_some_and(|pane| {
+            let from_its_left = x - pane.shown.origin.x;
+            (0.0..pane.shown.size.width).contains(&from_its_left)
+        })
     }
 
     fn let_go_where_held(self) {
