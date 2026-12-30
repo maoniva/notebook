@@ -12,7 +12,7 @@ use list_parts::{ListParts, OnSurface, SurfaceUnit};
 use upper_surfaces::UpperSurfaces;
 
 const POINTS_A_SURFACE_SIDE_IS_ROUNDED_UP_TO: f32 = 64.0;
-const POINTS_A_SELECTION_HANDLE_REACHES_PAST_THE_TEXT: f32 = 16.0;
+const POINTS_A_SELECTION_HANDLE_REACHES_PAST_THE_TEXT: f32 = 32.0;
 
 /// Splits the display list of an area onto the surfaces it needs around the platform's views.
 ///
