@@ -23,15 +23,11 @@ pub struct DialogShownByPlatform {
 }
 
 impl DialogShownByPlatform {
-    /// The dialog of `content`, not yet asked for, or `None` for one that is the kit's on every host: one that holds a
-    /// calendar, which no alert does, or one without a Cancel button, which an alert closed with no button pressed
-    /// would leave unanswered.
+    /// The dialog of `content`, not yet asked for, or `None` for one that is the kit's on every host: one
+    /// without a Cancel button, which an alert closed with no button pressed would leave unanswered.
     pub fn of(content: DialogContent) -> Option<Self> {
         let cancel =
             (content.buttons.iter()).find(|button| button.kind == DialogButtonKind::Cancel)?;
-        if matches!(content.body, DialogBody::Calendar(_)) {
-            return None;
-        }
         let cancel = cancel.key;
         Some(Self {
             cancel,
@@ -144,11 +140,7 @@ impl DialogShownByPlatform {
 }
 
 const fn answer_with(button: u32, text: Option<String>) -> DialogAnswer {
-    DialogAnswer {
-        button,
-        text,
-        day: None,
-    }
+    DialogAnswer { button, text }
 }
 
 fn check_of(problem: Option<String>) -> AlertFieldCheck {

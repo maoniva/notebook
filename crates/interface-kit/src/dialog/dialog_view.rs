@@ -13,7 +13,6 @@ use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use super::shown_by_platform::DialogShownByPlatform;
 use super::{Dialog, DialogContent, DialogPart, DialogResponse};
 use crate::animation::current_event_time;
-use crate::calendar::CalendarDay;
 use crate::describing::ControlDescriptions;
 use crate::keyboard_focus::types_text;
 use crate::room::uncovered_room;
@@ -21,16 +20,13 @@ use crate::text_field::{FieldClipboard, FieldHost};
 use crate::theme::Theme;
 use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf, with_kit_fonts};
 
-/// The answer of a dialog view: the key of the button pressed, with the text of its field and the day its calendar
-/// chose, for a dialog that has one.
+/// The answer of a dialog view: the key of the button pressed, with the text of its field, for a dialog that has one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DialogAnswer {
     /// The key of the button pressed, by the pointer, Return or Escape.
     pub button: u32,
     /// The text in its field.
     pub text: Option<String>,
-    /// The day its calendar chose.
-    pub day: Option<CalendarDay>,
 }
 
 /// The plain function that makes a dialog view's action from its answer.
@@ -71,7 +67,7 @@ struct DialogLeaf<A> {
 
 /// A dialog: a panel centred over a scrim that asks one thing.
 ///
-/// It lies over the whole app area, with a title, a message, a text field, a calendar or nothing, and buttons
+/// It lies over the whole app area, with a title, a message, a text field or nothing, and buttons
 /// (`docs/design/components.md`, "The dialog").
 ///
 /// It is meant as an overlay, which [`View::overlay`] opens in its opener's scope on top of everything. While it is
@@ -81,8 +77,7 @@ struct DialogLeaf<A> {
 /// `events.answered` when a button is pressed, and goes once its opener's value turns false.
 ///
 /// On a host whose alerts are the platform's ([`Alerts::Platform`]) it draws nothing: it hands the host what it shows, and
-/// sends the same answer when the host says how the alert closed. A dialog that holds a calendar, or that has no `Cancel`
-/// button, is the kit's there too.
+/// sends the same answer when the host says how the alert closed. A dialog that has no `Cancel` button is the kit's there too.
 #[must_use]
 pub fn dialog<A: 'static>(
     content: impl Property<DialogContent>,
@@ -208,7 +203,6 @@ impl<A> DialogLeaf<A> {
         let answer = response.pressed.map(|button| DialogAnswer {
             button,
             text: dialog.text().map(str::to_owned),
-            day: dialog.chosen_day(),
         });
         drop(dialog);
         self.take_response(&response, context);

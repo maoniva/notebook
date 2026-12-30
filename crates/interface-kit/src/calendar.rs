@@ -13,8 +13,6 @@ mod days;
 mod describing;
 mod drawing;
 
-pub use describing::CalendarPlace;
-
 /// A day on the calendar, with no time and no time zone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CalendarDay {

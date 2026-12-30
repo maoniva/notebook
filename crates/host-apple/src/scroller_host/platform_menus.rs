@@ -24,7 +24,8 @@ impl<A: App> ScrollerHost<A> {
         }
     }
 
-    /// Sends the app a pointer's event, but for the end of a press a menu or an alert of the platform's took from it.
+    /// Sends the app a pointer's event, but for the end of a press that a menu, an alert or a day picker of the
+    /// platform's took from it.
     pub fn send_pointer(&mut self, pointer: PointerEvent, now: HostTime) -> EventOutcome {
         if self.platform.presses.follow_and_say_if_taken(&pointer) {
             return EventOutcome::Handled;
@@ -39,10 +40,11 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// The menu [`Self::take_menu_to_open`] is to give next, by its request and where it opens from, or `None` when a
-    /// menu or an alert is open, or none waits. A caller that has to make ready for a menu does so before it takes it,
+    /// menu, an alert or a day picker is open, or none waits. A caller that has to make ready for a menu does so before it takes it,
     /// since a menu the app closes while it still waits is answered and never given.
     pub fn next_menu_to_open(&self) -> Option<(RequestId, MenuAnchor)> {
-        if self.platform.alerts.shown.open().is_some() {
+        if self.platform.alerts.shown.open().is_some() || self.platform.day_pickers.open().is_some()
+        {
             return None;
         }
         (self.platform.menus.next_to_open()).map(|(id, menu)| (*id, menu.anchor))
@@ -64,7 +66,7 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// Whether the app closed the open menu since the last call, which the caller then closes.
-    pub const fn take_open_menu_to_close(&mut self) -> bool {
+    pub fn take_open_menu_to_close(&mut self) -> bool {
         self.platform.menus.take_open_to_close()
     }
 
@@ -77,11 +79,6 @@ impl<A: App> ScrollerHost<A> {
     /// Tells the app the platform could not show the menu [`Self::take_menu_to_open`] gave.
     pub fn menu_not_shown(&mut self, now: HostTime) {
         self.answer_open_menu(ServiceResult::Failed(ServiceFailure::Unavailable), now);
-    }
-
-    /// Whether a menu or an alert waits to open or is open.
-    pub fn has_platform_menu_or_alert(&self) -> bool {
-        self.platform.menus.waits_or_is_open() || self.platform.alerts.shown.waits_or_is_open()
     }
 
     pub(super) fn cancel_presses_that_are_down(&mut self, now: HostTime) {

@@ -26,7 +26,6 @@ mod key_store_check;
 mod menu_bar;
 mod menu_pictures;
 mod menu_placing;
-mod menus_and_alerts;
 #[cfg(target_os = "macos")]
 mod pasteboard;
 #[cfg(target_os = "macos")]
@@ -38,6 +37,7 @@ mod scroll_passing;
 #[cfg(target_os = "macos")]
 mod scroll_view;
 mod scroller_motion;
+mod shown_by_platform;
 #[cfg(target_os = "macos")]
 mod system_spell_checker;
 mod text_commands;
@@ -95,12 +95,12 @@ pub use key_presses::{
 pub use key_store_check::check_key_store;
 pub use menu_pictures::pictures_in_menu;
 pub use menu_placing::MenuByControl;
-pub use menus_and_alerts::take_menus_and_alerts_dropping_the_sheet;
 #[cfg(target_os = "macos")]
 pub use pasteboard::Pasteboard;
 pub use screen_region::{ScreenRegion, WINDOW_REGION_VARIABLE};
 pub use scroll_passing::{AcrossAxisGestures, AppKitScroll};
 pub use scroller_motion::{ScrollEventPhase, ScrollerMotionTracker};
+pub use shown_by_platform::take_shown_by_platform_dropping_the_sheet;
 #[cfg(target_os = "macos")]
 pub use system_spell_checker::SystemSpellChecker;
 pub use text_commands::{standard_selector, text_command_for_selector};

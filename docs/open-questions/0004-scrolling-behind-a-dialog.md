@@ -1,12 +1,15 @@
 # Scrolling behind a dialog on a host that owns its scrollers
 
-**Comes up again when:** the owner scrolls the notebook under the dialog with a calendar on the Mac and minds it; or the host contract
+**Comes up again when:** a host that owns its scrollers, such as the Mac's or the iPhone's, shows a dialog the kit draws; or the host contract
 gains a way to switch a scroller off for a while, for any other reason.
 
 **The question:** a dialog takes every key and every press while it shows (`docs/design/components.md`, "The
 dialog"). Should a wheel or a trackpad over its scrim also scroll nothing?
 
-**What happens now:**
+**What happens now:** no host that owns its scrollers shows a dialog the kit draws. Their dialogs are the platform's
+own alerts, and a note's written day, the last dialog the kit drew there, is set in iOS's own calendar on the iPhone
+(#1152) and in the calendar's panel on the Mac. The kit would still draw a dialog with no `Cancel` button there, and
+the app has none. Where the kit draws one:
 
 - On Linux, where the app makes the scrolling, the app takes the scroll events and gives none to a scroll view while
   a dialog shows.
@@ -25,8 +28,7 @@ dialog"). Should a wheel or a trackpad over its scrim also scroll nothing?
 
 - On a host whose dialogs are the platform's own alerts (`docs/design/host-contract.md`, "Alerts the platform shows")
   the platform says what scrolls behind one. Nothing does, on the iPhone (#1107) or on the Mac, where a window with a
-  sheet on it drops a wheel's scroll events (#1108, tried on macOS 26.6.2 over the notebook and the note list). So the
-  question is left for the dialog with a calendar, which stays the kit's.
+  sheet on it drops a wheel's scroll events (#1108, tried on macOS 26.6.2 over the notebook and the note list).
 
 **Ways to stop it:**
 

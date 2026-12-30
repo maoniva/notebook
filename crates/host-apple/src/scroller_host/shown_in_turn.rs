@@ -2,11 +2,23 @@ use std::collections::VecDeque;
 
 use host_contract::RequestId;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CloseByApp {
+    NotAsked,
+    Asked,
+    TakenByHost,
+}
+
+#[derive(Debug)]
+struct Open {
+    id: RequestId,
+    close_by_app: CloseByApp,
+}
+
 #[derive(Debug)]
 pub(super) struct ShownInTurn<T> {
     waiting: VecDeque<(RequestId, T)>,
-    open: Option<RequestId>,
-    close_open: bool,
+    open: Option<Open>,
 }
 
 impl<T> Default for ShownInTurn<T> {
@@ -14,7 +26,6 @@ impl<T> Default for ShownInTurn<T> {
         Self {
             waiting: VecDeque::new(),
             open: None,
-            close_open: false,
         }
     }
 }
@@ -25,7 +36,9 @@ impl<T> ShownInTurn<T> {
     }
 
     pub(super) fn close_and_say_if_it_still_waited(&mut self, id: RequestId) -> bool {
-        self.close_open |= self.open == Some(id);
+        if let Some(open) = self.open.as_mut().filter(|open| open.id == id) {
+            open.close_by_app = CloseByApp::Asked;
+        }
         let waiting_before = self.waiting.len();
         self.waiting.retain(|(waiting, _)| *waiting != id);
         self.waiting.len() < waiting_before
@@ -40,22 +53,34 @@ impl<T> ShownInTurn<T> {
             return None;
         }
         let (id, shown) = self.waiting.pop_front()?;
-        self.open = Some(id);
-        self.close_open = false;
+        self.open = Some(Open {
+            id,
+            close_by_app: CloseByApp::NotAsked,
+        });
         Some(shown)
     }
 
-    pub(super) const fn open(&self) -> Option<RequestId> {
-        self.open
+    pub(super) fn open(&self) -> Option<RequestId> {
+        self.open.as_ref().map(|open| open.id)
     }
 
-    pub(super) const fn take_open_to_close(&mut self) -> bool {
-        std::mem::replace(&mut self.close_open, false)
+    pub(super) fn app_asked_to_close_open(&self) -> bool {
+        (self.open.as_ref()).is_some_and(|open| open.close_by_app != CloseByApp::NotAsked)
     }
 
-    pub(super) const fn take_closed(&mut self) -> Option<RequestId> {
-        self.close_open = false;
-        self.open.take()
+    pub(super) fn take_open_to_close(&mut self) -> bool {
+        if let Some(open) = &mut self.open
+            && open.close_by_app == CloseByApp::Asked
+        {
+            open.close_by_app = CloseByApp::TakenByHost;
+            true
+        } else {
+            false
+        }
+    }
+
+    pub(super) fn take_closed(&mut self) -> Option<RequestId> {
+        self.open.take().map(|open| open.id)
     }
 
     pub(super) fn waits_or_is_open(&self) -> bool {

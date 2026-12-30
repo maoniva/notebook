@@ -202,15 +202,15 @@ pub enum Alerts {
     /// The app draws them.
     Drawn,
     /// The host shows them as the platform's own alerts, each asked for with
-    /// [`ServiceRequest::ShowAlert`](crate::ServiceRequest::ShowAlert). A dialog that holds a calendar is never asked
-    /// for: the app draws it, unless [`DayPickers::Platform`] has the host show a day picker in its place.
+    /// [`ServiceRequest::ShowAlert`](crate::ServiceRequest::ShowAlert). A dialog with no `Cancel` button is
+    /// never asked for: the app draws it.
     Platform,
 }
 
 /// Who shows what a person picks a day in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DayPickers {
-    /// The app draws a calendar: with a mouse beside the control that opens it, and with a finger over everything.
+    /// The app draws a calendar beside the control that opens it.
     Drawn,
     /// The host shows the platform's own over everything, each asked for with
     /// [`ServiceRequest::ShowDayPicker`](crate::ServiceRequest::ShowDayPicker).

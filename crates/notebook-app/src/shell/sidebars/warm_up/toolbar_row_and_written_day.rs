@@ -1,6 +1,6 @@
 use drawing::DisplayList;
 use geometry::Rect;
-use host_contract::{HostState, HostTime, PointerKind};
+use host_contract::{HostState, HostTime};
 use interface_kit::StillViews;
 use notebook_info_sidebar::{
     HEADER_HEIGHT, HeaderNote, NoteActionsOpening, NoteActionsOverlay, NoteContentOnScreen,
@@ -92,10 +92,6 @@ impl NotebookShell {
         let Some(state) = self.host_state.clone() else {
             return;
         };
-        if state.abilities.primary_pointer == PointerKind::Finger {
-            self.open_written_date_dialog_for_warm_up(time);
-            return;
-        }
         if self.header_with_note_actions().is_none() {
             self.place_a_sample_notes_header(&state, time);
         }

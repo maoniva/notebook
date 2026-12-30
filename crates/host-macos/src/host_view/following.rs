@@ -14,14 +14,14 @@ use crate::host_views::draw_window_in;
 use crate::host_window::{set_window_buttons_opacity, set_window_edge_opacity};
 use crate::menu_bar::show_app_menu_bar;
 use crate::system_spell_checker::watch_typing_switches;
-use crate::{MainButton, WindowGrowing, WindowMoving, take_menus_and_alerts_dropping_the_sheet};
+use crate::{MainButton, WindowGrowing, WindowMoving, take_shown_by_platform_dropping_the_sheet};
 
 use super::HostContentView;
 use super::input::unmark;
 use super::platform_alerts::AlertShowing;
 use super::platform_menus::OpenMenu;
 use host_apple::{
-    MenusAndAlertsToFollow, ScrollerHost, WakeTimer, WindowChange, system_time_zone_offsets,
+    ScrollerHost, ShownByPlatformToFollow, WakeTimer, WindowChange, system_time_zone_offsets,
     watch_system_time_zone,
 };
 
@@ -107,7 +107,7 @@ impl HostContentView {
             pointer_shape,
             (window_changes, appearance),
             (menu_bar, text_to_look_up),
-            menus_and_alerts,
+            shown_by_platform,
             (wake_at, now),
         )) = self.take_what_to_follow()
         else {
@@ -140,8 +140,8 @@ impl HostContentView {
             self.show_what_the_platform_knows_of(&text);
         }
         self.set_wake_timer(wake_at, now);
-        self.follow_menus(menus_and_alerts.menus);
-        self.follow_alerts(menus_and_alerts.alerts);
+        self.follow_menus(shown_by_platform.menus);
+        self.follow_alerts(shown_by_platform.alerts);
     }
 
     fn change_window(&self, window: &NSWindow, change: WindowChange) {
@@ -298,7 +298,7 @@ impl HostContentView {
             host.take_pointer_shape(),
             (host.take_window_changes(), host.take_appearance()),
             (host.take_menu_bar(), host.take_text_to_look_up()),
-            take_menus_and_alerts_dropping_the_sheet(host),
+            take_shown_by_platform_dropping_the_sheet(host),
             (host.wake_at(), now),
         ))
     }
@@ -350,7 +350,7 @@ type WhatToFollow = (
     Option<PointerShape>,
     (Vec<WindowChange>, Option<AppearanceAsked>),
     (Option<host_contract::MenuBar>, Option<TextToLookUp>),
-    MenusAndAlertsToFollow,
+    ShownByPlatformToFollow,
     (Option<HostTime>, HostTime),
 );
 

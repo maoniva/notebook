@@ -222,14 +222,14 @@ fn the_app_warms_up_with_each_look_of_the_new_note_control_and_then_of_the_costl
 }
 
 #[test]
-fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_control_only_the_looks_a_finger_shows_and_the_written_date_dialog_last()
+fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_control_and_only_the_looks_a_finger_shows()
  {
     let (mut host, _library_folder) = open_small_library_on(ios_state(WINDOW));
     host.refresh();
 
     let views = host.warm_up();
 
-    assert_eq!(views.len(), 29);
+    assert_eq!(views.len(), 28);
     assert_eq!(
         bars_and_control_fills(&views[22..26]),
         [
@@ -239,7 +239,6 @@ fn where_the_pointer_is_a_finger_the_app_warms_up_with_the_pulled_new_note_contr
             (Some(448.0), vec![(38.0, 38.0, ON), (58.0, 38.0, HELD)]),
         ]
     );
-    assert_eq!(text_count(&views[28]) - text_count(&views[13]), 39);
 }
 
 fn shadow_widths(display_list: &DisplayList) -> Vec<f32> {
