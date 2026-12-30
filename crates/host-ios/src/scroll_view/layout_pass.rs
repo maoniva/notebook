@@ -6,7 +6,7 @@ use objc2::DefinedClass;
 use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
 use super::text_input_answering::place_of_text_input;
-use crate::frame_drawing::FrameDrawing;
+use crate::frame_drawing::{FrameDrawing, UpperSurfaceHolders};
 use crate::frame_watcher::tell_frame_watcher;
 use crate::layout_pass_work::LayoutPassWork;
 use crate::platform_sheet::SheetView;
@@ -147,6 +147,7 @@ impl HostScrollView {
         if !running.drawing.frame_owed() {
             self.place_paste_controls(host);
         }
+        self.hold_upper_surfaces(&running.drawing);
         Some(AfterLayout {
             text_input,
             text_input_place: place_of_text_input(host),
@@ -169,6 +170,21 @@ impl HostScrollView {
             && let Some(sheet) = self.sheet_view()
         {
             sheet.place_paste_controls(&host.paste_controls(SlotArea::Sheet));
+        }
+    }
+
+    fn hold_upper_surfaces(&self, drawing: &FrameDrawing) {
+        let ivars = self.ivars();
+        if let Some(paste_controls) = ivars.paste_controls.get() {
+            drawing.hold_upper_surfaces(&UpperSurfaceHolders {
+                over_selection: &ivars.over_selection_view,
+                paste_controls,
+            });
+        }
+        if let Some(sheet) = self.sheet_view()
+            && let Some(holders) = sheet.upper_surface_holders()
+        {
+            drawing.hold_upper_surfaces_in_sheet(&holders);
         }
     }
 

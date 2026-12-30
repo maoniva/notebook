@@ -23,6 +23,7 @@ mod pasteboard_types;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod platform_ranges;
 mod scroller_host;
+mod surface_reuse;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 mod synced_keychain;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -45,8 +46,8 @@ pub use key_rule::{KeyFacts, KeyTaker};
 pub use keychain_signing::signed_for_keychain;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use layer_drawing::{
-    DrawnInStretches, FinishedFrame, FinishedFrames, LayerDrawing, NotPresented, SheetLayers,
-    WarmUpStep, WarmUpViewDrawn, note_graphics_card_ready,
+    AreaSurfaces, DrawnOntoSurfaces, FinishedFrame, FinishedFrames, LayerDrawing, NotPresented,
+    UpperSurfaceShown, WarmUpStep, WarmUpViewDrawn, note_graphics_card_ready,
 };
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use main_thread_wake::{MainThreadWake, release_arc, retain_arc};
@@ -60,6 +61,7 @@ pub use scroller_host::{
     ScrollerHost, SheetChange, ShownByPlatformToFollow, SlotArea, SlotInArea, StartingState,
     ViewSize, WindowChange,
 };
+pub use surface_reuse::kept_surfaces_to_draw_on;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use synced_keychain::SyncedKeychain;
 #[cfg(any(target_os = "macos", target_os = "ios"))]

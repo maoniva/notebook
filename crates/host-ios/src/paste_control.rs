@@ -97,6 +97,8 @@ impl ShownPart {
 /// The control pastes as a finger lifts, however far it moved, so a pan is taken from it: a sideways one by the
 /// toolbar's row under it, and an up-and-down one by a pan of the shown part's own, which does nothing with it. In the
 /// platform sheet, where no row lies under it, the shown part's own takes both.
+///
+/// Right over each control lies a view that takes no touch, for the surfaces of what the app draws over it.
 pub struct PasteControls {
     root: Retained<UIView>,
     target: Retained<TextInputView>,
@@ -111,6 +113,7 @@ impl PasteControls {
     pub fn on(root: &UIView, target: &TextInputView, mtm: MainThreadMarker) -> Self {
         let first = PasteControlView::new(target, mtm);
         root.addSubview(&first.shown_part);
+        root.insertSubview_aboveSubview(&first.over, &first.shown_part);
         Self {
             root: root.retain(),
             target: target.retain(),
@@ -125,19 +128,39 @@ impl PasteControls {
         let laid: Vec<_> = (laid.iter())
             .filter_map(|laid| Some((laid, laid.paste_control_colours()?)))
             .collect();
-        while controls.len() < laid.len() {
-            let control = PasteControlView::new(&self.target, self.mtm);
-            match controls.last() {
-                Some(before) => {
-                    (self.root).insertSubview_aboveSubview(&control.shown_part, &before.shown_part);
-                }
-                None => self.root.addSubview(&control.shown_part),
-            }
-            controls.push(control);
-        }
+        self.make_up_to(laid.len(), &mut controls);
         for (number, control) in controls.iter().enumerate() {
             control.place(laid.get(number).copied());
         }
+    }
+
+    /// Calls `call` with the view that lies right over the `count` backmost controls, under the others.
+    pub fn with_view_over(&self, count: usize, call: impl FnOnce(&UIView)) {
+        let mut controls = self.controls.borrow_mut();
+        self.make_up_to(count, &mut controls);
+        if let Some(control) = count.checked_sub(1).and_then(|last| controls.get(last)) {
+            call(&control.over);
+        }
+    }
+
+    fn make_up_to(&self, count: usize, controls: &mut Vec<PasteControlView>) {
+        while controls.len() < count {
+            let control = PasteControlView::new(&self.target, self.mtm);
+            match controls.last() {
+                Some(before) => {
+                    (self.root).insertSubview_aboveSubview(&control.shown_part, &before.over);
+                }
+                None => self.root.addSubview(&control.shown_part),
+            }
+            (self.root).insertSubview_aboveSubview(&control.over, &control.shown_part);
+            controls.push(control);
+        }
+    }
+}
+
+impl std::fmt::Debug for PasteControls {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PasteControls").finish_non_exhaustive()
     }
 }
 
@@ -148,6 +171,7 @@ struct ColouredPasteControl {
 
 struct PasteControlView {
     shown_part: Retained<ShownPart>,
+    over: Retained<UIView>,
     clips: RefCell<Vec<Retained<UIView>>>,
     control: RefCell<Option<ColouredPasteControl>>,
     target: Retained<TextInputView>,
@@ -159,8 +183,11 @@ impl PasteControlView {
         let shown_part = ShownPart::new(mtm, target);
         clip_and_clear(&shown_part);
         shown_part.setHidden(true);
+        let over = UIView::new(mtm);
+        over.setUserInteractionEnabled(false);
         Self {
             shown_part,
+            over,
             clips: RefCell::new(Vec::new()),
             control: RefCell::new(None),
             target: target.retain(),

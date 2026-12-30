@@ -217,7 +217,7 @@ impl HostScrollView {
             waiting_app: Some(launch.app),
             host: None,
             timing: launch.timing,
-            drawing: FrameDrawing::new(drawing_view.clone(), over_selection_view.clone()),
+            drawing: FrameDrawing::new(drawing_view.clone()),
             warm_up: WarmUp::new(&launch.first_use),
         };
         let keyboard = KeyboardFollowing::install(&root);
