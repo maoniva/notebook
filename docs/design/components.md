@@ -1356,10 +1356,11 @@ platform view slot. Each is described here by the ticket that builds it.
   taken is refused as it is typed. It takes every press, and every key but one that types text, which it leaves for
   the host's text input to bring to its field, so a shortcut does nothing under it. It holds the host's text input
   while it has a field, and sends `answered` with the button pressed, the field's text.
-- **The calendar** (#339): `calendar(shown, CalendarEvents { set, cancelled })` shows a calendar in a panel from a
-  property of a `CalendarShown`, opened once when mounted, and sends `set(day)` or `cancelled()`.
-- **The day picker** (#1097): `day_picker(shown, DayPickerEvents { set, cancelled })` hands a `DayPickerShown`, what the
-  day is for and the day it opens on, to a host whose `day_pickers` is `Platform`, and sends the same.
+- **The day picker** (#339, #1097, #1170): `day_picker(shown, DayPickerEvents { set, cancelled })` lets a person choose a
+  day, from a property of a `DayPickerShown`, opened once when mounted, and sends `set(day)` or `cancelled()`. On iOS,
+  where the host's `day_pickers` is `Platform`, the platform's shows, which is handed what the day is for and the day it
+  opens on. Elsewhere it is the kit's calendar in a panel. `day_picker_wanting` takes the version wanted on each
+  platform (`docs/design/native-views.md`).
 
 ## The list
 
@@ -1972,7 +1973,8 @@ it.
 ## The calendar
 
 A calendar shows one month of days and lets a person choose one. It is shown with Cancel and Set in a
-panel beside the control that opened it, by the `calendar` view. The iPhone shows its platform's own in its place.
+panel beside the control that opened it, as the drawn version of the `day_picker` view. The iPhone shows its platform's
+own in its place, unless a use wants the calendar there.
 
 ```rust
 pub struct CalendarDay { pub year: i32, pub month: u8, pub day: u8 }
@@ -2011,8 +2013,9 @@ pub struct CalendarContent {
 | Home, End | The first or the last day of the week |
 | Page Up, Page Down | The same day a month before or after, or that month's last day when it has no such day |
 
-- **On a host whose day pickers are the platform's** (`HostAbilities::day_pickers`) the calendar is not shown: the opener
-  opens a `day_picker` view in its place, which draws and describes nothing and holds no text input. While it is open it is
+- **Where the platform's day picker shows** in its place, on iOS where the host has one (`HostAbilities::day_pickers`),
+  the view draws and describes nothing and holds no text input, and the kit tells a leaf under it that holds its own that
+  it stopped (`ViewsSeen::text_input_under_overlay`), so no opener asks which shows. While it is open it is
   modal, as a dialog the platform shows is (`docs/design/host-contract.md`, "Day pickers the platform shows").
 - **The panel** holds the calendar, then 12, then Cancel and Set as a dialog's buttons. It has the menu's fill,
   hairline, shadow and corners of radius 14, with 12 between its edge and what it holds, and is 220 / 304 wide. It opens from a control and is placed as a menu is. It dims nothing. Like a menu it is offered

@@ -1,5 +1,6 @@
 use notebook_model::NoteId;
 
+use crate::script::day_picker_steps::take_day_picker_step;
 use crate::script::pointer_place::PointerPlace;
 use crate::script::steps::{InputStep, Step};
 use crate::script::sync_steps::SyncStep;
@@ -70,7 +71,11 @@ impl ScriptRun {
             Step::Spelling(spelling_step) => self.take_spelling_step(spelling_step),
             Step::Sync(sync_step) => self.take_sync_step(sync_step),
             Step::Sheet(sheet_step) => self.take_sheet_step(*sheet_step),
-            Step::DayPicker(day_picker_step) => self.take_day_picker_step(day_picker_step),
+            Step::DayPicker(day_picker_step) => {
+                let outcome = take_day_picker_step(self.host.as_mut(), day_picker_step)?;
+                self.last_outcome = outcome.or(self.last_outcome);
+                Ok(())
+            }
             Step::On { .. } => {
                 Err("the step names a device, and the scene names no devices".to_owned())
             }

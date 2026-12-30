@@ -16,12 +16,12 @@ pub fn apply_to_overlay_pages(mut model: ControlsModel, action: ControlsAction) 
                 model.asking = None;
             }
         }
-        ControlsAction::CalendarOpened { by_key } => model.calendar_open = Some(by_key),
+        ControlsAction::DayPickerOpened(open) => model.open_day_picker = Some(open),
         ControlsAction::DaySet(day) => {
             model.day = day;
-            model.calendar_open = None;
+            model.open_day_picker = None;
         }
-        ControlsAction::CalendarClosed => model.calendar_open = None,
+        ControlsAction::DayPickerClosed => model.open_day_picker = None,
         ControlsAction::AreaSized(height) => model.area_height = height,
         ControlsAction::Overlay(action) => model.overlay = model.overlay.apply(action),
         ControlsAction::Panel(action) => model.panel = model.panel.apply(action),

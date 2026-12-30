@@ -1,7 +1,7 @@
 use geometry::Rect;
 use interface_kit::{
-    CalendarContent, CalendarDay, CalendarShown, CalendarWords, ControlId, DayPickerShown,
-    DialogContent, MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Weekday,
+    CalendarContent, CalendarDay, CalendarWords, ControlId, DayPickerShown, DialogContent,
+    MenuContent, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Weekday,
 };
 use notebook_model::{NoteId, Time, TimeZone, date_with_year_words, written_day_with_year_words};
 
@@ -28,7 +28,7 @@ const CALENDAR_WORDS: CalendarWords = CalendarWords {
     week_starts_on: Weekday::Sunday,
 };
 
-/// A note's dates, which its actions menu lists and its calendar opens at.
+/// A note's dates, which its actions menu lists and its day picker opens at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NoteDates {
     /// When a person began it.
@@ -39,7 +39,7 @@ pub struct NoteDates {
     pub written: Option<i32>,
 }
 
-/// Where a note's actions menu or calendar opens from, and when and where it opens.
+/// Where a note's actions menu or day picker opens from, and when and where it opens.
 ///
 /// It says which note's, below which control, by a key or the pointer, and the wall clock's time when it opened and
 /// the time zone, which its dates are read against.
@@ -60,7 +60,7 @@ pub struct NoteActionsOpening {
 /// An item of a note's actions menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoteActionsItem {
-    /// Set Written Date, which opens the calendar.
+    /// Set Written Date, which opens the day picker.
     SetWrittenDate,
     /// Clear Written Date.
     ClearWrittenDate,
@@ -70,32 +70,22 @@ pub enum NoteActionsItem {
     Date,
 }
 
-/// What shows over a note header's Note Actions button: its menu, the calendar or the platform's day picker of its
-/// written day, or the dialog that asks before the note is deleted.
+/// What shows over a note header's Note Actions button: its menu, the day picker of its written day, or the dialog that
+/// asks before the note is deleted.
 #[derive(Clone, Debug, PartialEq)]
 pub enum NoteActionsShows {
     /// The menu.
     Menu(MenuShown<NoteActionsItem>),
-    /// The calendar beside the button.
-    Calendar(Box<CalendarShown>),
-    /// The platform's day picker over everything.
-    DayPicker(DayPickerShown),
+    /// The day picker, the platform's or the calendar beside the button.
+    DayPicker(Box<DayPickerShown>),
     /// A dialog over everything.
     Dialog(DialogContent),
-}
-
-impl NoteActionsShows {
-    /// Whether a dialog or the platform's day picker shows, which lie over everything, not the menu or the calendar.
-    #[must_use]
-    pub const fn is_over_everything(&self) -> bool {
-        matches!(self, Self::Dialog(_) | Self::DayPicker(_))
-    }
 }
 
 /// What is open over the Note Actions button of one note's header.
 ///
 /// The menu holds Set Written Date, Clear Written Date while a written day is set, Delete Note, and then, disabled,
-/// the note's Created, Written ("None" when unset) and Edited dates in full. The calendar is titled "Written Date",
+/// the note's Created, Written ("None" when unset) and Edited dates in full. The day picker is labelled "Written Date",
 /// opens at the written day or else the day the note was created, and sets the day chosen when Set is pressed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NoteActionsOverlay {
@@ -151,30 +141,17 @@ impl NoteActionsOverlay {
         }
     }
 
-    /// The calendar of the note `opening` names, beside its button, at its written day or the day it was created,
-    /// with today the day of its now, counted in its time zone.
-    #[must_use]
-    pub fn calendar(opening: &NoteActionsOpening, dates: NoteDates) -> Self {
-        Self {
-            note: opening.note,
-            shows: NoteActionsShows::Calendar(Box::new(CalendarShown {
-                content: written_date_calendar(dates, opening.now, &opening.time_zone),
-                from: opening.from,
-                by_key: opening.by_key,
-            })),
-        }
-    }
-
-    /// The platform's day picker of the note `opening` names, labelled "Written Date", on the day its calendar opens
-    /// at.
+    /// The day picker of the note `opening` names, for its button, at its written day or the day it was created, with
+    /// today the day of its now, counted in its time zone.
     #[must_use]
     pub fn day_picker(opening: &NoteActionsOpening, dates: NoteDates) -> Self {
         Self {
             note: opening.note,
-            shows: NoteActionsShows::DayPicker(DayPickerShown {
-                label: WRITTEN_DATE_LABEL.to_owned(),
-                day: day_opened_at(dates, &opening.time_zone),
-            }),
+            shows: NoteActionsShows::DayPicker(Box::new(DayPickerShown {
+                content: written_date_calendar(dates, opening.now, &opening.time_zone),
+                from: opening.from,
+                by_key: opening.by_key,
+            })),
         }
     }
 }

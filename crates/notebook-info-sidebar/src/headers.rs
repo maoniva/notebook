@@ -58,8 +58,11 @@ pub struct InfoSidebarLook {
     /// The paper it is filled with on a phone's strip, where it is a pane of its own, and nothing where it lies
     /// beside the notebook view.
     pub strip_paper: Option<Colour>,
-    /// What is open over the Note Actions button of a note's header: its menu, its calendar or a dialog.
+    /// What is open over the Note Actions button of a note's header: its menu, its day picker or a dialog.
     pub note_actions: Option<NoteActionsOverlay>,
+    /// Whether what is open there lies over everything, as a dialog or a day picker of the platform's does, rather than
+    /// beside the button.
+    pub note_actions_are_over_everything: bool,
     /// How many notes the notebook holds, among which each header is described by its note's place.
     pub note_count: usize,
     /// How the controls over its foot show, or nothing while the sidebar does not.
@@ -79,6 +82,7 @@ impl InfoSidebarLook {
         opacity: u8::MAX,
         strip_paper: None,
         note_actions: None,
+        note_actions_are_over_everything: false,
         note_count: 0,
         controls: None,
     };

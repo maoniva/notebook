@@ -3,8 +3,8 @@ use host_contract::{
     App, EventOutcome, HostEventKind, Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey,
 };
 use interface_kit::{
-    CalendarContent, CalendarDay, CalendarEvents, CalendarShown, CalendarWords, ControlId,
-    ControlState, DescribesControls, KitApp, KitParts, Role, View, Weekday, calendar, column,
+    CalendarContent, CalendarDay, CalendarWords, ControlId, ControlState, DayPickerEvents,
+    DayPickerShown, DescribesControls, KitApp, KitParts, Role, View, Weekday, column, day_picker,
 };
 use reactive_values::{Reactive, derived, set_time_limit_clock};
 
@@ -27,8 +27,8 @@ const NO_ANSWER: &str = "none";
 type CalendarApp = KitApp<String, Reactive<String>, Action>;
 
 fn day_calendar(chosen: CalendarDay) -> View<Action> {
-    calendar(
-        derived("day calendar shown", move || CalendarShown {
+    day_picker(
+        derived("day calendar shown", move || DayPickerShown {
             content: CalendarContent {
                 id: ControlId::new("day calendar", 0),
                 label: "Day".to_owned(),
@@ -46,7 +46,7 @@ fn day_calendar(chosen: CalendarDay) -> View<Action> {
             from: Rect::new(Point::new(20.0, 20.0), Size::new(120.0, 28.0)),
             by_key: true,
         }),
-        CalendarEvents {
+        DayPickerEvents {
             set: Action::Set,
             cancelled: || Action::Cancelled,
         },

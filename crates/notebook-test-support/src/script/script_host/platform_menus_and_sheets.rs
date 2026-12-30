@@ -1,8 +1,8 @@
 use host_contract::{
-    DaysSinceEpoch, EventOutcome, InputSelection, PlatformAlert, PlatformDayPicker, PlatformMenu,
+    App, DaysSinceEpoch, EventOutcome, InputSelection, PlatformAlert, PlatformDayPicker,
+    PlatformMenu,
 };
 use host_test::{KeyboardOverSheet, TestHost};
-use notebook_app::NotebookApp;
 
 const NO_DAY_PICKER: &str = "this host shows no day picker of the platform's";
 
@@ -104,7 +104,7 @@ pub trait PlatformMenusAndSheetsHost {
     }
 }
 
-impl PlatformMenusAndSheetsHost for TestHost<NotebookApp> {
+impl<A: App> PlatformMenusAndSheetsHost for TestHost<A> {
     fn platform_menu(&self) -> Option<&PlatformMenu> {
         Self::platform_menu(self)
     }

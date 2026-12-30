@@ -16,6 +16,7 @@ use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
 use stored_images::{DrawnOn, StoredImages};
 
 use crate::script::clipboard_steps::ClipboardStep;
+use crate::script::day_picker_steps::take_day_picker_step;
 use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::frame_checks::{
     check_actions_applied, check_layer_groups_covering, compare_with_stored_image,
@@ -124,6 +125,11 @@ impl ControlsRun {
             }
             Step::Touch(TouchStep::ExpectTextInputRequests(expected)) => {
                 self.text_input_requests.check(expected)
+            }
+            Step::DayPicker(day_picker_step) => {
+                let outcome = take_day_picker_step(&mut self.host, day_picker_step)?;
+                self.last_outcome = outcome.or(self.last_outcome);
+                Ok(())
             }
             Step::Sheet(sheet_step) => take_sheet_step(&mut self.host, *sheet_step),
             Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),

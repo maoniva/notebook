@@ -92,9 +92,10 @@ pub use bar_segments::{BarSegment, bar_segmented_control};
 pub use bar_views::{BarScroll, bar, bar_button, bar_divider, scrolled_bar};
 pub use bottom_fade::{BottomFade, bottom_fade};
 pub use calendar::{CalendarContent, CalendarDay, CalendarWords, Weekday};
-pub use calendar_panel::{CalendarEvents, CalendarShown, calendar};
 pub use continuous_corner::continuous_corner_path;
-pub use day_picker::{DayPickerEvents, DayPickerShown, day_picker};
+pub use day_picker::{
+    DAY_PICKER_VERSIONS, DayPickerEvents, DayPickerShown, day_picker, day_picker_wanting,
+};
 pub use describing::{
     CONTROL_STATES, ControlDescription, ControlDescriptions, ControlId, ControlState,
     ControlStates, DescribedControls, DescribesControls, PlaceInSet, Role, ValueSteps,
