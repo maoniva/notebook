@@ -294,12 +294,12 @@ none of which is on an `ssh` command's `PATH`.
   `idb ui tap --udid "$udid" <x> <y> & sleep 0.12; idb ui tap --udid "$udid" <x> <y> & wait`.
 - `xcrun simctl pbcopy <udid>` puts text on the simulator's clipboard, and a second tap on the caret shows the app's
   toolbar with Paste: the way to put colour emoji in, which `idb ui text` does not type.
-- Start a new run of scenarios after `s27`, which uses hardware keys. `s28`, `s25` and `s29` run right after it in one
-  lease found no on-screen keys (`keys: []`), and passed in a lease of their own (27 December 2026).
-- A simulator that has just started may say a hardware keyboard is attached for the whole of the first lease. An app
-  launched with its keyboard down then takes the keyboard and shows no on-screen keys (`keys: []`), whatever the app
-  did. UIKit says so in the simulator's log, with `_hardwareKeyboardAvailable = YES` and `Setting keyboard minimized =
-  YES` (`xcrun simctl spawn <udid> log show`). Run it again in another lease, or type with `hw:` where the keys
-  themselves are not what is checked (29 December 2026).
+- A simulator new to the pool shows iOS's one-time tips, such as the one for undoing with three fingers, which failed
+  `s27` on its first run. Open the picture, and run the scenario again (29 December 2026).
+- An app launched while iOS counts a hardware keyboard as attached shows no on-screen keys (`keys: []`), whatever the
+  app did. iOS did so after `hw:` or `chord:`, and in a simulator that had just started. `hid.sh` now disconnects it
+  after those steps and `scenario.sh launch` before each launch. If keys are still missing, look for `Setting keyboard
+  minimized = YES` in the simulator's log (`xcrun simctl spawn <udid> log show`) before you look at the app (29 December
+  2026).
 - Leave the simulator as you found it: uninstall what you installed, and delete your build folders, since the Mac's
   data volume is small.

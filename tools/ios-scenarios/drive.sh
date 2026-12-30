@@ -8,7 +8,8 @@
 # from its left, or with @<offset> through the text offset's place. labels:<name> saves the accessibility labels and
 # frames of what is on the upper part of the screen, as hid.sh's menu prints them, and everylabel:<name> those of the whole
 # screen. away:<seconds> puts Safari in front
-# of the app that long, then brings the app, still running, back.
+# of the app that long, then brings the app, still running, back. awayfor:<seconds> does it for 2 seconds, in which the
+# app's clock moves on by <seconds>, so that no scenario waits out a long time away.
 # drift:<name>:<offset>:<from>:<to> taps the place of an offset, the finger going down <from> points under its middle
 # and lifting <to> points under it. Before the tap it saves both places to <mode>-drift-<name>.txt, and what lies down
 # the line through them as kinds:<name> does.
@@ -103,10 +104,15 @@ for step in "$@"; do
     undo | redo) flush; bash "$scenario" notify "$verb"; sleep 0.6 ;;
     shake) flush; xcrun simctl spawn "$SCENARIO_UDID" notifyutil -p com.apple.UIKit.SimulatorShake; sleep 1 ;;
     sleep) flush; sleep "$argument" ;;
-    away)
+    away | awayfor)
       flush
       xcrun simctl launch "$SCENARIO_UDID" com.apple.mobilesafari >/dev/null
-      sleep "$argument"
+      if [ "$verb" = awayfor ]; then
+        sleep 2
+        bash "$scenario" move-clock-on "$argument"
+      else
+        sleep "$argument"
+      fi
       xcrun simctl launch "$SCENARIO_UDID" "$SCENARIO_BUNDLE" >/dev/null
       sleep 1.5 ;;
     at)

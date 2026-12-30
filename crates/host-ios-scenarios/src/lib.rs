@@ -7,7 +7,8 @@
 //!
 //! It is a test-only crate: the iPhone program that ships never depends on it, so none of this is in it (ADR 0016).
 //! `notebook-ios-scenarios` hands [`scene_watcher`] to the host. Every part is built for iOS alone but the app
-//! with the sheet over it, [`AppBehindSheet`]; on every other platform the watcher does nothing.
+//! with the sheet over it, [`AppBehindSheet`], and the clock a scenario moves on, [`clock_moved_on`]; on every other
+//! platform the watcher does nothing.
 
 #[cfg(target_os = "ios")]
 mod alert_reading;
@@ -20,6 +21,7 @@ mod capitals_switch;
 mod caret_views;
 #[cfg(target_os = "ios")]
 mod child_readings;
+mod clock_moved_on;
 #[cfg(target_os = "ios")]
 mod finger_recording;
 #[cfg(target_os = "ios")]
@@ -36,6 +38,7 @@ mod text_view_reference;
 mod touch_timing;
 
 pub use app_behind_sheet::AppBehindSheet;
+pub use clock_moved_on::clock_moved_on;
 use host_ios::SceneWatcher;
 
 /// How the program runs a text input scenario.
