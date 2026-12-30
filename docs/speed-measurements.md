@@ -2700,6 +2700,36 @@ All three failed one check: at full speed the rising keyboard covered part of th
 that was covered, so the "never covered" of earlier runs at full speed does not show that it was not. At a tenth of
 the speed it was never covered.
 
+### Surfaces as large as their drawing
+
+Measured on 30 December 2026 by #1164 on the same M1 Mac, in the iOS 26.5 simulator's iPhone 17 Pro, whose screen is
+402 by 874 points at 3 pixels a point: three runs of the scenarios' app at `90f4044fa`, whose toolbar lies on a second
+surface as large as the screen, and three with the surfaces the splitter asks for (`docs/design/native-views.md`). A
+double tap on a word brings the toolbar with its paste control and the selection's handles, a tap elsewhere takes them
+away, and each run does so eight times. The memory is what `vmmap --summary` counts as IOSurface, which holds the
+surfaces' pixels, and the times are the frame log's.
+
+| What | Before | After |
+|---|---|---|
+| Surfaces' memory at the start | 24.3 MB | 15.1 MB |
+| With the toolbar shown | 73.0 MB | 52.3, 52.3 and 54.2 MB |
+| With it hidden again, and after eight times | 73.0 MB | 45.9 MB |
+| The app's whole footprint after eight times | 63.0 to 71.0 MB | 63.0 to 66.1 MB |
+| Surfaces a frame is drawn onto | 2 | 4, or 3 in 16 frames of about 200 |
+| Refreshes without a new frame while the toolbar comes and goes | 50 of 227, 47 of 224 and 43 of 223 | 43 of 222, 49 of 227 and 40 of 227 |
+| Drawing a frame, median | 3.34 to 3.73 ms | 4.13 to 4.48 ms |
+| Drawing a frame, 95 in 100 within | 4.96 to 5.18 ms | 6.63 to 7.12 ms |
+| Drawing a frame, longest | 5.96 to 7.32 ms | 7.96 to 12.56 ms |
+
+- **No more refreshes go without a frame than before**, though a frame takes about 0.9 ms longer. Most of that is the
+  wait for the drawables of four surfaces, about 1.1 ms in place of 0.03, and 0.3 ms is finding the surfaces. The
+  longest frame of all, 12.56 ms, still fits a refresh of 16.7 ms.
+- The refreshes without a frame are counted between frames less than 100 ms apart. They hold the wait before each
+  fade starts, so they are for comparing the two builds and say nothing of how many refreshes wanted a frame. With every
+  fourth frame taken out of one of the later logs the count rose from 49 of 227 to 86 of 216.
+- The footprint falls less than the surfaces do, as other memory of the app grows and shrinks between runs.
+- A simulator is not a phone: it draws on the Mac's graphics card, and no run on the iPhone measured this.
+
 ## Frame layers
 
 ADR 0023 keeps frame layers, parts of a frame kept as images and composed into later frames, out of the app. These are
