@@ -1,4 +1,4 @@
-# The form page's choice "Size" is the kit's segmented control at the form's sizes: three segments 72 wide and 28 tall
+# The form page's segmented control "Size" is the kit's at the form's sizes: three segments 72 wide and 28 tall
 # at the trailing side of its row, described as a group labelled by the row's label that holds its segments, the
 # chosen one on, its words in the type for words and the chosen one on the raised fill. A press on a segment chooses
 # it, the raised fill slides to it, and the words below the form read back the value chosen.

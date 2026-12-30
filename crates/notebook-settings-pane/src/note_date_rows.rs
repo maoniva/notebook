@@ -1,5 +1,5 @@
 use interface_kit::{
-    MenuRowValue, View, choice, column, form_row, form_row_across, menu_row, shown_when,
+    MenuRowValue, View, column, form_row, form_row_across, menu_row, segmented_control, shown_when,
 };
 use notebook_model::{DatePattern, SettingValue};
 use notebook_settings::{
@@ -21,7 +21,7 @@ const SPACES_BELOW: [(u8, &str, &str); 4] = [
     (3, "settings pane note date space below 3", "3"),
 ];
 
-pub fn note_date_shown_choice<A: Clone + From<SettingsPaneAction> + 'static>(
+pub fn note_date_shown_segmented_control<A: Clone + From<SettingsPaneAction> + 'static>(
     props: SettingsPaneProps,
 ) -> View<A> {
     let chosen = library_value(props, "settings pane note date shown", Some(0), |library| {
@@ -42,7 +42,7 @@ pub fn note_date_shown_choice<A: Clone + From<SettingsPaneAction> + 'static>(
             SettingValue::Text(stored_name.to_owned()),
         )
     });
-    choice(
+    segmented_control(
         "settings pane note date shown",
         "Show",
         chosen,
@@ -80,7 +80,7 @@ fn note_date_rows<A: Clone + From<SettingsPaneAction> + 'static>(
         note_date_format_rows(props),
         form_row_across(note_date_opacity_slider(props)),
         form_row_across(note_date_size_slider(props)),
-        form_row("Space below", space_below_choice(props)),
+        form_row("Space below", space_below_segmented_control(props)),
     ))
 }
 
@@ -167,7 +167,7 @@ fn note_date_format_menu_row<A: Clone + From<SettingsPaneAction> + 'static>(
     )
 }
 
-fn space_below_choice<A: Clone + From<SettingsPaneAction> + 'static>(
+fn space_below_segmented_control<A: Clone + From<SettingsPaneAction> + 'static>(
     props: SettingsPaneProps,
 ) -> View<A> {
     let chosen = library_value(
@@ -188,7 +188,7 @@ fn space_below_choice<A: Clone + From<SettingsPaneAction> + 'static>(
             SettingValue::Number(lines.into()),
         )
     });
-    choice(
+    segmented_control(
         "settings pane note date space below",
         "Space below",
         chosen,

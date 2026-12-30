@@ -1,5 +1,6 @@
-# The form page in a narrow room under a mouse: the field "Name" marked while it is empty, the wide view below its label,
-# the choice with its raised fill on the segment chosen, and the menu row at the trailing side showing its value.
+# The form page in a narrow room under a mouse: the field "Name" marked while it is empty, the wide view below its
+# label, the segmented control with its raised fill on the segment chosen, and the menu row at the trailing side showing
+# its value.
 controls form
 host linux desktop
 app area 340 by 480

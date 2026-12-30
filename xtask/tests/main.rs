@@ -21,6 +21,7 @@ mod glossary_names;
 mod graphite_switch;
 mod handle_escapes;
 mod heavy_libraries;
+mod host_platform_readers;
 mod instruction_counts;
 mod instruction_counts_recounted;
 mod ios_scenario_runs;

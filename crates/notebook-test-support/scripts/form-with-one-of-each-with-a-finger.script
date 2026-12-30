@@ -1,6 +1,6 @@
 # The form page in an iPhone's narrow room with a finger: the field "Name" marked while it is empty, the wide view below
-# its label, the choice with its raised fill on the segment chosen, and the menu row at the trailing side showing its
-# value, each at the finger's sizes.
+# its label, the segmented control with its raised fill on the segment chosen, and the menu row at the trailing side
+# showing its value, each at the finger's sizes.
 controls form
 host ios
 app area 375 by 600

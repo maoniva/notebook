@@ -27,6 +27,7 @@ pub const ABILITIES: HostAbilities = HostAbilities {
     held_rows: host_contract::HeldRows::TimedByApp,
     text_look_up: host_contract::TextLookUp::None,
     settings_platform: "linux",
+    host_platform: host_contract::HostPlatform::Linux,
 };
 
 /// The data folder of the app named `identifier`, such as `com.example.app`, as [`linux_data_folder`] finds it in

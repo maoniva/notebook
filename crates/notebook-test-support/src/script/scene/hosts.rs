@@ -8,7 +8,7 @@ use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
 use crate::script::words::Values;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum HostPlatform {
+enum StandInHost {
     LinuxDesktop,
     MacosDesktop,
     MacosDesktopSigned,
@@ -17,7 +17,7 @@ enum HostPlatform {
     IosLeavingScrollingToTheApp,
 }
 
-impl HostPlatform {
+impl StandInHost {
     fn state(self, size: Size) -> HostState {
         match self {
             Self::LinuxDesktop => linux_desktop_state(size),
@@ -65,7 +65,7 @@ impl HostPlatform {
 /// macOS's keeps no secrets, so it syncs nothing, unless it is signed for the keychain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HostKind {
-    platform: HostPlatform,
+    stand_in: StandInHost,
     spell_checker: SpellChecker,
     shown_by_platform: ShownByPlatform,
     text_look_up: TextLookUp,
@@ -81,9 +81,9 @@ enum ShownByPlatform {
 
 impl HostKind {
     pub fn state(self, size: Size) -> HostState {
-        let mut state = self.platform.state(size);
+        let mut state = self.stand_in.state(size);
         state.abilities.spell_checker = self.spell_checker;
-        let menus_of_its_own = self.platform.menus_of_its_own();
+        let menus_of_its_own = self.stand_in.menus_of_its_own();
         let (menus, alerts, day_pickers) = match self.shown_by_platform {
             ShownByPlatform::Nothing => (Menus::Drawn, Alerts::Drawn, DayPickers::Drawn),
             ShownByPlatform::Menus => (menus_of_its_own, Alerts::Drawn, DayPickers::Drawn),
@@ -97,7 +97,7 @@ impl HostKind {
         state.abilities.menus = menus;
         state.abilities.alerts = alerts;
         state.abilities.day_pickers = day_pickers;
-        state.abilities.held_rows = self.platform.held_rows_showing(menus);
+        state.abilities.held_rows = self.stand_in.held_rows_showing(menus);
         state.abilities.text_look_up = self.text_look_up;
         state
     }
@@ -113,7 +113,7 @@ impl HostKind {
             .map(|(words, _)| *words);
         let look_up = (self.text_look_up == TextLookUp::Panel).then_some(LOOKING_TEXT_UP);
         [
-            Some(self.platform.words()),
+            Some(self.stand_in.words()),
             spell_checker,
             shown_by_platform,
             look_up,
@@ -147,26 +147,26 @@ const SPELL_CHECKERS: &[(&str, SpellChecker)] = &[
     ),
 ];
 
-const HOSTS: &[(&str, HostPlatform)] = &[
-    ("linux desktop", HostPlatform::LinuxDesktop),
-    ("macos desktop", HostPlatform::MacosDesktop),
+const HOSTS: &[(&str, StandInHost)] = &[
+    ("linux desktop", StandInHost::LinuxDesktop),
+    ("macos desktop", StandInHost::MacosDesktop),
     (
         "macos desktop signed for the keychain",
-        HostPlatform::MacosDesktopSigned,
+        StandInHost::MacosDesktopSigned,
     ),
-    ("ios", HostPlatform::Ios),
-    ("ios without haptics", HostPlatform::IosWithoutHaptics),
+    ("ios", StandInHost::Ios),
+    ("ios without haptics", StandInHost::IosWithoutHaptics),
     (
         "ios leaving scrolling to the app",
-        HostPlatform::IosLeavingScrollingToTheApp,
+        StandInHost::IosLeavingScrollingToTheApp,
     ),
 ];
 
 /// Whether a scene can name a host with `abilities`, whatever checker of spelling it is given and whoever shows its
 /// menus and dialogs and lifts its held rows, and whether it looks text up.
 pub fn scripts_name_a_host_with(abilities: HostAbilities) -> bool {
-    HOSTS.iter().any(|(_, platform)| {
-        let named = platform.state(Size::new(0.0, 0.0)).abilities;
+    HOSTS.iter().any(|(_, stand_in)| {
+        let named = stand_in.state(Size::new(0.0, 0.0)).abilities;
         abilities
             == HostAbilities {
                 spell_checker: abilities.spell_checker,
@@ -201,7 +201,7 @@ const fn leaving_scrolling_to_the_app(state: HostState) -> HostState {
 }
 
 pub fn read_host(values: &mut Values<'_>) -> Result<HostKind, String> {
-    let platform = values.one_of(HOST_CHOICES, HOSTS)?;
+    let stand_in = values.one_of(HOST_CHOICES, HOSTS)?;
     let spell_checker = if values.next_is("with") || values.next_is("that") {
         values.one_of(
             "\"with a spell checker\" or \"that finds misspelled words\"",
@@ -224,7 +224,7 @@ pub fn read_host(values: &mut Values<'_>) -> Result<HostKind, String> {
         TextLookUp::None
     };
     Ok(HostKind {
-        platform,
+        stand_in,
         spell_checker,
         shown_by_platform,
         text_look_up,

@@ -80,6 +80,7 @@ fn starts_the_app_with_the_macos_state_for_the_window() {
                 held_rows: host_contract::HeldRows::TimedByApp,
                 text_look_up: host_contract::TextLookUp::Panel,
                 settings_platform: "macos",
+                host_platform: host_contract::HostPlatform::Macos,
             },
             preferences: preferences(),
             sheet: None,

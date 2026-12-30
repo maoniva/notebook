@@ -48,7 +48,7 @@ pub fn bar_segmented_control<A: 'static>(
     let widths = derived_for_kit("segment widths", move || {
         theme.read_with(|theme| vec![theme.sizes.segment_width; segment_count])
     });
-    segmented_control(theme, chosen, showing, widths, move |chosen| {
+    sliding_segments(theme, chosen, showing, widths, move |chosen| {
         segments
             .into_iter()
             .enumerate()
@@ -61,7 +61,7 @@ pub fn bar_segmented_control<A: 'static>(
     })
 }
 
-pub fn segmented_control<A: 'static>(
+pub fn sliding_segments<A: 'static>(
     theme: impl Property<Theme> + Copy,
     chosen: impl Property<Option<usize>> + Copy,
     showing: impl Property<u32> + Copy,

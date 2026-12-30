@@ -1,5 +1,6 @@
 //! Tests of `interface-kit` through its public interface.
 
+mod adaptive_components;
 mod animated_drags;
 mod animated_springs;
 mod asked_frames;
@@ -78,6 +79,7 @@ mod scrolled_views;
 mod scrolling_to_focus;
 mod scrolling_to_focus_by_cause;
 mod scrolling_to_focus_in_sheet;
+mod segmented_controls;
 mod side_panels_under_test;
 mod sidebar_swipe;
 mod sidebars;

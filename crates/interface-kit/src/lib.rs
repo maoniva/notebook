@@ -22,10 +22,12 @@
 //! [`calendar`] shows a month to choose a day from, with Cancel and Set beside the control it opened from, and a
 //! [`day_picker`] hands that to a host that shows one of the platform's. A [`panel`] floats at the top right of the app
 //! area, over the views it leaves in sight, or with a finger rises as a sheet over all of it below what the platform
-//! covers at the top, and scrolls what its user lays on it. Every size, colour and timing comes from its [`Theme`],
-//! whose [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
+//! covers at the top, and scrolls what its user lays on it. An [`adaptive`] component picks between the platform's
+//! version of itself and the kit's own, as a [`segmented_control`] does. Every size, colour and timing comes from its
+//! [`Theme`], whose [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
 //! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
 
+mod adaptive;
 mod animation;
 mod bar_button_content;
 mod bar_coming;
@@ -38,7 +40,6 @@ mod bottom_fade;
 mod calendar;
 mod calendar_panel;
 mod centring;
-mod choice;
 mod continuous_corner;
 mod day_picker;
 mod describing;
@@ -50,6 +51,7 @@ mod floating_control;
 mod form;
 mod header_band;
 mod header_button;
+mod host_follower;
 mod keyboard_focus;
 mod keys_among_choices;
 mod kit_scroller;
@@ -60,10 +62,12 @@ mod one_line;
 mod outline;
 mod panel;
 mod panes;
+mod picked_version;
 mod picture;
 mod plus;
 mod room;
 mod second_press;
+mod segmented_control;
 mod selection_handles;
 mod side_panels;
 mod slider;
@@ -73,6 +77,7 @@ mod theme;
 mod themed_words;
 mod view_tree;
 
+pub use adaptive::{PlatformVersion, adaptive};
 pub use animation::{
     Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, SettleSpring, animated,
     current_event_time,
@@ -87,7 +92,6 @@ pub use bar_views::{BarScroll, bar, bar_button, bar_divider, scrolled_bar};
 pub use bottom_fade::{BottomFade, bottom_fade};
 pub use calendar::{CalendarContent, CalendarDay, CalendarWords, Weekday};
 pub use calendar_panel::{CalendarEvents, CalendarShown, calendar};
-pub use choice::{ChoiceSegment, choice};
 pub use continuous_corner::continuous_corner_path;
 pub use day_picker::{DayPickerEvents, DayPickerShown, day_picker};
 pub use describing::{
@@ -121,8 +125,12 @@ pub use one_line::{cut_to_width, width_of};
 pub use outline::rounded_path;
 pub use panel::{PanelContent, panel, panel_title};
 pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};
+pub use picked_version::{Version, VersionOnEachPlatform};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use room::uncovered_room;
+pub use segmented_control::{
+    FormSegment, SEGMENTED_CONTROL_VERSIONS, segmented_control, segmented_control_wanting,
+};
 pub use selection_handles::selection_handle_lies_at;
 pub use side_panels::{
     OpenSidebars, SidePanelsEdgePointer, SidePanelsMoment, SidePanelsPlace, SidePanelsRoom,

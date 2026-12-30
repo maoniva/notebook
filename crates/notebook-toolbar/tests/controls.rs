@@ -34,6 +34,7 @@ fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolba
         held_rows: host_contract::HeldRows::TimedByApp,
         text_look_up: host_contract::TextLookUp::None,
         settings_platform: "linux",
+        host_platform: host_contract::HostPlatform::Linux,
     };
     let mut toolbar = Toolbar::new(&mut fonts, Theme::LIGHT, abilities);
     toolbar.arrange_within(width);

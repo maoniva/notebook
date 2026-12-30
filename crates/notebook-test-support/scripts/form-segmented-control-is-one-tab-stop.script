@@ -1,7 +1,7 @@
-# The form page's choice "Size" is one Tab stop among the form's rows, after the row across the width of the group
-# above it, holding all its segments, and the menu row "Colour" below it is one more, as is the slider
-# "Amount" below that: Tab goes on from the slider through the group "Date" and round to the first row, and Shift-Tab comes
-# back to the slider, to the menu row and to the choice.
+# The form page's segmented control "Size" is one Tab stop among the form's rows, after the row across the width of the
+# group above it, holding all its segments, and the menu row "Colour" below it is one more, as is the slider "Amount"
+# below that: Tab goes on from the slider through the group "Date" and round to the first row, and Shift-Tab comes back
+# to the slider, to the menu row and to the segmented control.
 controls form
 host linux desktop
 app area 600 by 400
