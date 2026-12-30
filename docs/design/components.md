@@ -167,7 +167,8 @@ own result. It holds exactly what its view shows.
 - **A property** takes a value, a handle, or a handle with a plain function of its value. **An event** takes the action
   as a value, such as `Action::Mark(note)`, or a plain function of the event's data, such as `Action::SearchEdited`. A
   capturing closure is written only for a derived value or a worker value, and for the kit's own views in
-  `on_key_for_kit`, which a segmented control uses to read its chosen index; screen crates keep to `on_key`.
+  `on_key_for_kit`, which a segmented control uses to read its chosen index, and in `host_follower`; screen crates keep
+  to `on_key`.
 - **The tree is generic over the app's action type, which must be `Send`**, so no handle can travel in an action.
   The kit knows no Notebook action, and the model changes only in `apply` (ADR 0014).
 - **A component** is set up by `component(name, props, set_up)`: a plain `fn` given `Copy` props, run once in a scope

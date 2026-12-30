@@ -3,10 +3,8 @@ use interface_kit::{
     PlatformVersion, Role, Version, VersionOnEachPlatform, View, adaptive, column,
 };
 
-use crate::support::{
-    able_ios_host, able_linux_host, able_macos_host, labels_shown, labels_shown_on,
-};
-use crate::view_tree::{Action, Values, at, frame_at, started_app_on};
+use crate::support::{able_ios_host, able_linux_host, able_macos_host, labels_shown};
+use crate::view_tree::{Action, Values, at, frame_at, labels_shown_on, started_app_on};
 
 const PLATFORM_ON_IOS: VersionOnEachPlatform = VersionOnEachPlatform {
     ios: Version::Platform,

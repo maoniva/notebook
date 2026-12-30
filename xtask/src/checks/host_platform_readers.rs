@@ -12,7 +12,7 @@ pub const CHECK: Check = Check {
     summary: "only the interface kit's picking function reads the host's platform",
     limits: Some(
         "a pattern that names every field of HostAbilities, the platform told from settings_platform or from a \
-         whole HostAbilities compared with another or printed, and an adaptive component used to tell it \
+         whole HostAbilities compared with another or printed, and an adaptive component or a call of picked_version used to tell it \
          (docs/not-yet.md)",
     ),
     reads_docs: false,

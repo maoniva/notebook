@@ -8,9 +8,7 @@ use host_contract::{
     PointerKind, PointerPhase, TextInputRequest,
 };
 use host_shared::offer_thread_working_time_to_time_limit;
-use interface_kit::{DescribesControls, KitApp, KitParts, Theme, View};
-
-use crate::view_tree::{Action, Values, frame_at, started_app_on};
+use interface_kit::{DescribesControls, KitApp, KitParts, Theme};
 
 /// The props of a component that needs none.
 #[derive(Clone, Copy)]
@@ -79,13 +77,6 @@ pub fn labels_shown(app: &impl DescribesControls) -> Vec<String> {
         .iter()
         .map(|control| control.label.clone())
         .collect()
-}
-
-/// The labels of the controls `root` describes on `host` after its first frame.
-pub fn labels_shown_on(root: fn(&Values) -> View<Action>, host: HostState) -> Vec<String> {
-    let mut app = started_app_on(root, host);
-    app.draw_frame(frame_at(1));
-    labels_shown(&app)
 }
 
 /// A press and a release of the mouse at a point, a millisecond apart, and the frame after them.

@@ -92,7 +92,7 @@ fn drawn_segmented_control<A: Clone + 'static>(
         segments
             .into_iter()
             .enumerate()
-            .map(|(index, segment)| control_segment(theme, chosen, index, segment))
+            .map(|(index, segment)| form_segment(theme, chosen, index, segment))
             .collect()
     });
     column((follower, control))
@@ -112,26 +112,26 @@ fn segment_width(theme: &Theme, words: &str) -> u16 {
         .max(sizes.form_segment_width)
 }
 
-fn control_segment<A: 'static>(
+fn form_segment<A: 'static>(
     form_row_theme: Derived<Theme>,
     chosen: Derived<Option<usize>>,
     index: usize,
     segment: FormSegment<A>,
 ) -> View<A> {
     let words = segment.words;
-    let theme = derived_for_kit("control segment theme at its words' width", move || {
+    let theme = derived_for_kit("form segment theme at its words' width", move || {
         form_row_theme.with(|theme| {
             let mut at_width_of_words = *theme;
             at_width_of_words.sizes.segment_width = segment_width(theme, words);
             at_width_of_words
         })
     });
-    let content = derived_for_kit("control segment content", move || {
+    let content = derived_for_kit("form segment content", move || {
         theme.with(|theme| {
             with_kit_fonts(|fonts| BarButtonContent::segment(fonts, words, words, theme))
         })
     });
-    let on = derived_for_kit("control segment is chosen", move || {
+    let on = derived_for_kit("form segment is chosen", move || {
         chosen.get() == Some(index)
     });
     bar_button(segment.name, theme, content, on, true).on_release(segment.action)

@@ -1366,7 +1366,7 @@ toolbar are not.
 ## Host abilities
 
 Shared code never asks which platform it runs on (ADR 0006), but for the interface kit's one picking function, which
-reads `host_platform` (ADR 0026). It reads `HostAbilities`, which the host reports in
+reads `host_platform` (ADR 0026). Shared code reads `HostAbilities`, which the host reports in
 `HostState`. These are the abilities Phase 1 needs:
 
 | Ability | Values | Linux desktop | macOS | iOS | What shared code does with it |

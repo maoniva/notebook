@@ -448,7 +448,7 @@ What the code deliberately leaves out, so that nothing is missing by accident.
 | In `not-yet-rows`: a reason in `exceptions.txt` that puts something off in words other than until, for now, later, yet, waits on and put off, which is left to review. | `xtask/src/checks/not_yet_rows.rs` |
 | In `glossary-names`: of the functions that give a `TextOffset`, only those named exactly `offset` or `offsets` fail; a name such as `start_offset` or a variable `offset` is left to review. | `xtask/src/checks/glossary_names.rs` |
 | In `database-queries`: under `tools/`, only the names `sync_library`, `sync_records` and `sync_held` are read, written into the check, so a table the engine adds is not caught until the check names it. | `xtask/src/checks/database_queries.rs`, from `SYNC_FILE_PART`'s steps |
-| In `host-platform-readers`: a pattern that names every field of `HostAbilities`, the platform told from `settings_platform` or from a whole `HostAbilities` compared with another or printed, and a screen that tells the platform by handing `adaptive` two views, which are left to review. | `xtask/src/checks/host_platform_readers.rs` |
+| In `host-platform-readers`: a pattern that names every field of `HostAbilities`, the platform told from `settings_platform` or from a whole `HostAbilities` compared with another or printed, a screen that tells the platform by handing `adaptive` two views, and other code of the kit that calls `picked_version` to tell it, which are left to review. | `xtask/src/checks/host_platform_readers.rs` |
 
 ## Tests and scripts
 

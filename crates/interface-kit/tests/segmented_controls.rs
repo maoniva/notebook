@@ -4,8 +4,8 @@ use interface_kit::{
 };
 use reactive_values::Reactive;
 
-use crate::support::{able_ios_host, able_linux_host, labels_shown_on};
-use crate::view_tree::{Action, Values};
+use crate::support::{able_ios_host, able_linux_host};
+use crate::view_tree::{Action, Values, labels_shown_on};
 
 fn segments() -> Vec<FormSegment<Action>> {
     vec![

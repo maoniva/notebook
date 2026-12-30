@@ -15,7 +15,7 @@ use interface_kit::{
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch, set_time_limit_clock};
 
-use crate::support::mouse;
+use crate::support::{labels_shown, mouse};
 
 pub mod logged_app;
 
@@ -164,6 +164,13 @@ pub fn started_app_on(
     });
     app.handle_event(at(0, HostEventKind::Started(host_state)));
     app
+}
+
+/// The labels of the controls `root` describes on `host` after its first frame.
+pub fn labels_shown_on(root: fn(&Values) -> View<Action>, host: HostState) -> Vec<String> {
+    let mut app = started_app_on(root, host);
+    app.draw_frame(frame_at(1));
+    labels_shown(&app)
 }
 
 pub fn pointer_at(
