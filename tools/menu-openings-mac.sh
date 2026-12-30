@@ -11,6 +11,10 @@
 # millisecond, and a menu of the kit's when Core Animation has committed the first frame that draws it. A click that
 # opens no menu of the platform's is still followed by Escape, which the app then takes.
 #
+# A menu of the platform's takes the keyboard of the whole Mac while it is open, so each launch with them first waits
+# until nobody has used the Mac for 10 minutes, and the run stops when that has not come within 30. Once a launch has
+# begun, nothing stops it when the owner comes back.
+#
 # The windows open on the display marked for agents, leased alone, as tools/mac-agent-display.sh does. The traces stay
 # in /var/tmp/notebook-rust/menu-openings. Run it at the top level, not inside another livetree task.
 #
@@ -54,6 +58,7 @@ print_other_work
 launch=1
 while [ "$launch" -le "$launches" ]; do
     for menus in platform kit; do
+        [ "$menus" = kit ] || wait_until_the_mac_is_unused
         library=$output_root/$menus-$launch.sqlite
         cp "$large_library" "$library"
         sleep 1.5

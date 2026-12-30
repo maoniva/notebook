@@ -43,19 +43,51 @@ fn the_systems_checker_names_misspelled_words_by_their_bytes_and_answers_every_t
     );
 }
 
-#[test]
-fn the_systems_checker_suggests_the_right_spelling_of_a_word_first() {
-    const TEXT: &str = "😀 I recieve teh letter";
+fn spellings_suggested_after_checking(checked_before: &str, text: &str, word: &str) -> Vec<String> {
     let mut checker = SystemSpellChecker::default();
-    let (answers, answered) = channel();
-    let suggested = move |spellings| answers.send(spellings).expect("the test waits");
-    let word = TEXT.find("recieve").expect("the text holds the word");
-    checker.suggest_spellings(TEXT.to_owned(), word..word + 7, Box::new(suggested));
-    let spellings: Vec<String> = answered
+    let (checked, was_checked) = channel();
+    let found = move |_words| checked.send(()).expect("the test waits");
+    checker.find_misspelled_words(checked_before.to_owned(), Box::new(found));
+    was_checked
         .recv_timeout(Duration::from_secs(20))
         .expect("the checker answers");
+    let (answers, answered) = channel();
+    let suggested = move |spellings| answers.send(spellings).expect("the test waits");
+    let start = text.find(word).expect("the text holds the word");
+    checker.suggest_spellings(
+        text.to_owned(),
+        start..start + word.len(),
+        Box::new(suggested),
+    );
+    answered
+        .recv_timeout(Duration::from_secs(20))
+        .expect("the checker answers")
+}
 
-    assert_eq!(spellings.first().map(String::as_str), Some("receive"));
+#[test]
+fn the_systems_checker_suggests_the_right_spelling_first_whatever_language_it_checked_before() {
+    const ENGLISH: &str = "😀 Did you recieve it?";
+    const SPANISH: &str = "Jalapeño forgot wrote résumé brûlée a señor.";
+    const ITALIAN: &str = "Oggi sono andati a scula con i bambini";
+    const SWEDISH: &str = "Vi såg en gammmal båt på sjön";
+    let asked = [
+        (ENGLISH, ENGLISH, "recieve", "receive"),
+        (SPANISH, ENGLISH, "recieve", "receive"),
+        (ITALIAN, ENGLISH, "recieve", "receive"),
+        (SWEDISH, ENGLISH, "recieve", "receive"),
+        (ENGLISH, ITALIAN, "scula", "scuola"),
+        (ENGLISH, SWEDISH, "gammmal", "gammal"),
+    ];
+
+    for (checked_before, text, word, right) in asked {
+        let spellings = spellings_suggested_after_checking(checked_before, text, word);
+
+        assert_eq!(
+            spellings.first().map(String::as_str),
+            Some(right),
+            "for {word} after {checked_before}"
+        );
+    }
 }
 
 const TYPING_SWITCHES: [&str; 5] = [

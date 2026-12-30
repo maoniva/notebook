@@ -212,8 +212,9 @@ none of which is on an `ssh` command's `PATH`.
   - A step that needs the app active or a menu truly open runs only after 10 minutes with no input
     (`wait_until_the_mac_is_unused` in `tools/mac-agent-display.sh`). When the wait runs out, leave the step out and
     say it was not tried.
-  - During such a step watch for real input (`CGEventSourceSecondsSinceLastEventType`). At the first, close the menu
-    and quit. Keep the step to a few seconds, and end the program between two.
+  - During such a step watch for real input: `CGEventSourceSecondsSinceLastEventType` with
+    `kCGEventSourceStateHIDSystemState`, which events posted inside your own program leave alone. At the first, close
+    the menu and quit. Keep the step to a few seconds, and end the program between two.
   - Use a private pasteboard (`pasteboardWithUniqueName`), never the general one. Tell the owner if a step
     overwrote theirs.
 

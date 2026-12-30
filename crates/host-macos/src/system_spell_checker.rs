@@ -184,11 +184,12 @@ fn suggested_spellings(
     word: &Range<usize>,
 ) -> Vec<String> {
     let range = platform_range(text, word);
+    let looked_at = CheckedText::check(checker, document_tag, text);
     checker
         .guessesForWordRange_inString_language_inSpellDocumentWithTag(
             range,
-            &NSString::from_str(text),
-            None,
+            &looked_at.text,
+            Some(&looked_at.language_of(checker, range)),
             document_tag,
         )
         .map_or_else(Vec::new, |guesses| {
@@ -313,23 +314,26 @@ impl CheckedText {
         })
     }
 
+    fn language_of(&self, checker: &NSSpellChecker, word: NSRange) -> Retained<NSString> {
+        checker
+            .languageForWordRange_inString_orthography(
+                word,
+                &self.text,
+                self.orthography.as_deref(),
+            )
+            .unwrap_or_else(|| checker.language())
+    }
+
     fn corrected_word_for(
         &self,
         checker: &NSSpellChecker,
         document_tag: NSInteger,
         word: NSRange,
     ) -> Option<Retained<NSString>> {
-        let language = checker
-            .languageForWordRange_inString_orthography(
-                word,
-                &self.text,
-                self.orthography.as_deref(),
-            )
-            .unwrap_or_else(|| checker.language());
         checker.correctionForWordRange_inString_language_inSpellDocumentWithTag(
             word,
             &self.text,
-            &language,
+            &self.language_of(checker, word),
             document_tag,
         )
     }

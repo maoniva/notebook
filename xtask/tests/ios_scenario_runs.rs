@@ -1,10 +1,10 @@
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::{Duration, Instant};
 
 use crate::git_environment::in_folder_repository;
+use crate::scratch::{path_with_programs_first, write_program};
 
 const SCENARIO_FILES: [(&str, &str); 6] = [
     (
@@ -138,11 +138,7 @@ impl StandInMac {
             .env("NOTEBOOK_SCENARIO_LEASE_RENEWAL_SECONDS", "0.1")
             .env(
                 "PATH",
-                format!(
-                    "{}:{}",
-                    self.folder.join("programs").display(),
-                    std::env::var("PATH").expect("a PATH")
-                ),
+                path_with_programs_first(&self.folder.join("programs")),
             );
         command
     }
@@ -203,11 +199,6 @@ impl Drop for StandInMac {
 fn write(path: &Path, text: &str) {
     fs::create_dir_all(path.parent().expect("a parent")).expect("a folder");
     fs::write(path, text).expect("a file");
-}
-
-fn write_program(path: &Path, text: &str) {
-    write(path, &format!("#!/bin/sh\n{text}"));
-    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).expect("a program");
 }
 
 fn said(output: &Output) -> String {

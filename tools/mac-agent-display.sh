@@ -1,5 +1,6 @@
-# Sourced by the tools that open windows of ours on the Mac, so that the windows open on the display the owner
-# marked for agents and never on the owner's own. After `. tools/mac-agent-display.sh`:
+# Sourced by the tools that open windows of ours on the Mac, to keep them out of the owner's way: the windows open on
+# the display the owner marked for agents and never on the owner's own, and a step that takes the keyboard waits until
+# nobody uses the Mac. After `. tools/mac-agent-display.sh`:
 #
 # - `on_agent_display [--exclusive] "$0" "$@"` runs the calling tool again inside a `livetree task` that leases that
 #   display, unless it already runs inside one, and exports HOST_WINDOW_REGION, which the macOS host opens its
