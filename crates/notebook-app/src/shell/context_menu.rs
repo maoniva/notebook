@@ -120,7 +120,7 @@ impl NotebookShell {
             return false;
         };
         menu.clipboard =
-            ClipboardChecked::CanBePasted(*result == ServiceResult::ClipboardChecked(true));
+            ClipboardChecked::CanBePasted(*result != ServiceResult::ClipboardChecked(false));
         self.open_context_menu_once_answered();
         true
     }
