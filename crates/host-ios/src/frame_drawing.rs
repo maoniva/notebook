@@ -19,7 +19,7 @@ use host_shared::FrameLog;
 mod sheet_drawing;
 mod upper_surfaces;
 
-use sheet_drawing::SheetDrawing;
+use sheet_drawing::{SheetDrawing, sizes_of_segmented_controls};
 pub use upper_surfaces::UpperSurfaceHolders;
 
 /// The app's frames drawn on the graphics card onto a main surface that lies over the drawing view, and onto an upper
@@ -236,6 +236,7 @@ impl FrameDrawing {
                     frame_log.frame_presented(frame_started, frame_drawn);
                     frame_log.frame_surfaces(drawn.surfaces, drawn.splitting);
                     frame_log.frame_drawing_parts(drawn.parts);
+                    note_segmented_controls(&frame.display_list, frame_log);
                 }
                 Err(not_presented) => {
                     frame_log.happening("frame not presented", &not_presented.reason());
@@ -316,6 +317,13 @@ impl FrameDrawing {
                 .collect();
             tell_frame_watcher(|watcher| watcher.frames_finished(&drawing_times, reported.lost));
         }
+    }
+}
+
+fn note_segmented_controls(app_area: &DisplayList, frame_log: &FrameLog) {
+    let controls = sizes_of_segmented_controls(app_area);
+    if !controls.is_empty() {
+        frame_log.happening("app area drawn", &format!("segmented_controls={controls}"));
     }
 }
 

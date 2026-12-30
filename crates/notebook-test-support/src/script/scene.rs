@@ -57,6 +57,7 @@ pub struct Scene {
     pub sync_engine_scripted: bool,
     /// Whether the host's preferences ask for less motion.
     pub reduced_motion: bool,
+    pub settings_on_ios: SettingsOnIos,
     /// The time zone the host's preferences give, UTC unless the scene names another.
     pub time_zone: TimeZoneOffsets,
     /// Whether every host runs the script, or only the test host, as the scene line `test host only` says.
@@ -95,6 +96,15 @@ pub enum SidebarsAtFirstLaunch {
     #[default]
     Closed,
     TheApps,
+}
+
+/// What the app shows its settings in on an iPhone.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SettingsOnIos {
+    #[default]
+    TheApps,
+    /// The kit's panel, in place of the platform's sheet.
+    OurPanel,
 }
 
 /// The platform's own font, as the host names it to the app.
@@ -136,6 +146,7 @@ enum SceneWord {
     Devices,
     ScriptedSyncEngine,
     ReducedMotion,
+    SettingsInOurPanel,
     TestHostOnly,
     InstructionsCountedFromLaunch,
     Setting,
@@ -171,6 +182,7 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("devices", SceneWord::Devices),
     ("sync engine scripted", SceneWord::ScriptedSyncEngine),
     ("reduced motion", SceneWord::ReducedMotion),
+    ("settings in our panel", SceneWord::SettingsInOurPanel),
     ("time zone", SceneWord::Launch(LaunchCondition::TimeZone)),
     ("test host only", SceneWord::TestHostOnly),
     (
@@ -204,6 +216,7 @@ pub struct SceneLines {
     device_places: Vec<DevicePlace>,
     scripted_sync_engine: Option<()>,
     reduced_motion: Option<()>,
+    settings_in_our_panel: Option<()>,
     time_zone: Option<TimeZoneOffsets>,
     test_host_only: Option<()>,
     instructions_counted_from_launch: Option<()>,
@@ -254,6 +267,7 @@ impl SceneLines {
             }
             SceneWord::ScriptedSyncEngine
             | SceneWord::ReducedMotion
+            | SceneWord::SettingsInOurPanel
             | SceneWord::TestHostOnly
             | SceneWord::InstructionsCountedFromLaunch => self.set_switch(scene_word)?,
         }
@@ -266,6 +280,9 @@ impl SceneLines {
                 (&mut self.scripted_sync_engine, "a scripted sync engine")
             }
             SceneWord::ReducedMotion => (&mut self.reduced_motion, "reduced motion"),
+            SceneWord::SettingsInOurPanel => {
+                (&mut self.settings_in_our_panel, "settings in our panel")
+            }
             SceneWord::TestHostOnly => (&mut self.test_host_only, "test host only"),
             SceneWord::InstructionsCountedFromLaunch => (
                 &mut self.instructions_counted_from_launch,
@@ -364,6 +381,7 @@ impl SceneLines {
             test_host_step: None,
             sync_engine_scripted: self.scripted_sync_engine.is_some(),
             reduced_motion: self.reduced_motion.is_some(),
+            settings_on_ios: settings_on_ios(self.settings_in_our_panel),
             time_zone: self.time_zone.unwrap_or_else(TimeZoneOffsets::utc),
             where_it_runs: where_it_runs(self.test_host_only),
             counting_start: counting_start(self.instructions_counted_from_launch),
@@ -390,6 +408,13 @@ fn read_launch_time(values: &mut Values<'_>) -> Result<Time, String> {
     let date = values.word("a date as yyyy-mm-dd")?;
     let time = values.word("a time as hh:mm:ss")?;
     utc_time(&date.text, &time.text)
+}
+
+const fn settings_on_ios(in_our_panel: Option<()>) -> SettingsOnIos {
+    match in_our_panel {
+        Some(()) => SettingsOnIos::OurPanel,
+        None => SettingsOnIos::TheApps,
+    }
 }
 
 const fn where_it_runs(test_host_only: Option<()>) -> WhereItRuns {

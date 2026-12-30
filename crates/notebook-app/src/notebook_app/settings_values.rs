@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use interface_kit::current_event_time;
+use interface_kit::{VersionOnEachPlatform, current_event_time};
 use notebook_drawing::TypeSettings;
 use notebook_settings::SettingsInEffect;
 use notebook_settings_pane::{SettingsPaneProps, ShownSettings};
@@ -22,6 +22,7 @@ pub(super) struct SettingsValues {
     pub(super) layout_settings: Derived<Option<LayoutSettings>>,
     in_settings_pane: Reactive<Option<Arc<ShownSettings>>>,
     today: Reactive<i32>,
+    pub(super) sheet_versions: Reactive<VersionOnEachPlatform>,
 }
 
 impl SettingsValues {
@@ -43,6 +44,10 @@ impl SettingsValues {
                 shell.settings_in_settings_pane().cloned(),
             ),
             today: Reactive::new("today", shell.today_at(current_event_time())),
+            sheet_versions: Reactive::new(
+                "settings sheet versions",
+                shell.versions_of_settings_pane_sheet(),
+            ),
         }
     }
 
@@ -56,7 +61,6 @@ impl SettingsValues {
             custom_note_date_format,
             today: self.today,
             primary_pointer: host.primary_pointer,
-            theme: host.kit_theme,
         }
     }
 
@@ -70,5 +74,7 @@ impl SettingsValues {
             || shell.settings_in_settings_pane().cloned(),
         );
         self.today.set(shell.today_at(current_event_time()));
+        self.sheet_versions
+            .set(shell.versions_of_settings_pane_sheet());
     }
 }

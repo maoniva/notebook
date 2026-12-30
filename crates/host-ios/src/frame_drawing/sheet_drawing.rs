@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use drawing::DisplayList;
 use host_apple::{AreaSurfaces, LayerDrawing};
 use host_contract::{Frame, SheetFrame};
 use host_shared::FrameLog;
@@ -44,7 +45,7 @@ impl SheetDrawing {
                         &format!(
                             "surfaces={} draw_ms={draw_ms:.3} segmented_controls={}",
                             drawn.surfaces,
-                            sizes_of_segmented_controls(sheet)
+                            sizes_of_segmented_controls(&sheet.display_list)
                         ),
                     );
                 }
@@ -72,8 +73,9 @@ impl SheetDrawing {
     }
 }
 
-fn sizes_of_segmented_controls(sheet: &SheetFrame) -> String {
-    let sizes: Vec<String> = (sheet.display_list.slots().iter())
+/// Each of the platform's segmented controls that `display_list` lays, by its label, with its size, for the frame log.
+pub fn sizes_of_segmented_controls(display_list: &DisplayList) -> String {
+    let sizes: Vec<String> = (display_list.slots().iter())
         .filter_map(|laid| {
             let content = laid.segmented_control_content()?;
             let size = laid.place.rect.size;

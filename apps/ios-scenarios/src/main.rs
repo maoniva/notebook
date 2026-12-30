@@ -6,7 +6,8 @@
 //! `NOTEBOOK_TEXT_VIEW_REFERENCE` naming a text file as well, it shows that text in the platform's own `UITextView`
 //! in place of the notebook, for the scenario to compare with; with `NOTEBOOK_TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD` set
 //! too, that text view ends at the top of the keyboard. With `NOTEBOOK_SCENARIO_SHEET` set, a platform sheet with a
-//! button and a slider shows over the notebook. With `NOTEBOOK_SCENARIO_CLOCK_MOVED_ON` naming a file, the app's clock
+//! button and a slider shows over the notebook. With `NOTEBOOK_SCENARIO_SETTINGS_IN_OUR_PANEL` set, the settings show in
+//! the kit's panel and not in the platform's sheet. With `NOTEBOOK_SCENARIO_CLOCK_MOVED_ON` naming a file, the app's clock
 //! runs ahead by the seconds in it, so that a scenario checks a long time away without waiting. With
 //! `NOTEBOOK_SYNC_SERVER` naming a sync server's address, in any build, it syncs its library with that server on a sync
 //! thread of its own through the test key stores `com.maoniva.notebook.test-library-key` and `…test-device-key`, never
@@ -47,6 +48,7 @@ const TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD_VARIABLE: &str =
 const MEASURE_SLICE_WRITING_VARIABLE: &str = "NOTEBOOK_MEASURE_SLICE_WRITING";
 const CLOCK_MOVED_ON_VARIABLE: &str = "NOTEBOOK_SCENARIO_CLOCK_MOVED_ON";
 const SHEET_VARIABLE: &str = "NOTEBOOK_SCENARIO_SHEET";
+const SETTINGS_IN_OUR_PANEL_VARIABLE: &str = "NOTEBOOK_SCENARIO_SETTINGS_IN_OUR_PANEL";
 const FIRST_USE_VARIABLE: &str = "NOTEBOOK_FIRST_USE";
 
 fn main() -> ExitCode {
@@ -86,7 +88,8 @@ fn open_notebook() -> Result<NotIos, Box<dyn Error>> {
     if let Some(refused) = sync_refused {
         eprintln!("notebook-ios-scenarios: {refused}");
     }
-    let app = with_a_clock_the_scenario_moves_on(opened.app);
+    let app =
+        with_settings_where_the_scenario_wants_them(with_a_clock_the_scenario_moves_on(opened.app));
     let first_use =
         match std::env::var(FIRST_USE_VARIABLE) {
             Ok(name) => FirstUse::arranged(FirstUseArrangement::named(&name).ok_or_else(|| {
@@ -112,6 +115,14 @@ fn with_a_clock_the_scenario_moves_on(app: NotebookApp) -> NotebookApp {
             Time::from_unix_millis(wall_clock().unix_millis().saturating_add(moved_on))
         }),
         _ => app,
+    }
+}
+
+fn with_settings_where_the_scenario_wants_them(app: NotebookApp) -> NotebookApp {
+    if std::env::var_os(SETTINGS_IN_OUR_PANEL_VARIABLE).is_some() {
+        app.with_settings_in_our_panel_on_ios()
+    } else {
+        app
     }
 }
 

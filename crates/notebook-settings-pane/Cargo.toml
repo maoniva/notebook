@@ -15,7 +15,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-geometry = { path = "../geometry" }
 host-contract = { path = "../host-contract" }
 interface-kit = { path = "../interface-kit" }
 notebook-model = { path = "../notebook-model" }

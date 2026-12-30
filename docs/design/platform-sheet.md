@@ -59,7 +59,7 @@ SheetFrame { size: Size, display_list: DisplayList }
   `presentationControllerDidDismiss`; `WillDismiss` may be taken back. A sheet the platform closes for a reason of its
   own counts as dismissed, and so does one it could not show, for which no state comes first.
 - A host without sheets reports `NotShown` and `None`, and nothing else of it changes. What the app shows there
-  instead is the app's choice: the settings pane is a floating panel.
+  instead is the app's choice. The kit's `sheet` shows its panel (`docs/design/native-views.md`).
 
 ## Drawing
 
@@ -102,6 +102,10 @@ SheetFrame { size: Size, display_list: DisplayList }
   places in the sheet area. A host that publishes them gives those whose place lies there to the sheet's view.
 
 ## The kit's side
+
+A screen uses `view.sheet(shown, props, Sheet { … })`, which picks this sheet or the kit's panel
+(`docs/design/native-views.md`, "Where the platform has no lookalike"). In this one its title and body scroll under a
+tick that closes it (`sheet/in_platform_sheet.rs`). It opens as `platform_sheet` does:
 
 `view.platform_sheet(shown, name, props, PlatformSheet { set_up, height, page_behind, close })` sets up a component in
 the sheet while `shown` is true, as `overlay_of_views` does over the app area. It is an overlay of views in every way
@@ -187,10 +191,11 @@ but these:
   tells how the scrollers move before it tells what covers the sheet (`ChildScrollViews::report_with_sheet`). The app is
   told that text input ended, the field keeps the focus, and the next tap on it asks for the keyboard again, also a tap
   beside its text, which the platform's text gestures leave to the app.
-- From back to front, `SheetView` holds the main surface, the text input view that shows the platform's selection views,
-  the sheet's scroll views, a view with the upper surfaces over the selection views, and each paste control and
-  segmented control of the platform's with a view for the surfaces over it. So the sheet is drawn onto surfaces as the
-  app area is (`LayerDrawing::draw_sheet`, `docs/design/native-views.md`, "Surfaces").
+- From back to front, `SheetView` holds the main surface, then what every area has (`AreaViews`): the text input view
+  that shows the platform's selection views, the sheet's scroll views, a view with the upper surfaces over the selection
+  views, and each paste control and segmented control of the platform's with a view for the surfaces over it. So the
+  sheet is drawn onto surfaces as the app area is (`LayerDrawing::draw_sheet`, `docs/design/native-views.md`,
+  "Surfaces").
 - A paste control lies where each slot of `SlotArea::Sheet` says (`ScrollerHost::views_in_place`). A press on it is
   `PlatformPasteControlPressed`, which a focused field of the kit's takes as Paste. A pan from it, either way, pastes
   nothing and scrolls nothing. Both text input views take from the platform's paste the formats the app last asked the
@@ -247,7 +252,8 @@ but these:
   and the paste control. `s52-settings-pane-in-the-sheet.sh` checks the settings pane in it.
   `s64-line-height-dragged-in-the-sheet.sh` counts the refreshes without a frame while a finger drags the line height
   there (`docs/speed-measurements.md`, "A slider dragged in the settings pane's sheet in the simulator").
-  `s65-segmented-controls-in-the-settings.sh` checks iOS's own segmented controls in it.
+  `s65-segmented-controls-in-the-settings.sh` checks iOS's own segmented controls in it. The settings in the kit's panel
+  instead are checked by `s66-settings-in-our-panel.sh`.
 
 ## On the test host
 

@@ -118,6 +118,9 @@ impl<A: Clone + 'static> NodeOverlay<A> {
     }
 
     pub fn follow_host(&self, around: &HostStateSeen) {
+        if let (Some(abilities), Some(state)) = (self.opening.host_abilities, around.state()) {
+            abilities.set(Some(state.abilities));
+        }
         if let Some(mounted) = self.mounted()
             && let Some(inside) = self.host_state_inside(around)
         {

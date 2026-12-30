@@ -45,10 +45,15 @@ impl PlatformViewsInPlace {
         }
     }
 
+    /// The view they lie on, while it is there.
+    pub fn root(&self) -> Option<Retained<UIView>> {
+        self.root.load()
+    }
+
     /// Lays a view for each of `laid`, from back to front, in the root view's coordinates, and hides those whose slot is
     /// gone. Once the root is gone it does nothing, as every view lay in it.
     pub fn place(&self, laid: &[LaidPlatformView]) {
-        let Some(root) = self.root.load() else {
+        let Some(root) = self.root() else {
             return;
         };
         let mut views = self.views.borrow_mut();

@@ -11,6 +11,8 @@ platform's views lie among our drawing. Settled with the owner on #1074, for the
   selection views in the display list alone, since the iPhone's host takes only their depth.
 - The surfaces of a frame are worked out and the test host reports them (#1163), and the iPhone draws onto them, in the
   app area and in the sheet (#1164).
+- The sheet, which picks the platform's or the kit's panel, and what an area has, written once for the app area and the
+  inside of a sheet (#1171).
 
 A prototype has tried its riskiest parts (`docs/research/ios-native-views-and-gestures.md`). `docs/architecture.md`
 defines the words.
@@ -58,7 +60,11 @@ platform's on iOS and our calendar elsewhere, and `day_picker_wanting` takes ano
 
 Two adaptive components pick between things of different shapes, and the screens stop choosing:
 
-- **The sheet**: the platform's sheet, or the kit's panel.
+- **The sheet**: the platform's sheet, or the kit's panel. `View::sheet` picks by `SHEET_VERSIONS` and the host's
+  `sheets` ability, and `sheet_wanting` takes other versions (#1171). A screen gives one `Sheet`: its content, its height
+  in the platform's sheet, what the page behind can do there, and the action that closes it. The kit puts the title and
+  Done where each version has them. What an app does because a sheet of the platform's shows goes by
+  `HostState::sheet`, not by the ability, so it is right whichever version shows.
 - **The day picker**: the platform's, or the kit's calendar beside the note. Opting out on iOS shows
   the calendar beside the note, since the kit has no calendar in a dialog (#1152). Both take the same `DayPickerShown`
   and `DayPickerEvents` (#1170).
@@ -109,6 +115,11 @@ What that asks of the sheet's move to this structure:
   input and its part in the gesture contest.
 - **The sheet's own rules stay with the sheet**, such as its height and its dismissal by a drag.
 
+As built (#1171), the iPhone's host names an area with `SlotArea`. Each area has an `AreaViews`: its text input view,
+the view over the selection views, its paste and segmented controls, the holders of its upper surfaces, and where a
+scroller's scroll view and its pan go. `ScrollerArea` holds what a child scroll view asks of the area it lies in, and
+`ScrollerHost` keeps the slots by area. A second container adds a value to these two and its own rules.
+
 What a second kind would need, to be designed when one is wanted:
 
 | Container | What it needs beyond the sheet |
@@ -130,8 +141,9 @@ seen to jump (#1166): the settings are set up once the host has said how large t
 would show them is held for the next refresh, since one was already presented in the same commit
 (`waits_for_next_refresh`). The layout pass that holds it still answers what the app asked (`end_layout_pass`), so the
 first frame has iOS's sizes, which `s65` checks. This depends on the hold: a pass that holds nothing draws before it
-answers, and its frame would have the drawn version's sizes. The appearance is the one the app shows in: the app puts
-the mode the person chose in the state its views follow.
+answers, and its frame would have the drawn version's sizes. In our panel on the iPhone no size jumps either: the frame
+log's "app area drawn" has iOS's sizes from the first frame that lays the controls, which `s66` checks (#1171). The
+appearance is the one the app shows in: the app puts the mode the person chose in the state its views follow.
 
 On the narrowest iPhone, 375 wide, iOS's Font control fits beside its label. It is 206 by 32, as the frame log's
 "sheet drawn" said in the simulator of an iPhone 17 Pro, and in the test host's layout at that width it would
@@ -195,8 +207,9 @@ In the iPhone's simulator, with `docs/research/ios-native-views-and-gestures.md`
 - **A native control fades and scales in step** with the drawing around it, so it may lie in a group that does.
 - **iOS's segmented control keeps a drag up or down** that starts on it, unless the host's subclass of it lets a scroll
   view's pan begin. The host's control does that (`HostSegmentedControl`), and lets no other pan begin, so that a slanted
-  drag across moves the choice and not the sheet. The sheet's scroller pans for the whole sheet, since the control does
-  not lie in its scroll view.
+  drag across moves the choice and not the sheet. A control does not lie in the scroll view under it, so each
+  area's root view has the pans of the area's scrollers, in the sheet and in the app area (#1171).
+  `s66-settings-in-our-panel.sh` checks it with the settings in our panel.
 
 ## The order it is built in
 

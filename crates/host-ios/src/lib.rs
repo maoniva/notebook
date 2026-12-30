@@ -12,6 +12,8 @@
 #[cfg(target_os = "ios")]
 mod application;
 #[cfg(target_os = "ios")]
+mod area_views;
+#[cfg(target_os = "ios")]
 mod capitals_switch;
 mod caret_tap;
 #[cfg(target_os = "ios")]
