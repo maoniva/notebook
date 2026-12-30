@@ -97,13 +97,14 @@ the area. Drawing that lies over a platform view needs an **upper surface**, in 
   view behind it, or meets drawing that is already on an upper surface. Then it goes on the lowest upper surface that
   keeps the order. No screen says how many there are, and a frame where nothing overlaps has the main surface alone.
 - **Drawing far apart gets a surface each.** Two parts at the same depth whose ink does not meet, such as the toolbar
-  near the foot and the fade under the status bar, are not joined into one surface that spans the screen. A frame has
-  at most four upper surfaces, by the prototype's times in the simulator. Past that, the two at the same depth that grow least
-  by it are joined. Parts at different depths are never joined, since that would change what lies over what: a frame
-  past the limit with none to join keeps them all, and debug builds report it.
+  near the foot and the fade under the status bar, are not joined into one surface that spans the screen. A frame has at
+  most four upper surfaces, by the prototype's times in the simulator at 60 refreshes a second. An iPhone with 120 may
+  allow fewer. Past that, the two at the same depth that grow least by it are joined. Parts at different depths are
+  never joined, since that would change what lies over what: a frame past the limit with none to join keeps them all,
+  and debug builds report it.
 - **No larger than needed.** An upper surface covers the ink on it, which `ink_bounds.rs` in `drawing-skia` works out
-  today for a part that fades. Its size is rounded up to steps of 64 points, and surfaces are used again, so that an animation
-  seldom asks for memory.
+  today for a part that fades. Its size is rounded up to steps of 64 points, and surfaces are used again, so that an
+  animation seldom asks for memory.
 - **All presented together**, with the commit that moves the platform's views, as the two of today are.
 - **The selection views** follow the same rule, so what lies over them no longer takes a surface as large as the screen.
 - **A group that fades across surfaces** is faded in parts, one on each. Where the parts overlap, the one behind shows
@@ -137,11 +138,10 @@ In the iPhone's simulator, with `docs/research/ios-native-views-and-gestures.md`
 
 After #940:
 
-1. Picking a version, and surfaces from overlap.
-2. The segmented control: iOS's own for Mode, Font, Weight and the note date's Show, following only light and dark, and
-   ours in the toolbar's headings and on the Mac and Linux. Until the gestures move, today's touch rules serve it, with the host's subclass above.
-3. The components that have platform versions now, one at a time: the paste control, menus, dialogs, the day picker and
-   the sheet.
+1. Picking a version, and surfaces from overlap. 2. The segmented control: iOS's own for Mode, Font, Weight and the note
+date's Show, following only light and dark, and ours in the toolbar's headings and on the Mac and Linux. Until the
+gestures move, today's touch rules serve it, with the host's subclass above. 3. The components that have platform
+versions now, one at a time: the paste control, menus, dialogs, the day picker and the sheet.
 
 More than one container at a time, and any container but the sheet, are not part of this work.
 

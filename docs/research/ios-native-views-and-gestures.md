@@ -4,9 +4,9 @@ Ticket #1160, for `docs/design/native-views.md` and `docs/design/gestures.md`. T
 17 Pro simulator with iOS 26.5, at 60 refreshes a second, on a stand-in library. **Every test the two design notes list
 passed, one of them with a small override of UIKit's segmented control.**
 
-The prototype is Objective-C put into the real scenarios app as it starts, so the settings sheet, the scrollers, the text
-and the panes under test are the app's own. It is on the branch `prototype/native-views`, not merged, with the scripts
-that drove it.
+The prototype is Objective-C put into the real scenarios app as it starts, so the settings sheet, the scrollers, the
+text and the panes under test are the app's own. It is on the branch `prototype/native-views`, not merged, with the
+scripts that drove it.
 
 ## Verdicts
 
@@ -17,7 +17,7 @@ that drove it.
 | The sheet's drag still closes it from the top, also when it starts on the control | Yes |
 | Scrolling starts as soon with the contest as without, also over the panes | Yes |
 | Over the panes, text gestures begin and a held row lifts while the panes' drag is undecided | Yes, and no if they wait for the contest |
-| A surface changes size in an animation with no flicker and no late frame | Yes |
+| A surface changes size in an animation with no flicker and no late frame | Yes, when its size is rounded up. One refresh of 720 was missed when it was not |
 | A native control fades and scales in step with the drawing around it | Yes |
 
 ## The segmented control keeps an upward drag
@@ -27,11 +27,11 @@ begins, UIKit asks the touched view through `gestureRecognizerShouldBegin:`, and
 
 A subclass that answers yes to **the pan of a scroll view**, when the finger has gone further up or down than across,
 was enough. A tap still chose, straight and slanted drags across still moved the choice, a drag that went across and
-then up or down stayed the control's, and a drag up scrolled without changing the choice.
+then up or down stayed the control's, and a drag up or down scrolled without changing the choice.
 
 The answer must be for a scroll view's pan alone. Given to every pan, it let the sheet's own drag begin during a drag
-across the control that slanted by 20 points in 120, which cancelled the choice. The sheet needs no yes: with the content
-at its top the scroll view's pan pulls the sheet down.
+across the control that slanted by 20 points in 120, which cancelled the choice. The sheet needs no yes: with the
+content at its top the scroll view's pan pulls the sheet down.
 
 ## Scrolling starts as soon
 
@@ -43,15 +43,27 @@ rule the panes' drag out. Twelve drags of each kind, each begun once the scroll 
 | 150 points in 0.25 s, mean | 59.5 ms | 58.5 ms |
 | 60 points in 0.4 s, mean | 109.5 ms | 110.9 ms |
 
-Both began at the same travel in all 24 pairs, and the times differ by less than a tenth of a refresh. The contest here
-decides at 8 points. At 10 points a slow drag began as soon as well. At 12 it began one to two points, or 50 to 80 ms,
-later.
+Both began at the same travel in all 24 pairs, and the times differ by less than a tenth of a refresh.
+
+Faster drags were timed to the start of the scroll view's pan, since the notebook view was often still slowing down from
+the drag before. Ten drags of each kind:
+
+| Travel in one refresh | Without the contest, mean | With it |
+|---|---|---|
+| 5 points | 57.1 ms | 55.5 ms |
+| 12 points | 35.0 ms | 36.8 ms |
+| 25 points | 38.7 ms | 38.8 ms |
+
+A single drag may begin a refresh later than the next one like it. It does so without the contest as often as with it.
+
+The contest here decides at 8 points. At 10 points a slow drag began as soon as well. At 12 it began one to two points,
+or 50 to 80 ms, later.
 
 ## Holds must not wait
 
 With the contest on the window and only the pans of scroll views and the sheet waiting for it, a held row lifted and
-showed its menu 0.42 seconds after the finger went down, as without the contest. The text's loupe began under a held
-finger, and UIKit cancelled the contest as each of them began.
+showed its menu. UIKit took the hold 0.42 seconds after the finger went down, as without the contest. The text's loupe
+began under a held finger, and UIKit cancelled the contest as each of them began.
 
 With every recognizer of the platform's waiting, the row did not lift and the loupe began only after the finger had
 lifted, because the panes' drag decides nothing while a finger rests.
@@ -72,8 +84,8 @@ Measured on a plain scroll view and plain recognizers, with a finger that moved 
 
 ## Surfaces
 
-One `CAMetalLayer` over a native view grew from 120 by 60 points to 320 by 360 and back, three times in 240 refreshes. It
-was presented in the transaction that moved the native view.
+One `CAMetalLayer` over a native view grew from 120 by 60 points to 320 by 360 and back, three times in 240 refreshes.
+It was presented in the transaction that moved the native view.
 
 | The surface | Missed refreshes of 240, in three runs | Mean work a frame | Changes of size |
 |---|---|---|---|
@@ -90,17 +102,18 @@ to within about 10 of 255.
 
 Surfaces of 340 by 44 points, all moving and presented in one transaction:
 
-| Surfaces | Missed refreshes of 240 | Longest wait for a picture |
-|---|---|---|
-| 1 | 0 | 1.2 ms |
-| 2 | 0 | 4.0 ms |
-| 4 | 0 | 6.0 ms |
-| 6 | 1 | 8.3 ms |
-| 8 | 0 | 7.2 ms |
-| 12 | 2 | 15.3 ms |
+| Surfaces | Missed refreshes of 240 | Longest wait for a picture | Slowest frame |
+|---|---|---|---|
+| 1 | 0 | 1.2 ms | 3.2 ms |
+| 2 | 0 | 4.0 ms | 5.7 ms |
+| 4 | 0 | 6.0 ms | 8.7 ms |
+| 6 | 1 | 8.3 ms | 11.5 ms |
+| 8 | 0 | 7.2 ms | 9.4 ms |
+| 12 | 2 | 15.3 ms | 18.0 ms |
 
-A refresh at 60 a second is 16.7 ms, and at 120 it is 8.3 ms. Four upper surfaces stay inside the shorter one with some
-room.
+A refresh at 60 a second is 16.7 ms, and at 120 it is 8.3 ms. Up to four surfaces no refresh was missed at 60, and the
+slowest frame took about half of one. At 120 the slowest frame with four would have been just too late, so an iPhone
+that refreshes that often may allow fewer.
 
 ## What this does not say
 

@@ -74,8 +74,8 @@ when a recognizer of ours claims, and fails when none is left. How each of the p
   drag under it, which decides nothing while a finger rests, so a hold that waited would never begin. The first to begin
   wins: when one of the platform's does, ours is cancelled, and when ours claims, theirs are.
 
-A prototype showed that this holds (`docs/research/ios-native-views-and-gestures.md`): scrolling began as soon as without
-the contest, and holds that waited for it did not begin until the finger had lifted.
+A prototype showed that this holds (`docs/research/ios-native-views-and-gestures.md`): scrolling began as soon as
+without the contest, and holds that waited for it did not begin until the finger had lifted.
 
 ## Gesture values
 
