@@ -51,7 +51,7 @@ impl<A> Clone for DialogEvents<A> {
 impl<A> Copy for DialogEvents<A> {}
 
 /// What says what is wrong with the text in a dialog's field.
-pub type DialogTextProblem = Rc<dyn Fn(&str) -> Option<String>>;
+pub type DialogTextCheck = Rc<dyn Fn(&str) -> Option<String>>;
 
 #[derive(Clone, Copy)]
 struct DialogHost {
@@ -63,7 +63,7 @@ struct DialogHost {
 
 struct DialogLeaf<A> {
     content: Derived<DialogContent>,
-    check: Option<DialogTextProblem>,
+    check: Option<DialogTextCheck>,
     opened: RefCell<Option<Dialog>>,
     host: Cell<Option<DialogHost>>,
     drawn_changes: Reactive<u64>,
@@ -83,10 +83,12 @@ pub const DIALOG_VERSIONS: VersionOnEachPlatform = VersionOnEachPlatform {
 /// A dialog, which asks one thing: a title, a message, a text field or nothing, and buttons.
 ///
 /// It is an adaptive component, which opens the version of [`DIALOG_VERSIONS`] where the host can show it
-/// ([`Alerts::Platform`]). A dialog that has no `Cancel` button is the kit's on every host. It must be the one view of an
-/// overlay, which [`View::overlay`] opens in its opener's scope on top of everything, once the host has started the app:
-/// anywhere else no version is picked, which fails in a debug build and shows the kit's in a release build. It sends `events.answered` when a
-/// button is pressed, and goes once its opener's value turns false.
+/// ([`Alerts::Platform`]). A dialog that has no `Cancel` button is the kit's on every host. It sends `events.answered`
+/// when a button is pressed, and goes once its opener's value turns false.
+///
+/// It must be the one view of an overlay, which [`View::overlay`] opens in its opener's scope on top of everything, once
+/// the host has started the app. Anywhere else no version is picked, which fails in a debug build and shows the kit's in
+/// a release build.
 ///
 /// The drawn one is a panel centred over a scrim that covers the whole app area (`docs/design/components.md`, "The
 /// dialog"). While it is open nothing under it sees a pointer, key, scroll or text command, or the platform's edit menu
@@ -136,7 +138,7 @@ pub fn dialog_checking_wanting<A: 'static, C: 'static>(
     problem: fn(&C, &str) -> Option<String>,
     events: DialogEvents<A>,
 ) -> View<A> {
-    let check: DialogTextProblem =
+    let check: DialogTextCheck =
         Rc::new(move |text| checked.read_with(|checked| problem(checked, text)));
     adaptive_dialog(wanted, content, Some(check), events)
 }
@@ -144,7 +146,7 @@ pub fn dialog_checking_wanting<A: 'static, C: 'static>(
 fn adaptive_dialog<A: 'static>(
     wanted: VersionOnEachPlatform,
     content: impl Property<DialogContent>,
-    check: Option<DialogTextProblem>,
+    check: Option<DialogTextCheck>,
     events: DialogEvents<A>,
 ) -> View<A> {
     let content = derived_for_kit("dialog content", move || content.read_with(Clone::clone));
@@ -167,7 +169,7 @@ fn adaptive_dialog<A: 'static>(
 
 fn drawn_dialog<A: 'static>(
     content: Derived<DialogContent>,
-    check: Option<DialogTextProblem>,
+    check: Option<DialogTextCheck>,
     events: DialogEvents<A>,
 ) -> View<A> {
     let mut view = leaf(

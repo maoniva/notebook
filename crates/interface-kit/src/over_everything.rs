@@ -24,13 +24,14 @@ pub struct UntilClosed<A> {
     pub close: fn(RequestId) -> HostRequest,
     /// What tells the host of each text its field comes to hold whether it can be accepted, for one that may hold a
     /// field.
-    pub field_checked: Option<FieldChecked>,
+    pub check_field: Option<MakesFieldChecked>,
     /// What follows the reply that says how it closed.
     pub once_closed: MakesOnceClosed<A>,
 }
 
-/// What makes the request that says whether the text in the field of what this request showed can be accepted.
-pub type FieldChecked = Box<dyn Fn(RequestId, &str) -> HostRequest>;
+/// What makes the request that says whether a text its field holds can be accepted. The id is that of the service that
+/// had it shown.
+pub type MakesFieldChecked = Box<dyn Fn(RequestId, &str) -> HostRequest>;
 
 /// What makes, from the reply that says how it closed, what follows.
 pub type MakesOnceClosed<A> = Box<dyn Fn(&ServiceResult) -> OnceClosed<A>>;
@@ -104,10 +105,10 @@ impl<A, D> OverEverything<A, D> {
         }
     }
 
-    fn field_checked(&self, asked: RequestId, text: &str) -> Option<HostRequest> {
+    fn check_field(&self, asked: RequestId, text: &str) -> Option<HostRequest> {
         match &*self.progress.borrow() {
             Progress::Asked(id, until_closed) if *id == asked => {
-                (until_closed.field_checked.as_ref()).map(|checked| checked(asked, text))
+                (until_closed.check_field.as_ref()).map(|check| check(asked, text))
             }
             _ => None,
         }
@@ -164,7 +165,7 @@ impl<A: 'static, D: Fn(&HostState) -> ShownByPlatform<A> + 'static> Leaf<A>
 
     fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         if let HostEventKind::AlertTextChanged { alert, text } = &event.kind {
-            if let Some(checked) = self.field_checked(*alert, text) {
+            if let Some(checked) = self.check_field(*alert, text) {
                 context.request(checked);
             }
             return EventOutcome::Handled;

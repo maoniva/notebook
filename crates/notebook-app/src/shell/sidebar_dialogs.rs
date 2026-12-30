@@ -54,7 +54,7 @@ impl NotebookShell {
 
     pub(super) fn show_notes_sidebar_dialog(&mut self, dialog: NotesSidebarDialog) {
         if matches!(dialog.content.body, DialogBody::TextField { .. }) {
-            self.end_composition_while_text_input_goes_on();
+            self.end_composition_if_text_input_started();
         } else {
             self.end_composition_and_stop_text_input();
         }
