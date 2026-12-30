@@ -24,11 +24,6 @@ pub struct SegmentedControlIvars {
 }
 
 define_class!(
-    /// `UIKit`'s own segmented control at one slot, in the platform's own look.
-    ///
-    /// It tells `target`'s app of each segment the person chooses. UIKit's own keeps every pan that begins on it. This one
-    /// lets the pan of a scroll view that goes up or down take the finger from it, which leaves the choice as it was, and no
-    /// other pan: a drag across that slants would otherwise lose the finger to the sheet's own.
     #[unsafe(super(UISegmentedControl, UIControl, UIView, UIResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "HostSegmentedControl"]
@@ -65,6 +60,10 @@ define_class!(
 
 impl HostSegmentedControl {
     /// The control for `slot`, with the segments and the label of `content`.
+    ///
+    /// It tells `target`'s app of each segment the person chooses. `UIKit`'s own keeps every pan that begins on it. This
+    /// one lets the pan of a scroll view that goes up or down take the finger from it, which leaves the choice as it was,
+    /// and no other pan: a drag across that slants would otherwise lose the finger to the sheet's own.
     pub fn new(
         mtm: MainThreadMarker,
         slot: SlotKey,
