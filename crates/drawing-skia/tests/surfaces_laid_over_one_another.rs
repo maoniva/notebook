@@ -4,7 +4,7 @@ use drawing::{
 };
 use drawing_skia::{Image, ImageSize, ProcessorRenderer, SplitOntoSurfaces, SurfaceSplitter};
 use geometry::{
-    Point, Rect, Scale, Scaling, Size, Turn, Vector, whole_pixels_covering, whole_pixels_nearest,
+    Point, Rect, Scale, Scaling, Size, Turn, Vector, device_pixels_covering, whole_pixels_nearest,
     whole_pixels_u16,
 };
 use text_layout::{Paragraph, TextColours};
@@ -192,20 +192,10 @@ const fn deeper(around: Around) -> Around {
 fn with_views_drawn_in_place(display_list: &DisplayList) -> DisplayList {
     list(display_list.items().iter().map(|item| match item {
         DisplayItem::PlatformViewSlot(slot) => fill(slot.rect, PLATFORM_VIEW_STAND_IN),
-        DisplayItem::Clip {
-            rect,
-            corner_radius,
-            items,
-        } => DisplayItem::Clip {
-            rect: *rect,
-            corner_radius: *corner_radius,
-            items: with_views_drawn_in_place(items),
-        },
-        DisplayItem::Group(group) => DisplayItem::Group(Group {
-            items: with_views_drawn_in_place(&group.items),
-            ..group.clone()
-        }),
-        drawn => drawn.clone(),
+        item => item.held_items().map_or_else(
+            || item.clone(),
+            |items| item.holding(with_views_drawn_in_place(items)),
+        ),
     }))
 }
 
@@ -284,8 +274,8 @@ fn lay_pixel_over(over: [u8; 4], under: &mut [u8; 4]) {
 
 fn image_size(size: Size, scale: f32) -> ImageSize {
     ImageSize {
-        width: whole_pixels_u16(whole_pixels_covering(size.width * scale)),
-        height: whole_pixels_u16(whole_pixels_covering(size.height * scale)),
+        width: whole_pixels_u16(device_pixels_covering(size.width, scale)),
+        height: whole_pixels_u16(device_pixels_covering(size.height, scale)),
     }
 }
 
@@ -304,10 +294,24 @@ fn laid_over_one_another(split: &SplitOntoSurfaces, scale: f32) -> Image {
     screen.image
 }
 
-fn assert_same_pictures(scale: f32) {
+fn assert_same_picture(whole: &DisplayList, split: &SplitOntoSurfaces, scale: f32) {
+    let mut expected = Screen::new(scale);
+    expected.lay_over(
+        &with_views_drawn_in_place(whole),
+        Rect::new(Point::default(), AREA),
+    );
+    let difference = largest_difference(&expected.image, &laid_over_one_another(split, scale));
+    assert!(
+        difference <= DIFFERENCE_BY_ROUNDING,
+        "the pictures differ by {difference}: {whole:?} is split into {split:?}"
+    );
+}
+
+fn assert_same_pictures_of_made_up_lists(scale: f32) {
     let mut splitter = SurfaceSplitter::default();
     let words = words_with_an_emoji();
     let mut with_upper_surfaces = 0;
+    let mut with_two_depths = 0;
     for seed in 0..SEEDS {
         let whole = MadeUpLists::new(seed, words.clone()).list(Around {
             depth: 3,
@@ -315,31 +319,53 @@ fn assert_same_pictures(scale: f32) {
         });
         let split = splitter.split(&whole, AREA, Scale(scale));
         with_upper_surfaces += usize::from(!split.upper.is_empty());
-        let mut expected = Screen::new(scale);
-        expected.lay_over(
-            &with_views_drawn_in_place(&whole),
-            Rect::new(Point::default(), AREA),
+        with_two_depths += usize::from(
+            (split.upper.windows(2)).any(|pair| pair[0].views_under != pair[1].views_under),
         );
-        let difference = largest_difference(&expected.image, &laid_over_one_another(&split, scale));
-        assert!(
-            difference <= DIFFERENCE_BY_ROUNDING,
-            "seed {seed} differs by {difference}: {whole:?} is split into {split:?}"
-        );
+        assert_same_picture(&whole, &split, scale);
     }
     assert!(
-        with_upper_surfaces > 60,
-        "only {with_upper_surfaces} lists needed an upper surface"
+        with_upper_surfaces > 60 && with_two_depths > 10,
+        "only {with_upper_surfaces} lists needed an upper surface, {with_two_depths} at two depths"
     );
+}
+
+#[test]
+fn parts_joined_past_the_limit_with_drawing_between_them_give_the_picture_of_the_whole_list() {
+    let part = |x: f32, y: f32| {
+        let see_through = Colour {
+            alpha: 150,
+            ..Colour::BLACK
+        };
+        fill(rect(x, y, 10.0, 10.0), see_through)
+    };
+    let whole = list([
+        slot(rect(0.0, 0.0, 60.0, 160.0)),
+        slot(rect(140.0, 0.0, 60.0, 160.0)),
+        slot(rect(80.0, 60.0, 40.0, 40.0)),
+        part(5.0, 5.0),
+        part(5.0, 145.0),
+        fill(rect(65.0, 0.0, 10.0, 160.0), Colour::WHITE),
+        part(185.0, 5.0),
+        part(185.0, 145.0),
+        part(145.0, 75.0),
+        part(95.0, 75.0),
+    ]);
+
+    let split = SurfaceSplitter::default().split(&whole, AREA, Scale(1.0));
+
+    assert_eq!(split.upper.len(), 4);
+    assert_same_picture(&whole, &split, 1.0);
 }
 
 #[test]
 fn the_surfaces_and_the_views_between_them_give_the_picture_of_the_whole_list_at_one_device_pixel_a_point()
  {
-    assert_same_pictures(1.0);
+    assert_same_pictures_of_made_up_lists(1.0);
 }
 
 #[test]
 fn the_surfaces_and_the_views_between_them_give_the_picture_of_the_whole_list_at_two_device_pixels_a_point()
  {
-    assert_same_pictures(2.0);
+    assert_same_pictures_of_made_up_lists(2.0);
 }

@@ -356,37 +356,21 @@ fn pieces_split_at(list: &DisplayList, splits_at: SplitsAt) -> Vec<Piece> {
     let mut pieces = Vec::new();
     let mut current = DisplayList::new();
     for item in list.items() {
-        match item {
-            DisplayItem::PlatformViewSlot(slot) if splits_at(slot.view) => {
-                split(&mut current, &mut pieces);
+        if let DisplayItem::PlatformViewSlot(slot) = item
+            && splits_at(slot.view)
+        {
+            split(&mut current, &mut pieces);
+            continue;
+        }
+        let Some(items) = item.held_items().filter(|items| items.holds_slot()) else {
+            current.push(item.clone());
+            continue;
+        };
+        for piece in pieces_split_at(items, splits_at) {
+            match piece {
+                Piece::Items(items) => current.push(item.holding(items)),
+                Piece::Split => split(&mut current, &mut pieces),
             }
-            DisplayItem::Group(group) if group.items.holds_slot() => {
-                for piece in pieces_split_at(&group.items, splits_at) {
-                    match piece {
-                        Piece::Items(items) => {
-                            current.push(DisplayItem::Group(group_holding(group, items)));
-                        }
-                        Piece::Split => split(&mut current, &mut pieces),
-                    }
-                }
-            }
-            DisplayItem::Clip {
-                rect,
-                corner_radius,
-                items,
-            } if items.holds_slot() => {
-                for piece in pieces_split_at(items, splits_at) {
-                    match piece {
-                        Piece::Items(items) => current.push(DisplayItem::Clip {
-                            rect: *rect,
-                            corner_radius: *corner_radius,
-                            items,
-                        }),
-                        Piece::Split => split(&mut current, &mut pieces),
-                    }
-                }
-            }
-            item => current.push(item.clone()),
         }
     }
     if !current.items().is_empty() {
@@ -400,17 +384,6 @@ fn split(current: &mut DisplayList, pieces: &mut Vec<Piece>) {
         pieces.push(Piece::Items(std::mem::take(current)));
     }
     pieces.push(Piece::Split);
-}
-
-const fn group_holding(group: &Group, items: DisplayList) -> Group {
-    Group {
-        offset: group.offset,
-        scaling: group.scaling,
-        turn: group.turn,
-        opacity: group.opacity,
-        layer: group.layer,
-        items,
-    }
 }
 
 pub struct SlotsHeld {

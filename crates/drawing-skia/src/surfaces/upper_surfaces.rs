@@ -1,5 +1,7 @@
 use skia_safe::IRect;
 
+use super::list_parts::OnSurface;
+
 const UPPER_SURFACES_ALLOWED: usize = 4;
 
 /// The upper surfaces of a frame as its drawing is placed on them, unit by unit from back to front.
@@ -105,13 +107,12 @@ impl UpperSurfaces {
         &self.surfaces
     }
 
-    /// For each of `units` units, the place among [`Self::back_to_front`] of the surface it is on, or `None` for the
-    /// main surface.
-    pub fn surface_of_units(&self, units: usize) -> Vec<Option<usize>> {
-        let mut surface_of_units = vec![None; units];
+    /// The surface each of `units` units is on, an upper one by its place among [`Self::back_to_front`].
+    pub fn surface_of_units(&self, units: usize) -> Vec<OnSurface> {
+        let mut surface_of_units = vec![OnSurface::Main; units];
         for (index, surface) in self.surfaces.iter().enumerate() {
             for (unit, _) in &surface.units {
-                surface_of_units[*unit] = Some(index);
+                surface_of_units[*unit] = OnSurface::Upper(index);
             }
         }
         surface_of_units

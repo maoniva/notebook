@@ -87,8 +87,17 @@ pub struct LaidSlots {
 pub struct LaidArea {
     /// The views, from back to front.
     pub views: Vec<LaidPlatformView>,
-    /// The upper surfaces, from back to front, each with its rectangle and how many of the views lie under it.
-    pub upper_surfaces: Vec<(Rect, usize)>,
+    /// The upper surfaces, from back to front, without what is drawn onto them.
+    pub upper_surfaces: Vec<LaidSurface>,
+}
+
+/// An upper surface as a host lays it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LaidSurface {
+    /// Where it lies in its area.
+    pub rect: Rect,
+    /// How many of the area's views, counted from the back, it lies over.
+    pub views_under: usize,
 }
 
 impl LaidArea {
@@ -105,7 +114,10 @@ impl LaidArea {
         Self {
             views: split.views.clone(),
             upper_surfaces: (split.upper.iter())
-                .map(|surface| (surface.rect, surface.views_under))
+                .map(|surface| LaidSurface {
+                    rect: surface.rect,
+                    views_under: surface.views_under,
+                })
                 .collect(),
         }
     }
@@ -310,9 +322,9 @@ pub fn check_platform_views(
 
 fn check_surfaces(laid: &LaidArea, expected: &[ExpectedSurface]) -> Result<(), String> {
     let found: Vec<ExpectedSurface> = (laid.upper_surfaces.iter())
-        .map(|(rect, views_under)| ExpectedSurface {
-            rect: *rect,
-            over: SlotView::of(laid.views[views_under - 1].view),
+        .map(|surface| ExpectedSurface {
+            rect: surface.rect,
+            over: SlotView::of(laid.views[surface.views_under - 1].view),
         })
         .collect();
     if found == expected {

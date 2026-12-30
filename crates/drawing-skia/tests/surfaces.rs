@@ -334,3 +334,37 @@ fn a_group_that_fades_around_a_view_is_reported_only_when_it_is_drawn_on_several
         [SurfaceFault::GroupFadedInParts]
     );
 }
+
+#[test]
+fn a_fading_group_that_draws_nothing_behind_its_view_is_faded_on_one_surface() {
+    let clipped_away = DisplayItem::Clip {
+        rect: rect(0.0, 0.0, 50.0, 50.0),
+        corner_radius: 0.0,
+        items: list([ink(60.0, 0.0, 50.0, 50.0)]),
+    };
+
+    for draws_nothing in [ink(500.0, 0.0, 20.0, 20.0), clipped_away] {
+        let items = list([
+            draws_nothing,
+            slot(rect(0.0, 0.0, 60.0, 30.0)),
+            ink(10.0, 0.0, 20.0, 20.0),
+        ]);
+
+        let split = split([DisplayItem::Group(Group::new(items).faded(100))]);
+
+        assert_eq!(places(&split), [(1, rect(10.0, 0.0, 64.0, 64.0))]);
+        assert_eq!(split.faults, []);
+    }
+}
+
+#[test]
+fn a_list_with_no_slot_makes_the_splitter_keep_nothing() {
+    let mut splitter = SurfaceSplitter::default();
+
+    splitter.split(&list([ink(0.0, 0.0, 400.0, 800.0)]), AREA, Scale(1.0));
+
+    assert_eq!(
+        format!("{splitter:?}"),
+        format!("{:?}", SurfaceSplitter::default())
+    );
+}

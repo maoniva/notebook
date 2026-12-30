@@ -17,8 +17,8 @@ impl SlotsLaid {
     ///
     /// # Panics
     ///
-    /// When the frame holds a slot for a view of the platform's the host does not lay, or asks of its surfaces what
-    /// they cannot do.
+    /// When the frame holds a slot for a view of the platform's the host does not lay, or its surfaces break the
+    /// rules of `docs/design/native-views.md`.
     pub fn follow(&mut self, frame: &Frame, state: &HostState) {
         self.in_app_area = (self.splitter).split(&frame.display_list, frame.size, frame.scale);
         self.in_sheet = (frame.sheet.as_ref())
@@ -28,7 +28,7 @@ impl SlotsLaid {
             check_views(&split.views, state);
             assert!(
                 split.faults.is_empty(),
-                "the app gave a frame whose surfaces show it otherwise than its display list: {:?}",
+                "the app gave a frame whose surfaces break the rules of docs/design/native-views.md: {:?}",
                 split.faults
             );
         }

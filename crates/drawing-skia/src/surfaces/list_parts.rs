@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use drawing::{DisplayItem, DisplayList, Group};
+use drawing::{DisplayItem, DisplayList};
 use skia_safe::{ClipOp, IRect, Rect};
 
 use crate::display_list_drawing::{clip_to, enter_coordinates_of};
@@ -11,15 +11,26 @@ use crate::ink_bounds::InkGathering;
 #[derive(Debug, Default)]
 pub struct ListParts {
     /// The units, from back to front.
-    pub units: Vec<Unit>,
+    pub units: Vec<SurfaceUnit>,
     items: Vec<ItemPart>,
     fading_around_slots: Vec<FadingAroundSlots>,
     slots: usize,
+    fading_groups_open: usize,
+    drawn_in_a_fade_before_every_slot: usize,
+}
+
+/// A surface that a unit is drawn on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OnSurface {
+    /// The main surface.
+    Main,
+    /// The upper surface at this place among them, counted from the back.
+    Upper(usize),
 }
 
 /// Drawing that goes on one surface whole: an item that holds no others, or a group that fades and holds no slot.
 #[derive(Debug)]
-pub struct Unit {
+pub struct SurfaceUnit {
     /// The device pixels it may draw on, or `None` when it draws nothing in the area.
     pub ink: Option<IRect>,
     /// How many slots the list holds before it.
@@ -53,24 +64,23 @@ impl ListParts {
     }
 
     /// Whether a group that fades is drawn on more than one surface.
-    pub fn fades_across_surfaces(&self, surface_of_units: &[Option<usize>]) -> bool {
+    pub fn fades_across_surfaces(&self, surface_of_units: &[OnSurface]) -> bool {
         self.fading_around_slots.iter().any(|fading| {
             let mut surfaces = (fading.units.clone())
                 .filter(|unit| self.units[*unit].ink.is_some())
                 .map(|unit| surface_of_units[unit])
-                .chain(fading.draws_before_every_slot.then_some(None));
+                .chain(fading.draws_before_every_slot.then_some(OnSurface::Main));
             let first = surfaces.next();
             surfaces.any(|surface| Some(surface) != first)
         })
     }
 
-    /// What `display_list`, whose parts these are, draws on `surface`, or on the main surface for `None`, inside the
-    /// same groups and clips as in the list.
+    /// What `display_list`, whose parts these are, draws on `surface`, inside the same groups and clips as in the list.
     pub fn drawn_on(
         &self,
-        surface: Option<usize>,
+        surface: OnSurface,
         display_list: &DisplayList,
-        surface_of_units: &[Option<usize>],
+        surface_of_units: &[OnSurface],
     ) -> DisplayList {
         items_drawn_on(surface, display_list, &self.items, surface_of_units)
     }
@@ -86,17 +96,16 @@ impl ListParts {
     }
 
     fn read_item(&mut self, item: &DisplayItem, gathering: &mut InkGathering<'_>) -> ItemPart {
-        let held = match item {
-            DisplayItem::PlatformViewSlot(_) => {
-                self.slots += 1;
-                return ItemPart::Slot;
-            }
-            DisplayItem::Clip { items, .. } => Some(items),
-            DisplayItem::Group(group) => Some(&group.items),
-            _ => None,
-        };
+        if matches!(item, DisplayItem::PlatformViewSlot(_)) {
+            self.slots += 1;
+            return ItemPart::Slot;
+        }
+        let held = item.held_items();
         let holds_slot = held.is_some_and(DisplayList::holds_slot);
         if self.slots == 0 && !holds_slot {
+            if self.fading_groups_open > 0 && gathering.ink_of_alone(item).is_some() {
+                self.drawn_in_a_fade_before_every_slot += 1;
+            }
             return ItemPart::BeforeEverySlot;
         }
         match held {
@@ -108,7 +117,7 @@ impl ListParts {
     }
 
     fn read_unit(&mut self, item: &DisplayItem, gathering: &mut InkGathering<'_>) -> ItemPart {
-        self.units.push(Unit {
+        self.units.push(SurfaceUnit {
             ink: gathering.ink_of_alone(item),
             slots_before: self.slots,
         });
@@ -137,13 +146,16 @@ impl ListParts {
             _ => {}
         }
         let first_unit = self.units.len();
+        let drawn_before = self.drawn_in_a_fade_before_every_slot;
+        self.fading_groups_open += usize::from(fades(item));
         let parts = self.read_items(items, gathering);
         canvas.restore();
         let units = first_unit..self.units.len();
         if fades(item) {
+            self.fading_groups_open -= 1;
             self.fading_around_slots.push(FadingAroundSlots {
                 units: units.clone(),
-                draws_before_every_slot: draws_before_every_slot(&parts),
+                draws_before_every_slot: self.drawn_in_a_fade_before_every_slot > drawn_before,
             });
         }
         ItemPart::Holding {
@@ -158,73 +170,37 @@ const fn fades(item: &DisplayItem) -> bool {
     matches!(item, DisplayItem::Group(group) if group.opacity < u8::MAX)
 }
 
-fn draws_before_every_slot(parts: &[ItemPart]) -> bool {
-    parts.iter().any(|part| match part {
-        ItemPart::BeforeEverySlot => true,
-        ItemPart::Slot | ItemPart::Unit(_) => false,
-        ItemPart::Holding { items, .. } => draws_before_every_slot(items),
-    })
-}
-
 fn items_drawn_on(
-    surface: Option<usize>,
+    surface: OnSurface,
     display_list: &DisplayList,
     parts: &[ItemPart],
-    surface_of_units: &[Option<usize>],
+    surface_of_units: &[OnSurface],
 ) -> DisplayList {
     let mut drawn = DisplayList::new();
     for (item, part) in display_list.items().iter().zip(parts) {
         match part {
-            ItemPart::BeforeEverySlot if surface.is_none() => drawn.push(item.clone()),
+            ItemPart::BeforeEverySlot if surface == OnSurface::Main => drawn.push(item.clone()),
             ItemPart::Unit(unit) if surface_of_units[*unit] == surface => drawn.push(item.clone()),
             ItemPart::Holding {
                 units,
                 holds_slot,
                 items,
             } => {
-                let on_surface = |on: &Option<usize>| *on == surface;
+                let on_surface = |on: &OnSurface| *on == surface;
                 let held = &surface_of_units[units.clone()];
                 if !holds_slot && held.iter().all(on_surface) {
                     drawn.push(item.clone());
                 } else if *holds_slot || held.iter().any(on_surface) {
-                    push_holding(&mut drawn, item, |held| {
-                        items_drawn_on(surface, held, items, surface_of_units)
-                    });
+                    let held = item
+                        .held_items()
+                        .map(|held| items_drawn_on(surface, held, items, surface_of_units));
+                    if let Some(held) = held.filter(|held| !held.items().is_empty()) {
+                        drawn.push(item.holding(held));
+                    }
                 }
             }
             ItemPart::BeforeEverySlot | ItemPart::Slot | ItemPart::Unit(_) => {}
         }
     }
     drawn
-}
-
-fn push_holding(
-    drawn: &mut DisplayList,
-    item: &DisplayItem,
-    drawn_of: impl FnOnce(&DisplayList) -> DisplayList,
-) {
-    let holding = match item {
-        DisplayItem::Clip {
-            rect,
-            corner_radius,
-            items,
-        } => DisplayItem::Clip {
-            rect: *rect,
-            corner_radius: *corner_radius,
-            items: drawn_of(items),
-        },
-        DisplayItem::Group(group) => DisplayItem::Group(Group {
-            items: drawn_of(&group.items),
-            ..group.clone()
-        }),
-        _ => return,
-    };
-    let holds_drawing = match &holding {
-        DisplayItem::Clip { items, .. } => !items.items().is_empty(),
-        DisplayItem::Group(group) => !group.items.items().is_empty(),
-        _ => false,
-    };
-    if holds_drawing {
-        drawn.push(holding);
-    }
 }

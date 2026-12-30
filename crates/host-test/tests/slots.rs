@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList, Group};
 use drawing_skia::SplitOntoSurfaces;
 use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
@@ -40,6 +40,7 @@ struct SlotGiver {
     state: Option<HostState>,
     requests: Vec<HostRequest>,
     asks_for_sheet: bool,
+    drawn_last: Vec<DisplayItem>,
 }
 
 impl App for SlotGiver {
@@ -73,6 +74,9 @@ impl App for SlotGiver {
         if state.abilities.paste_control == PasteControl::Platform {
             display_list.push(slot(PASTE_CONTROL));
             display_list.push(fill);
+        }
+        for item in &self.drawn_last {
+            display_list.push(item.clone());
         }
         Frame {
             size: state.area.size,
@@ -113,6 +117,7 @@ const fn giver() -> SlotGiver {
         state: None,
         requests: Vec::new(),
         asks_for_sheet: false,
+        drawn_last: Vec::new(),
     }
 }
 
@@ -155,6 +160,51 @@ fn a_slot_in_the_sheet_for_a_view_the_host_does_not_lay_fails_the_test() {
     let mut host = TestHost::new(asking_for_a_sheet, without_paste_control);
 
     host.force_frame();
+}
+
+fn draw_last(drawn_last: Vec<DisplayItem>) {
+    let giver = SlotGiver {
+        drawn_last,
+        ..giver()
+    };
+    TestHost::new(giver, ios_state(Size::new(390.0, 600.0))).force_frame();
+}
+
+const fn fill_down_from(top: f32) -> DisplayItem {
+    DisplayItem::FillRect {
+        rect: Rect::new(Point::new(0.0, top), Size::new(10.0, 10.0)),
+        colour: Colour::WHITE,
+    }
+}
+
+#[test]
+#[should_panic(expected = "[GroupFadedInParts]")]
+fn a_group_that_fades_in_parts_fails_the_test() {
+    let mut items = DisplayList::new();
+    for item in [
+        fill_down_from(200.0),
+        slot(PASTE_CONTROL),
+        fill_down_from(50.0),
+    ] {
+        items.push(item);
+    }
+
+    draw_last(vec![DisplayItem::Group(Group::new(items).faded(100))]);
+}
+
+#[test]
+#[should_panic(expected = "[MoreSurfacesThanAllowed]")]
+fn more_surfaces_than_a_frame_may_have_fail_the_test() {
+    let slot_and_fill_over_it = [slot(PASTE_CONTROL), fill_down_from(50.0)];
+
+    draw_last(
+        [
+            slot_and_fill_over_it.clone(),
+            slot_and_fill_over_it.clone(),
+            slot_and_fill_over_it,
+        ]
+        .concat(),
+    );
 }
 
 #[test]

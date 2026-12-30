@@ -2,22 +2,21 @@ mod list_parts;
 mod upper_surfaces;
 
 use drawing::{DisplayList, LaidPlatformView};
-use geometry::{
-    Point, Rect, Scale, Size, pixels_from_whole, whole_pixels_at_least, whole_pixels_at_most,
-};
+use geometry::{Point, Rect, Scale, Size, pixels_from_whole, whole_pixels_at_least};
 use skia_safe::{ClipOp, IRect};
 
 use crate::display_list_drawing::skia_rect;
-use crate::ink_bounds::ink_bounds_of;
+use crate::ink_bounds::{ink_bounds_of, whole_pixels_around};
 use crate::typefaces::Typefaces;
-use list_parts::{ListParts, Unit};
+use list_parts::{ListParts, OnSurface, SurfaceUnit};
 use upper_surfaces::UpperSurfaces;
 
 const POINTS_A_SURFACE_SIDE_IS_ROUNDED_UP_TO: f32 = 64.0;
 
 /// Splits the display list of an area onto the surfaces it needs around the platform's views.
 ///
-/// It goes by the rules of `docs/design/native-views.md`, "Surfaces". It keeps the typefaces it measures glyphs with between frames, from the first list with a slot on.
+/// It goes by the rules of `docs/design/native-views.md`, "Surfaces". It keeps the typefaces it measures glyphs with
+/// between frames, from the first list with a slot on.
 #[derive(Debug, Default)]
 pub struct SurfaceSplitter {
     typefaces: Option<Typefaces>,
@@ -86,12 +85,16 @@ impl SurfaceSplitter {
             faults.push(SurfaceFault::MoreSurfacesThanAllowed);
         }
         SplitOntoSurfaces {
-            main: parts.drawn_on(None, display_list, &surface_of_units),
+            main: parts.drawn_on(OnSurface::Main, display_list, &surface_of_units),
             upper: (upper.back_to_front().iter().enumerate())
                 .map(|(index, surface)| UpperSurface {
                     views_under: surface.views_under,
                     rect: rect_of_surface(surface.ink, &upper, scale),
-                    display_list: parts.drawn_on(Some(index), display_list, &surface_of_units),
+                    display_list: parts.drawn_on(
+                        OnSurface::Upper(index),
+                        display_list,
+                        &surface_of_units,
+                    ),
                 })
                 .collect(),
             views,
@@ -115,7 +118,11 @@ impl SurfaceSplitter {
     }
 }
 
-fn upper_surfaces_of(units: &[Unit], views: &[LaidPlatformView], scale: Scale) -> UpperSurfaces {
+fn upper_surfaces_of(
+    units: &[SurfaceUnit],
+    views: &[LaidPlatformView],
+    scale: Scale,
+) -> UpperSurfaces {
     let views: Vec<Option<IRect>> = (views.iter())
         .map(|view| device_pixels_shown(view, scale))
         .collect();
@@ -137,12 +144,7 @@ fn device_pixels_shown(view: &LaidPlatformView, scale: Scale) -> Option<IRect> {
     let shown = (view.place.shown()?)
         .scaled(view.scaling)
         .scaled(geometry::Scaling::new(Point::default(), scale.0));
-    Some(IRect::new(
-        whole_pixels_at_most(shown.origin.x),
-        whole_pixels_at_most(shown.origin.y),
-        whole_pixels_at_least(shown.origin.x + shown.size.width),
-        whole_pixels_at_least(shown.origin.y + shown.size.height),
-    ))
+    Some(whole_pixels_around(skia_rect(shown)))
 }
 
 fn rect_of_surface(ink: IRect, upper: &UpperSurfaces, scale: Scale) -> Rect {

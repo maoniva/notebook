@@ -414,8 +414,8 @@ pub trait ScriptHost: PlatformMenusAndSheetsHost {
         Err("this host's platform ends no text input by itself".to_owned())
     }
 
-    /// The platform view slots of the last frame, each in the app area, and how many surfaces the host draws it onto,
-    /// as the host recorded them.
+    /// The platform's views at the slots of the last frame and the upper surfaces its drawing is split onto, in the app
+    /// area and in the platform sheet, as the host recorded them.
     ///
     /// # Errors
     ///
