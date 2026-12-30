@@ -65,8 +65,8 @@ fn takes_the_keyboard(controller: &UIPresentationController) -> bool {
 
 /// `UIKit`'s sheet over the app, with the view inside it that the app draws in.
 ///
-/// It has one height, the app's, at which it leaves what is behind it undimmed and in reach of a finger. `UIKit` adds the
-/// home indicator's part below that height.
+/// It has one height, the app's, at which it leaves what is behind it undimmed and in reach of a finger. `UIKit` adds
+/// the home indicator's part below that height.
 pub struct PlatformSheet {
     controller: Retained<UIViewController>,
     view: Retained<SheetView>,
@@ -76,8 +76,8 @@ pub struct PlatformSheet {
 }
 
 impl PlatformSheet {
-    /// The sheet numbered `number` for `scroll_view`'s app, with this `height` inside, which [`Self::present`] shows. It is `None` where
-    /// `UIKit` gives no sheet.
+    /// The sheet numbered `number` for `scroll_view`'s app, with this `height` inside, which [`Self::present`] shows.
+    /// It is `None` where `UIKit` gives no sheet.
     pub fn new(scroll_view: &HostScrollView, height: f32, number: u64) -> Option<Self> {
         let mtm = scroll_view.mtm();
         let controller = UIViewController::new(mtm);
@@ -118,9 +118,10 @@ impl PlatformSheet {
         &self.view
     }
 
-    /// Raises the sheet over what `presenting` shows.
-    pub fn present(&self, presenting: &UIViewController) {
+    /// Raises the sheet over what `presenting` shows, and says whether `UIKit` took it.
+    pub fn present(&self, presenting: &UIViewController) -> bool {
         presenting.presentViewController_animated_completion(&self.controller, true, None);
+        self.controller.presentingViewController().is_some()
     }
 
     /// Moves the sheet to this height.
@@ -132,10 +133,15 @@ impl PlatformSheet {
         }
     }
 
-    /// Moves the sheet away with the picture it has, taking no more fingers, and calls `gone` once it is off the screen.
+    /// Moves the sheet away with the picture it has, taking no more fingers, and calls `gone` once it is off the
+    /// screen. Its presenting controller dismisses it, and with it what `UIKit` shows over the sheet, such as an open
+    /// menu: asked itself, the sheet's controller would dismiss that alone.
     pub fn dismiss(&self, gone: impl Fn() + 'static) {
         self.view.leave();
-        self.controller
+        let presenting = self.controller.presentingViewController();
+        presenting
+            .as_ref()
+            .unwrap_or(&self.controller)
             .dismissViewControllerAnimated_completion(true, Some(&RcBlock::new(gone)));
     }
 }

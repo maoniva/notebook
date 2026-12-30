@@ -121,7 +121,10 @@ impl HostScrollView {
         self.need_layout();
         let sheet = Rc::new(sheet);
         self.ivars().sheet.borrow_mut().sheet = Some(Rc::clone(&sheet));
-        sheet.present(&presenting);
+        if !sheet.present(&presenting) {
+            self.note_happening("sheet not presented", "");
+            self.person_dismissed_sheet(number);
+        }
     }
 
     fn leave_sheet_drawing(&self) {

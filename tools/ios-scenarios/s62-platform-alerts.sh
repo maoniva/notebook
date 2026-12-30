@@ -6,7 +6,8 @@
 # and Delete All… ask so too, and the switcher's Delete Notebook. Reset Appearance asks over the settings
 # pane's sheet, which stays open behind the alert, and with the app set to dark while iOS is in light the alert is dark.
 # Another app in front while the app's clock moves on by 301 seconds closes both the alert over the sheet and the
-# sheet, and the app opens at a new note that takes typing. Return on a hardware keyboard cancels.
+# sheet, and the app opens at a new note that takes typing; so it does with the date format's menu open over the sheet
+# in place of the alert. Return on a hardware keyboard cancels.
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 20 times, to a copy of which
 # it adds a notebook, "Work", in the simulator of an iPhone 17 Pro, where rows and buttons lie under its touches. The last
 # line says whether every check is as expected; the pictures are for looking at.
@@ -61,6 +62,11 @@ bash "$here/drive.sh" "$out" app sleep:1 $settings_pane "tap:335,660" sleep:1 $a
 saved "SELECT value FROM device_settings WHERE setting = 'appearance_mode'" > "$out/settings-reset.txt"
 bash "$here/drive.sh" "$out" app sleep:1 $settings_pane $ask_for_a_reset alert:left awayfor:301 sleep:1 \
   alert:away everylabel:away shot:away "soft:jam" sleep:1 dump:away >/dev/null
+(
+  show_note_dates_in_a_copy_at "$out/note-dates-shown.sqlite"
+  bash "$here/drive.sh" "$out" app sleep:1 $settings_pane $end $end $end "tap:270,583" sleep:1.5 \
+    everylabel:menu-left shot:menu-left awayfor:301 sleep:1 everylabel:menu-away shot:menu-away "soft:jam" sleep:1 dump:menu-away >/dev/null
+)
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 "$swipe_a_row" sleep:1.5 \
   chord:return sleep:1.5 alert:returned shot:returned maybe:Cancel sleep:1 away:2 >/dev/null
 notes_saved returned
@@ -80,10 +86,13 @@ def keys(name):
     return len(json.loads(read(f"app-keys-{name}.txt")))
 def sheet_shows(name):
     return any(label is None and kind == "TextArea" and frame["x"] == 8 for label, kind, frame in json.loads(read(f"app-every-label-{name}.txt")))
+def format_menu_shows(name):
+    return any(label == "Custom" and kind == "Button" for label, kind, frame in json.loads(read(f"app-every-label-{name}.txt")))
 def asks(confirm):
     return [("Cancel", "cancel", True), (confirm, "destructive", True)]
 delete_title, delete_message = words("delete")
 typed = json.loads(read("app-away.json"))["text"]
+typed_after_menu = json.loads(read("app-menu-away.json"))["text"]
 checks = [
     ("a swipe asks to delete in an alert, in today's words", delete_title.startswith("Delete “") and delete_title.endswith("”?") and delete_message == "You can restore it from Recently Deleted.", words("delete")),
     ("with Cancel and a red Delete", buttons("delete") == asks("Delete"), buttons("delete")),
@@ -105,6 +114,8 @@ checks = [
     ("Return on a hardware keyboard cancels and deletes nothing", alert("returned") is None and read("notes-returned.txt") == "20|0", (alert("returned"), read("notes-returned.txt"))),
     ("five minutes away close the alert and the sheet under it", alert("left") is not None and alert("away") is None and not sheet_shows("away"), alert("away")),
     ("and a new note takes typing", typed.lower().endswith("jam"), typed[-20:]),
+    ("five minutes away close an open menu and the sheet under it", format_menu_shows("menu-left") and not format_menu_shows("menu-away") and not sheet_shows("menu-away"), (format_menu_shows("menu-left"), format_menu_shows("menu-away"), sheet_shows("menu-away"))),
+    ("and a new note takes typing after it", typed_after_menu.lower().endswith("jam"), typed_after_menu[-20:]),
 ]
 for name, passed, seen in checks:
     print(f"{'pass' if passed else 'FAIL'}: {name} ({seen})")
