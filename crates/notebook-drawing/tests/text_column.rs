@@ -61,7 +61,8 @@ fn a_column_lays_text_out_otherwise_where_only_its_narrow_room_differs() {
     let beside_the_edge = column(552, 4, Insets::ZERO);
     let with_wide_room = column(700, 4, Insets::ZERO);
 
-    assert_eq!(beside_the_edge.text_width(), with_wide_room.text_width());
+    assert_eq!(beside_the_edge.text_width(), 544);
+    assert_eq!(with_wide_room.text_width(), 544);
     assert!(!beside_the_edge.lays_text_out_as(with_wide_room));
 }
 
