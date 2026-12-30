@@ -2,24 +2,14 @@ use host_contract::{HostRequest, HostTime};
 use interface_kit::{CalendarDay, DialogAnswer, MenuOpenedBy, TextInputUnderOverlay};
 use notebook_editor::Action;
 use notebook_info_sidebar::{
-    NoteActionsItem, NoteActionsOpening, NoteActionsOverlay, NoteActionsShows, NoteDates,
+    DayPickerPlace, NoteActionsItem, NoteActionsOpening, NoteActionsOverlay, NoteActionsShows,
+    NoteDates, WRITTEN_DATE_DAY_PICKER,
 };
 use notebook_model::NoteId;
 use notebook_notes_sidebar::{NoteDialogAsks, note_dialog_content};
 
 use super::NotebookShell;
 use super::following_focus::NOTEBOOK_VIEW;
-
-/// Where the day picker of a note's written day lies, which the shell learns from what the kit says of the text input
-/// under it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum DayPickerLies {
-    /// Beside the Note Actions button, leaving the text input as it is, or no day picker is open.
-    #[default]
-    BesideTheButton,
-    /// Over everything, with no text input going on under it.
-    OverEverything,
-}
 
 impl NotebookShell {
     pub(super) fn open_note_actions_menu(&mut self, note: NoteId, by_key: bool) {
@@ -58,36 +48,23 @@ impl NotebookShell {
     /// Forgets the day picker of a note's written day once it was cancelled, and gives the notebook view its text input
     /// back where the day picker stopped it.
     pub fn cancel_written_date(&mut self) {
-        self.close_note_actions_showing(|shows| matches!(shows, NoteActionsShows::DayPicker(_)));
+        self.close_note_actions_showing(|shows| matches!(shows, NoteActionsShows::DayPicker(..)));
         self.take_typing_back();
     }
 
     pub(super) fn close_note_actions(&mut self) {
-        if !self.note_actions_are_over_everything() {
-            self.close_note_actions_showing(|_| true);
-        }
+        self.close_note_actions_showing(|shows| !shows.is_over_everything());
     }
 
-    pub(super) fn note_actions_are_over_everything(&self) -> bool {
-        (self.sidebars.note_actions.as_ref()).is_some_and(|open| match open.shows {
-            NoteActionsShows::Menu(_) => false,
-            NoteActionsShows::DayPicker(_) => {
-                self.sidebars.day_picker_lies == DayPickerLies::OverEverything
-            }
-            NoteActionsShows::Dialog(_) => true,
-        })
-    }
-
-    pub(super) fn follow_day_picker_over_text_input(
-        &mut self,
-        under_overlay: TextInputUnderOverlay,
-    ) {
-        let day_picker_open = (self.sidebars.note_actions.as_ref())
-            .is_some_and(|open| matches!(open.shows, NoteActionsShows::DayPicker(_)));
-        if !day_picker_open {
-            self.sidebars.day_picker_lies = DayPickerLies::BesideTheButton;
-        } else if under_overlay == TextInputUnderOverlay::Stopped {
-            self.sidebars.day_picker_lies = DayPickerLies::OverEverything;
+    pub(super) fn follow_place_of_day_picker(&mut self, under_overlay: TextInputUnderOverlay) {
+        let stopped_by_day_picker = TextInputUnderOverlay::Stopped {
+            by: WRITTEN_DATE_DAY_PICKER,
+        };
+        if under_overlay == stopped_by_day_picker
+            && let Some(open) = self.sidebars.note_actions.as_mut()
+            && let NoteActionsShows::DayPicker(_, place) = &mut open.shows
+        {
+            *place = DayPickerPlace::OverEverything;
         }
     }
 

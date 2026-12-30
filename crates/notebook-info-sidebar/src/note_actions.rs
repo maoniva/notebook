@@ -76,10 +76,31 @@ pub enum NoteActionsItem {
 pub enum NoteActionsShows {
     /// The menu.
     Menu(MenuShown<NoteActionsItem>),
-    /// The day picker, the platform's or the calendar beside the button.
-    DayPicker(Box<DayPickerShown>),
+    /// The day picker, and where it lies.
+    DayPicker(Box<DayPickerShown>, DayPickerPlace),
     /// A dialog over everything.
     Dialog(DialogContent),
+}
+
+impl NoteActionsShows {
+    /// Whether it lies over everything, as a dialog and the platform's day picker do, and not beside the button, as the
+    /// menu and the calendar do.
+    #[must_use]
+    pub const fn is_over_everything(&self) -> bool {
+        matches!(
+            self,
+            Self::Dialog(_) | Self::DayPicker(_, DayPickerPlace::OverEverything)
+        )
+    }
+}
+
+/// Where an open day picker lies, which the app learns from what the kit says of the text input under it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DayPickerPlace {
+    /// Beside the button, as the kit's calendar does, so far as the kit has said.
+    BesideTheButton,
+    /// Over everything, as the platform's does, with no text input going on under it.
+    OverEverything,
 }
 
 /// What is open over the Note Actions button of one note's header.
@@ -147,11 +168,14 @@ impl NoteActionsOverlay {
     pub fn day_picker(opening: &NoteActionsOpening, dates: NoteDates) -> Self {
         Self {
             note: opening.note,
-            shows: NoteActionsShows::DayPicker(Box::new(DayPickerShown {
-                content: written_date_calendar(dates, opening.now, &opening.time_zone),
-                from: opening.from,
-                by_key: opening.by_key,
-            })),
+            shows: NoteActionsShows::DayPicker(
+                Box::new(DayPickerShown {
+                    content: written_date_calendar(dates, opening.now, &opening.time_zone),
+                    from: opening.from,
+                    by_key: opening.by_key,
+                }),
+                DayPickerPlace::BesideTheButton,
+            ),
         }
     }
 }

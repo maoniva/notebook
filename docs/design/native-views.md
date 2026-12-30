@@ -56,12 +56,12 @@ platform's on iOS and our calendar elsewhere, and `day_picker_wanting` takes ano
 
 ### Where the platform has no lookalike
 
-Two adaptive components pick between things of different shapes, and the screens stop choosing. As built, the day picker's
-two versions take the same `DayPickerShown` and `DayPickerEvents` (#1170):
+Two adaptive components pick between things of different shapes, and the screens stop choosing:
 
 - **The sheet**: the platform's sheet, or the kit's panel.
 - **The day picker**: the platform's, or the kit's calendar beside the note. Opting out on iOS shows
-  the calendar beside the note, since the kit has no calendar in a dialog (#1152).
+  the calendar beside the note, since the kit has no calendar in a dialog (#1152). Both take the same `DayPickerShown`
+  and `DayPickerEvents` (#1170).
 
 ## Three kinds of platform view
 

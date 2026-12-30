@@ -127,9 +127,7 @@ impl ControlsRun {
                 self.text_input_requests.check(expected)
             }
             Step::DayPicker(day_picker_step) => {
-                let outcome = take_day_picker_step(&mut self.host, day_picker_step)?;
-                self.last_outcome = outcome.or(self.last_outcome);
-                Ok(())
+                take_day_picker_step(&mut self.host, day_picker_step, &mut self.last_outcome)
             }
             Step::Sheet(sheet_step) => take_sheet_step(&mut self.host, *sheet_step),
             Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),

@@ -16,7 +16,9 @@ impl NotebookShell {
     }
 
     pub(super) fn sidebar_dialog_shows(&self) -> bool {
-        self.sidebars.notes_sidebar_dialog.is_some() || self.note_actions_are_over_everything()
+        self.sidebars.notes_sidebar_dialog.is_some()
+            || (self.sidebars.note_actions.as_ref())
+                .is_some_and(|open| open.shows.is_over_everything())
     }
 
     pub(super) fn open_dialog_about_current_notebook(
@@ -64,7 +66,6 @@ impl NotebookShell {
         &mut self,
         under_overlay: TextInputUnderOverlay,
     ) {
-        self.follow_day_picker_over_text_input(under_overlay);
         if !self.sidebar_dialog_shows() {
             return;
         }
@@ -73,7 +74,7 @@ impl NotebookShell {
             TextInputUnderOverlay::HeldByItsField => {
                 self.end_composition_and_hand_text_input_to_a_kit_field();
             }
-            TextInputUnderOverlay::Stopped => self.end_composition_and_stop_text_input(),
+            TextInputUnderOverlay::Stopped { .. } => self.end_composition_and_stop_text_input(),
         }
     }
 

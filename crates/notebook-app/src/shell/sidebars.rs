@@ -44,7 +44,6 @@ pub struct ShownSidebars {
     pub(super) info_sidebar_notes: Vec<notebook_info_sidebar::HeaderNote>,
     pub(super) info_sidebar_look: notebook_info_sidebar::InfoSidebarLook,
     pub(super) note_actions: Option<notebook_info_sidebar::NoteActionsOverlay>,
-    pub(super) day_picker_lies: super::note_actions::DayPickerLies,
     pub(super) pressed_switch_label: Option<notebook_info_sidebar::PressedSwitchLabel>,
     pub(super) room_for_last_note_info_header: u32,
     pub(super) settings_pane_after_slide: super::info_sidebar_controls::SettingsPaneAfterSlide,

@@ -36,3 +36,4 @@ type "Eggs"
 wait 400 ms
 refresh
 expect no calendar "Written Date"
+expect note 1 blocks body "AlphaEggs"

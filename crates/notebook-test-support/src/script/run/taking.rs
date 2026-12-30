@@ -72,9 +72,7 @@ impl ScriptRun {
             Step::Sync(sync_step) => self.take_sync_step(sync_step),
             Step::Sheet(sheet_step) => self.take_sheet_step(*sheet_step),
             Step::DayPicker(day_picker_step) => {
-                let outcome = take_day_picker_step(self.host.as_mut(), day_picker_step)?;
-                self.last_outcome = outcome.or(self.last_outcome);
-                Ok(())
+                take_day_picker_step(self.host.as_mut(), day_picker_step, &mut self.last_outcome)
             }
             Step::On { .. } => {
                 Err("the step names a device, and the scene names no devices".to_owned())

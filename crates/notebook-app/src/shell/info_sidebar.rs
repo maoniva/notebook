@@ -113,7 +113,6 @@ impl NotebookShell {
             opacity: self.sidebar_opacity(notebook_editor::Sidebar::Info),
             strip_paper: on_strip.then(|| paper(state)),
             note_actions: None,
-            note_actions_are_over_everything: false,
             note_count,
             controls: Some(self.info_sidebar_controls_in(state)),
         }
@@ -124,7 +123,6 @@ impl NotebookShell {
     pub fn info_sidebar_look(&self) -> InfoSidebarLook {
         InfoSidebarLook {
             note_actions: self.sidebars.note_actions.clone(),
-            note_actions_are_over_everything: self.note_actions_are_over_everything(),
             ..self.sidebars.info_sidebar_look.clone()
         }
     }
@@ -145,13 +143,11 @@ impl NotebookShell {
             opacity,
             strip_paper,
             note_actions,
-            note_actions_are_over_everything,
             note_count,
             controls,
         } = look;
         let placed = &self.sidebars.info_sidebar_look;
         *note_actions == self.sidebars.note_actions
-            && *note_actions_are_over_everything == self.note_actions_are_over_everything()
             && *content == placed.content
             && *shown == placed.shown
             && pin_top.total_cmp(&placed.pin_top).is_eq()

@@ -59,8 +59,8 @@ fn day(values: &mut Values<'_>) -> Result<DaysSinceEpoch, String> {
     days_since_epoch(&date.text).map(DaysSinceEpoch)
 }
 
-/// Takes a step about a day picker of the platform's on `host`, and gives what the app made of it, for a step that
-/// closes the picker.
+/// Takes a step about a day picker of the platform's on `host`, and keeps in `last_outcome` what the app made of a
+/// step that closes the picker.
 ///
 /// # Errors
 ///
@@ -68,7 +68,8 @@ fn day(values: &mut Values<'_>) -> Result<DaysSinceEpoch, String> {
 pub fn take_day_picker_step<H: PlatformMenusAndSheetsHost + ?Sized>(
     host: &mut H,
     step: &DayPickerStep,
-) -> Result<Option<EventOutcome>, String> {
+    last_outcome: &mut Option<EventOutcome>,
+) -> Result<(), String> {
     let open = host.platform_day_picker();
     match step {
         DayPickerStep::ExpectOpen(expected) => check_day_picker(Some(expected), open)?,
@@ -79,10 +80,12 @@ pub fn take_day_picker_step<H: PlatformMenusAndSheetsHost + ?Sized>(
             );
         }
         DayPickerStep::Picks(day) => host.pick_platform_day(*day)?,
-        DayPickerStep::PressesDone => return host.press_done_in_platform_day_picker().map(Some),
-        DayPickerStep::GivesUp => return host.give_up_platform_day_picker().map(Some),
+        DayPickerStep::PressesDone => {
+            *last_outcome = Some(host.press_done_in_platform_day_picker()?);
+        }
+        DayPickerStep::GivesUp => *last_outcome = Some(host.give_up_platform_day_picker()?),
     }
-    Ok(None)
+    Ok(())
 }
 
 fn check_day_picker(

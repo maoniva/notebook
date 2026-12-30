@@ -34,6 +34,9 @@ impl<A> Clone for NoteActionsEvents<A> {
 
 impl<A> Copy for NoteActionsEvents<A> {}
 
+/// The name of the overlay that holds the day picker of a note's written day.
+pub const WRITTEN_DATE_DAY_PICKER: &str = "written date day picker";
+
 #[derive(Debug)]
 struct OverlayProps<A> {
     look: Reactive<InfoSidebarLook>,
@@ -59,7 +62,7 @@ enum ShowsKind {
 const fn kind_of(shows: &NoteActionsShows) -> ShowsKind {
     match shows {
         NoteActionsShows::Menu(_) => ShowsKind::Menu,
-        NoteActionsShows::DayPicker(_) => ShowsKind::DayPicker,
+        NoteActionsShows::DayPicker(..) => ShowsKind::DayPicker,
         NoteActionsShows::Dialog(_) => ShowsKind::Dialog,
     }
 }
@@ -104,7 +107,7 @@ pub fn with_note_actions<A: 'static>(
         )
         .overlay(
             shows_kind(props, ShowsKind::DayPicker),
-            "written date day picker",
+            WRITTEN_DATE_DAY_PICKER,
             props,
             written_date_day_picker,
         )
@@ -140,7 +143,7 @@ fn written_date_day_picker<A: 'static>(props: OverlayProps<A>) -> View<A> {
     });
     let shown = derived("note actions day picker shown", move || {
         open.with(|open| match open {
-            Some(NoteActionsShows::DayPicker(shown)) => Some(shown.as_ref().clone()),
+            Some(NoteActionsShows::DayPicker(shown, _)) => Some(shown.as_ref().clone()),
             _ => None,
         })
         .unwrap_or_else(|| fallback.with(|(now, zone)| empty_day_picker(*now, zone)))
