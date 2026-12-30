@@ -14,15 +14,14 @@ pub struct SlotsLaid {
     splitter: SurfaceSplitter,
     in_app_area: SplitOntoSurfaces,
     in_sheet: SplitOntoSurfaces,
-    seen_in_app_area: SlotsSeen,
-    seen_in_sheet: SlotsSeen,
+    seen_in_app_area: SlotsSeenInOrder,
+    seen_in_sheet: SlotsSeenInOrder,
 }
 
-/// Every slot an area has had, in the order they came.
 #[derive(Debug, Default)]
-struct SlotsSeen(Vec<(Discriminant<PlatformView>, SlotKey)>);
+struct SlotsSeenInOrder(Vec<(Discriminant<PlatformView>, SlotKey)>);
 
-impl SlotsSeen {
+impl SlotsSeenInOrder {
     fn follow(&mut self, views: &[LaidPlatformView]) {
         for (place, laid) in views.iter().enumerate() {
             assert!(

@@ -437,18 +437,6 @@ pub trait ScriptHost: PlatformMenusAndSheetsHost {
         Err("this host lays no paste control of the platform's".to_owned())
     }
 
-    /// Chooses a segment in one of the platform's own segmented controls the last frame lays.
-    ///
-    /// # Errors
-    ///
-    /// Returns why the host cannot, such as a host whose platform has no such control.
-    fn choose_platform_segment(
-        &mut self,
-        _choice: &crate::script::PlatformSegmentChoice,
-    ) -> Result<EventOutcome, String> {
-        Err("this host lays no segmented control of the platform's".to_owned())
-    }
-
     /// How many times the app asked to show the platform's edit menu, or `None` for a host that cannot tell.
     fn edit_menus_shown(&self) -> Option<usize> {
         None

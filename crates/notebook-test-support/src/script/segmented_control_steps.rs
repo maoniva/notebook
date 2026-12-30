@@ -6,7 +6,7 @@ use crate::script::drawn_in_steps::{read_rect, written_rect};
 use crate::script::slot_steps::{
     LaidSlots, PlatformViewsExpectation, SlotsIn, laid_by, read_slots_in,
 };
-use crate::script::steps::{Expectation, ReadStep, Step};
+use crate::script::steps::{Expectation, Step};
 use crate::script::toolbar_steps::ToolbarStep;
 use crate::script::words::Values;
 
@@ -32,25 +32,23 @@ pub struct PlatformSegmentChoice {
     pub segment: String,
 }
 
-/// The steps about the platform's segmented controls.
-pub const SEGMENTED_CONTROL_STEPS: &[(&str, ReadStep)] = &[
-    ("expect platform segmented control", read_expected),
-    ("platform segmented control", |values| {
-        let slots_in = read_slots_in(values)?;
-        let label = values.word("the control's label")?.text.clone();
-        values.exactly("chooses")?;
-        let segment = values.word("the segment's words")?.text.clone();
-        Ok(Step::Toolbar(ToolbarStep::ChoosePlatformSegment(
-            PlatformSegmentChoice {
-                slots_in,
-                label,
-                segment,
-            },
-        )))
-    }),
-];
+/// Reads the segment a script has the person choose in a segmented control of the platform's.
+pub fn read_segment_choice(values: &mut Values<'_>) -> Result<Step, String> {
+    let slots_in = read_slots_in(values)?;
+    let label = values.word("the control's label")?.text.clone();
+    values.exactly("chooses")?;
+    let segment = values.word("the segment's words")?.text.clone();
+    Ok(Step::Toolbar(ToolbarStep::ChoosePlatformSegment(
+        PlatformSegmentChoice {
+            slots_in,
+            label,
+            segment,
+        },
+    )))
+}
 
-fn read_expected(values: &mut Values<'_>) -> Result<Step, String> {
+/// Reads what a script expects of a segmented control of the platform's.
+pub fn read_expected_segmented_control(values: &mut Values<'_>) -> Result<Step, String> {
     let slots_in = read_slots_in(values)?;
     let label = values.word("the control's label")?.text.clone();
     values.exactly("at")?;

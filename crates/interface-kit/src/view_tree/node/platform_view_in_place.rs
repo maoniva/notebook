@@ -57,7 +57,6 @@ impl<A: Clone + 'static> Node<A> {
         })
     }
 
-    /// The key of every slot the view has, the same while the view is in its place in the tree.
     pub(super) const fn slot_key(&self) -> SlotKey {
         SlotKey(self.path)
     }

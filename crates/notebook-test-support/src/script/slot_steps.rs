@@ -5,7 +5,10 @@ use host_test::TestHost;
 
 use crate::script::drawn_in_steps::{read_rect, written_rect};
 use crate::script::paste_control_steps::{ExpectedPasteControl, check_paste_control};
-use crate::script::segmented_control_steps::{ExpectedSegmentedControl, check_segmented_control};
+use crate::script::segmented_control_steps::{
+    ExpectedSegmentedControl, check_segmented_control, read_expected_segmented_control,
+    read_segment_choice,
+};
 use crate::script::steps::{Expectation, ReadStep, Step};
 use crate::script::words::Values;
 
@@ -234,7 +237,8 @@ const fn expecting(expected: PlatformViewsExpectation) -> Step {
     Step::Expect(Expectation::PlatformViews(expected))
 }
 
-/// The steps that say where the last frame's platform view slots sit, and the surfaces it is drawn onto.
+/// The steps that say where the last frame's platform view slots sit and the surfaces it is drawn onto, and those about
+/// the platform's segmented controls.
 pub const SLOT_STEPS: &[(&str, ReadStep)] = &[
     ("expect slots", read_slots),
     ("expect no slot", |values| {
@@ -245,6 +249,11 @@ pub const SLOT_STEPS: &[(&str, ReadStep)] = &[
         )))
     }),
     ("expect finger at", read_finger),
+    (
+        "expect platform segmented control",
+        read_expected_segmented_control,
+    ),
+    ("platform segmented control", read_segment_choice),
     ("expect surfaces", read_surfaces),
 ];
 

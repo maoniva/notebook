@@ -40,9 +40,6 @@ impl<A> View<A> {
         })
     }
 
-    /// The view with the platform's segmented control over it, showing what the property says. It lies there as
-    /// [`Self::platform_paste_control_over`] says of that control, on a host that lays segmented controls of the
-    /// platform's. What the person chooses in it goes to the view's leaf, as a platform event.
     #[must_use]
     pub(crate) fn platform_segmented_control_over(
         self,
