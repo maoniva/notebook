@@ -15,7 +15,7 @@ button the app draws and takes the press of itself, and from a held row (#940, A
 Buttons are built so. Rows are not since #1092: a held row is lifted by `UIContextMenuInteraction`, dimming and all, as the
 owner wished ("The row lifted by iOS", below).
 
-The speed goes to the owner under #940's rule that a noticeably slower menu does.
+The owner decided on 28 December 2026 to use native menus and to measure their speed no further (#1078).
 
 ## What ran
 
