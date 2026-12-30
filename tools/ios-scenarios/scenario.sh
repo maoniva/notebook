@@ -54,7 +54,9 @@ case "$step" in
     xcrun simctl spawn "$SCENARIO_UDID" notifyutil -p "com.maoniva.notebook.scenario.$1"
     ;;
   move-clock-on)
-    printf '%s' "$1" > "$(data)/Documents/clock-moved-on.txt"
+    moved_on="$(data)/Documents/clock-moved-on.txt"
+    before="$(cat "$moved_on" 2>/dev/null || echo 0)"
+    printf '%s' "$((before + $1))" > "$moved_on"
     ;;
   dump)
     rm -f "$(data)/Documents/state.json"

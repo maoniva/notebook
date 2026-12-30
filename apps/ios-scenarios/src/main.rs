@@ -7,8 +7,8 @@
 //! in place of the notebook, for the scenario to compare with; with `NOTEBOOK_TEXT_VIEW_REFERENCE_ABOVE_KEYBOARD` set
 //! too, that text view ends at the top of the keyboard. With `NOTEBOOK_SCENARIO_SHEET` set, a platform sheet with a
 //! button and a slider shows over the notebook. With `NOTEBOOK_SCENARIO_CLOCK_MOVED_ON` naming a file, the app's clock
-//! runs ahead by the seconds in it, so that a scenario checks a long time away without waiting. With `NOTEBOOK_SYNC_SERVER` naming a sync server's address,
-//! in any build, it syncs its library with that server on a sync thread of its own through the test key stores
+//! runs ahead by the seconds in it, so that a scenario checks a long time away without waiting. With
+//! `NOTEBOOK_SYNC_SERVER` naming a sync server's address, in any build, it syncs its library with that server on a sync thread of its own through the test key stores
 //! `com.maoniva.notebook.test-library-key` and `…test-device-key`, never the app's, so that the iPhone can be
 //! checked syncing beside the app. With `NOTEBOOK_MEASURE_SLICE_WRITING` set, it opens no window: it times writing
 //! remote changes of 4, 8, 16 and 32 blocks to `slice-writing.sqlite` in its data folder, as `measure-slice-writing`

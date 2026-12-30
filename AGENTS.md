@@ -37,9 +37,10 @@ An app for writing notes that read as one continuous scroll, being rebuilt in Ru
   it shows what its name says.
 - **A failing scenario.** Reproduce the failure with the shortest script of your own that shows it, fix it against that,
   and run the whole scenario once at the end. Suspect the scenario early: open its picture, read the simulator's log and
-  try the same steps without your change, and call a failure the scenario's own only once they fail there too. After 30
-  minutes on one that may be the scenario's own, report what you know to the agent that gave you the work, or to the
-  owner where there is none, and go on with the rest.
+  try the same steps without your change. Call a failure the scenario's own only once they fail there too or, for
+  something your change adds, once the same steps work by hand. After 30 minutes on one that may be the scenario's own,
+  report what you know to the agent that gave you the work, or in your answer where there is none, and go on with the
+  rest.
 - **After a small fix**, rerun what it can reach, and a few scenarios more where it changed a part many use, such as the
   keyboard or how the app opens. A change to words or docs needs no simulator.
 - **Time in a check.** Move the clock on instead of waiting out a time limit: `device sleeps for` in a script, `awayfor:`

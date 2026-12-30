@@ -2,8 +2,8 @@
 # Five minutes or more after the app was left it opens at a new note with the keyboard up, with no tap on the text, on a
 # launch and on a return to the running app, and letters typed go into the new note. Only the app runs it, with the
 # keyboard down at launch, on a library made by `generate-library --text short-note.txt`, of which it opens a copy that
-# says it was last in use ten minutes ago. It then puts another app in front while the
-# app's clock moves on by 301 seconds. The last line says whether the keys were there to type on and the typed text is all each new note holds.
+# says it was last in use ten minutes ago. It then puts another app in front while the app's clock moves on by 301
+# seconds. The last line says whether the keys were there to type on and the typed text is all each new note holds.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"

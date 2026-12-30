@@ -110,14 +110,11 @@ picker_on 2026-01-15 german-region shot:german-region "$(day 1 0)" sleep:0.5 "$d
 put_the_region_back
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "tap:315,803" sleep:2 "tap:335,660" sleep:1 "tap:366,573" sleep:1.5 \
   "$to_info_sidebar" sleep:1.5 "${open_picker[@]}" shot:dark "$cancel" sleep:1.5 away:1 >/dev/null
-before_away="$(date '+%Y-%m-%d %H:%M:%S')"
 bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "${open_picker[@]}" everylabel:left awayfor:301 sleep:1 \
   everylabel:away shot:away keyson:away "hw:jam" sleep:1 dump:away >/dev/null
 days_written away
-xcrun simctl spawn "$SCENARIO_UDID" log show --style compact --start "$before_away" --predicate \
-  'process == "notebook-ios" AND eventMessage CONTAINS "Setting keyboard minimized = YES"' > "$out/keyboard-minimized.txt"
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
-import json, os, re, sys
+import json, os, sys
 out = sys.argv[1]
 def read(name):
     return open(os.path.join(out, name)).read().strip()
@@ -130,7 +127,6 @@ def written(name):
 def state(name):
     return json.loads(read(f"app-{name}.json"))
 typed = state("away")["text"]
-hardware = bool(re.search(r"^\d{4}-\d\d-\d\d .* notebook-ios\[.*\] .*Setting keyboard minimized = YES$", read("keyboard-minimized.txt"), re.M))
 checks = [
     ("Set Written Date opens the sheet, with the keyboard down", shows("open") and keys("open") == 0, keys("open")),
     ("it is still there after another app", shows("back"), ""),
@@ -155,7 +151,7 @@ checks = [
     ("the week starts on Monday in a German region", "2026-01-05" in written("german-region"), written("german-region")),
     ("five minutes away close it and set nothing", shows("left") and not shows("away") and written("away") == [], written("away")),
     ("and a new note takes typing", typed.lower().endswith("jam"), typed[-20:]),
-    ("with the keys on the screen, unless iOS says a hardware keyboard is attached", keys("away") > 20 or hardware, (keys("away"), hardware)),
+    ("with the keys on the screen", keys("away") > 20, keys("away")),
 ]
 for name, passed, seen in checks:
     print(f"{'pass' if passed else 'FAIL'}: {name} ({seen})")
