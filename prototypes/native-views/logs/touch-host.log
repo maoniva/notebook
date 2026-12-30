@@ -1,0 +1,182 @@
+probe 515170163.61 ready
+probe 515170267.15 missed 4
+objc[20956]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1131c0310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x113218398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+probe 515172217.18 missed 1
+probe 515172455.69 down 330,128 on HostTextInputView
+probe 515172546.96 missed 4
+probe 515172617.52 lift travel=300.0
+probe 515174118.41 down 315,803 on HostTextInputView
+probe 515174167.87 lift travel=0.0
+probe 515174600.50 missed 4
+probe 515174600.96 sheet top 877.5
+probe 515174683.84 missed 3
+probe 515174684.03 sheet top 717.7
+probe 515174700.62 sheet top 687.3
+probe 515174717.29 sheet top 661.0
+probe 515174733.99 sheet top 638.6
+probe 515174750.73 sheet top 620.0
+probe 515174767.29 sheet top 604.8
+probe 515174783.95 sheet top 592.4
+probe 515174800.61 sheet top 582.4
+probe 515174817.31 sheet top 574.4
+probe 515174833.97 sheet top 568.1
+probe 515174850.61 sheet top 563.1
+probe 515174867.27 sheet top 559.1
+probe 515174883.91 sheet top 556.0
+probe 515174900.58 sheet top 553.6
+probe 515174917.28 sheet top 551.7
+probe 515174934.11 sheet top 550.2
+probe 515174950.76 sheet top 549.1
+probe 515174967.48 sheet top 548.2
+probe 515174984.19 sheet top 547.5
+probe 515175000.78 sheet top 547.0
+probe 515175034.10 sheet top 546.3
+probe 515175084.06 sheet top 545.7
+probe 515175334.16 sheet {{8, 545.29353233830852}, {386, 320.70646766169148}} scroller {{8, 545.29353233830852}, {386, 320.70646766169148}} content {402, 934}
+probe 515175342.44 natural size {195, 32}
+probe 515175343.64 control at {{132.82587064676616, 644.19402985074635}, {241.97014925373131, 32.646766169154262}}
+probe 515175343.68 has UIScrollViewDelayedTouchesBeganGestureRecognizer on HostChildScrollView
+probe 515175343.69 has UIScrollViewPanGestureRecognizer on HostChildScrollView
+probe 515175343.70 has UIScrollViewKnobLongPressGestureRecognizer on HostChildScrollView
+probe 515175343.71 has UIScrollViewKnobLongPressGestureRecognizer on HostChildScrollView
+probe 515175343.72 has UIHoverGestureRecognizer on HostChildScrollView
+probe 515175343.73 has _UIDragAutoScrollGestureRecognizer on HostChildScrollView
+probe 515175343.74 has _UIPressGestureRecognizer on HostChildScrollView
+probe 515175343.76 has UIPanGestureRecognizer:_UISheetInteractionBackgroundDismissRecognizer on UIDropShadowView
+probe 515175343.77 has _UISystemGestureGateGestureRecognizer on UIWindow
+probe 515175343.78 has _UISystemGestureGateGestureRecognizer on UIWindow
+probe 515175343.79 has _UIHomeAffordanceGateGestureRecognizer:com.apple.UIKit.HomeAffordanceGate on UIWindow
+probe 515175343.80 has UITapGestureRecognizer on UIWindow
+probe 515175343.81 has UIPanGestureRecognizer:com.apple.UIKit.UISheetPresentationControllerExteriorPanGesture on UIWindow
+probe 515175343.82 has _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow
+probe 515176368.15 down 250,660 on UISegmentedControl
+probe 515176372.62 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=4.5
+probe 515176417.39 lift travel=0.0
+probe 515176417.81 ended _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=49.7
+probe 515176424.04 sheet top 544.8
+probe 515176426.15 control chose 1 travel=0.0
+probe 515177235.45 down 290,660 on UISegmentedControl
+probe 515177237.18 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=1.7
+probe 515177334.51 sheet top 544.3
+probe 515177384.49 sheet top 543.8
+probe 515177984.33 lift travel=120.0
+probe 515177985.01 ended _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=120.0 after_down_ms=749.6
+probe 515177991.29 control chose 0 travel=120.0
+probe 515178067.49 sheet top 544.5
+probe 515178117.40 sheet top 545.0
+probe 515178784.74 down 170,660 on UISegmentedControl
+probe 515178785.55 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=0.8
+probe 515178885.17 sheet top 544.3
+probe 515178934.52 sheet top 543.8
+probe 515179434.30 lift travel=133.4
+probe 515179434.89 ended _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=133.4 after_down_ms=650.2
+probe 515179439.39 control chose 2 travel=133.4
+probe 515179517.37 sheet top 544.4
+probe 515179567.26 sheet top 545.0
+probe 515180235.41 down 300,660 on UISegmentedControl
+probe 515180236.90 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=1.5
+probe 515180335.07 sheet top 544.3
+probe 515180384.64 sheet top 543.8
+probe 515180884.06 lift travel=176.9
+probe 515180884.42 ended _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=176.9 after_down_ms=649.0
+probe 515180888.06 control chose 0 travel=176.9
+probe 515180934.08 sheet top 544.3
+probe 515181000.62 sheet top 544.9
+probe 515182435.05 down 250,660 on UISegmentedControl
+probe 515182436.69 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=1.7
+probe 515182534.67 sheet top 544.2
+probe 515182584.76 sheet top 543.7
+probe 515182850.64 sheet top 543.2
+probe 515183084.32 lift travel=100.0
+probe 515183084.94 ended _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=100.0 after_down_ms=649.9
+probe 515183150.78 sheet top 543.7
+probe 515183184.04 sheet top 544.3
+probe 515183217.36 sheet top 544.9
+probe 515183317.41 sheet top 545.5
+probe 515184818.66 down 60,600 on HostChildScrollView
+probe 515184820.44 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=1.8
+probe 515184885.22 sheet top 544.8
+probe 515184902.74 began UIScrollViewPanGestureRecognizer on HostChildScrollView travel=26.7 after_down_ms=84.1
+probe 515184934.42 sheet top 553.4
+probe 515184950.98 sheet top 562.2
+probe 515184967.63 sheet top 571.4
+probe 515184984.93 sheet top 580.6
+probe 515185001.61 sheet top 589.7
+probe 515185018.26 sheet top 598.8
+probe 515185034.84 sheet top 607.8
+probe 515185051.76 sheet top 616.5
+probe 515185068.11 sheet top 625.7
+probe 515185085.16 sheet top 634.9
+probe 515185101.09 sheet top 643.8
+probe 515185117.25 sheet top 653.2
+probe 515185167.24 sheet top 681.7
+probe 515185200.61 sheet top 682.5
+probe 515185233.98 sheet top 683.1
+probe 515185267.32 sheet top 683.7
+probe 515185300.59 sheet top 684.4
+probe 515185334.04 sheet top 685.1
+probe 515185467.61 lift travel=160.0
+probe 515185468.26 ended _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=160.0 after_down_ms=649.6
+probe 515185471.03 ended UIScrollViewPanGestureRecognizer on HostChildScrollView travel=160.0 after_down_ms=652.4
+probe 515185483.97 sheet top 681.7
+probe 515185500.93 sheet top 670.7
+probe 515185517.45 sheet top 656.2
+probe 515185534.13 sheet top 640.6
+probe 515185550.79 sheet top 625.6
+probe 515185567.63 sheet top 611.7
+probe 515185583.98 sheet top 599.8
+probe 515185600.77 sheet top 589.5
+probe 515185617.45 sheet top 580.8
+probe 515185634.27 sheet top 573.8
+probe 515185650.92 sheet top 567.9
+probe 515185667.45 sheet top 563.1
+probe 515185684.11 sheet top 559.3
+probe 515185700.89 sheet top 556.3
+probe 515185717.60 sheet top 553.9
+probe 515185734.12 sheet top 552.0
+probe 515185750.79 sheet top 550.5
+probe 515185767.45 sheet top 549.3
+probe 515185784.29 sheet top 548.4
+probe 515185800.78 sheet top 547.7
+probe 515185817.44 sheet top 547.1
+probe 515185850.90 sheet top 546.4
+probe 515185900.78 sheet top 545.8
+probe 515186484.51 down 100,798 on HostChildScrollView
+probe 515186485.41 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=0.9
+probe 515186534.42 sheet top 545.0
+probe 515186583.84 missed 1
+probe 515186583.91 offset HostScrollView 81002.00 from 73405.00 after_down_ms=99.4 travel=33.3
+*** Terminating app due to uncaught exception 'NSGenericException', reason: '*** Collection <NSConcreteMapTable: 0x1111c0c80> was mutated while being enumerated.'
+*** First throw call stack:
+(
+	0   CoreFoundation                      0x00000001804c3dec __exceptionPreprocess + 172
+	1   libobjc.A.dylib                     0x0000000180063438 objc_exception_throw + 72
+	2   CoreFoundation                      0x00000001804c32f8 +[__NSFastEnumerationEnumerator allocWithZone:] + 0
+	3   Foundation                          0x00000001810da28c -[NSConcreteMapTable countByEnumeratingWithState:objects:count:] + 112
+	4   probe.dylib                         0x0000000102207eb0 -[Probe refresh:] + 1428
+	5   QuartzCore                          0x000000018cdecdf8 _ZN2CA7Display15DisplayLinkItem9dispatch_ERNS_8SignPost8IntervalILNS2_11CAEventCodeE835322056EEE + 56
+	6   QuartzCore                          0x000000018cde87dc _ZN2CA7Display11DisplayLink14dispatch_itemsEyyy + 804
+	7   QuartzCore                          0x000000018cdefee4 _ZN2CA7Display11DisplayLink31dispatch_deferred_display_linksEj + 340
+	8   UIKitCore                           0x000000018590339c _UIUpdateSequenceRunNext + 120
+	9   UIKitCore                           0x00000001863b6064 schedulerStepScheduledMainSectionContinue + 56
+	10  UpdateCycle                         0x00000002343d22c0 _ZN2UC10DriverCore18continueProcessingEv + 80
+	11  CoreFoundation                      0x00000001803e6c50 __CFMachPortPerform + 164
+	12  CoreFoundation                      0x0000000180423628 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE1_PERFORM_FUNCTION__ + 56
+	13  CoreFoundation                      0x0000000180422c78 __CFRunLoopDoSource1 + 476
+	14  CoreFoundation                      0x0000000180421d44 __CFRunLoopRun + 2100
+	15  CoreFoundation                      0x000000018041c904 _CFRunLoopRunSpecificWithOptions + 496
+	16  GraphicsServices                    0x00000001933599c0 GSEventRunModal + 116
+	17  UIKitCore                           0x00000001864a54cc -[UIApplication _run] + 776
+	18  UIKitCore                           0x0000000186b9f910 UIApplicationMain + 120
+	19  notebook-ios                        0x00000001012923cc _RNvMNtCsbVCTB4SB2rj_12objc2_ui_kit11applicationNtNtNtB4_9generated15___UIApplication13UIApplication4main + 60
+	20  notebook-ios                        0x00000001012699e8 _RNvNtCsdAnpIyYKInc_8host_ios11application3run + 316
+	21  notebook-ios                        0x0000000100980a04 _RINvCsdAnpIyYKInc_8host_ios3runNtNtCs2bHABBiBBAP_12notebook_app12notebook_app11NotebookAppECs2CphQD3jFjL_22notebook_ios_scenarios + 100
+	22  notebook-ios                        0x000000010098029c _RNvCs2CphQD3jFjL_22notebook_ios_scenarios4main + 2696
+	23  notebook-ios                        0x0000000100974d80 _RINvNtNtCsaW2cccCrsar_3std3sys9backtrace28___rust_begin_short_backtraceFENtNtB6_7process8ExitCodeB19_ECs2CphQD3jFjL_22notebook_ios_scenarios + 12
+	24  notebook-ios                        0x00000001009855e0 _RNCINvNtCsaW2cccCrsar_3std2rt10lang_startNtNtB6_7process8ExitCodeE0Cs2CphQD3jFjL_22notebook_ios_scenarios + 16
+	25  notebook-ios                        0x000000010158117c _RNvNtCsaW2cccCrsar_3std2rt19lang_start_internal + 540
+	26  notebook-ios                        0x00000001009808c0 main + 52
+	27  dyld                                0x00000001022830e4 start_sim + 20
+	28  ???                                 0x00000001025dc4e4 0x0 + 4334666980
+)
+libc++abi: terminating due to uncaught exception of type NSException

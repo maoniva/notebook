@@ -1,0 +1,27 @@
+probe 516866526.47 ready
+objc[88401]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1158d8310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x11399c398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+probe 516868954.57 missed 1
+probe 516868967.14 missed 1
+probe 516869224.86 down 100,200 on HostTextInputView
+probe 516869268.44 lift travel=0.0
+probe 516869533.23 began UITextMultiTapRecognizer:UITextInteractionNameSingleTap on HostTextInputView travel=0.0 after_down_ms=308.4
+probe 516869627.92 missed 21
+probe 516869668.34 ended UITextMultiTapRecognizer:UITextInteractionNameSingleTap on HostTextInputView travel=0.0 after_down_ms=443.5
+probe 516871285.88 down 110,263 on HostTextInputView
+probe 516871318.50 lift travel=0.0
+probe 516871349.65 began UITextMultiTapRecognizer:UITextInteractionNameSingleTap on HostTextInputView travel=0.0 after_down_ms=63.8
+probe 516871352.56 missed 2
+probe 516871418.00 down 110,263 on HostTextInputView
+probe 516871419.23 contest: prevented by UITextMultiTapRecognizer:UITextInteractionNameSingleTap on HostTextInputView
+probe 516871450.60 lift travel=0.0
+probe 516871544.96 missed 5
+probe 516871807.67 ended UITextMultiTapRecognizer:UITextInteractionNameSingleTap on HostTextInputView travel=0.0 after_down_ms=389.7
+probe 516873701.33 down 140,275 on HostTextInputView
+probe 516873751.07 contest: prevented by UITextRangeAdjustmentGestureRecognizer:UITextInteractionNameRangeAdjustment on HostTextInputView
+probe 516873806.57 began UITextRangeAdjustmentGestureRecognizer:UITextInteractionNameRangeAdjustment on HostTextInputView travel=13.3 after_down_ms=105.2
+probe 516873817.72 missed 1
+probe 516874301.28 missed 25
+probe 516874334.71 missed 1
+probe 516874751.09 lift travel=120.0
+probe 516874786.91 ended UITextRangeAdjustmentGestureRecognizer:UITextInteractionNameRangeAdjustment on HostTextInputView travel=120.0 after_down_ms=1085.6
+probe 516874800.53 missed 3

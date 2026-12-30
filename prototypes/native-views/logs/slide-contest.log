@@ -1,0 +1,126 @@
+probe 516137319.16 ready
+objc[80235]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x114c60310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x11265c398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+probe 516139972.24 down 330,128 on HostTextInputView
+probe 516139984.12 contest: claims at travel 33.3
+probe 516139987.55 began Contest on UIWindow travel=33.3 after_down_ms=15.3
+probe 516140134.56 lift travel=300.0
+probe 516140134.99 ended Contest on UIWindow travel=300.0 after_down_ms=162.8
+probe 516141634.62 down 315,803 on HostTextInputView
+probe 516141684.28 lift travel=0.0
+probe 516142150.55 missed 5
+probe 516142150.85 sheet top 869.9
+probe 516142167.15 missed 1
+probe 516142167.34 sheet top 842.9
+probe 516142183.95 sheet top 807.8
+probe 516142200.64 sheet top 770.5
+probe 516142217.32 sheet top 734.7
+probe 516142233.91 sheet top 702.3
+probe 516142250.60 sheet top 673.8
+probe 516142267.36 sheet top 649.4
+probe 516142284.05 sheet top 629.0
+probe 516142300.69 sheet top 612.1
+probe 516142317.46 sheet top 598.3
+probe 516142334.29 sheet top 587.1
+probe 516142350.99 sheet top 578.1
+probe 516142384.09 sheet top 565.4
+probe 516142400.75 sheet top 561.0
+probe 516142417.40 sheet top 557.5
+probe 516142433.90 sheet top 554.7
+probe 516142450.58 sheet top 552.6
+probe 516142467.29 sheet top 550.9
+probe 516142484.01 sheet top 549.6
+probe 516142500.72 sheet top 548.6
+probe 516142517.38 sheet top 547.8
+probe 516142534.22 sheet top 547.2
+probe 516142567.57 sheet top 546.4
+probe 516142617.59 sheet top 545.8
+probe 516142650.96 sheet top 545.3
+probe 516142885.58 sheet {{8, 545.29353233830852}, {386, 320.70646766169148}} scroller {{8, 545.29353233830852}, {386, 320.70646766169148}} content {402, 934}
+probe 516142889.03 natural size {195, 32}
+probe 516142890.01 control at {{132.82587064676616, 644.19402985074635}, {241.97014925373131, 32.646766169154262}}
+probe 516142890.04 has UIScrollViewDelayedTouchesBeganGestureRecognizer on HostChildScrollView
+probe 516142890.05 has UIScrollViewPanGestureRecognizer on HostChildScrollView
+probe 516142890.06 has UIScrollViewKnobLongPressGestureRecognizer on HostChildScrollView
+probe 516142890.07 has UIScrollViewKnobLongPressGestureRecognizer on HostChildScrollView
+probe 516142890.08 has UIHoverGestureRecognizer on HostChildScrollView
+probe 516142890.09 has _UIDragAutoScrollGestureRecognizer on HostChildScrollView
+probe 516142890.10 has _UIPressGestureRecognizer on HostChildScrollView
+probe 516142890.12 has UIPanGestureRecognizer:_UISheetInteractionBackgroundDismissRecognizer on UIDropShadowView
+probe 516142890.13 has _UISystemGestureGateGestureRecognizer on UIWindow
+probe 516142890.14 has _UISystemGestureGateGestureRecognizer on UIWindow
+probe 516142890.15 has _UIHomeAffordanceGateGestureRecognizer:com.apple.UIKit.HomeAffordanceGate on UIWindow
+probe 516142890.15 has UITapGestureRecognizer on UIWindow
+probe 516142890.16 has Contest on UIWindow
+probe 516142890.17 has UIPanGestureRecognizer:com.apple.UIKit.UISheetPresentationControllerExteriorPanGesture on UIWindow
+probe 516142890.18 has _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow
+probe 516143885.19 down 100,798 on HostChildScrollView
+probe 516143885.40 contest: nothing of ours, fails on the way down
+probe 516143891.49 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=6.3
+probe 516143934.38 contest: claims at travel 8.3
+probe 516143934.99 began Contest on HostSheetView travel=8.3 after_down_ms=49.8
+probe 516143984.88 missed 1
+probe 516143985.17 offset HostScrollView 81002.00 from 73405.00 after_down_ms=100.0 travel=33.3
+probe 516143985.28 sheet top 544.3
+probe 516144018.26 missed 1
+probe 516144018.34 offset HostScrollView 99015.00 from 81002.00 after_down_ms=133.2 travel=50.0
+probe 516144034.66 sheet top 543.8
+probe 516144051.15 offset HostScrollView 111715.00 from 99015.00 after_down_ms=166.0 travel=66.7
+probe 516144084.48 offset HostScrollView 123583.00 from 111715.00 after_down_ms=199.3 travel=83.3
+probe 516144117.94 offset HostScrollView 132934.00 from 123583.00 after_down_ms=232.8 travel=100.0
+probe 516144151.31 offset HostScrollView 146559.00 from 132934.00 after_down_ms=266.1 travel=116.7
+probe 516144184.31 offset HostScrollView 157969.00 from 146559.00 after_down_ms=299.1 travel=133.3
+probe 516144217.60 offset HostScrollView 170843.00 from 157969.00 after_down_ms=332.4 travel=150.0
+probe 516144634.32 lift travel=163.1
+probe 516144635.19 ended _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=163.1 after_down_ms=750.0
+probe 516144635.38 ended Contest on HostSheetView travel=163.1 after_down_ms=750.2
+probe 516144700.80 sheet top 544.4
+probe 516144750.97 sheet top 544.9
+probe 516146435.28 down 250,660 on LettingControl
+probe 516146435.53 contest: nothing of ours, fails on the way down
+probe 516146435.59 contest: nothing of ours, fails on the way down
+probe 516146436.66 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=1.4
+probe 516146484.47 control asked: UIPanGestureRecognizer:_UISheetInteractionBackgroundDismissRecognizer on UIDropShadowView may begin: itself 0, letting 1
+probe 516146484.79 control asked: UIScrollViewPanGestureRecognizer on HostChildScrollView may begin: itself 0, letting 1
+probe 516146502.16 began UIScrollViewPanGestureRecognizer on HostChildScrollView travel=23.0 after_down_ms=66.9
+probe 516146534.38 sheet top 556.2
+probe 516146551.80 sheet top 568.4
+probe 516146568.00 sheet top 579.9
+probe 516146584.41 sheet top 591.9
+probe 516146601.64 sheet top 603.6
+probe 516146617.73 sheet top 615.3
+probe 516146634.84 sheet top 626.9
+probe 516146651.09 sheet top 638.9
+probe 516146668.31 sheet top 650.3
+probe 516146684.97 sheet top 662.1
+probe 516146701.77 sheet top 674.3
+probe 516146718.19 sheet top 686.0
+probe 516146734.90 sheet top 698.5
+probe 516146751.54 sheet top 710.8
+probe 516146768.24 sheet top 723.1
+probe 516146784.21 lift travel=208.0
+probe 516146784.78 ended _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=208.0 after_down_ms=349.5
+probe 516146787.21 ended UIScrollViewPanGestureRecognizer on HostChildScrollView travel=208.0 after_down_ms=352.0
+probe 516146787.43 sheet top 735.4
+probe 516146800.78 sheet top 745.9
+probe 516146817.47 sheet top 762.2
+probe 516146834.17 sheet top 779.2
+probe 516146850.76 sheet top 795.3
+probe 516146868.12 sheet top 810.3
+probe 516146884.22 sheet top 822.9
+probe 516146900.93 sheet top 833.8
+probe 516146917.55 sheet top 842.9
+probe 516146934.29 sheet top 850.4
+probe 516146950.94 sheet top 856.4
+probe 516146967.45 sheet top 861.1
+probe 516146984.10 sheet top 865.2
+probe 516147000.77 sheet top 868.3
+probe 516147017.45 sheet top 870.8
+probe 516147034.11 sheet top 872.7
+probe 516147050.82 sheet top 874.2
+probe 516147067.60 sheet top 875.3
+probe 516147084.12 sheet top 876.2
+probe 516147100.77 sheet top 876.9
+probe 516147117.47 sheet top 877.4
+probe 516147150.91 sheet top 878.2
+probe 516147200.97 sheet top 878.8
+probe 516147317.22 sheet gone

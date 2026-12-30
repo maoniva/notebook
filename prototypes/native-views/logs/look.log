@@ -1,0 +1,51 @@
+probe 515131121.63 ready
+objc[91180]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x115990310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x115a0c398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+probe 515132950.47 missed 2
+probe 515133837.99 down 330,128 on HostTextInputView
+probe 515133931.14 missed 4
+probe 515134000.75 lift travel=300.0
+probe 515135519.14 down 315,803 on HostTextInputView
+probe 515135533.84 missed 1
+probe 515135568.34 lift travel=0.0
+probe 515136033.82 missed 5
+probe 515136034.10 sheet top 872.9
+probe 515136133.80 missed 5
+probe 515136134.29 sheet top 677.3
+probe 515136150.55 sheet top 652.9
+probe 515136167.21 sheet top 631.9
+probe 515136183.98 sheet top 614.4
+probe 515136200.56 sheet top 600.3
+probe 515136217.24 sheet top 588.8
+probe 515136233.95 sheet top 579.5
+probe 515136250.59 sheet top 572.1
+probe 515136267.25 sheet top 566.2
+probe 515136283.96 sheet top 561.6
+probe 515136300.61 sheet top 558.0
+probe 515136317.35 sheet top 555.1
+probe 515136333.98 sheet top 552.9
+probe 515136350.68 sheet top 551.1
+probe 515136367.27 sheet top 549.8
+probe 515136383.92 sheet top 548.8
+probe 515136400.62 sheet top 547.9
+probe 515136417.36 sheet top 547.3
+probe 515136450.85 sheet top 546.5
+probe 515136500.79 sheet top 545.8
+probe 515136534.12 sheet top 545.3
+probe 515136767.69 sheet {{8, 545.29353233830852}, {386, 320.70646766169148}} scroller {{8, 545.29353233830852}, {386, 320.70646766169148}} content {402, 934}
+probe 515136780.18 natural size {195, 32}
+probe 515136782.62 control at {{161.6318407960199, 564.497512437811}, {201.64179104477608, 30.726368159203957}}
+probe 515136782.70 has UIScrollViewDelayedTouchesBeganGestureRecognizer on HostChildScrollView
+probe 515136782.73 has UIScrollViewPanGestureRecognizer on HostChildScrollView
+probe 515136782.76 has UIScrollViewKnobLongPressGestureRecognizer on HostChildScrollView
+probe 515136782.79 has UIScrollViewKnobLongPressGestureRecognizer on HostChildScrollView
+probe 515136782.82 has UIHoverGestureRecognizer on HostChildScrollView
+probe 515136782.85 has _UIDragAutoScrollGestureRecognizer on HostChildScrollView
+probe 515136782.87 has _UIPressGestureRecognizer on HostChildScrollView
+probe 515136782.92 has UIPanGestureRecognizer:_UISheetInteractionBackgroundDismissRecognizer on UIDropShadowView
+probe 515136782.95 has _UISystemGestureGateGestureRecognizer on UIWindow
+probe 515136782.97 has _UISystemGestureGateGestureRecognizer on UIWindow
+probe 515136783.00 has _UIHomeAffordanceGateGestureRecognizer:com.apple.UIKit.HomeAffordanceGate on UIWindow
+probe 515136783.03 has UITapGestureRecognizer on UIWindow
+probe 515136783.05 has UIPanGestureRecognizer:com.apple.UIKit.UISheetPresentationControllerExteriorPanGesture on UIWindow
+probe 515136783.08 has _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow
+probe 515136783.85 missed 1

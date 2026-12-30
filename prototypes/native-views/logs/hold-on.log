@@ -1,0 +1,37 @@
+probe 516172957.27 ready
+objc[84653]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x117594310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x115174398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+probe 516175391.99 missed 1
+probe 516175400.58 missed 1
+probe 516175625.16 down 200,300 on HostTextInputView
+probe 516175633.83 missed 1
+probe 516175788.39 began _UITouchDurationObservingGestureRecognizer:com.apple.UIKit.longPressClickDriverPrimary on HostTextInputView travel=0.0 after_down_ms=163.3
+probe 516175788.70 began _UITouchDurationObservingGestureRecognizer:com.apple.UIKit.longPressClickDriverPrimary on HostRootView travel=0.0 after_down_ms=163.6
+probe 516175788.94 cancelled _UITouchDurationObservingGestureRecognizer:com.apple.UIKit.longPressClickDriverPrimary on HostTextInputView travel=0.0 after_down_ms=163.8
+probe 516175789.12 cancelled _UITouchDurationObservingGestureRecognizer:com.apple.UIKit.longPressClickDriverPrimary on HostRootView travel=0.0 after_down_ms=164.0
+probe 516176186.44 contest: prevented by UIVariableDelayLoupeGesture:UITextInteractionNameInteractiveRefinement on HostTextInputView
+probe 516176397.33 began UIVariableDelayLoupeGesture:UITextInteractionNameInteractiveRefinement on HostTextInputView travel=0.0 after_down_ms=772.2
+probe 516176401.01 missed 16
+probe 516176517.25 missed 5
+probe 516176633.97 lift travel=0.0
+probe 516176655.36 ended UIVariableDelayLoupeGesture:UITextInteractionNameInteractiveRefinement on HostTextInputView travel=0.0 after_down_ms=1030.2
+probe 516176683.85 missed 3
+probe 516178468.42 down 200,820 on UIKeyboardDockView
+probe 516178517.35 lift travel=0.0
+probe 516179519.23 down 60,500 on HostTextInputView
+probe 516179568.34 contest: claims at travel 15.7
+probe 516179569.23 began Contest on UIWindow travel=15.7 after_down_ms=50.0
+probe 516179617.80 missed 2
+probe 516179640.57 missed 1
+probe 516179867.56 lift travel=280.0
+probe 516179867.72 ended Contest on UIWindow travel=280.0 after_down_ms=348.5
+probe 516180017.71 missed 1
+probe 516181368.87 down 150,320 on HostChildScrollView
+probe 516181563.18 began _UITouchDurationObservingGestureRecognizer:com.apple.UIKit.longPressClickDriverPrimary on HostRootView travel=0.0 after_down_ms=194.4
+probe 516181574.11 missed 2
+probe 516181786.43 contest: prevented by _UIRelationshipGestureRecognizer:com.apple.UIKit.clickPresentationExclusion on HostRootView
+probe 516181787.17 ended _UIRelationshipGestureRecognizer:com.apple.UIKit.clickPresentationExclusion on HostRootView travel=0.0 after_down_ms=418.3
+probe 516181787.70 ended _UIRelationshipGestureRecognizer:com.apple.UIKit.clickPresentationFailure on HostRootView travel=0.0 after_down_ms=418.9
+probe 516182174.45 missed 4
+probe 516182184.96 cancelled _UITouchDurationObservingGestureRecognizer:com.apple.UIKit.longPressClickDriverPrimary on HostRootView travel=0.0 after_down_ms=816.1
+probe 516182217.21 missed 1
+probe 516182650.90 lift travel=0.0

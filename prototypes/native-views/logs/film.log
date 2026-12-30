@@ -1,0 +1,8 @@
+probe 516451484.95 ready
+objc[28145]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1151e8310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x115264398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+probe 516453567.14 missed 2
+probe 516455133.84 missed 28
+probe 516459121.75 surfaces exact count=1 refreshes=240 missed=0 mean_ms=3.32 slowest_ms=4.93 worst_wait_for_drawable_ms=3.22 resizes=240 memory_mb_before=40.1 peak=40.3 metal_mb=0.0
+probe 516464684.74 surfaces rounded count=1 refreshes=240 missed=0 mean_ms=2.18 slowest_ms=8.42 worst_wait_for_drawable_ms=5.41 resizes=49 memory_mb_before=40.1 peak=42.9 metal_mb=0.0
+probe 516470668.39 surfaces full count=1 refreshes=240 missed=0 mean_ms=1.14 slowest_ms=9.33 worst_wait_for_drawable_ms=2.39 resizes=1 memory_mb_before=44.1 peak=44.1 metal_mb=0.0
+probe 516476670.59 surfaces control count=1 refreshes=240 missed=0 mean_ms=1.21 slowest_ms=2.86 worst_wait_for_drawable_ms=1.45 resizes=1 memory_mb_before=44.1 peak=44.9 metal_mb=0.0

@@ -1,0 +1,34 @@
+probe 516188225.86 ready
+objc[88749]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x119498310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x117080398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+probe 516188450.51 missed 1
+probe 516190636.37 missed 1
+probe 516190650.83 missed 1
+probe 516190873.25 down 200,300 on HostTextInputView
+probe 516191433.82 missed 3
+probe 516191868.01 lift travel=0.0
+probe 516192092.20 began UIVariableDelayLoupeGesture:UITextInteractionNameInteractiveRefinement on HostTextInputView travel=0.0 after_down_ms=1219.0
+probe 516192113.17 ended UIVariableDelayLoupeGesture:UITextInteractionNameInteractiveRefinement on HostTextInputView travel=0.0 after_down_ms=1239.9
+probe 516192113.35 began _UITouchDurationObservingGestureRecognizer:com.apple.UIKit.longPressClickDriverPrimary on HostTextInputView travel=0.0 after_down_ms=1240.1
+probe 516192113.41 cancelled _UITouchDurationObservingGestureRecognizer:com.apple.UIKit.longPressClickDriverPrimary on HostTextInputView travel=0.0 after_down_ms=1240.2
+probe 516192133.84 missed 14
+probe 516192167.18 missed 1
+probe 516192400.51 missed 4
+probe 516193751.68 down 200,820 on UIKeyboardDockView
+probe 516193817.39 lift travel=0.0
+probe 516194852.94 down 60,500 on HostTextInputView
+probe 516194901.46 contest: claims at travel 15.7
+probe 516194906.14 began Contest on UIWindow travel=15.7 after_down_ms=53.2
+probe 516194951.24 missed 2
+probe 516194984.35 missed 1
+probe 516195200.92 lift travel=280.0
+probe 516195201.14 ended Contest on UIWindow travel=280.0 after_down_ms=348.2
+probe 516195333.90 missed 1
+probe 516196702.68 down 150,320 on HostChildScrollView
+probe 516197934.71 lift travel=0.0
+probe 516197978.38 began _UITouchDurationObservingGestureRecognizer:com.apple.UIKit.longPressClickDriverPrimary on HostRootView travel=0.0 after_down_ms=1275.7
+probe 516197978.82 ended _UITouchDurationObservingGestureRecognizer:com.apple.UIKit.longPressClickDriverPrimary on HostRootView travel=0.0 after_down_ms=1276.2
+probe 516198033.80 missed 6
+probe 516198033.91 offset HostScrollView 48881.00 from 73405.00 after_down_ms=1331.3 travel=0.0
+probe 516198461.45 missed 25
+probe 516198517.15 missed 2
+probe 516198550.63 offset HostScrollView 48141.00 from 48881.00 after_down_ms=1848.0 travel=0.0

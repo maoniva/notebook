@@ -1,0 +1,376 @@
+probe 516117221.91 ready
+objc[79947]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x112ef8310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x112d64398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+probe 516119855.79 down 330,128 on HostTextInputView
+probe 516119867.50 contest: claims at travel 33.3
+probe 516119870.60 began Contest on UIWindow travel=33.3 after_down_ms=14.8
+probe 516120017.84 lift travel=300.0
+probe 516120018.21 ended Contest on UIWindow travel=300.0 after_down_ms=162.4
+probe 516121536.74 down 315,803 on HostTextInputView
+probe 516121550.49 missed 1
+probe 516121584.85 lift travel=0.0
+probe 516122017.17 missed 4
+probe 516122017.47 sheet top 875.8
+probe 516122034.04 sheet top 853.5
+probe 516122050.67 sheet top 820.3
+probe 516122067.33 sheet top 783.2
+probe 516122083.88 sheet top 746.9
+probe 516122100.61 sheet top 713.1
+probe 516122117.42 sheet top 682.9
+probe 516122134.07 sheet top 657.2
+probe 516122150.69 sheet top 635.5
+probe 516122167.28 sheet top 617.6
+probe 516122184.02 sheet top 602.7
+probe 516122200.72 sheet top 590.8
+probe 516122217.43 sheet top 581.1
+probe 516122250.78 sheet top 567.2
+probe 516122267.55 sheet top 562.4
+probe 516122284.12 sheet top 558.6
+probe 516122300.59 sheet top 555.6
+probe 516122317.28 sheet top 553.3
+probe 516122333.93 sheet top 551.4
+probe 516122350.74 sheet top 550.0
+probe 516122367.47 sheet top 548.9
+probe 516122384.09 sheet top 548.1
+probe 516122400.80 sheet top 547.4
+probe 516122417.46 sheet top 546.9
+probe 516122450.85 sheet top 546.2
+probe 516122500.73 sheet top 545.7
+probe 516122752.19 sheet {{8, 545.29353233830852}, {386, 320.70646766169148}} scroller {{8, 545.29353233830852}, {386, 320.70646766169148}} content {402, 934}
+probe 516122755.73 natural size {195, 32}
+probe 516122757.02 control at {{132.82587064676616, 644.19402985074635}, {241.97014925373131, 32.646766169154262}}
+probe 516122757.05 has UIScrollViewDelayedTouchesBeganGestureRecognizer on HostChildScrollView
+probe 516122757.07 has UIScrollViewPanGestureRecognizer on HostChildScrollView
+probe 516122757.08 has UIScrollViewKnobLongPressGestureRecognizer on HostChildScrollView
+probe 516122757.09 has UIScrollViewKnobLongPressGestureRecognizer on HostChildScrollView
+probe 516122757.11 has UIHoverGestureRecognizer on HostChildScrollView
+probe 516122757.12 has _UIDragAutoScrollGestureRecognizer on HostChildScrollView
+probe 516122757.13 has _UIPressGestureRecognizer on HostChildScrollView
+probe 516122757.15 has UIPanGestureRecognizer:_UISheetInteractionBackgroundDismissRecognizer on UIDropShadowView
+probe 516122757.16 has _UISystemGestureGateGestureRecognizer on UIWindow
+probe 516122757.17 has _UISystemGestureGateGestureRecognizer on UIWindow
+probe 516122757.18 has _UIHomeAffordanceGateGestureRecognizer:com.apple.UIKit.HomeAffordanceGate on UIWindow
+probe 516122757.19 has UITapGestureRecognizer on UIWindow
+probe 516122757.20 has Contest on UIWindow
+probe 516122757.21 has UIPanGestureRecognizer:com.apple.UIKit.UISheetPresentationControllerExteriorPanGesture on UIWindow
+probe 516122757.23 has _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow
+probe 516123785.79 down 250,660 on LettingControl
+probe 516123790.64 contest: nothing of ours, fails on the way down
+probe 516123791.18 contest: nothing of ours, fails on the way down
+probe 516123794.68 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=8.9
+probe 516123800.49 missed 1
+probe 516123834.18 lift travel=0.0
+probe 516123834.98 ended _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=49.2
+probe 516123852.04 control chose 1 travel=0.0
+probe 516123867.16 missed 1
+probe 516123867.36 sheet top 544.7
+probe 516124017.37 sheet top 545.3
+probe 516124452.20 down 170,660 on LettingControl
+probe 516124452.58 contest: nothing of ours, fails on the way down
+probe 516124452.75 contest: nothing of ours, fails on the way down
+probe 516124453.25 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=1.1
+probe 516124518.51 sheet top 544.8
+probe 516124551.36 sheet top 544.3
+probe 516124601.12 sheet top 543.8
+probe 516125201.10 lift travel=120.0
+probe 516125201.89 ended _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=120.0 after_down_ms=749.7
+probe 516125284.07 sheet top 544.5
+probe 516125334.29 sheet top 545.0
+probe 516126002.31 down 290,660 on LettingControl
+probe 516126003.16 contest: nothing of ours, fails on the way down
+probe 516126003.58 contest: nothing of ours, fails on the way down
+probe 516126005.11 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=2.8
+probe 516126017.16 missed 1
+probe 516126101.49 sheet top 544.3
+probe 516126151.62 sheet top 543.8
+probe 516126234.28 control asked: UIScrollViewPanGestureRecognizer on HostChildScrollView may begin: itself 0, letting 0
+probe 516126234.42 control asked: UIPanGestureRecognizer:_UISheetInteractionBackgroundDismissRecognizer on UIDropShadowView may begin: itself 0, letting 1
+probe 516126234.72 began UIPanGestureRecognizer:_UISheetInteractionBackgroundDismissRecognizer on UIDropShadowView travel=60.8 after_down_ms=232.4
+probe 516126289.91 sheet top 542.8
+probe 516126323.46 sheet top 542.2
+probe 516126356.43 sheet top 541.2
+probe 516126389.00 sheet top 540.3
+probe 516126422.35 sheet top 539.6
+probe 516126450.53 sheet top 538.6
+probe 516126650.77 lift travel=121.7
+probe 516126651.10 ended _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=121.7 after_down_ms=648.8
+probe 516126658.79 ended UIPanGestureRecognizer:_UISheetInteractionBackgroundDismissRecognizer on UIDropShadowView travel=121.7 after_down_ms=656.5
+probe 516126700.64 sheet top 539.6
+probe 516126717.31 sheet top 540.4
+probe 516126734.03 sheet top 541.2
+probe 516126750.69 sheet top 542.0
+probe 516126767.53 sheet top 542.6
+probe 516126784.23 sheet top 543.2
+probe 516126817.65 sheet top 544.2
+probe 516126867.61 sheet top 544.7
+probe 516127034.30 sheet top 545.3
+probe 516127451.98 down 170,660 on LettingControl
+probe 516127452.42 contest: nothing of ours, fails on the way down
+probe 516127452.79 contest: nothing of ours, fails on the way down
+probe 516127453.94 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=2.0
+probe 516127534.94 sheet top 544.5
+probe 516127584.74 sheet top 543.9
+probe 516127767.43 control asked: UIScrollViewPanGestureRecognizer on HostChildScrollView may begin: itself 0, letting 0
+probe 516127767.53 control asked: UIPanGestureRecognizer:_UISheetInteractionBackgroundDismissRecognizer on UIDropShadowView may begin: itself 0, letting 1
+probe 516127767.73 began UIPanGestureRecognizer:_UISheetInteractionBackgroundDismissRecognizer on UIDropShadowView travel=121.1 after_down_ms=315.8
+probe 516127800.97 sheet top 557.9
+probe 516127817.59 sheet top 565.9
+probe 516127834.25 sheet top 573.8
+probe 516127851.00 sheet top 581.7
+probe 516127867.60 sheet top 589.5
+probe 516127884.25 sheet top 597.3
+probe 516127900.91 sheet top 605.0
+probe 516127917.55 sheet top 612.8
+probe 516127934.36 sheet top 620.6
+probe 516127950.96 sheet top 628.6
+probe 516127967.53 sheet top 636.6
+probe 516127984.18 sheet top 644.6
+probe 516128000.57 sheet top 652.8
+probe 516128050.56 sheet top 653.4
+probe 516128083.84 sheet top 654.1
+probe 516128100.78 lift travel=169.7
+probe 516128101.21 ended _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=169.7 after_down_ms=649.3
+probe 516128102.97 ended UIPanGestureRecognizer:_UISheetInteractionBackgroundDismissRecognizer on UIDropShadowView travel=169.7 after_down_ms=651.0
+probe 516128117.34 sheet top 657.2
+probe 516128133.97 sheet top 652.2
+probe 516128150.67 sheet top 642.2
+probe 516128167.31 sheet top 630.1
+probe 516128183.97 sheet top 617.7
+probe 516128200.78 sheet top 605.9
+probe 516128217.62 sheet top 595.3
+probe 516128234.54 sheet top 586.1
+probe 516128251.21 sheet top 578.3
+probe 516128267.88 sheet top 571.7
+probe 516128284.56 sheet top 566.4
+probe 516128301.07 sheet top 562.0
+probe 516128317.74 sheet top 558.4
+probe 516128334.25 sheet top 555.6
+probe 516128350.95 sheet top 553.3
+probe 516128367.57 sheet top 551.5
+probe 516128384.27 sheet top 550.1
+probe 516128400.97 sheet top 549.0
+probe 516128417.70 sheet top 548.1
+probe 516128434.35 sheet top 547.5
+probe 516128451.03 sheet top 547.0
+probe 516128484.16 sheet top 546.3
+probe 516128534.35 sheet top 545.8
+probe 516128902.38 down 250,660 on LettingControl
+probe 516128902.87 contest: nothing of ours, fails on the way down
+probe 516128903.19 contest: nothing of ours, fails on the way down
+probe 516128904.54 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=2.2
+probe 516128933.82 missed 1
+probe 516128951.63 sheet top 545.0
+probe 516128967.74 control asked: UIScrollViewPanGestureRecognizer on HostChildScrollView may begin: itself 0, letting 1
+probe 516128967.96 control asked: UIPanGestureRecognizer:_UISheetInteractionBackgroundDismissRecognizer on UIDropShadowView may begin: itself 0, letting 1
+probe 516128985.36 began UIScrollViewPanGestureRecognizer on HostChildScrollView travel=16.7 after_down_ms=83.0
+probe 516128985.78 sheet top 544.5
+probe 516129002.20 offset HostChildScrollView 6.00 from 0.00 after_down_ms=99.8 travel=22.3
+probe 516129018.79 offset HostChildScrollView 11.33 from 6.00 after_down_ms=116.4 travel=27.7
+probe 516129035.43 offset HostChildScrollView 17.33 from 11.33 after_down_ms=133.1 travel=33.3
+probe 516129035.51 sheet top 543.9
+probe 516129051.91 offset HostChildScrollView 23.33 from 17.33 after_down_ms=149.5 travel=39.0
+probe 516129068.55 offset HostChildScrollView 28.67 from 23.33 after_down_ms=166.2 travel=44.3
+probe 516129085.28 offset HostChildScrollView 34.67 from 28.67 after_down_ms=182.9 travel=50.0
+probe 516129101.81 offset HostChildScrollView 40.67 from 34.67 after_down_ms=199.4 travel=55.7
+probe 516129118.46 offset HostChildScrollView 46.33 from 40.67 after_down_ms=216.1 travel=61.0
+probe 516129134.97 offset HostChildScrollView 52.00 from 46.33 after_down_ms=232.6 travel=66.7
+probe 516129151.49 offset HostChildScrollView 58.00 from 52.00 after_down_ms=249.1 travel=72.3
+probe 516129168.12 offset HostChildScrollView 63.67 from 58.00 after_down_ms=265.8 travel=77.7
+probe 516129184.94 offset HostChildScrollView 69.33 from 63.67 after_down_ms=282.6 travel=83.3
+probe 516129201.57 offset HostChildScrollView 75.33 from 69.33 after_down_ms=299.2 travel=89.0
+probe 516129201.62 sheet top 543.3
+probe 516129218.25 offset HostChildScrollView 81.00 from 75.33 after_down_ms=315.9 travel=94.3
+probe 516129234.67 offset HostChildScrollView 86.67 from 81.00 after_down_ms=332.3 travel=100.0
+probe 516129550.63 lift travel=100.0
+probe 516129550.89 ended _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=100.0 after_down_ms=648.5
+probe 516129551.36 ended UIScrollViewPanGestureRecognizer on HostChildScrollView travel=100.0 after_down_ms=649.0
+probe 516129583.90 offset HostChildScrollView 92.33 from 86.67 after_down_ms=681.5 travel=100.0
+probe 516129600.59 offset HostChildScrollView 97.67 from 92.33 after_down_ms=698.2 travel=100.0
+probe 516129617.28 offset HostChildScrollView 103.00 from 97.67 after_down_ms=714.9 travel=100.0
+probe 516129633.87 offset HostChildScrollView 108.33 from 103.00 after_down_ms=731.5 travel=100.0
+probe 516129633.92 sheet top 544.0
+probe 516129650.61 offset HostChildScrollView 113.33 from 108.33 after_down_ms=748.2 travel=100.0
+probe 516129667.26 offset HostChildScrollView 118.00 from 113.33 after_down_ms=764.9 travel=100.0
+probe 516129667.32 sheet top 544.6
+probe 516129683.93 offset HostChildScrollView 122.67 from 118.00 after_down_ms=781.6 travel=100.0
+probe 516129700.63 offset HostChildScrollView 127.00 from 122.67 after_down_ms=798.3 travel=100.0
+probe 516129717.29 offset HostChildScrollView 131.33 from 127.00 after_down_ms=814.9 travel=100.0
+probe 516129717.36 sheet top 545.3
+probe 516129733.96 offset HostChildScrollView 135.67 from 131.33 after_down_ms=831.6 travel=100.0
+probe 516129750.64 offset HostChildScrollView 139.67 from 135.67 after_down_ms=848.3 travel=100.0
+probe 516129767.32 offset HostChildScrollView 143.67 from 139.67 after_down_ms=865.0 travel=100.0
+probe 516129783.94 offset HostChildScrollView 147.33 from 143.67 after_down_ms=881.6 travel=100.0
+probe 516129800.64 offset HostChildScrollView 151.00 from 147.33 after_down_ms=898.3 travel=100.0
+probe 516129817.28 offset HostChildScrollView 154.67 from 151.00 after_down_ms=914.9 travel=100.0
+probe 516129833.95 offset HostChildScrollView 158.00 from 154.67 after_down_ms=931.6 travel=100.0
+probe 516129850.61 offset HostChildScrollView 161.33 from 158.00 after_down_ms=948.2 travel=100.0
+probe 516129867.28 offset HostChildScrollView 164.67 from 161.33 after_down_ms=964.9 travel=100.0
+probe 516129883.95 offset HostChildScrollView 167.67 from 164.67 after_down_ms=981.6 travel=100.0
+probe 516129900.62 offset HostChildScrollView 170.67 from 167.67 after_down_ms=998.2 travel=100.0
+probe 516129917.31 offset HostChildScrollView 173.67 from 170.67 after_down_ms=1014.9 travel=100.0
+probe 516129933.95 offset HostChildScrollView 176.67 from 173.67 after_down_ms=1031.6 travel=100.0
+probe 516129950.66 offset HostChildScrollView 179.33 from 176.67 after_down_ms=1048.3 travel=100.0
+probe 516129967.26 offset HostChildScrollView 182.00 from 179.33 after_down_ms=1064.9 travel=100.0
+probe 516129983.94 offset HostChildScrollView 184.33 from 182.00 after_down_ms=1081.6 travel=100.0
+probe 516130000.62 offset HostChildScrollView 187.00 from 184.33 after_down_ms=1098.3 travel=100.0
+probe 516130017.33 offset HostChildScrollView 189.33 from 187.00 after_down_ms=1114.9 travel=100.0
+probe 516130034.04 offset HostChildScrollView 191.67 from 189.33 after_down_ms=1131.7 travel=100.0
+probe 516130050.63 offset HostChildScrollView 193.67 from 191.67 after_down_ms=1148.3 travel=100.0
+probe 516130067.31 offset HostChildScrollView 196.00 from 193.67 after_down_ms=1164.9 travel=100.0
+probe 516130083.96 offset HostChildScrollView 198.00 from 196.00 after_down_ms=1181.6 travel=100.0
+probe 516130100.63 offset HostChildScrollView 200.00 from 198.00 after_down_ms=1198.3 travel=100.0
+probe 516130117.31 offset HostChildScrollView 202.00 from 200.00 after_down_ms=1214.9 travel=100.0
+probe 516130133.98 offset HostChildScrollView 204.00 from 202.00 after_down_ms=1231.6 travel=100.0
+probe 516130150.63 offset HostChildScrollView 205.67 from 204.00 after_down_ms=1248.3 travel=100.0
+probe 516130167.28 offset HostChildScrollView 207.33 from 205.67 after_down_ms=1264.9 travel=100.0
+probe 516130184.00 offset HostChildScrollView 209.33 from 207.33 after_down_ms=1281.6 travel=100.0
+probe 516130200.66 offset HostChildScrollView 210.67 from 209.33 after_down_ms=1298.3 travel=100.0
+probe 516130217.35 offset HostChildScrollView 212.33 from 210.67 after_down_ms=1315.0 travel=100.0
+probe 516130234.01 offset HostChildScrollView 214.00 from 212.33 after_down_ms=1331.6 travel=100.0
+probe 516130250.66 offset HostChildScrollView 215.33 from 214.00 after_down_ms=1348.3 travel=100.0
+probe 516130267.29 offset HostChildScrollView 217.00 from 215.33 after_down_ms=1364.9 travel=100.0
+probe 516130283.98 offset HostChildScrollView 218.33 from 217.00 after_down_ms=1381.6 travel=100.0
+probe 516130300.63 offset HostChildScrollView 219.67 from 218.33 after_down_ms=1398.3 travel=100.0
+probe 516130317.34 offset HostChildScrollView 221.00 from 219.67 after_down_ms=1415.0 travel=100.0
+probe 516130333.99 offset HostChildScrollView 222.33 from 221.00 after_down_ms=1431.6 travel=100.0
+probe 516130350.63 offset HostChildScrollView 223.33 from 222.33 after_down_ms=1448.3 travel=100.0
+probe 516130367.31 offset HostChildScrollView 224.67 from 223.33 after_down_ms=1464.9 travel=100.0
+probe 516130384.00 offset HostChildScrollView 225.67 from 224.67 after_down_ms=1481.6 travel=100.0
+probe 516130400.68 offset HostChildScrollView 227.00 from 225.67 after_down_ms=1498.3 travel=100.0
+probe 516130417.32 offset HostChildScrollView 228.00 from 227.00 after_down_ms=1514.9 travel=100.0
+probe 516130433.94 offset HostChildScrollView 229.00 from 228.00 after_down_ms=1531.6 travel=100.0
+probe 516130450.67 offset HostChildScrollView 230.00 from 229.00 after_down_ms=1548.3 travel=100.0
+probe 516130467.30 offset HostChildScrollView 231.00 from 230.00 after_down_ms=1564.9 travel=100.0
+probe 516130483.98 offset HostChildScrollView 232.00 from 231.00 after_down_ms=1581.6 travel=100.0
+probe 516130500.66 offset HostChildScrollView 232.67 from 232.00 after_down_ms=1598.3 travel=100.0
+probe 516130517.32 offset HostChildScrollView 233.67 from 232.67 after_down_ms=1614.9 travel=100.0
+probe 516130533.96 offset HostChildScrollView 234.33 from 233.67 after_down_ms=1631.6 travel=100.0
+probe 516130550.66 offset HostChildScrollView 235.33 from 234.33 after_down_ms=1648.3 travel=100.0
+probe 516130567.30 offset HostChildScrollView 236.00 from 235.33 after_down_ms=1664.9 travel=100.0
+probe 516130583.99 offset HostChildScrollView 237.00 from 236.00 after_down_ms=1681.6 travel=100.0
+probe 516130600.67 offset HostChildScrollView 237.67 from 237.00 after_down_ms=1698.3 travel=100.0
+probe 516130617.24 offset HostChildScrollView 238.33 from 237.67 after_down_ms=1714.9 travel=100.0
+probe 516130633.90 offset HostChildScrollView 239.00 from 238.33 after_down_ms=1731.5 travel=100.0
+probe 516130650.58 offset HostChildScrollView 239.67 from 239.00 after_down_ms=1748.2 travel=100.0
+probe 516130667.25 offset HostChildScrollView 240.33 from 239.67 after_down_ms=1764.9 travel=100.0
+probe 516130683.89 offset HostChildScrollView 241.00 from 240.33 after_down_ms=1781.5 travel=100.0
+probe 516130700.55 offset HostChildScrollView 241.67 from 241.00 after_down_ms=1798.2 travel=100.0
+probe 516130717.21 offset HostChildScrollView 242.00 from 241.67 after_down_ms=1814.8 travel=100.0
+probe 516130733.91 offset HostChildScrollView 242.67 from 242.00 after_down_ms=1831.5 travel=100.0
+probe 516130750.65 offset HostChildScrollView 243.33 from 242.67 after_down_ms=1848.3 travel=100.0
+probe 516130767.24 offset HostChildScrollView 243.67 from 243.33 after_down_ms=1864.9 travel=100.0
+probe 516130783.90 offset HostChildScrollView 244.33 from 243.67 after_down_ms=1881.5 travel=100.0
+probe 516130800.57 offset HostChildScrollView 244.67 from 244.33 after_down_ms=1898.2 travel=100.0
+probe 516130817.26 offset HostChildScrollView 245.33 from 244.67 after_down_ms=1914.9 travel=100.0
+probe 516130833.92 offset HostChildScrollView 245.67 from 245.33 after_down_ms=1931.6 travel=100.0
+probe 516130850.59 offset HostChildScrollView 246.33 from 245.67 after_down_ms=1948.2 travel=100.0
+probe 516130867.23 offset HostChildScrollView 246.67 from 246.33 after_down_ms=1964.9 travel=100.0
+probe 516130883.89 offset HostChildScrollView 247.00 from 246.67 after_down_ms=1981.5 travel=100.0
+probe 516130900.57 offset HostChildScrollView 247.33 from 247.00 after_down_ms=1998.2 travel=100.0
+probe 516130917.25 offset HostChildScrollView 248.00 from 247.33 after_down_ms=2014.9 travel=100.0
+probe 516130933.92 offset HostChildScrollView 248.33 from 248.00 after_down_ms=2031.6 travel=100.0
+probe 516130950.58 offset HostChildScrollView 248.67 from 248.33 after_down_ms=2048.2 travel=100.0
+probe 516130967.27 offset HostChildScrollView 249.00 from 248.67 after_down_ms=2064.9 travel=100.0
+probe 516130983.91 offset HostChildScrollView 249.33 from 249.00 after_down_ms=2081.5 travel=100.0
+probe 516131000.58 offset HostChildScrollView 249.67 from 249.33 after_down_ms=2098.2 travel=100.0
+probe 516131017.23 offset HostChildScrollView 250.00 from 249.67 after_down_ms=2114.9 travel=100.0
+probe 516131033.91 offset HostChildScrollView 250.33 from 250.00 after_down_ms=2131.5 travel=100.0
+probe 516131050.58 offset HostChildScrollView 250.67 from 250.33 after_down_ms=2148.2 travel=100.0
+probe 516131067.24 offset HostChildScrollView 251.00 from 250.67 after_down_ms=2164.9 travel=100.0
+probe 516131100.61 offset HostChildScrollView 251.33 from 251.00 after_down_ms=2198.2 travel=100.0
+probe 516131117.26 offset HostChildScrollView 251.67 from 251.33 after_down_ms=2214.9 travel=100.0
+probe 516131133.92 offset HostChildScrollView 252.00 from 251.67 after_down_ms=2231.6 travel=100.0
+probe 516131150.60 offset HostChildScrollView 252.33 from 252.00 after_down_ms=2248.2 travel=100.0
+probe 516131183.91 offset HostChildScrollView 252.67 from 252.33 after_down_ms=2281.5 travel=100.0
+probe 516131200.60 offset HostChildScrollView 253.00 from 252.67 after_down_ms=2298.2 travel=100.0
+probe 516131233.89 offset HostChildScrollView 253.33 from 253.00 after_down_ms=2331.5 travel=100.0
+probe 516131250.53 offset HostChildScrollView 253.67 from 253.33 after_down_ms=2348.2 travel=100.0
+probe 516131283.85 offset HostChildScrollView 254.00 from 253.67 after_down_ms=2381.5 travel=100.0
+probe 516131317.92 down 60,600 on HostChildScrollView
+probe 516131318.10 contest: nothing of ours, fails on the way down
+probe 516131318.21 contest: nothing of ours, fails on the way down
+probe 516131318.81 began _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=0.0 after_down_ms=0.9
+probe 516131319.01 offset HostChildScrollView 254.33 from 254.00 after_down_ms=1.1 travel=0.0
+probe 516131384.06 sheet top 544.7
+probe 516131401.04 began UIScrollViewPanGestureRecognizer on HostChildScrollView travel=13.3 after_down_ms=83.1
+probe 516131417.56 offset HostChildScrollView 249.67 from 254.33 after_down_ms=99.6 travel=17.7
+probe 516131434.22 offset HostChildScrollView 245.00 from 249.67 after_down_ms=116.3 travel=22.3
+probe 516131434.26 sheet top 544.0
+probe 516131450.90 offset HostChildScrollView 240.33 from 245.00 after_down_ms=133.0 travel=26.7
+probe 516131467.55 offset HostChildScrollView 236.00 from 240.33 after_down_ms=149.6 travel=31.0
+probe 516131484.22 offset HostChildScrollView 231.00 from 236.00 after_down_ms=166.3 travel=35.7
+probe 516131500.88 offset HostChildScrollView 226.67 from 231.00 after_down_ms=183.0 travel=40.0
+probe 516131517.54 offset HostChildScrollView 222.00 from 226.67 after_down_ms=199.6 travel=44.3
+probe 516131534.26 offset HostChildScrollView 217.33 from 222.00 after_down_ms=216.3 travel=49.0
+probe 516131551.41 offset HostChildScrollView 212.67 from 217.33 after_down_ms=233.5 travel=53.3
+probe 516131568.04 offset HostChildScrollView 208.00 from 212.67 after_down_ms=250.1 travel=57.7
+probe 516131584.72 offset HostChildScrollView 203.33 from 208.00 after_down_ms=266.8 travel=62.3
+probe 516131601.36 offset HostChildScrollView 198.67 from 203.33 after_down_ms=283.4 travel=66.7
+probe 516131618.11 offset HostChildScrollView 194.33 from 198.67 after_down_ms=300.2 travel=71.0
+probe 516131634.73 offset HostChildScrollView 189.33 from 194.33 after_down_ms=316.8 travel=75.7
+probe 516131651.38 offset HostChildScrollView 185.00 from 189.33 after_down_ms=333.5 travel=80.0
+probe 516131967.91 lift travel=80.0
+probe 516131969.00 ended _UIFlexInteractionPanGestureRecognizer:com.apple.UIKit._UIFlexInteraction.Pan on UIWindow travel=80.0 after_down_ms=651.1
+probe 516131969.47 ended UIScrollViewPanGestureRecognizer on HostChildScrollView travel=80.0 after_down_ms=651.6
+probe 516132000.69 offset HostChildScrollView 180.33 from 185.00 after_down_ms=682.8 travel=80.0
+probe 516132017.31 offset HostChildScrollView 176.00 from 180.33 after_down_ms=699.4 travel=80.0
+probe 516132033.99 offset HostChildScrollView 171.67 from 176.00 after_down_ms=716.1 travel=80.0
+probe 516132050.60 offset HostChildScrollView 167.67 from 171.67 after_down_ms=732.7 travel=80.0
+probe 516132067.33 offset HostChildScrollView 163.67 from 167.67 after_down_ms=749.4 travel=80.0
+probe 516132067.43 sheet top 544.6
+probe 516132083.96 offset HostChildScrollView 160.00 from 163.67 after_down_ms=766.0 travel=80.0
+probe 516132100.61 offset HostChildScrollView 156.33 from 160.00 after_down_ms=782.7 travel=80.0
+probe 516132117.28 offset HostChildScrollView 152.67 from 156.33 after_down_ms=799.4 travel=80.0
+probe 516132117.36 sheet top 545.1
+probe 516132133.96 offset HostChildScrollView 149.00 from 152.67 after_down_ms=816.0 travel=80.0
+probe 516132150.74 offset HostChildScrollView 145.67 from 149.00 after_down_ms=832.8 travel=80.0
+probe 516132167.21 offset HostChildScrollView 142.33 from 145.67 after_down_ms=849.3 travel=80.0
+probe 516132183.99 offset HostChildScrollView 139.33 from 142.33 after_down_ms=866.1 travel=80.0
+probe 516132200.63 offset HostChildScrollView 136.33 from 139.33 after_down_ms=882.7 travel=80.0
+probe 516132217.30 offset HostChildScrollView 133.33 from 136.33 after_down_ms=899.4 travel=80.0
+probe 516132233.99 offset HostChildScrollView 130.67 from 133.33 after_down_ms=916.1 travel=80.0
+probe 516132250.55 offset HostChildScrollView 127.67 from 130.67 after_down_ms=932.6 travel=80.0
+probe 516132267.29 offset HostChildScrollView 125.00 from 127.67 after_down_ms=949.4 travel=80.0
+probe 516132283.98 offset HostChildScrollView 122.67 from 125.00 after_down_ms=966.0 travel=80.0
+probe 516132300.64 offset HostChildScrollView 120.00 from 122.67 after_down_ms=982.7 travel=80.0
+probe 516132317.32 offset HostChildScrollView 117.67 from 120.00 after_down_ms=999.4 travel=80.0
+probe 516132333.98 offset HostChildScrollView 115.33 from 117.67 after_down_ms=1016.0 travel=80.0
+probe 516132350.64 offset HostChildScrollView 113.00 from 115.33 after_down_ms=1032.7 travel=80.0
+probe 516132367.30 offset HostChildScrollView 111.00 from 113.00 after_down_ms=1049.4 travel=80.0
+probe 516132383.96 offset HostChildScrollView 108.67 from 111.00 after_down_ms=1066.0 travel=80.0
+probe 516132400.59 offset HostChildScrollView 106.67 from 108.67 after_down_ms=1082.7 travel=80.0
+probe 516132417.29 offset HostChildScrollView 104.67 from 106.67 after_down_ms=1099.4 travel=80.0
+probe 516132433.97 offset HostChildScrollView 102.67 from 104.67 after_down_ms=1116.0 travel=80.0
+probe 516132450.63 offset HostChildScrollView 101.00 from 102.67 after_down_ms=1132.7 travel=80.0
+probe 516132467.28 offset HostChildScrollView 99.33 from 101.00 after_down_ms=1149.4 travel=80.0
+probe 516132483.97 offset HostChildScrollView 97.33 from 99.33 after_down_ms=1166.0 travel=80.0
+probe 516132500.65 offset HostChildScrollView 95.67 from 97.33 after_down_ms=1182.7 travel=80.0
+probe 516132517.29 offset HostChildScrollView 94.33 from 95.67 after_down_ms=1199.4 travel=80.0
+probe 516132533.96 offset HostChildScrollView 92.67 from 94.33 after_down_ms=1216.0 travel=80.0
+probe 516132550.67 offset HostChildScrollView 91.00 from 92.67 after_down_ms=1232.7 travel=80.0
+probe 516132567.28 offset HostChildScrollView 89.67 from 91.00 after_down_ms=1249.3 travel=80.0
+probe 516132583.97 offset HostChildScrollView 88.33 from 89.67 after_down_ms=1266.0 travel=80.0
+probe 516132600.64 offset HostChildScrollView 87.00 from 88.33 after_down_ms=1282.7 travel=80.0
+probe 516132617.31 offset HostChildScrollView 85.67 from 87.00 after_down_ms=1299.4 travel=80.0
+probe 516132633.97 offset HostChildScrollView 84.33 from 85.67 after_down_ms=1316.0 travel=80.0
+probe 516132650.65 offset HostChildScrollView 83.00 from 84.33 after_down_ms=1332.7 travel=80.0
+probe 516132667.31 offset HostChildScrollView 82.00 from 83.00 after_down_ms=1349.4 travel=80.0
+probe 516132683.99 offset HostChildScrollView 80.67 from 82.00 after_down_ms=1366.1 travel=80.0
+probe 516132700.66 offset HostChildScrollView 79.67 from 80.67 after_down_ms=1382.7 travel=80.0
+probe 516132717.29 offset HostChildScrollView 78.33 from 79.67 after_down_ms=1399.4 travel=80.0
+probe 516132734.01 offset HostChildScrollView 77.33 from 78.33 after_down_ms=1416.1 travel=80.0
+probe 516132750.74 offset HostChildScrollView 76.33 from 77.33 after_down_ms=1432.8 travel=80.0
+probe 516132767.36 offset HostChildScrollView 75.33 from 76.33 after_down_ms=1449.4 travel=80.0
+probe 516132783.95 offset HostChildScrollView 74.33 from 75.33 after_down_ms=1466.0 travel=80.0
+probe 516132800.60 offset HostChildScrollView 73.67 from 74.33 after_down_ms=1482.7 travel=80.0
+probe 516132817.25 offset HostChildScrollView 72.67 from 73.67 after_down_ms=1499.3 travel=80.0
+probe 516132833.93 offset HostChildScrollView 72.00 from 72.67 after_down_ms=1516.0 travel=80.0
+probe 516132850.57 offset HostChildScrollView 71.00 from 72.00 after_down_ms=1532.7 travel=80.0
+probe 516132867.33 offset HostChildScrollView 70.33 from 71.00 after_down_ms=1549.4 travel=80.0
+probe 516132884.12 offset HostChildScrollView 69.33 from 70.33 after_down_ms=1566.2 travel=80.0
+probe 516132900.76 offset HostChildScrollView 68.67 from 69.33 after_down_ms=1582.8 travel=80.0
+probe 516132917.51 offset HostChildScrollView 68.00 from 68.67 after_down_ms=1599.6 travel=80.0
+probe 516132934.12 offset HostChildScrollView 67.33 from 68.00 after_down_ms=1616.2 travel=80.0
+probe 516132950.86 offset HostChildScrollView 66.67 from 67.33 after_down_ms=1632.9 travel=80.0
+probe 516132967.37 offset HostChildScrollView 66.00 from 66.67 after_down_ms=1649.4 travel=80.0
+probe 516132984.09 offset HostChildScrollView 65.33 from 66.00 after_down_ms=1666.1 travel=80.0
+probe 516133000.72 offset HostChildScrollView 64.67 from 65.33 after_down_ms=1682.8 travel=80.0

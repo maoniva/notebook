@@ -1,0 +1,209 @@
+probe 516319277.17 ready
+objc[10761]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1178a0310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x11793c398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+probe 516321354.37 missed 1
+probe 516321367.74 missed 1
+probe 516321912.12 bare ready
+probe 516323537.71 down 150,300 on UIScrollView
+probe 516323567.67 lift travel=0.0
+probe 516323573.64 bare tap of 1 travel=0.0
+probe 516323573.69 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=36.0
+probe 516323668.58 down 150,300 on UIScrollView
+probe 516323717.93 lift travel=0.0
+probe 516323719.08 bare tap of 2 travel=0.0
+probe 516323719.19 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=50.6
+probe 516324718.08 down 150,300 on UIScrollView
+probe 516324751.09 lift travel=0.0
+probe 516324751.98 bare tap of 1 travel=0.0
+probe 516324752.10 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=34.0
+probe 516324851.91 down 160,300 on UIScrollView
+probe 516324901.21 lift travel=0.0
+probe 516324902.25 bare tap of 2 travel=0.0
+probe 516324902.37 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=50.5
+probe 516325901.75 down 150,300 on UIScrollView
+probe 516325934.33 lift travel=0.0
+probe 516325935.08 bare tap of 1 travel=0.0
+probe 516325935.18 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.4
+probe 516326035.35 down 170,300 on UIScrollView
+probe 516326084.57 lift travel=0.0
+probe 516326085.71 bare tap of 2 travel=0.0
+probe 516326085.85 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=50.5
+probe 516327086.00 down 150,300 on UIScrollView
+probe 516327134.88 lift travel=0.0
+probe 516327136.12 bare tap of 1 travel=0.0
+probe 516327136.25 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=50.3
+probe 516327235.54 down 180,300 on UIScrollView
+probe 516327267.68 lift travel=0.0
+probe 516327268.41 bare tap of 2 travel=0.0
+probe 516327268.47 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.0
+probe 516328268.41 down 150,300 on UIScrollView
+probe 516328317.68 lift travel=0.0
+probe 516328318.40 bare tap of 1 travel=0.0
+probe 516328318.49 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=50.1
+probe 516328418.97 down 190,300 on UIScrollView
+probe 516328451.31 lift travel=0.0
+probe 516328452.41 bare tap of 2 travel=0.0
+probe 516328452.53 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.6
+probe 516329451.91 down 150,300 on UIScrollView
+probe 516329501.28 lift travel=0.0
+probe 516329502.24 bare tap of 1 travel=0.0
+probe 516329502.35 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=50.5
+probe 516329602.24 down 195,300 on UIScrollView
+probe 516329634.44 lift travel=0.0
+probe 516329635.31 bare tap of 2 travel=0.0
+probe 516329635.39 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.2
+probe 516330635.66 down 150,300 on UIScrollView
+probe 516330684.59 lift travel=0.0
+probe 516330685.63 bare tap of 1 travel=0.0
+probe 516330685.76 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=50.1
+probe 516330785.44 down 200,300 on UIScrollView
+probe 516330817.92 lift travel=0.0
+probe 516330819.01 bare tap of 1 travel=0.0
+probe 516330819.13 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.7
+probe 516331819.15 down 150,300 on UIScrollView
+probe 516331868.03 lift travel=0.0
+probe 516331869.21 bare tap of 1 travel=0.0
+probe 516331869.34 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=50.2
+probe 516331968.91 down 210,300 on UIScrollView
+probe 516332001.05 lift travel=0.0
+probe 516332001.82 bare tap of 1 travel=0.0
+probe 516332001.89 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.0
+probe 516333019.71 down 150,300 on UIScrollView
+probe 516333051.18 lift travel=0.0
+probe 516333052.05 bare tap of 1 travel=0.0
+probe 516333052.14 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=32.5
+probe 516333201.93 down 150,300 on UIScrollView
+probe 516333234.46 lift travel=0.0
+probe 516333235.48 bare tap of 2 travel=0.0
+probe 516333235.58 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.7
+probe 516334252.26 down 150,300 on UIScrollView
+probe 516334284.65 lift travel=0.0
+probe 516334285.79 bare tap of 1 travel=0.0
+probe 516334285.91 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.7
+probe 516334485.73 down 150,300 on UIScrollView
+probe 516334517.79 lift travel=0.0
+probe 516334518.54 bare tap of 2 travel=0.0
+probe 516334518.60 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.1
+probe 516335534.80 down 150,300 on UIScrollView
+probe 516335567.57 lift travel=0.0
+probe 516335568.08 bare tap of 1 travel=0.0
+probe 516335568.13 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.3
+probe 516335817.67 down 150,300 on UIScrollView
+probe 516335850.64 lift travel=0.0
+probe 516335850.87 bare tap of 2 travel=0.0
+probe 516335850.89 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.2
+probe 516336851.70 down 150,300 on UIScrollView
+probe 516336901.24 lift travel=0.0
+probe 516336902.18 bare tap of 1 travel=0.0
+probe 516336902.28 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=50.6
+probe 516337201.96 down 150,300 on UIScrollView
+probe 516337234.32 lift travel=0.0
+probe 516337235.11 bare tap of 2 travel=0.0
+probe 516337235.19 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.3
+probe 516338252.05 down 150,300 on UIScrollView
+probe 516338284.70 lift travel=0.0
+probe 516338285.80 bare tap of 1 travel=0.0
+probe 516338285.95 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.9
+probe 516338635.25 down 150,300 on UIScrollView
+probe 516338667.90 lift travel=0.0
+probe 516338668.86 bare tap of 2 travel=0.0
+probe 516338668.98 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.8
+probe 516339686.09 down 150,300 on UIScrollView
+probe 516339717.72 lift travel=0.0
+probe 516339718.55 bare tap of 1 travel=0.0
+probe 516339718.62 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=32.6
+probe 516340118.55 down 150,300 on UIScrollView
+probe 516340168.05 lift travel=0.0
+probe 516340169.20 bare tap of 1 travel=0.0
+probe 516340169.31 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=50.9
+probe 516341168.80 down 150,300 on UIScrollView
+probe 516341201.10 lift travel=0.0
+probe 516341201.98 bare tap of 1 travel=0.0
+probe 516341202.08 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=33.3
+probe 516341702.13 down 150,300 on UIScrollView
+probe 516341751.13 lift travel=0.0
+probe 516341751.81 bare tap of 1 travel=0.0
+probe 516341751.90 ended UITapGestureRecognizer on UIScrollView travel=0.0 after_down_ms=49.9
+probe 516342752.18 down 200,560 on UIScrollView
+probe 516343334.50 began UIScrollViewPanGestureRecognizer on UIScrollView travel=10.0 after_down_ms=582.3
+probe 516343350.83 offset UIScrollView -61.67 from -62.00 after_down_ms=598.7 travel=10.3
+probe 516343367.49 offset UIScrollView -61.33 from -61.67 after_down_ms=615.3 travel=10.7
+probe 516343384.06 offset UIScrollView -60.67 from -61.33 after_down_ms=631.9 travel=11.3
+probe 516343400.74 offset UIScrollView -60.33 from -60.67 after_down_ms=648.6 travel=11.7
+probe 516343417.36 offset UIScrollView -60.00 from -60.33 after_down_ms=665.2 travel=12.0
+probe 516343434.05 offset UIScrollView -59.33 from -60.00 after_down_ms=681.9 travel=12.7
+probe 516343450.73 offset UIScrollView -59.00 from -59.33 after_down_ms=698.6 travel=13.0
+probe 516343467.41 offset UIScrollView -58.67 from -59.00 after_down_ms=715.3 travel=13.3
+probe 516343484.16 offset UIScrollView -58.33 from -58.67 after_down_ms=732.0 travel=13.7
+probe 516343500.86 offset UIScrollView -58.00 from -58.33 after_down_ms=748.7 travel=14.0
+probe 516343517.52 offset UIScrollView -57.33 from -58.00 after_down_ms=765.4 travel=14.7
+probe 516343534.16 offset UIScrollView -57.00 from -57.33 after_down_ms=782.0 travel=15.0
+probe 516343550.90 offset UIScrollView -56.67 from -57.00 after_down_ms=798.7 travel=15.3
+probe 516343567.52 offset UIScrollView -56.33 from -56.67 after_down_ms=815.4 travel=15.7
+probe 516343584.20 offset UIScrollView -55.67 from -56.33 after_down_ms=832.0 travel=16.3
+probe 516343600.84 offset UIScrollView -55.33 from -55.67 after_down_ms=848.7 travel=16.7
+probe 516343617.55 offset UIScrollView -55.00 from -55.33 after_down_ms=865.4 travel=17.0
+probe 516343634.17 offset UIScrollView -54.67 from -55.00 after_down_ms=882.0 travel=17.3
+probe 516343650.78 offset UIScrollView -54.00 from -54.67 after_down_ms=898.6 travel=18.0
+probe 516343667.47 offset UIScrollView -53.67 from -54.00 after_down_ms=915.3 travel=18.3
+probe 516343684.14 offset UIScrollView -53.33 from -53.67 after_down_ms=932.0 travel=18.7
+probe 516343700.87 offset UIScrollView -53.00 from -53.33 after_down_ms=948.7 travel=19.0
+probe 516343717.38 offset UIScrollView -52.33 from -53.00 after_down_ms=965.2 travel=19.7
+probe 516343734.23 offset UIScrollView -52.00 from -52.33 after_down_ms=982.1 travel=20.0
+probe 516343750.80 offset UIScrollView -51.67 from -52.00 after_down_ms=998.6 travel=20.3
+probe 516343767.39 offset UIScrollView -51.33 from -51.67 after_down_ms=1015.2 travel=20.7
+probe 516343784.08 offset UIScrollView -50.67 from -51.33 after_down_ms=1031.9 travel=21.3
+probe 516343800.87 offset UIScrollView -50.33 from -50.67 after_down_ms=1048.7 travel=21.7
+probe 516343817.58 offset UIScrollView -50.00 from -50.33 after_down_ms=1065.4 travel=22.0
+probe 516343834.34 offset UIScrollView -49.67 from -50.00 after_down_ms=1082.2 travel=22.3
+probe 516343850.97 offset UIScrollView -49.00 from -49.67 after_down_ms=1098.8 travel=23.0
+probe 516343867.64 offset UIScrollView -48.67 from -49.00 after_down_ms=1115.5 travel=23.3
+probe 516343884.32 offset UIScrollView -48.33 from -48.67 after_down_ms=1132.2 travel=23.7
+probe 516343900.98 offset UIScrollView -48.00 from -48.33 after_down_ms=1148.8 travel=24.0
+probe 516343917.59 offset UIScrollView -47.33 from -48.00 after_down_ms=1165.4 travel=24.7
+probe 516343934.32 offset UIScrollView -47.00 from -47.33 after_down_ms=1182.2 travel=25.0
+probe 516343950.96 offset UIScrollView -46.67 from -47.00 after_down_ms=1198.8 travel=25.3
+probe 516343967.56 offset UIScrollView -46.33 from -46.67 after_down_ms=1215.4 travel=25.7
+probe 516343984.25 offset UIScrollView -45.67 from -46.33 after_down_ms=1232.1 travel=26.3
+probe 516344000.99 offset UIScrollView -45.33 from -45.67 after_down_ms=1248.8 travel=26.7
+probe 516344017.59 offset UIScrollView -45.00 from -45.33 after_down_ms=1265.4 travel=27.0
+probe 516344034.59 offset UIScrollView -44.33 from -45.00 after_down_ms=1282.4 travel=27.7
+probe 516344050.98 offset UIScrollView -44.00 from -44.33 after_down_ms=1298.8 travel=28.0
+probe 516344067.72 offset UIScrollView -43.67 from -44.00 after_down_ms=1315.6 travel=28.3
+probe 516344084.22 offset UIScrollView -43.33 from -43.67 after_down_ms=1332.1 travel=28.7
+probe 516344100.81 offset UIScrollView -43.00 from -43.33 after_down_ms=1348.7 travel=29.0
+probe 516344117.47 offset UIScrollView -42.33 from -43.00 after_down_ms=1365.3 travel=29.7
+probe 516344134.17 offset UIScrollView -42.00 from -42.33 after_down_ms=1382.0 travel=30.0
+probe 516344150.86 offset UIScrollView -41.67 from -42.00 after_down_ms=1398.7 travel=30.3
+probe 516344167.40 offset UIScrollView -41.33 from -41.67 after_down_ms=1415.2 travel=30.7
+probe 516344184.05 offset UIScrollView -40.67 from -41.33 after_down_ms=1431.9 travel=31.3
+probe 516344200.88 offset UIScrollView -40.33 from -40.67 after_down_ms=1448.7 travel=31.7
+probe 516344217.60 offset UIScrollView -40.00 from -40.33 after_down_ms=1465.4 travel=32.0
+probe 516344234.34 offset UIScrollView -39.67 from -40.00 after_down_ms=1482.2 travel=32.3
+probe 516344251.10 offset UIScrollView -39.00 from -39.67 after_down_ms=1498.9 travel=33.0
+probe 516344267.57 offset UIScrollView -38.67 from -39.00 after_down_ms=1515.4 travel=33.3
+probe 516344284.24 offset UIScrollView -38.33 from -38.67 after_down_ms=1532.1 travel=33.7
+probe 516344300.90 offset UIScrollView -38.00 from -38.33 after_down_ms=1548.7 travel=34.0
+probe 516344317.53 offset UIScrollView -37.33 from -38.00 after_down_ms=1565.4 travel=34.7
+probe 516344334.20 offset UIScrollView -37.00 from -37.33 after_down_ms=1582.0 travel=35.0
+probe 516344350.75 offset UIScrollView -36.67 from -37.00 after_down_ms=1598.6 travel=35.3
+probe 516344367.57 offset UIScrollView -36.33 from -36.67 after_down_ms=1615.4 travel=35.7
+probe 516344384.24 offset UIScrollView -35.67 from -36.33 after_down_ms=1632.1 travel=36.3
+probe 516344400.88 offset UIScrollView -35.33 from -35.67 after_down_ms=1648.7 travel=36.7
+probe 516344417.46 offset UIScrollView -35.00 from -35.33 after_down_ms=1665.3 travel=37.0
+probe 516344434.09 offset UIScrollView -34.67 from -35.00 after_down_ms=1681.9 travel=37.3
+probe 516344450.71 offset UIScrollView -34.00 from -34.67 after_down_ms=1698.6 travel=38.0
+probe 516344467.40 offset UIScrollView -33.67 from -34.00 after_down_ms=1715.2 travel=38.3
+probe 516344484.09 offset UIScrollView -33.33 from -33.67 after_down_ms=1731.9 travel=38.7
+probe 516344500.70 offset UIScrollView -33.00 from -33.33 after_down_ms=1748.5 travel=39.0
+probe 516344517.38 offset UIScrollView -32.33 from -33.00 after_down_ms=1765.2 travel=39.7
+probe 516344534.51 offset UIScrollView -32.00 from -32.33 after_down_ms=1782.3 travel=40.0
+probe 516344751.18 lift travel=40.0
+probe 516344752.26 ended UIScrollViewPanGestureRecognizer on UIScrollView travel=40.0 after_down_ms=2000.1
+probe 516345753.58 down 200,700 on UIView
+probe 516346334.93 began UIPanGestureRecognizer on UIView travel=10.0 after_down_ms=581.4
+probe 516347751.20 lift travel=40.0
+probe 516347752.02 ended UIPanGestureRecognizer on UIView travel=40.0 after_down_ms=1998.5
+probe 516348751.91 down 200,700 on UIView
+probe 516349335.48 began UIPanGestureRecognizer on UIView travel=10.0 after_down_ms=583.6
+probe 516350750.93 lift travel=40.0
+probe 516350751.20 ended UIPanGestureRecognizer on UIView travel=40.0 after_down_ms=1999.3

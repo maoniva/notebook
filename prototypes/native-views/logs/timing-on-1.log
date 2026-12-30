@@ -1,0 +1,302 @@
+probe 516611429.61 ready
+objc[51787]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1172d8310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x116bec398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+probe 516613889.44 missed 1
+probe 516613900.49 missed 1
+probe 516614139.96 down 200,620 on HostTextInputView
+probe 516614167.80 contest: not mine at travel 10.0
+probe 516614184.68 began UIScrollViewPanGestureRecognizer on HostScrollView travel=20.0 after_down_ms=44.7
+probe 516614203.54 offset HostScrollView 73410.33 from 73405.00 after_down_ms=63.6 travel=30.0
+probe 516614218.05 missed 1
+probe 516614218.14 offset HostScrollView 73416.00 from 73410.33 after_down_ms=78.2 travel=40.0
+probe 516614251.46 offset HostScrollView 73426.33 from 73416.00 after_down_ms=111.5 travel=60.0
+probe 516614268.01 offset HostScrollView 73431.67 from 73426.33 after_down_ms=128.1 travel=70.0
+probe 516614284.75 offset HostScrollView 73436.67 from 73431.67 after_down_ms=144.8 travel=80.0
+probe 516614301.73 offset HostScrollView 73442.00 from 73436.67 after_down_ms=161.8 travel=90.0
+probe 516614317.66 offset HostScrollView 73447.00 from 73442.00 after_down_ms=177.7 travel=100.0
+probe 516614334.81 offset HostScrollView 73452.00 from 73447.00 after_down_ms=194.9 travel=110.0
+probe 516614351.34 offset HostScrollView 73456.67 from 73452.00 after_down_ms=211.4 travel=120.0
+probe 516614368.04 offset HostScrollView 73461.67 from 73456.67 after_down_ms=228.1 travel=130.0
+probe 516614384.90 offset HostScrollView 73466.33 from 73461.67 after_down_ms=245.0 travel=140.0
+probe 516614401.37 offset HostScrollView 73471.00 from 73466.33 after_down_ms=261.4 travel=150.0
+probe 516614717.84 lift travel=150.0
+probe 516614719.00 ended UIScrollViewPanGestureRecognizer on HostScrollView travel=150.0 after_down_ms=579.1
+probe 516614750.64 offset HostScrollView 73469.33 from 73471.00 after_down_ms=610.7 travel=150.0
+probe 516614767.32 offset HostScrollView 73466.33 from 73469.33 after_down_ms=627.4 travel=150.0
+probe 516614783.95 offset HostScrollView 73462.33 from 73466.33 after_down_ms=644.0 travel=150.0
+probe 516614800.66 offset HostScrollView 73458.33 from 73462.33 after_down_ms=660.7 travel=150.0
+probe 516614817.28 offset HostScrollView 73454.00 from 73458.33 after_down_ms=677.3 travel=150.0
+probe 516614833.97 offset HostScrollView 73449.33 from 73454.00 after_down_ms=694.0 travel=150.0
+probe 516614850.67 offset HostScrollView 73445.00 from 73449.33 after_down_ms=710.7 travel=150.0
+probe 516614867.34 offset HostScrollView 73441.00 from 73445.00 after_down_ms=727.4 travel=150.0
+probe 516614883.97 offset HostScrollView 73437.33 from 73441.00 after_down_ms=744.0 travel=150.0
+probe 516614900.72 offset HostScrollView 73433.67 from 73437.33 after_down_ms=760.7 travel=150.0
+probe 516614917.30 offset HostScrollView 73430.33 from 73433.67 after_down_ms=777.4 travel=150.0
+probe 516614934.04 offset HostScrollView 73427.33 from 73430.33 after_down_ms=794.1 travel=150.0
+probe 516614950.66 offset HostScrollView 73424.67 from 73427.33 after_down_ms=810.7 travel=150.0
+probe 516614967.38 offset HostScrollView 73422.33 from 73424.67 after_down_ms=827.4 travel=150.0
+probe 516614983.97 offset HostScrollView 73420.33 from 73422.33 after_down_ms=844.0 travel=150.0
+probe 516615000.68 offset HostScrollView 73418.33 from 73420.33 after_down_ms=860.7 travel=150.0
+probe 516615017.29 offset HostScrollView 73416.67 from 73418.33 after_down_ms=877.3 travel=150.0
+probe 516615033.98 offset HostScrollView 73415.00 from 73416.67 after_down_ms=894.0 travel=150.0
+probe 516615050.68 offset HostScrollView 73413.67 from 73415.00 after_down_ms=910.7 travel=150.0
+probe 516615067.33 offset HostScrollView 73412.67 from 73413.67 after_down_ms=927.4 travel=150.0
+probe 516615083.95 offset HostScrollView 73411.67 from 73412.67 after_down_ms=944.0 travel=150.0
+probe 516615100.65 offset HostScrollView 73410.67 from 73411.67 after_down_ms=960.7 travel=150.0
+probe 516615117.29 offset HostScrollView 73410.00 from 73410.67 after_down_ms=977.3 travel=150.0
+probe 516615134.04 offset HostScrollView 73409.33 from 73410.00 after_down_ms=994.1 travel=150.0
+probe 516615150.66 offset HostScrollView 73408.67 from 73409.33 after_down_ms=1010.7 travel=150.0
+probe 516615167.31 offset HostScrollView 73408.33 from 73408.67 after_down_ms=1027.4 travel=150.0
+probe 516615183.96 offset HostScrollView 73407.67 from 73408.33 after_down_ms=1044.0 travel=150.0
+probe 516615200.81 offset HostScrollView 73407.33 from 73407.67 after_down_ms=1060.8 travel=150.0
+probe 516615217.36 offset HostScrollView 73407.00 from 73407.33 after_down_ms=1077.4 travel=150.0
+probe 516615234.05 offset HostScrollView 73406.67 from 73407.00 after_down_ms=1094.1 travel=150.0
+probe 516615250.75 offset HostScrollView 73406.33 from 73406.67 after_down_ms=1110.8 travel=150.0
+probe 516615284.14 offset HostScrollView 73406.00 from 73406.33 after_down_ms=1144.2 travel=150.0
+probe 516615317.52 offset HostScrollView 73405.67 from 73406.00 after_down_ms=1177.5 travel=150.0
+probe 516615384.13 offset HostScrollView 73405.00 from 73405.67 after_down_ms=1244.2 travel=150.0
+probe 516617118.40 down 200,480 on HostTextInputView
+probe 516617200.96 contest: not mine at travel 10.0
+probe 516617218.58 began UIScrollViewPanGestureRecognizer on HostScrollView travel=12.7 after_down_ms=100.2
+probe 516617234.88 offset HostScrollView 73402.67 from 73405.00 after_down_ms=116.5 travel=15.0
+probe 516617251.82 offset HostScrollView 73400.00 from 73402.67 after_down_ms=133.4 travel=17.7
+probe 516617268.49 offset HostScrollView 73397.67 from 73400.00 after_down_ms=150.1 travel=20.0
+probe 516617285.14 offset HostScrollView 73395.33 from 73397.67 after_down_ms=166.7 travel=22.3
+probe 516617301.48 offset HostScrollView 73392.67 from 73395.33 after_down_ms=183.1 travel=25.0
+probe 516617318.63 offset HostScrollView 73390.00 from 73392.67 after_down_ms=200.2 travel=27.7
+probe 516617335.08 offset HostScrollView 73387.67 from 73390.00 after_down_ms=216.7 travel=30.0
+probe 516617351.77 offset HostScrollView 73385.00 from 73387.67 after_down_ms=233.4 travel=32.7
+probe 516617368.38 offset HostScrollView 73382.67 from 73385.00 after_down_ms=250.0 travel=35.0
+probe 516617385.09 offset HostScrollView 73380.33 from 73382.67 after_down_ms=266.7 travel=37.3
+probe 516617401.79 offset HostScrollView 73377.67 from 73380.33 after_down_ms=283.4 travel=40.0
+probe 516617418.32 offset HostScrollView 73375.00 from 73377.67 after_down_ms=299.9 travel=42.7
+probe 516617434.95 offset HostScrollView 73372.67 from 73375.00 after_down_ms=316.5 travel=45.0
+probe 516617451.57 offset HostScrollView 73370.00 from 73372.67 after_down_ms=333.2 travel=47.7
+probe 516617468.28 offset HostScrollView 73367.67 from 73370.00 after_down_ms=349.9 travel=50.0
+probe 516617485.01 offset HostScrollView 73365.33 from 73367.67 after_down_ms=366.6 travel=52.3
+probe 516617501.52 offset HostScrollView 73362.67 from 73365.33 after_down_ms=383.1 travel=55.0
+probe 516617518.34 offset HostScrollView 73360.00 from 73362.67 after_down_ms=399.9 travel=57.7
+probe 516617534.97 offset HostScrollView 73357.67 from 73360.00 after_down_ms=416.6 travel=60.0
+probe 516617851.07 lift travel=60.0
+probe 516617852.18 ended UIScrollViewPanGestureRecognizer on HostScrollView travel=60.0 after_down_ms=733.8
+probe 516620251.72 down 200,620 on HostTextInputView
+probe 516620284.30 contest: not mine at travel 10.0
+probe 516620301.92 began UIScrollViewPanGestureRecognizer on HostScrollView travel=20.0 after_down_ms=50.2
+probe 516620318.10 offset HostScrollView 73367.67 from 73357.67 after_down_ms=66.4 travel=30.0
+probe 516620334.62 offset HostScrollView 73377.67 from 73367.67 after_down_ms=82.9 travel=40.0
+probe 516620351.59 offset HostScrollView 73387.67 from 73377.67 after_down_ms=99.9 travel=50.0
+probe 516620367.94 offset HostScrollView 73397.67 from 73387.67 after_down_ms=116.2 travel=60.0
+probe 516620384.93 offset HostScrollView 73406.33 from 73397.67 after_down_ms=133.2 travel=70.0
+probe 516620401.49 offset HostScrollView 73412.00 from 73406.33 after_down_ms=149.8 travel=80.0
+probe 516620418.18 offset HostScrollView 73417.33 from 73412.00 after_down_ms=166.5 travel=90.0
+probe 516620434.76 offset HostScrollView 73422.67 from 73417.33 after_down_ms=183.0 travel=100.0
+probe 516620451.52 offset HostScrollView 73428.00 from 73422.67 after_down_ms=199.8 travel=110.0
+probe 516620467.97 offset HostScrollView 73433.00 from 73428.00 after_down_ms=216.3 travel=120.0
+probe 516620484.73 offset HostScrollView 73438.00 from 73433.00 after_down_ms=233.0 travel=130.0
+probe 516620501.35 offset HostScrollView 73443.33 from 73438.00 after_down_ms=249.6 travel=140.0
+probe 516620518.13 offset HostScrollView 73448.33 from 73443.33 after_down_ms=266.4 travel=150.0
+probe 516620834.35 lift travel=150.0
+probe 516620835.38 ended UIScrollViewPanGestureRecognizer on HostScrollView travel=150.0 after_down_ms=583.7
+probe 516620867.32 offset HostScrollView 73450.00 from 73448.33 after_down_ms=615.6 travel=150.0
+probe 516620900.65 offset HostScrollView 73448.67 from 73450.00 after_down_ms=648.9 travel=150.0
+probe 516620917.32 offset HostScrollView 73446.33 from 73448.67 after_down_ms=665.6 travel=150.0
+probe 516620934.00 offset HostScrollView 73444.00 from 73446.33 after_down_ms=682.3 travel=150.0
+probe 516620950.63 offset HostScrollView 73441.00 from 73444.00 after_down_ms=698.9 travel=150.0
+probe 516620967.31 offset HostScrollView 73438.00 from 73441.00 after_down_ms=715.6 travel=150.0
+probe 516620983.98 offset HostScrollView 73435.00 from 73438.00 after_down_ms=732.3 travel=150.0
+probe 516621000.69 offset HostScrollView 73432.00 from 73435.00 after_down_ms=749.0 travel=150.0
+probe 516621017.32 offset HostScrollView 73429.33 from 73432.00 after_down_ms=765.6 travel=150.0
+probe 516621033.93 offset HostScrollView 73426.67 from 73429.33 after_down_ms=782.2 travel=150.0
+probe 516621050.64 offset HostScrollView 73424.33 from 73426.67 after_down_ms=798.9 travel=150.0
+probe 516621067.28 offset HostScrollView 73422.00 from 73424.33 after_down_ms=815.6 travel=150.0
+probe 516621083.96 offset HostScrollView 73420.00 from 73422.00 after_down_ms=832.2 travel=150.0
+probe 516621100.67 offset HostScrollView 73418.33 from 73420.00 after_down_ms=848.9 travel=150.0
+probe 516621117.32 offset HostScrollView 73416.67 from 73418.33 after_down_ms=865.6 travel=150.0
+probe 516621134.07 offset HostScrollView 73415.33 from 73416.67 after_down_ms=882.3 travel=150.0
+probe 516621150.61 offset HostScrollView 73414.00 from 73415.33 after_down_ms=898.9 travel=150.0
+probe 516621167.34 offset HostScrollView 73412.67 from 73414.00 after_down_ms=915.6 travel=150.0
+probe 516621183.98 offset HostScrollView 73411.67 from 73412.67 after_down_ms=932.2 travel=150.0
+probe 516621200.62 offset HostScrollView 73411.00 from 73411.67 after_down_ms=948.9 travel=150.0
+probe 516621217.32 offset HostScrollView 73410.00 from 73411.00 after_down_ms=965.6 travel=150.0
+probe 516621233.99 offset HostScrollView 73409.33 from 73410.00 after_down_ms=982.3 travel=150.0
+probe 516621250.63 offset HostScrollView 73408.67 from 73409.33 after_down_ms=998.9 travel=150.0
+probe 516621267.30 offset HostScrollView 73408.33 from 73408.67 after_down_ms=1015.6 travel=150.0
+probe 516621283.98 offset HostScrollView 73408.00 from 73408.33 after_down_ms=1032.2 travel=150.0
+probe 516621300.66 offset HostScrollView 73407.33 from 73408.00 after_down_ms=1048.9 travel=150.0
+probe 516621317.36 offset HostScrollView 73407.00 from 73407.33 after_down_ms=1065.6 travel=150.0
+probe 516621334.00 offset HostScrollView 73406.67 from 73407.00 after_down_ms=1082.3 travel=150.0
+probe 516621367.31 offset HostScrollView 73406.33 from 73406.67 after_down_ms=1115.6 travel=150.0
+probe 516621384.08 offset HostScrollView 73406.00 from 73406.33 after_down_ms=1132.3 travel=150.0
+probe 516621433.99 offset HostScrollView 73405.67 from 73406.00 after_down_ms=1182.3 travel=150.0
+probe 516621484.08 offset HostScrollView 73405.00 from 73405.67 after_down_ms=1232.3 travel=150.0
+probe 516623235.01 down 200,480 on HostTextInputView
+probe 516623317.54 contest: not mine at travel 10.0
+probe 516623334.97 began UIScrollViewPanGestureRecognizer on HostScrollView travel=12.7 after_down_ms=100.0
+probe 516623351.85 offset HostScrollView 73402.67 from 73405.00 after_down_ms=116.8 travel=15.0
+probe 516623367.95 offset HostScrollView 73400.00 from 73402.67 after_down_ms=132.9 travel=17.7
+probe 516623384.94 offset HostScrollView 73397.67 from 73400.00 after_down_ms=149.9 travel=20.0
+probe 516623401.55 offset HostScrollView 73395.33 from 73397.67 after_down_ms=166.5 travel=22.3
+probe 516623418.11 offset HostScrollView 73392.67 from 73395.33 after_down_ms=183.1 travel=25.0
+probe 516623434.97 offset HostScrollView 73390.00 from 73392.67 after_down_ms=199.9 travel=27.7
+probe 516623451.28 offset HostScrollView 73387.67 from 73390.00 after_down_ms=216.3 travel=30.0
+probe 516623468.05 offset HostScrollView 73385.00 from 73387.67 after_down_ms=233.0 travel=32.7
+probe 516623484.54 offset HostScrollView 73382.67 from 73385.00 after_down_ms=249.5 travel=35.0
+probe 516623501.46 offset HostScrollView 73380.33 from 73382.67 after_down_ms=266.4 travel=37.3
+probe 516623518.29 offset HostScrollView 73377.67 from 73380.33 after_down_ms=283.3 travel=40.0
+probe 516623534.82 offset HostScrollView 73375.00 from 73377.67 after_down_ms=299.8 travel=42.7
+probe 516623551.64 offset HostScrollView 73372.67 from 73375.00 after_down_ms=316.6 travel=45.0
+probe 516623568.13 offset HostScrollView 73370.00 from 73372.67 after_down_ms=333.1 travel=47.7
+probe 516623585.17 offset HostScrollView 73367.67 from 73370.00 after_down_ms=350.1 travel=50.0
+probe 516623601.47 offset HostScrollView 73365.33 from 73367.67 after_down_ms=366.5 travel=52.3
+probe 516623618.00 offset HostScrollView 73362.67 from 73365.33 after_down_ms=383.0 travel=55.0
+probe 516623634.62 offset HostScrollView 73360.00 from 73362.67 after_down_ms=399.6 travel=57.7
+probe 516623651.29 offset HostScrollView 73357.67 from 73360.00 after_down_ms=416.3 travel=60.0
+probe 516623967.89 lift travel=60.0
+probe 516623968.62 ended UIScrollViewPanGestureRecognizer on HostScrollView travel=60.0 after_down_ms=733.6
+probe 516626368.84 down 200,620 on HostTextInputView
+probe 516626401.02 contest: not mine at travel 10.0
+probe 516626418.44 began UIScrollViewPanGestureRecognizer on HostScrollView travel=20.0 after_down_ms=49.6
+probe 516626434.98 offset HostScrollView 73367.67 from 73357.67 after_down_ms=66.1 travel=30.0
+probe 516626451.97 offset HostScrollView 73377.67 from 73367.67 after_down_ms=83.1 travel=40.0
+probe 516626468.50 offset HostScrollView 73387.67 from 73377.67 after_down_ms=99.7 travel=50.0
+probe 516626484.67 offset HostScrollView 73397.67 from 73387.67 after_down_ms=115.8 travel=60.0
+probe 516626501.68 offset HostScrollView 73406.33 from 73397.67 after_down_ms=132.8 travel=70.0
+probe 516626518.30 offset HostScrollView 73412.00 from 73406.33 after_down_ms=149.5 travel=80.0
+probe 516626534.94 offset HostScrollView 73417.33 from 73412.00 after_down_ms=166.1 travel=90.0
+probe 516626551.73 offset HostScrollView 73422.67 from 73417.33 after_down_ms=182.9 travel=100.0
+probe 516626568.34 offset HostScrollView 73428.00 from 73422.67 after_down_ms=199.5 travel=110.0
+probe 516626585.05 offset HostScrollView 73433.00 from 73428.00 after_down_ms=216.2 travel=120.0
+probe 516626601.72 offset HostScrollView 73438.00 from 73433.00 after_down_ms=232.9 travel=130.0
+probe 516626618.34 offset HostScrollView 73443.33 from 73438.00 after_down_ms=249.5 travel=140.0
+probe 516626635.03 offset HostScrollView 73448.33 from 73443.33 after_down_ms=266.2 travel=150.0
+probe 516626951.31 lift travel=150.0
+probe 516626952.50 ended UIScrollViewPanGestureRecognizer on HostScrollView travel=150.0 after_down_ms=583.7
+probe 516626984.12 offset HostScrollView 73450.00 from 73448.33 after_down_ms=615.2 travel=150.0
+probe 516627017.46 offset HostScrollView 73448.67 from 73450.00 after_down_ms=648.6 travel=150.0
+probe 516627033.98 offset HostScrollView 73446.33 from 73448.67 after_down_ms=665.1 travel=150.0
+probe 516627050.72 offset HostScrollView 73444.00 from 73446.33 after_down_ms=681.9 travel=150.0
+probe 516627067.51 offset HostScrollView 73441.00 from 73444.00 after_down_ms=698.6 travel=150.0
+probe 516627084.10 offset HostScrollView 73438.00 from 73441.00 after_down_ms=715.2 travel=150.0
+probe 516627100.75 offset HostScrollView 73435.00 from 73438.00 after_down_ms=731.9 travel=150.0
+probe 516627117.45 offset HostScrollView 73432.00 from 73435.00 after_down_ms=748.6 travel=150.0
+probe 516627134.07 offset HostScrollView 73429.33 from 73432.00 after_down_ms=765.2 travel=150.0
+probe 516627150.81 offset HostScrollView 73426.67 from 73429.33 after_down_ms=781.9 travel=150.0
+probe 516627167.39 offset HostScrollView 73424.33 from 73426.67 after_down_ms=798.5 travel=150.0
+probe 516627183.95 offset HostScrollView 73422.00 from 73424.33 after_down_ms=815.1 travel=150.0
+probe 516627200.72 offset HostScrollView 73420.00 from 73422.00 after_down_ms=831.9 travel=150.0
+probe 516627217.38 offset HostScrollView 73418.33 from 73420.00 after_down_ms=848.5 travel=150.0
+probe 516627234.07 offset HostScrollView 73416.67 from 73418.33 after_down_ms=865.2 travel=150.0
+probe 516627250.63 offset HostScrollView 73415.33 from 73416.67 after_down_ms=881.8 travel=150.0
+probe 516627267.43 offset HostScrollView 73414.00 from 73415.33 after_down_ms=898.6 travel=150.0
+probe 516627284.08 offset HostScrollView 73412.67 from 73414.00 after_down_ms=915.2 travel=150.0
+probe 516627300.63 offset HostScrollView 73411.67 from 73412.67 after_down_ms=931.8 travel=150.0
+probe 516627317.32 offset HostScrollView 73411.00 from 73411.67 after_down_ms=948.5 travel=150.0
+probe 516627333.97 offset HostScrollView 73410.00 from 73411.00 after_down_ms=965.1 travel=150.0
+probe 516627350.62 offset HostScrollView 73409.33 from 73410.00 after_down_ms=981.8 travel=150.0
+probe 516627367.31 offset HostScrollView 73408.67 from 73409.33 after_down_ms=998.5 travel=150.0
+probe 516627383.95 offset HostScrollView 73408.33 from 73408.67 after_down_ms=1015.1 travel=150.0
+probe 516627400.62 offset HostScrollView 73408.00 from 73408.33 after_down_ms=1031.8 travel=150.0
+probe 516627417.27 offset HostScrollView 73407.33 from 73408.00 after_down_ms=1048.4 travel=150.0
+probe 516627433.94 offset HostScrollView 73407.00 from 73407.33 after_down_ms=1065.1 travel=150.0
+probe 516627450.64 offset HostScrollView 73406.67 from 73407.00 after_down_ms=1081.8 travel=150.0
+probe 516627484.01 offset HostScrollView 73406.33 from 73406.67 after_down_ms=1115.2 travel=150.0
+probe 516627500.61 offset HostScrollView 73406.00 from 73406.33 after_down_ms=1131.8 travel=150.0
+probe 516627550.66 offset HostScrollView 73405.67 from 73406.00 after_down_ms=1181.8 travel=150.0
+probe 516627600.74 offset HostScrollView 73405.00 from 73405.67 after_down_ms=1231.9 travel=150.0
+probe 516629368.42 down 200,480 on HostTextInputView
+probe 516629434.26 contest: not mine at travel 10.0
+probe 516629452.34 began UIScrollViewPanGestureRecognizer on HostScrollView travel=12.7 after_down_ms=83.9
+probe 516629468.22 offset HostScrollView 73402.67 from 73405.00 after_down_ms=99.8 travel=15.0
+probe 516629484.94 offset HostScrollView 73400.00 from 73402.67 after_down_ms=116.5 travel=17.7
+probe 516629501.36 offset HostScrollView 73397.67 from 73400.00 after_down_ms=132.9 travel=20.0
+probe 516629518.30 offset HostScrollView 73395.33 from 73397.67 after_down_ms=149.9 travel=22.3
+probe 516629534.60 offset HostScrollView 73392.67 from 73395.33 after_down_ms=166.2 travel=25.0
+probe 516629551.58 offset HostScrollView 73390.00 from 73392.67 after_down_ms=183.2 travel=27.7
+probe 516629568.01 offset HostScrollView 73387.67 from 73390.00 after_down_ms=199.6 travel=30.0
+probe 516629584.69 offset HostScrollView 73385.00 from 73387.67 after_down_ms=216.3 travel=32.7
+probe 516629601.36 offset HostScrollView 73382.67 from 73385.00 after_down_ms=232.9 travel=35.0
+probe 516629618.01 offset HostScrollView 73380.33 from 73382.67 after_down_ms=249.6 travel=37.3
+probe 516629634.73 offset HostScrollView 73377.67 from 73380.33 after_down_ms=266.3 travel=40.0
+probe 516629651.39 offset HostScrollView 73375.00 from 73377.67 after_down_ms=283.0 travel=42.7
+probe 516629668.10 offset HostScrollView 73372.67 from 73375.00 after_down_ms=299.7 travel=45.0
+probe 516629684.76 offset HostScrollView 73370.00 from 73372.67 after_down_ms=316.4 travel=47.7
+probe 516629701.48 offset HostScrollView 73367.67 from 73370.00 after_down_ms=333.1 travel=50.0
+probe 516629718.13 offset HostScrollView 73365.33 from 73367.67 after_down_ms=349.7 travel=52.3
+probe 516629734.69 offset HostScrollView 73362.67 from 73365.33 after_down_ms=366.3 travel=55.0
+probe 516629751.53 offset HostScrollView 73360.00 from 73362.67 after_down_ms=383.1 travel=57.7
+probe 516629768.37 offset HostScrollView 73357.67 from 73360.00 after_down_ms=399.9 travel=60.0
+probe 516630084.30 lift travel=60.0
+probe 516630085.28 ended UIScrollViewPanGestureRecognizer on HostScrollView travel=60.0 after_down_ms=716.9
+probe 516632500.92 down 200,620 on HostTextInputView
+probe 516632517.37 contest: not mine at travel 10.0
+probe 516632535.19 began UIScrollViewPanGestureRecognizer on HostScrollView travel=20.0 after_down_ms=34.3
+probe 516632551.43 offset HostScrollView 73367.67 from 73357.67 after_down_ms=50.5 travel=30.0
+probe 516632567.99 offset HostScrollView 73377.67 from 73367.67 after_down_ms=67.1 travel=40.0
+probe 516632584.72 offset HostScrollView 73387.67 from 73377.67 after_down_ms=83.8 travel=50.0
+probe 516632601.37 offset HostScrollView 73397.67 from 73387.67 after_down_ms=100.4 travel=60.0
+probe 516632617.93 offset HostScrollView 73406.33 from 73397.67 after_down_ms=117.0 travel=70.0
+probe 516632634.69 offset HostScrollView 73412.00 from 73406.33 after_down_ms=133.8 travel=80.0
+probe 516632651.33 offset HostScrollView 73417.33 from 73412.00 after_down_ms=150.4 travel=90.0
+probe 516632667.98 offset HostScrollView 73422.67 from 73417.33 after_down_ms=167.0 travel=100.0
+probe 516632684.64 offset HostScrollView 73428.00 from 73422.67 after_down_ms=183.7 travel=110.0
+probe 516632701.38 offset HostScrollView 73433.00 from 73428.00 after_down_ms=200.4 travel=120.0
+probe 516632717.98 offset HostScrollView 73438.00 from 73433.00 after_down_ms=217.0 travel=130.0
+probe 516632734.65 offset HostScrollView 73443.33 from 73438.00 after_down_ms=233.7 travel=140.0
+probe 516632751.29 offset HostScrollView 73448.33 from 73443.33 after_down_ms=250.4 travel=150.0
+probe 516633067.52 lift travel=150.0
+probe 516633068.15 ended UIScrollViewPanGestureRecognizer on HostScrollView travel=150.0 after_down_ms=567.2
+probe 516633100.65 offset HostScrollView 73450.00 from 73448.33 after_down_ms=599.7 travel=150.0
+probe 516633133.93 offset HostScrollView 73448.67 from 73450.00 after_down_ms=633.0 travel=150.0
+probe 516633150.64 offset HostScrollView 73446.33 from 73448.67 after_down_ms=649.7 travel=150.0
+probe 516633167.28 offset HostScrollView 73443.67 from 73446.33 after_down_ms=666.3 travel=150.0
+probe 516633183.97 offset HostScrollView 73441.00 from 73443.67 after_down_ms=683.0 travel=150.0
+probe 516633200.64 offset HostScrollView 73438.00 from 73441.00 after_down_ms=699.7 travel=150.0
+probe 516633217.32 offset HostScrollView 73435.00 from 73438.00 after_down_ms=716.4 travel=150.0
+probe 516633234.01 offset HostScrollView 73432.00 from 73435.00 after_down_ms=733.1 travel=150.0
+probe 516633250.64 offset HostScrollView 73429.33 from 73432.00 after_down_ms=749.7 travel=150.0
+probe 516633267.32 offset HostScrollView 73426.67 from 73429.33 after_down_ms=766.4 travel=150.0
+probe 516633283.96 offset HostScrollView 73424.33 from 73426.67 after_down_ms=783.0 travel=150.0
+probe 516633300.62 offset HostScrollView 73422.00 from 73424.33 after_down_ms=799.7 travel=150.0
+probe 516633317.33 offset HostScrollView 73420.00 from 73422.00 after_down_ms=816.4 travel=150.0
+probe 516633333.98 offset HostScrollView 73418.33 from 73420.00 after_down_ms=833.0 travel=150.0
+probe 516633350.72 offset HostScrollView 73416.67 from 73418.33 after_down_ms=849.8 travel=150.0
+probe 516633367.39 offset HostScrollView 73415.33 from 73416.67 after_down_ms=866.4 travel=150.0
+probe 516633383.98 offset HostScrollView 73414.00 from 73415.33 after_down_ms=883.0 travel=150.0
+probe 516633400.72 offset HostScrollView 73412.67 from 73414.00 after_down_ms=899.8 travel=150.0
+probe 516633417.37 offset HostScrollView 73411.67 from 73412.67 after_down_ms=916.4 travel=150.0
+probe 516633434.08 offset HostScrollView 73411.00 from 73411.67 after_down_ms=933.1 travel=150.0
+probe 516633450.71 offset HostScrollView 73410.00 from 73411.00 after_down_ms=949.8 travel=150.0
+probe 516633467.34 offset HostScrollView 73409.33 from 73410.00 after_down_ms=966.4 travel=150.0
+probe 516633484.06 offset HostScrollView 73408.67 from 73409.33 after_down_ms=983.1 travel=150.0
+probe 516633500.78 offset HostScrollView 73408.33 from 73408.67 after_down_ms=999.8 travel=150.0
+probe 516633517.45 offset HostScrollView 73408.00 from 73408.33 after_down_ms=1016.5 travel=150.0
+probe 516633533.98 offset HostScrollView 73407.33 from 73408.00 after_down_ms=1033.0 travel=150.0
+probe 516633550.72 offset HostScrollView 73407.00 from 73407.33 after_down_ms=1049.8 travel=150.0
+probe 516633567.36 offset HostScrollView 73406.67 from 73407.00 after_down_ms=1066.4 travel=150.0
+probe 516633600.70 offset HostScrollView 73406.33 from 73406.67 after_down_ms=1099.7 travel=150.0
+probe 516633617.40 offset HostScrollView 73406.00 from 73406.33 after_down_ms=1116.4 travel=150.0
+probe 516633667.40 offset HostScrollView 73405.67 from 73406.00 after_down_ms=1166.4 travel=150.0
+probe 516633717.41 offset HostScrollView 73405.00 from 73405.67 after_down_ms=1216.4 travel=150.0
+probe 516635485.14 down 200,480 on HostTextInputView
+probe 516635551.35 contest: not mine at travel 10.0
+probe 516635569.07 began UIScrollViewPanGestureRecognizer on HostScrollView travel=12.7 after_down_ms=83.9
+probe 516635584.69 offset HostScrollView 73402.67 from 73405.00 after_down_ms=99.5 travel=15.0
+probe 516635601.29 offset HostScrollView 73400.00 from 73402.67 after_down_ms=116.2 travel=17.7
+probe 516635618.01 offset HostScrollView 73397.67 from 73400.00 after_down_ms=132.9 travel=20.0
+probe 516635634.65 offset HostScrollView 73395.33 from 73397.67 after_down_ms=149.5 travel=22.3
+probe 516635651.30 offset HostScrollView 73392.67 from 73395.33 after_down_ms=166.2 travel=25.0
+probe 516635668.24 offset HostScrollView 73390.00 from 73392.67 after_down_ms=183.1 travel=27.7
+probe 516635684.75 offset HostScrollView 73387.67 from 73390.00 after_down_ms=199.6 travel=30.0
+probe 516635701.30 offset HostScrollView 73385.00 from 73387.67 after_down_ms=216.2 travel=32.7
+probe 516635718.10 offset HostScrollView 73382.67 from 73385.00 after_down_ms=233.0 travel=35.0
+probe 516635734.77 offset HostScrollView 73380.33 from 73382.67 after_down_ms=249.6 travel=37.3
+probe 516635751.35 offset HostScrollView 73377.67 from 73380.33 after_down_ms=266.2 travel=40.0
+probe 516635768.04 offset HostScrollView 73375.00 from 73377.67 after_down_ms=282.9 travel=42.7
+probe 516635784.66 offset HostScrollView 73372.67 from 73375.00 after_down_ms=299.5 travel=45.0
+probe 516635801.36 offset HostScrollView 73370.00 from 73372.67 after_down_ms=316.2 travel=47.7
+probe 516635818.02 offset HostScrollView 73367.67 from 73370.00 after_down_ms=332.9 travel=50.0
+probe 516635834.67 offset HostScrollView 73365.33 from 73367.67 after_down_ms=349.5 travel=52.3
+probe 516635851.51 offset HostScrollView 73362.67 from 73365.33 after_down_ms=366.4 travel=55.0
+probe 516635868.17 offset HostScrollView 73360.00 from 73362.67 after_down_ms=383.0 travel=57.7
+probe 516635884.72 offset HostScrollView 73357.67 from 73360.00 after_down_ms=399.6 travel=60.0
+probe 516636200.95 lift travel=60.0
+probe 516636201.88 ended UIScrollViewPanGestureRecognizer on HostScrollView travel=60.0 after_down_ms=716.7
