@@ -1,5 +1,6 @@
 use reactive_values::{Derived, GatheredReads, Readable};
 
+use crate::view_tree::layer::FrameDrawing;
 use crate::view_tree::node::Node;
 
 /// Whether the view and the views inside it are out of the person's reach.
@@ -30,6 +31,10 @@ impl NodeReach {
 }
 
 impl<A: Clone + 'static> Node<A> {
+    pub(super) fn is_out_of_reach_in(&self, frame: &FrameDrawing) -> bool {
+        frame.out_of_reach || self.reach.is_out_of_reach()
+    }
+
     /// Whether the view at `path`, in this view's subtree, lets go of a press held on it: it is disabled, or it or a
     /// view around it is out of reach.
     pub fn view_of_path_lets_go(&self, path: u64) -> bool {

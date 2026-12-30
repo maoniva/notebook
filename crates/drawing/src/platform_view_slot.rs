@@ -71,7 +71,7 @@ pub struct LaidPlatformView {
 impl LaidPlatformView {
     /// The colours of the platform's paste control, if it is that view.
     #[must_use]
-    pub const fn paste_control(&self) -> Option<PasteControlColours> {
+    pub const fn paste_control_colours(&self) -> Option<PasteControlColours> {
         match self.view {
             PlatformView::PasteControl(colours) => Some(colours),
             PlatformView::SelectionViews => None,
@@ -102,7 +102,7 @@ impl ClippedPlace {
 pub struct RoundedClip {
     /// The rectangle, corners and all.
     pub rect: Rect,
-    /// The radius of its corners.
+    /// The radius of its corners, at most half its shorter side.
     pub corner_radius: f32,
 }
 
@@ -139,19 +139,26 @@ impl RoundedClip {
     }
 }
 
-#[derive(Clone, Default)]
-struct Around {
+#[derive(Clone)]
+struct AroundSlot {
     offset: Vector,
     clips: Vec<RoundedClip>,
     scaling: Option<Scaling>,
-    opacity: Option<u8>,
+    opacity: u8,
 }
 
-impl Around {
+impl AroundSlot {
+    const OUTSIDE_ALL: Self = Self {
+        offset: Vector::new(0.0, 0.0),
+        clips: Vec::new(),
+        scaling: None,
+        opacity: u8::MAX,
+    };
+
     fn inside_group(&self, group: &Group) -> Self {
         let mut inside = self.clone();
         inside.offset = self.offset.plus(group.offset);
-        inside.opacity = Some(faded_twice(self.opacity.unwrap_or(u8::MAX), group.opacity));
+        inside.opacity = faded_twice(self.opacity, group.opacity);
         if !group.scaling.is_none() {
             inside.scale(Scaling::new(
                 group.scaling.about.moved_by(inside.offset),
@@ -165,7 +172,7 @@ impl Around {
         let mut inside = self.clone();
         inside.clip(RoundedClip {
             rect: rect.moved_by(self.offset),
-            corner_radius,
+            corner_radius: corner_radius.min(rect.size.width.min(rect.size.height) / 2.0),
         });
         inside
     }
@@ -189,7 +196,7 @@ impl Around {
         if inner.factor > 0.0 {
             let unscaled = Scaling::new(inner.about, inner.factor.recip());
             for clip in &mut self.clips {
-                clip.rect = scaled(clip.rect, unscaled);
+                clip.rect = clip.rect.scaled(unscaled);
                 clip.corner_radius *= unscaled.factor;
             }
         }
@@ -228,7 +235,7 @@ impl Around {
                 rect: slot.rect.moved_by(self.offset),
                 clips: self.clips.clone(),
             },
-            opacity: self.opacity.unwrap_or(u8::MAX),
+            opacity: self.opacity,
             scaling: self.scaling.unwrap_or(Scaling::NONE),
             takes_presses: slot.takes_presses,
         }
@@ -236,17 +243,6 @@ impl Around {
 }
 
 const SCALINGS_THAT_UNDO_ONE_ANOTHER: f32 = 0.000_1;
-
-fn scaled(rect: Rect, by: Scaling) -> Rect {
-    let from_about = |place: f32, about: f32| (place - about).mul_add(by.factor, about);
-    Rect::new(
-        Point::new(
-            from_about(rect.origin.x, by.about.x),
-            from_about(rect.origin.y, by.about.y),
-        ),
-        Size::new(rect.size.width * by.factor, rect.size.height * by.factor),
-    )
-}
 
 fn faded_twice(outer: u8, inner: u8) -> u8 {
     let whole = u16::from(u8::MAX);
@@ -291,7 +287,7 @@ impl DisplayList {
     #[must_use]
     pub fn slots(&self) -> Vec<LaidPlatformView> {
         let mut laid = Vec::new();
-        lay_slots(self, &Around::default(), &mut laid);
+        lay_slots(self, &AroundSlot::OUTSIDE_ALL, &mut laid);
         laid
     }
 
@@ -337,7 +333,7 @@ impl DisplayList {
     }
 }
 
-fn lay_slots(list: &DisplayList, around: &Around, laid: &mut Vec<LaidPlatformView>) {
+fn lay_slots(list: &DisplayList, around: &AroundSlot, laid: &mut Vec<LaidPlatformView>) {
     for item in list.items() {
         match item {
             DisplayItem::PlatformViewSlot(slot) => laid.push(around.lay(*slot)),

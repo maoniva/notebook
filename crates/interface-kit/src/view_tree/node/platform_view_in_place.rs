@@ -24,16 +24,17 @@ impl<A: Clone + 'static> Node<A> {
         if self.rect.overlap(frame.shown_area).is_none() {
             return;
         }
-        let out_of_reach = frame.out_of_reach || self.reach.is_out_of_reach();
         items.push(DisplayItem::PlatformViewSlot(PlatformViewSlot {
             view: shown.view,
             rect: Rect::new(Point::new(0.0, 0.0), self.rect.size),
-            takes_presses: shown.takes_presses && !out_of_reach,
+            takes_presses: shown.takes_presses && !self.is_out_of_reach_in(frame),
         }));
     }
 
     /// Whether a finger at `point` is for a view of the platform's that takes presses there, rather than for a view of
-    /// ours over it that takes one, or `None` when neither is there. What only draws is passed by.
+    /// ours over it that takes one, or `None` when neither is there. What only draws is passed by. The views are taken at
+    /// their laid-out size, without the scaling of a group around them, so a view that is scaled up while it takes presses
+    /// would be missed at its edges.
     pub fn leaves_finger_to_platform_view_at(&self, point: Point) -> Option<bool> {
         if !self.rect.contains(point) || self.reach.is_out_of_reach() {
             return None;

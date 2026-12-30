@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList, PasteControlColours};
 use geometry::{Point, Rect, Scaling, Size};
 use host_contract::{
     App, Frame, HostEvent, HostEventKind, HostRequest, HostState, HostTime, Key, PasteControl,
@@ -278,8 +278,10 @@ fn under_a_paste_control(values: &Values) -> View<Change> {
         let shade = values.shade_inside;
         move || {
             Some(PasteControlLook {
-                ink: Colour::opaque(shade.get(), 0, 0),
-                fill: Colour::opaque(255, 255, 255),
+                colours: PasteControlColours {
+                    ink: Colour::opaque(shade.get(), 0, 0),
+                    fill: Colour::opaque(255, 255, 255),
+                },
                 takes_presses: true,
             })
         }
@@ -308,7 +310,7 @@ fn a_paste_control_that_changes_over_a_branch_the_frame_left_out_asks_for_a_fram
 
     assert!(requests.contains(&HostRequest::Frame));
     let inks: Vec<u8> = (paste_controls(&frame).iter())
-        .filter_map(|laid| Some(laid.paste_control()?.ink.red))
+        .filter_map(|laid| Some(laid.paste_control_colours()?.ink.red))
         .collect();
     assert_eq!(inks, [1]);
 }

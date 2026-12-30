@@ -717,8 +717,8 @@ and which compares by the pointer. So:
   A kept frame skips the focus ring's drawing, the check switch's pass and the leaves' wish for another frame.
 - On a host that draws the selection, the view of the leaf whose text input document the kit lends the host, the
   focused leaf that holds one or else a leaf that holds its own, is followed in its parent's group by the slot of the
-  platform's selection views, at the view's laid-out place less its group numbers' offset, clipped to what of it
-  shows. Only that one leaf emits it, so any text holder can: the notebook view's leaf, or a focused text field.
+  platform's selection views, at the view's laid-out place less its group numbers' offset, whole: the clips
+  around it cut it. Only that one leaf emits it, so any text holder can: the notebook view's leaf, or a focused text field.
 - On a host whose paste control is the platform's, a view that the control lies over, by
   `View::platform_paste_control_over`, is followed in its own group by the control's slot, in the page and in an overlay
   alike.
@@ -1080,7 +1080,7 @@ to give it back.
   while the branch's last run read it, so a branch that has come to rest is left out. Three things move without a value
   in the list changing, so a branch that holds one is visited in every frame while it does: a list's row gliding into
   place, a scroll view whose host's scroller is not settled, and an overlay mounted from inside it, open or going.
-  An event's walk for changed reads leaves a branch out the same way, but for one that holds a paste control.
+  An event's walk for changed reads leaves a branch out the same way.
 - **Plain views left out** (#675). A view that neither scrolls, lists, opens an overlay, shows views that come and go,
   has the focus at the start nor holds a leaf but the kit's words is plain, which holds from its mount on. The
   walks for scrolling, overlays, what leaves ask for and the followers of the views leave out a view that is plain with
@@ -1340,8 +1340,8 @@ by the ticket that builds it.
   - **The platform's paste control over a button** (#653): `platform_paste_control_over(look)`, on a button or any
     view, lays the platform's paste control over it, in the colours of a property's
     `PasteControlLook`, or none for `None`. The control's slot follows the view in its group, so it scrolls, is
-    clipped, fades and scales with it, and there is none while none of the view shows. While the bar is out of reach
-    the control takes no press. A view of the app's own over the control that takes a finger keeps it, a handle of a
+    clipped, fades and scales with it, and there is none while none of the view shows. While the bar is out of reach,
+    or the overlay it lies in is going, the control takes no press. A view of the app's own over the control that takes a finger keeps it, a handle of a
     drag among them (`Node::leaves_finger_to_platform_view_at`).
 - **The menu** (#339): `menu(shown, MenuEvents { chosen, closed })` shows a menu from a property of a
   `MenuShown`: its content, where it opens from and what opened it. It is meant as an overlay: it opens once,

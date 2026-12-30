@@ -2,7 +2,8 @@
 
 How a component shows the platform's version of itself where there is one and ours elsewhere (ADR 0026), and how the
 platform's views lie among our drawing. Settled with the owner on #1074, for the spec #1158. **Built so far**: a view in
-place follows what is around it, for the paste control and the selection views (#1162). A prototype has tried its riskiest parts (`docs/research/ios-native-views-and-gestures.md`).
+place follows what is around it (#1162), the paste control in the display list and on the iPhone, and the selection views
+in the display list alone, since the iPhone's host takes only their depth. A prototype has tried its riskiest parts (`docs/research/ios-native-views-and-gestures.md`).
 `docs/architecture.md` defines the words.
 
 ## The three parts

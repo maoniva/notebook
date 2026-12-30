@@ -66,7 +66,7 @@ impl<A: App> ScrollerHost<A> {
     /// The platform's paste controls in `area`, among [`Self::slots`], from back to front.
     pub fn paste_controls(&self, area: SlotArea) -> Vec<LaidPlatformView> {
         (self.slots.in_area(area).iter())
-            .filter(|laid| laid.paste_control().is_some())
+            .filter(|laid| laid.paste_control_colours().is_some())
             .cloned()
             .collect()
     }

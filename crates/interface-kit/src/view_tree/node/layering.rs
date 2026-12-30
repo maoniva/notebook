@@ -251,7 +251,7 @@ impl<A: Clone + 'static> Node<A> {
         items.push(DisplayItem::PlatformViewSlot(PlatformViewSlot {
             view: PlatformView::SelectionViews,
             rect: self.rect.moved_by(from_parent),
-            takes_presses: !frame.out_of_reach && !self.reach.is_out_of_reach(),
+            takes_presses: !self.is_out_of_reach_in(frame),
         }));
     }
 
@@ -291,7 +291,7 @@ impl<A: Clone + 'static> Node<A> {
             drawn: self.drawn_place,
         };
         let inside = FrameDrawing {
-            out_of_reach: frame.out_of_reach || self.reach.is_out_of_reach(),
+            out_of_reach: self.is_out_of_reach_in(frame),
             ..*frame
         };
         if !self.clips_children() {

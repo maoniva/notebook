@@ -1,9 +1,9 @@
 use drawing::Colour;
 use geometry::{Insets, Point, Rect, Scaling, Size};
 use host_contract::{
-    App, ClippedPlace, Frame, Haptics, HostEventKind, HostState, LaidPlatformView, PasteControl,
-    PasteControlColours, PlatformView, RoundedClip, ScrollAxis, ScrollBar, ScrollerName, SheetArea,
-    Sheets,
+    App, ClippedPlace, Frame, Haptics, HostEventKind, HostState, Key, LaidPlatformView, NamedKey,
+    PasteControl, PasteControlColours, PlatformView, RoundedClip, ScrollAxis, ScrollBar,
+    ScrollerName, SheetArea, Sheets,
 };
 use interface_kit::{
     KitApp, OverlayOfViews, PageBehindSheet, PasteControlLook, Placing, PlatformSheet,
@@ -14,7 +14,8 @@ use reactive_values::Reactive;
 use crate::scrolled_views::wheel_lines_at;
 use crate::support::click;
 use crate::view_tree::logged_app::{
-    BUTTON, Logged, Model, Values, described_button, log_view, rounded_field, started,
+    BUTTON, Logged, Model, Values, described_button, log_view, press_key, rounded_field,
+    slow_to_go, started,
 };
 use crate::view_tree::{at, frame_at, rect, sized, state};
 
@@ -37,8 +38,10 @@ const fn rigid(width: f32, height: f32) -> Style {
 
 fn paste_button(name: &'static str) -> View<Logged> {
     let look = PasteControlLook {
-        ink: INK,
-        fill: FILL,
+        colours: PasteControlColours {
+            ink: INK,
+            fill: FILL,
+        },
         takes_presses: true,
     };
     column((column(())
@@ -276,4 +279,43 @@ fn a_paste_control_in_an_overlay_has_a_slot_over_the_page_s_whose_finger_closes_
     );
     assert!(!app.leaves_finger_to_platform_view(on_the_page));
     assert!(app.leaves_finger_to_platform_view(Point::new(210.0, 110.0)));
+}
+
+fn overlay_slow_to_go_with_a_paste_control(values: Values) -> View<Logged> {
+    column((overlay_with_a_paste_control(values), slow_to_go())).style(Style::WHOLE_AREA)
+}
+
+fn page_that_opens_an_overlay_slow_to_go(values: &Values) -> View<Logged> {
+    column((
+        described_button("opener", "open", BUTTON).overlay_of_views(
+            values.log.map(|log| log.pressed_since("open", "shut")),
+            "overlay",
+            *values,
+            OverlayOfViews {
+                set_up: overlay_slow_to_go_with_a_paste_control,
+                close: Logged::Pressed("shut"),
+            },
+        ),
+        log_view(values),
+    ))
+    .named("root")
+}
+
+#[test]
+fn a_paste_control_in_an_overlay_that_is_going_takes_no_presses() {
+    let mut app = started(page_that_opens_an_overlay_slow_to_go, Haptics::NotPlayed);
+    app.handle_event(at(1, HostEventKind::StateChanged(phone_state(None))));
+    app.draw_frame(frame_at(2));
+    click(&mut app, 10, 5.0, 5.0);
+    let takes_presses = |frame: Frame| -> Vec<bool> {
+        (frame.display_list.slots().iter())
+            .map(|laid| laid.takes_presses)
+            .collect()
+    };
+    let while_open = takes_presses(app.draw_frame(frame_at(20)));
+
+    press_key(&mut app, 30, Key::Named(NamedKey::Escape));
+    let while_going = takes_presses(app.draw_frame(frame_at(40)));
+
+    assert_eq!((while_open, while_going), (vec![true], vec![false]));
 }

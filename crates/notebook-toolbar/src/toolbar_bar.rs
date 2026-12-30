@@ -1,4 +1,4 @@
-use drawing::Colour;
+use drawing::{Colour, PasteControlColours};
 use geometry::Point;
 use host_contract::{HitKind, PointerKind, ScrollerName};
 use interface_kit::{
@@ -68,8 +68,10 @@ impl ToolbarBarValues {
                     let opaque_fill_as_the_platform_draws_a_see_through_one_black =
                         theme.row_fill.over(paper);
                     PasteControlLook {
-                        ink: theme.ink,
-                        fill: opaque_fill_as_the_platform_draws_a_see_through_one_black,
+                        colours: PasteControlColours {
+                            ink: theme.ink,
+                            fill: opaque_fill_as_the_platform_draws_a_see_through_one_black,
+                        },
                         takes_presses: paste_control_takes_presses.get(),
                     }
                 }))

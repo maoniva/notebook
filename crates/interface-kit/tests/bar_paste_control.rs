@@ -13,8 +13,10 @@ use crate::support::paste_controls;
 use crate::view_tree::{Action, Values, frame_at, pointer_at, rect, started_app_on, state};
 
 const LOOK: PasteControlLook = PasteControlLook {
-    ink: Colour::opaque(1, 2, 3),
-    fill: Colour::opaque(250, 251, 252),
+    colours: PasteControlColours {
+        ink: Colour::opaque(1, 2, 3),
+        fill: Colour::opaque(250, 251, 252),
+    },
     takes_presses: true,
 };
 

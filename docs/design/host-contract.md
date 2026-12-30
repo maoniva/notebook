@@ -348,13 +348,14 @@ ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f
   is its depth. What the list draws before a slot lies under the view, and what it draws after it over the view. A
   renderer draws nothing for a slot. A host that lays views of the platform's splits the list at its slots
   (`DisplayList::split_at_slots`) into the **stretches** between them and draws them onto surfaces with each slot's view
-  between, joining stretches that no view of its own separates (`SplitAtSlots::around_selection_views`); a host that
+  between, joining stretches that no view of its own separates (`DisplayList::around_selection_views`); a host that
   lays none draws the whole list as one stretch. The slots and these types live in `drawing`, beside the list that
   holds them, and `host-contract` names them from there.
 - **A slot is moved, clipped, scaled and faded by the groups and clips it lies in**, as what they draw is.
   `DisplayList::slots` works out what they add up to for the host, in the coordinates of the list's top level: the app
   area's, or for the sheet's list those of the sheet from its own corner (`docs/design/platform-sheet.md`). `place` is
-  the whole rectangle at its whole size, with every clip around it that cuts it, the outermost first; `opacity`, from 0
+  the whole rectangle at its whole size, with the clips around it, the outermost first, but for one that
+  another keeps the view inside of; `opacity`, from 0
   to 255, is what the fades leave; and `scaling` is the scalings made one, about a point, which moves the place and the
   clips.
 - **Where a slot may sit.** Anywhere but inside a group that is turned, since a host lays its view unturned, or inside a
@@ -366,7 +367,7 @@ ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f
   `Platform`. On the Mac and Linux a frame holds no slot, and the host draws it onto one surface. The test host fails
   a frame that gives it a slot for a view it does not have.
 - **The selection views' slot** comes right after the view whose leaf holds the platform's text input, the notebook
-  view's content or a focused text field, at that view's laid-out place and clipped to what of it shows. The host's
+  view's content or a focused text field, with that view's whole rectangle, clipped by the clips around it as any slot is. The host's
   highlight, handles, caret and loupe lie at that depth in the list, so what is drawn after the slot, the toolbar among
   it, lies over the selection as it lies over the app's own drawing (`docs/design/toolbar.md`). The iOS host draws the
   list onto two surfaces, the stretches up to this slot on one Metal layer under its selection views and the rest on a
@@ -384,7 +385,8 @@ ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f
   control's is until the toolbar has come wholly and while it goes: the host's view then takes no touch, which goes
   where it would without the view. Where it is `true`, the host asks `App::leaves_finger_to_platform_view` as a finger
   goes down on its view. The app says no where a view of its own that takes a finger lies over it; one that only draws
-  leaves the finger to the platform's view. A press on the paste control comes back as
+  leaves the finger to the platform's view. The host asks only at a view in place, so not of the selection views, and
+  elsewhere the answer means nothing: the kit's app says the finger is the app's. A press on the paste control comes back as
   `HostEventKind::PlatformPasteControlPressed`.
 - `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
   current time if it cannot. Animations compute their state from it.
@@ -1303,6 +1305,7 @@ HostEventKind::MenuBarItemChosen { action: String }
 App::hit_kind(&self, point: Point) -> HitKind       // Text, TextTakingTaps, SelectionHandle, Control,
                                                     // ControlLettingPans, Toolbar, KeepsPans or Background
 App::is_bare_paper(&self, point: Point) -> bool     // by default, whether hit_kind answers Background
+App::leaves_finger_to_platform_view(&self, point: Point) -> bool    // by default true; under "Whose a finger is"
 ```
 
 A host whose platform runs its own gestures over the text (`handles_selection_gestures`, iOS's
@@ -1856,6 +1859,7 @@ pub trait App {
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument>;
     fn takes_keys_before_text_input(&self) -> bool { false }
     fn hit_kind(&self, point: Point) -> HitKind;
+    fn leaves_finger_to_platform_view(&self, point: Point) -> bool { true }
     fn is_bare_paper(&self, point: Point) -> bool { .. }
     fn held_row(&self) -> Option<HeldRow> { None }
     fn place_of_row(&self, row: HeldRowId) -> Option<Rect> { None }

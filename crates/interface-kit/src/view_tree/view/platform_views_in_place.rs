@@ -1,4 +1,4 @@
-use drawing::{Colour, PasteControlColours, PlatformView};
+use drawing::{PasteControlColours, PlatformView};
 use reactive_values::derived_for_kit;
 
 use crate::view_tree::property::Property;
@@ -14,10 +14,8 @@ pub struct PlatformViewInPlace {
 /// How the platform's paste control looks over a view of the app's, whose place, clips, opacity and scaling it takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PasteControlLook {
-    /// The colour of its word.
-    pub ink: Colour,
-    /// The colour behind its word, opaque.
-    pub fill: Colour,
+    /// The colours of its word and of what is behind it.
+    pub colours: PasteControlColours,
     /// It takes a press, while the view it lies over is within the person's reach.
     pub takes_presses: bool,
 }
@@ -35,10 +33,7 @@ impl<A> View<A> {
         look: impl Property<Option<PasteControlLook>>,
     ) -> Self {
         self.platform_view_over(look, |look| PlatformViewInPlace {
-            view: PlatformView::PasteControl(PasteControlColours {
-                ink: look.ink,
-                fill: look.fill,
-            }),
+            view: PlatformView::PasteControl(look.colours),
             takes_presses: look.takes_presses,
         })
     }

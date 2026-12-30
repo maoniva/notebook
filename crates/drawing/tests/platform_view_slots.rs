@@ -205,6 +205,17 @@ fn a_clip_that_another_lies_wholly_within_is_left_out() {
 }
 
 #[test]
+fn a_tall_clip_rounded_by_more_than_half_its_width_keeps_the_rounder_clip_around_it() {
+    let around = clip(rect(0.0, 0.0, 200.0, 200.0), 20.0);
+    let tall_in_its_corner = clip(rect(0.0, 0.0, 20.0, 50.0), 25.0);
+
+    assert_eq!(
+        clips_kept_of(around, tall_in_its_corner),
+        [around, clip(rect(0.0, 0.0, 20.0, 50.0), 10.0)]
+    );
+}
+
+#[test]
 fn two_clips_with_square_corners_are_one_where_they_overlap() {
     assert_eq!(
         clips_kept_of(

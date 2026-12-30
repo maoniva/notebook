@@ -1,5 +1,5 @@
 use drawing::{Colour, PasteControlColours};
-use geometry::{Point, Rect, Scaling};
+use geometry::{Point, Scaling};
 use host_contract::{
     App, ClippedPlace, EventOutcome, LaidPlatformView, PasteControl, RoundedClip, SheetArea,
 };
@@ -164,7 +164,9 @@ fn is_as_expected(control: &LaidPlatformView, expected: &PasteControlExpectation
     match expected {
         PasteControlExpectation::NotLaid => false,
         PasteControlExpectation::Place(place) => control.place == *place,
-        PasteControlExpectation::Colours(colours) => control.paste_control() == Some(*colours),
+        PasteControlExpectation::Colours(colours) => {
+            control.paste_control_colours() == Some(*colours)
+        }
         PasteControlExpectation::Opacity {
             opacity,
             takes_presses,
@@ -176,7 +178,7 @@ fn is_as_expected(control: &LaidPlatformView, expected: &PasteControlExpectation
 fn topmost_paste_control(laid: &LaidSlots, slots_in: SlotsIn) -> Option<&LaidPlatformView> {
     laid.of(slots_in)
         .iter()
-        .rfind(|laid| laid.paste_control().is_some())
+        .rfind(|laid| laid.paste_control_colours().is_some())
 }
 
 /// Presses the topmost of the platform's paste controls the last frame lays, in the middle of what shows of it, which
@@ -209,7 +211,7 @@ pub fn press_platform_paste_control<A: App>(
         .ok_or("nothing of the platform's paste control shows, outside what clips it")?;
     if !host
         .app()
-        .leaves_finger_to_platform_view(slots_in.in_app_area_coordinates(middle_of(shown)))
+        .leaves_finger_to_platform_view(slots_in.in_app_area_coordinates(shown.middle()))
     {
         return Err(
             "a view of the app's over the platform's paste control takes the finger there"
@@ -217,13 +219,6 @@ pub fn press_platform_paste_control<A: App>(
         );
     }
     Ok(host.send_platform_paste_control_press())
-}
-
-const fn middle_of(rect: Rect) -> Point {
-    Point::new(
-        rect.origin.x + rect.size.width / 2.0,
-        rect.origin.y + rect.size.height / 2.0,
-    )
 }
 
 impl SlotsIn {

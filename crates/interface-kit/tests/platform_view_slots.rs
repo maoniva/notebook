@@ -40,8 +40,7 @@ const fn laid_paste_control(rect: Rect) -> LaidPlatformView {
 
 fn paste_button() -> View<Action> {
     let look = PasteControlLook {
-        ink: COLOURS.ink,
-        fill: COLOURS.fill,
+        colours: COLOURS,
         takes_presses: true,
     };
     column(())

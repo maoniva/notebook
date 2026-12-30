@@ -1,4 +1,4 @@
-use drawing::{Colour, DisplayItem, DisplayList};
+use drawing::{Colour, DisplayItem, DisplayList, PasteControlColours};
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::{HitKind, HostTime, PointerEvent, ScrollAxis, ScrollBar, ScrollerName};
 use interface_kit::{
@@ -203,8 +203,10 @@ fn menu_and_dialog_buttons(menu_and_dialog: MenuAndDialogValues) -> View<Control
 
 fn paste_place() -> View<ControlsAction> {
     let look = PasteControlLook {
-        ink: Colour::WHITE,
-        fill: Colour::opaque(0, 90, 200),
+        colours: PasteControlColours {
+            ink: Colour::WHITE,
+            fill: Colour::opaque(0, 90, 200),
+        },
         takes_presses: true,
     };
     column(())

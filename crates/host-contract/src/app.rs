@@ -44,8 +44,9 @@ pub trait App {
 
     /// Whether a finger that goes down on a view of the platform's at a point of the app area is that view's, rather
     /// than one of the app's own views' that takes it and lies over the view there. What only draws over the view, such
-    /// as a fade, leaves it the finger. A host asks where it laid a view at a slot that takes presses. By default the
-    /// finger is the platform view's.
+    /// as a fade, leaves it the finger. A host asks only where it laid a view at a slot that takes presses, other
+    /// than the selection views. An app may answer as it likes elsewhere, and the kit's says the finger is the app's. By
+    /// default it is the platform view's.
     fn leaves_finger_to_platform_view(&self, _point: Point) -> bool {
         true
     }

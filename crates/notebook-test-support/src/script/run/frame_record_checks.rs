@@ -146,7 +146,7 @@ fn check_toolbar_against_frame(
         ));
     }
     let host_draws: Vec<Rect> = (frame.display_list.slots().iter())
-        .filter(|laid| laid.paste_control().is_some())
+        .filter(|laid| laid.paste_control_colours().is_some())
         .map(|laid| laid.place.rect)
         .collect();
     let toolbar_items: Vec<&DrawnItem> = laid_out

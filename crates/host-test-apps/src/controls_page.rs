@@ -88,7 +88,8 @@ pub enum ControlsPage {
     /// 80 by 28, named `first button` and `second button`, each filled with the held fill while pressed, a scroll view
     /// named `overlay lines` 100 tall holding [`crate::OVERLAY_LINES`] lines "Line 1" and on, each
     /// [`crate::OVERLAY_LINE_HEIGHT`] tall, a button "Close", named `close button`, which shuts the overlay, and a
-    /// handle, named `overlay handle`, which a drag moves across. Lines of words below the Open Overlay button say
+    /// handle, named `overlay handle`, which a drag moves across, over a view named `overlay paste place`, which the
+    /// platform's paste control lies over on a host that lays one. Lines of words below the Open Overlay button say
     /// "Pressed" and the overlay's button pressed last, or "Nothing", "Over" and the overlay's button the mouse is
     /// over, or "Nothing", and "Scrolled" and how far the scroll view has scrolled. A button labelled "Open With Field"
     /// at [`crate::OPEN_WITH_FIELD_BUTTON`], named `open with field button`, opens the same panel with a rounded text
