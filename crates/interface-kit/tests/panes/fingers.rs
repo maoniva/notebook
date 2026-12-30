@@ -261,6 +261,21 @@ fn a_finger_on_a_row_of_the_pane_the_panes_are_leaving_pans_them_and_never_swipe
 }
 
 #[test]
+fn a_finger_that_goes_diagonally_from_a_row_of_the_pane_the_panes_are_leaving_never_swipes_the_row()
+{
+    let mut run = started_with(panes_with_swiped_rows);
+    run.ask(Asked::Show(FIRST), 0);
+    assert_eq!(run.middle_at(50), 80.32);
+    run.finger_at(PointerPhase::Down, Point::new(250.0, 20.0), 50);
+    run.finger_at(PointerPhase::Move, Point::new(259.0, 30.0), 60);
+    run.finger_at(PointerPhase::Move, Point::new(290.0, 32.0), 70);
+    run.finger_at(PointerPhase::Move, Point::new(380.0, 32.0), 80);
+    assert_eq!(left_edges_of_the_rows(&mut run, 80), [88.0, 88.0]);
+    run.finger_at(PointerPhase::Up, Point::new(380.0, 32.0), 90);
+    assert_eq!(run.model.borrow().row_swipes, 0);
+}
+
+#[test]
 fn a_finger_on_a_row_of_the_pane_the_panes_are_coming_to_swipes_the_row_and_never_pans() {
     let mut run = started_with(panes_with_swiped_rows);
     run.ask(Asked::JumpTo(FIRST), 0);

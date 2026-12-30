@@ -14,11 +14,16 @@ def frames(path):
     """Each frame's time in seconds and its grey pixels, row after row."""
     times = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "frame=pts_time",
                             "-of", "csv=p=0", path], capture_output=True, check=True, text=True).stdout.split()
+    return [(float(time.strip(",")), grey) for time, grey in zip(times, grey_frames(path), strict=True)]
+
+
+def grey_frames(path, narrowed="", width=WIDTH):
+    """Each frame's grey pixels, row after row, once `narrowed`, filters of ffmpeg's, left it `width` wide."""
     film = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-fps_mode", "passthrough", "-vf",
-                           f"scale={WIDTH}:{HEIGHT}:flags=area,format=gray", "-f", "rawvideo", "-"],
+                           f"scale={WIDTH}:{HEIGHT}:flags=area,{narrowed}format=gray", "-f", "rawvideo", "-"],
                           capture_output=True, check=True).stdout
-    size = WIDTH * HEIGHT
-    return [(float(time.strip(",")), film[at * size:(at + 1) * size]) for at, time in enumerate(times)]
+    size = width * HEIGHT
+    return [film[start:start + size] for start in range(0, len(film), size)]
 
 
 def changed_places(frame, before, by, moves_up_to=1):

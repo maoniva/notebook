@@ -762,14 +762,15 @@ moved sideways, and so are the rectangles the text input document gives the plat
   As #140 built it, the shell asks `InterfaceModel::selection_owns_the_drag` for the fifth. For the fourth, the
   strip's panes view lets go of the finger before it becomes a pan once the list's `finger_leans_into_swipe` says the
   finger holds a row and has moved to the right more than up or down, so a pan to the left from a row still moves the
-  strip (#567). A finger that goes down on a row while the strip is leaving the note list is the strip's, whichever
-  way it moves, so that opening the list again as it slides away asks to delete no note (#1201). A row is held, not pressed, as the touch goes down, and sends its press on the lift, so it does not
-  refuse a pan as the seventh does. A finger held on a row until the row's menu opens is the menu's: the kit's panes
-  let go of its touch as the menu opens, so its later moves pan nothing, as the sixth says (#564). On the iPhone, iOS
-  lifts the row and takes the touch itself, so the app gets a cancel (#1092). A menu and a dialog take every press first
-  while they show (#129, #130). A pan that starts also hides the toolbar, and on the strip a sidebar that opens hides it
-  in the model, since the toolbar belongs to the notebook view sliding aside. Text input starts again with the action
-  that settles the pan, without raising the keyboard.
+  strip (#567). A row does not swipe for a finger that goes down while the strip is leaving the note list, whichever
+  way the finger moves, so opening the list again as it slides away pans the strip and asks to delete no note
+  (#1201). A row is held, not pressed, as the touch goes down, and sends its press on the lift, so it does not refuse
+  a pan as the seventh does. A finger held on a row until the row's menu opens is the menu's: the kit's panes let go
+  of its touch as the menu opens, so its later moves pan nothing, as the sixth says (#564). On the iPhone, iOS lifts
+  the row and takes the touch itself, so the app gets a cancel (#1092). A menu and a dialog take every press first
+  while they show (#129, #130). A pan that starts also hides the toolbar, and on the strip a sidebar that opens hides
+  it in the model, since the toolbar belongs to the notebook view sliding aside. Text input starts again with the
+  action that settles the pan, without raising the keyboard.
 - **A touch while the strip settles holds it** where it is. A finger lifted without a pan lets it settle on to
   where it was going, and so does a finger held on a note row until the row's menu opens: the strip settles on under
   the menu with the finger still down (#564). It does so too when iOS lifts the row (#1092).

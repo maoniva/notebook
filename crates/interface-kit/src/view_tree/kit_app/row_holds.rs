@@ -83,9 +83,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .and_then(|target| target.held);
         let target = target.map(|target| target.path);
         let finger = pointer.kind == PointerKind::Finger;
+        let may_swipe = finger && on_the_row_itself && !self.tree.panes_are_leaving(point);
         if let Some(node_list) = self.tree.list_of_path(list) {
             node_list.swiping().forget_unstarted();
-            if finger && on_the_row_itself {
+            if may_swipe {
                 node_list.begin_swipe(key, pointer);
             }
         }

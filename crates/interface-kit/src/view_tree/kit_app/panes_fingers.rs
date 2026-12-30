@@ -37,8 +37,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if !parts.place.holds(pointer.pointer) {
             return false;
         }
-        if parts.place.leave_to_a_row_s_swipe(pointer.pointer) && self.row_leans_into_swipe(pointer)
-        {
+        if !parts.place.pans_with(pointer.pointer) && self.row_leans_into_swipe(pointer) {
             self.let_panes_go_of_unpanned_touch(pointer.pointer);
             return false;
         }

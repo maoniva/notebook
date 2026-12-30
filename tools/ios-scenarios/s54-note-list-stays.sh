@@ -27,6 +27,7 @@ keep_what_was_saved() {
 bash "$here/drive.sh" "$out" app sleep:1 scrolled:launched "$open_notes" sleep:2 scrolled:opened shot:opened \
   "$swipe_the_last_row" sleep:1.5 shot:asked "$delete" sleep:2 scrolled:deleted keyson:deleted shot:deleted away:2 >/dev/null
 keep_what_was_saved left-from-the-list
+xcrun simctl terminate "$SCENARIO_UDID" "$SCENARIO_BUNDLE" 2>/dev/null || true
 SCENARIO_LIBRARY="$out/left-from-the-list.sqlite" film_while "$out/opening" bash "$here/scenario.sh" launch app
 python3 -I "$here/opening_shift.py" "$out/opening.mp4" > "$out/opening-shifts.txt"
 SCENARIO_LIBRARY="$out/left-from-the-list.sqlite" bash "$here/drive.sh" "$out" app \
@@ -43,7 +44,7 @@ def list_shows(name):
     return "note list=" in read(f"app-scrolled-{name}.txt")
 def list_offset(name):
     return re.search(r"note list=(-?[0-9.]+)", read(f"app-scrolled-{name}.txt")).group(1)
-opening_shifts = list(map(int, read("opening-shifts.txt").split()))
+opening_shifts = read("opening-shifts.txt").split()
 def keyboard_is_down(name):
     return read(f"app-keys-{name}.txt").endswith("[]")
 checks = [
@@ -53,7 +54,7 @@ checks = [
     ("and the note list still shows", list_shows("deleted"), read("app-scrolled-deleted.txt")),
     ("with the keyboard down", keyboard_is_down("deleted"), read("app-keys-deleted.txt")),
     ("left from the note list the app opens at it", list_shows("list-again"), read("app-scrolled-list-again.txt")),
-    ("its rows where they rest from the first frame", len(opening_shifts) > 10 and not any(opening_shifts), opening_shifts),
+    ("its rows where they rest from the first frame", len(opening_shifts) > 10 and set(opening_shifts) == {"0"}, opening_shifts),
     ("with the last row, the marked one, as clear of the controls as before", list_offset("list-again") == list_offset("deleted"), read("app-scrolled-list-again.txt")),
     ("with the keyboard down there too", keyboard_is_down("list-again"), read("app-keys-list-again.txt")),
     ("the pan back closes the note list", not list_shows("closed"), read("app-scrolled-closed.txt")),

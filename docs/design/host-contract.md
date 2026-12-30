@@ -1658,8 +1658,8 @@ contract's types but `Preferences::body_text_size` (under "`Preferences`"):
   do not sample the app's Metal layer, in the simulator with `framebufferOnly` on or off, while a UIKit view under one
   showed through blurred (the screenshots are under `/var/tmp/notebook-rust/implement-spec/status-bar-blur/`).
 - **What the platform covers** is read from the root view, which the scroll view fills. UIKit tells the scroll view of
-  its own insets only after the first layout pass, so read there, the first frames of an app that opens at the note list
-  stood as far too high as the status bar is deep.
+  its own insets only after the first layout pass, so read there, the first frames of an app that opened at the note
+  list drew the filter button 62 points too high and the rows and the controls at the foot 34 too low (#1201).
 - **Frame rate.** The bundle sets `CADisableMinimumFrameDurationOnPhone`, and from the start of a drag of the scroll
   view until its momentum ends, as while the keyboard moves or a selection handle scrolls the view at an edge, a
   display link asks for `MOVING_REFRESH_RATES`, 80 to 120 refreshes a second, so that UIKit runs the layout pass that

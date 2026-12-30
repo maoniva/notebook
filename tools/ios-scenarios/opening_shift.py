@@ -1,21 +1,21 @@
 """Reads a film of the app opening: how far the picture stood from where it rests, up and down in points, in each frame
-that shows it. iOS fades the app in over its launch screen, so a frame counts once a tenth of the picture is there. The
-rows of the note list are 70 points apart, so a picture farther off than half of that reads as nearer, but never as at
-rest unless it is a whole row off."""
+from the first that shows it on, and "unlike" for a frame that shows something else. iOS fades the app in over its launch
+screen, so the first is the one with a tenth of the picture. The rows of the note list are 70 points apart, so a picture
+a whole row off or more reads as nearer."""
 
-import subprocess
+import os
 import sys
 
-HEIGHT, LEAST_SHARE_SHOWN, LEAST_ALIKE, FARTHEST = 874, 0.1, 0.5, 34
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from film_frames import HEIGHT, grey_frames
+
+LEAST_SHARE_SHOWN, LEAST_ALIKE, FARTHEST = 0.1, 0.5, 66
 UNDER_THE_CLOCK, ABOVE_THE_HOME_INDICATOR = 130, 700
 
 
 def heights(film):
     """Each frame as one grey for every point of its height, across what holds the rows' words."""
-    pixels = subprocess.run(["ffmpeg", "-v", "fatal", "-i", film, "-fps_mode", "passthrough", "-vf",
-                             f"scale=402:{HEIGHT}:flags=area,crop=200:{HEIGHT}:20:0,scale=1:{HEIGHT}:flags=area,format=gray",
-                             "-f", "rawvideo", "-"], check=True, stdout=subprocess.PIPE).stdout
-    return [pixels[start:start + HEIGHT] for start in range(0, len(pixels), HEIGHT)]
+    return grey_frames(film, f"crop=200:{HEIGHT}:20:0,scale=1:{HEIGHT}:flags=area,", width=1)
 
 
 def inked(frame, first, last):
@@ -39,6 +39,8 @@ def shifts(film):
                                  for by in range(-FARTHEST, FARTHEST + 1))
         if alike >= LEAST_ALIKE and share >= LEAST_SHARE_SHOWN:
             found.append(best)
+        elif found:
+            found.append("unlike")
     return found
 
 
