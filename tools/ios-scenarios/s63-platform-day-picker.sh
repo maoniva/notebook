@@ -2,11 +2,12 @@
 # Set Written Date opens iOS's own calendar in a small sheet with Cancel and Done (#1152), on the day the note was
 # created, or the day set before, with the keyboard down. A day tapped is not set until Done: Cancel, a drag down and a
 # press outside the sheet leave the note as it was, and keys of a hardware keyboard under it write nothing. A swipe and
-# iOS's own wheels change the month, a month of six weeks fits, or scrolls with the iPhone on its side, and with the app set to dark while iOS is in light the
-# sheet is dark. The day tapped is the day set in zones 25 hours apart, one of which is always in another day than UTC,
-# and on the day whose midnight the clocks skip in Santiago. In a German region the week starts on Monday. Another app
-# in front for 2 seconds leaves the sheet as it was, and for 301 seconds closes it, after which the app opens at a new
-# note that takes typing, so it takes over five minutes; SCENARIO_LEAVE_OUT_AWAY leaves that part out.
+# iOS's own wheels change the month, a month of six weeks fits, or scrolls with the iPhone on its side, and with the
+# app set to dark while iOS is in light the sheet is dark. The day tapped is the day set in zones 25 hours apart, one
+# of which is always in another day than UTC, and on the day whose midnight the clocks skip in Santiago. In a German
+# region the week starts on Monday. Another app in front for 2 seconds leaves the sheet as it was, and for 301 seconds
+# closes it, after which the app opens at a new note that takes typing, so it takes over five minutes;
+# SCENARIO_LEAVE_OUT_AWAY leaves that part out.
 # Only the app runs it, on a library made by `generate-library` with `--text note.txt` given 20 times, whose last note was
 # created on 1 January 2026, in the simulator of an iPhone 17 Pro, where the days lie under its touches. The last line says
 # whether every check is as expected; the pictures are for looking at.
@@ -93,7 +94,7 @@ bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "tap:315,8
   "$to_info_sidebar" sleep:1.5 "${open_picker[@]}" shot:dark "$cancel" sleep:1.5 away:1 >/dev/null
 if [ -z "${SCENARIO_LEAVE_OUT_AWAY:-}" ]; then
   bash "$here/drive.sh" "$out" app sleep:1 "$to_info_sidebar" sleep:1.5 "${open_picker[@]}" everylabel:left away:301 sleep:1 \
-    everylabel:away shot:away "soft:jam" sleep:1 dump:away >/dev/null
+    everylabel:away shot:away "hw:jam" sleep:1 dump:away >/dev/null
   days_written away
 fi
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
