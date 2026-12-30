@@ -7,11 +7,12 @@
 # It has to present a frame, or turn to opening the menu, within another 50 ms, but for a checkbox as a finger goes down
 # on it, which looks no different held. The menu has to show. New Note has no such limit: it is there to compare with.
 # What the frame shows is not looked at here: the script info-sidebar-buttons-on-the-iphone-answer-in-the-first-frame
-# holds that on the test host. The pictures show that each button did what it does. The toolbar is opened at a caret, in
-# a word spelled right: over a selection, as a tap on a misspelled word leaves, its middle is Paste, iOS's own control,
-# and the app is told of no finger on it. Only the app runs it, on a library of any size whose first note begins with a
-# line of body text that begins with such a word, in the simulator of an iPhone 17 Pro, where the buttons lie under the
-# places pressed. The checkbox is made of that line in a copy of the library, by the number
+# holds that on the test host. The pictures show that each button did what it does. The toolbar is opened at a caret,
+# by a tap after the second letter of the first note: over a selection, as a tap on a misspelled word leaves, its middle
+# is Paste while the clipboard holds something to paste, which is iOS's own control, and the app is told of no finger on
+# it. Only the app runs it, on a library of any size whose first note begins with a line of body text, the first word of
+# which is spelled right and has three letters or more, in the simulator of an iPhone 17 Pro, where the buttons lie
+# under the places pressed. The checkbox is made of that line in a copy of the library, by the number
 # crates/notebook-model/src/block.rs stores for its kind, 5, and the checkbox's picture shows it ticked. The last line
 # says whether every check is as expected.
 set -euo pipefail
