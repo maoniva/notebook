@@ -37,3 +37,5 @@ the Mac and Linux. `docs/design/native-views.md` has the design, and nothing of 
 - A component with a platform version has two looks to keep up, and a script can check only that the platform's was
   picked, where it lies and what choosing does.
 - Every component with a platform version keeps its drawn one, for Linux, for the test host and for opting out.
+- The kit and the hosts are to serve another app later, which may use the platform's navigation. Only the sheet holds
+  our drawing in a container of the platform's now, and what is built must leave room for several at once.

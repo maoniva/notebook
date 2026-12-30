@@ -35,18 +35,44 @@ Two adaptive components pick between things of different shapes, and the screens
 - **The day picker**: the platform's, or the kit's calendar beside the note. #1152 takes away the calendar in a dialog,
   so opting out on iOS shows the calendar beside the note.
 
-## Two kinds of platform view
+## Three kinds of platform view
 
-Each platform version is written with one of two helpers. A screen never says which.
+A platform version is of one of three kinds, and a screen never says which. The first two each have one helper that
+every component of the kind is written with. The third has only the sheet so far.
 
 - **Over everything**, as a menu, an alert or a day picker is. The app hands the host a description, the platform
   places it, and one answer comes back. It never enters the display list. The steps from asked, through shown, to closed
   are written once, in place of a copy for each.
 - **In place**, as the paste control and a segmented control are. It has a slot in the display list, where it lies in
   the view tree.
+- **A container**, as the sheet is: a view of the platform's that holds drawing of ours ("Containers").
 
 An in-place view takes its position, clip, opacity and scaling from the views around it. The paste control's own opacity
 and scaling, and its place at the end of the list, go. A view that turns still may not hold one.
+
+## Containers
+
+A container is the other way round from the rest: the platform draws and moves it, and our views are drawn, touched and
+scrolled inside. The platform sheet is the only one (`docs/design/platform-sheet.md`), and no other is planned for
+Notebook. The kit and the hosts are to be taken out for another app later, which may use the platform's navigation, so
+**nothing built here may assume that there is only ever one container**.
+
+What that asks of the sheet's move to this structure:
+
+- **An area is told by which container it belongs to**, in what is new or rewritten, and not by being "the sheet's".
+  `HostState::sheet` and `Frame::sheet` hold one each today. They may stay so until a second container is built, but no
+  new code adds another place that can hold only one.
+- **What an area has is written once for any area**: its size, what covers it, its surfaces, its scrollers, its text
+  input and its part in the gesture contest.
+- **The sheet's own rules stay with the sheet**, such as its height and its dismissal by a drag.
+
+What a second kind would need, to be designed when one is wanted:
+
+| Container | What it needs beyond the sheet |
+|---|---|
+| Popover | Little: a place to point at |
+| Tab bar | Its tabs as data |
+| Navigation stack, split view | Several areas shown at once, as two screens are during a swipe back; a bar with its title and buttons as data; and a move the platform starts and may take back, which the app follows |
 
 ## Size
 
@@ -103,5 +129,7 @@ After #940, the prototype and its report. Then:
    ours in the toolbar's headings and on the Mac and Linux. Until the gestures move, today's touch rules serve it.
 3. The components that have platform versions now, one at a time: the paste control, menus, dialogs, the day picker and
    the sheet.
+
+More than one container at a time, and any container but the sheet, are not part of this work.
 
 macOS's own segmented control is not planned.
