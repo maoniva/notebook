@@ -7,15 +7,16 @@ use std::process::ExitCode;
 
 use baseline::{BASELINE_FILE, Baseline, Baselines};
 use rule::{
-    GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT, GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT,
-    change_hundredths, change_words, percentage_words,
+    GROWTH_ALLOWED_AFTER_A_MERGE_HUNDREDTHS_OF_A_PERCENT, GROWTH_ALLOWED_HUNDREDTHS_OF_A_PERCENT,
+    GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT, change_hundredths, change_words,
+    percentage_words,
 };
 
 /// The usage of `cargo xtask instruction-counts`.
 pub fn usage() -> String {
     format!(
         "usage: cargo xtask instruction-counts [--runs <n>] [--measured <file>] [--against <file>] \
-         [--base-baseline <file>] [--save <file>] [--write <reason>]\n  \
+         [--base-baseline <file>] [--after-merge] [--save <file>] [--write <reason>]\n  \
          counts each script of {} under Callgrind and fails when a count grows past its baseline in {BASELINE_FILE};\n  \
          a count that moved past the allowance, up or down, is counted twice more, and the middle one stands;\n  \
          --runs counts each <n> times and prints the spread, holding the middle run to the baseline, and counts none again;\n  \
@@ -24,6 +25,7 @@ pub fn usage() -> String {
          --against holds each count to the count in a file of the base's counts, in the same lines, in place of its \
          baseline, unless this change set its baseline to another count or reason than the --base-baseline file, \
          the baseline file as the base holds it, gives it, and the count is within the allowance of the new baseline;\n  \
+         --after-merge, with --against, allows each count the growth a merge may bring, which is more than a change's;\n  \
          --save writes the counts to a file of \"<interaction> <instructions>\" lines, whether or not they pass;\n  \
          --write sets each baseline its count moved past, up or down, to the count, with the reason\n",
         measuring::SCRIPTS_FOLDER
@@ -36,6 +38,7 @@ struct Arguments {
     measured: Option<String>,
     against: Option<String>,
     base_baseline: Option<String>,
+    after_merge: bool,
     save: Option<String>,
     write: Option<String>,
 }
@@ -44,6 +47,10 @@ fn read_arguments(arguments: &[String]) -> Option<Arguments> {
     let mut read = Arguments::default();
     let mut words = arguments.iter();
     while let Some(word) = words.next() {
+        if word == "--after-merge" {
+            read.after_merge = true;
+            continue;
+        }
         let value = words.next()?;
         match word.as_str() {
             "--runs" => read.runs = Some(value.parse().ok().filter(|runs| *runs > 0)?),
@@ -77,6 +84,12 @@ pub fn run(root: &Path, arguments: &[String]) -> ExitCode {
 }
 
 fn counted_and_judged(root: &Path, arguments: &Arguments) -> Result<bool, String> {
+    if arguments.after_merge && arguments.against.is_none() {
+        return Err(
+            "--after-merge says how far a count may grow past its base's, so it needs --against"
+                .to_owned(),
+        );
+    }
     let mut baselines = Baselines::read(root)?;
     let base_counts = match &arguments.against {
         Some(file) => read_measured(&root.join(file))?,
@@ -103,14 +116,29 @@ fn counted_and_judged(root: &Path, arguments: &Arguments) -> Result<bool, String
         Some(file) => Some(Baselines::read_file(&root.join(file), file)?),
         None => None,
     };
+    let base = BaseCommit {
+        counts: &base_counts,
+        baselines: base_baselines.as_ref(),
+        merged: arguments.after_merge,
+    };
     let uncounted_allowed = arguments.write.is_some();
-    Ok(judged(
-        &baselines,
-        &counts,
-        &base_counts,
-        base_baselines.as_ref(),
-        uncounted_allowed,
-    ))
+    Ok(judged(&baselines, &counts, &base, uncounted_allowed))
+}
+
+struct BaseCommit<'a> {
+    counts: &'a [(String, u64)],
+    baselines: Option<&'a Baselines>,
+    merged: bool,
+}
+
+impl BaseCommit<'_> {
+    fn gives_another_baseline(&self, baseline: &Baseline) -> bool {
+        self.baselines.is_some_and(|baselines| {
+            baselines.of(&baseline.interaction).is_none_or(|line| {
+                line.instructions != baseline.instructions || line.reason != baseline.reason
+            })
+        })
+    }
 }
 
 fn save(file: &Path, counts: &[(String, u64)]) -> Result<(), String> {
@@ -249,8 +277,7 @@ fn write_moved(
 fn judged(
     baselines: &Baselines,
     counts: &[(String, u64)],
-    base_counts: &[(String, u64)],
-    base_baselines: Option<&Baselines>,
+    base: &BaseCommit,
     uncounted_allowed: bool,
 ) -> bool {
     let mut failures = Vec::new();
@@ -262,22 +289,9 @@ fn judged(
             ));
             continue;
         };
-        let failure = base_count_of(base_counts, interaction).map_or_else(
+        let failure = base_count_of(base.counts, interaction).map_or_else(
             || judged_against_baseline(interaction, *count, baseline.instructions),
-            |base| {
-                let set_in_this_change = base_baselines.is_some_and(|base_baselines| {
-                    base_baselines.of(interaction).is_none_or(|line| {
-                        line.instructions != baseline.instructions || line.reason != baseline.reason
-                    })
-                });
-                judged_against_base(
-                    interaction,
-                    *count,
-                    base,
-                    baseline.instructions,
-                    set_in_this_change,
-                )
-            },
+            |base_count| judged_against_base(*count, base_count, baseline, base),
         );
         failures.extend(failure);
     }
@@ -318,24 +332,38 @@ fn judged_against_baseline(interaction: &str, count: u64, was: u64) -> Option<St
 }
 
 fn judged_against_base(
-    interaction: &str,
     count: u64,
-    base: u64,
-    was: u64,
-    set_in_this_change: bool,
+    base_count: u64,
+    baseline: &Baseline,
+    base: &BaseCommit,
 ) -> Option<String> {
+    let (interaction, was) = (&baseline.interaction, baseline.instructions);
     println!(
-        "{interaction}: {count} instructions, {} on its base's {base}, {} on its baseline of {was}",
-        change_words(base, count),
+        "{interaction}: {count} instructions, {} on its base's {base_count}, {} on its baseline of {was}",
+        change_words(base_count, count),
         change_words(was, count)
     );
-    let baseline_set_to_cover_it = set_in_this_change && !rule::grew_past_the_allowance(was, count);
-    (rule::grew_past_a_changes_allowance(base, count) && !baseline_set_to_cover_it).then(|| {
+    let (grew_past_it, allowed, whose) = if base.merged {
+        (
+            rule::grew_past_a_merges_allowance(base_count, count),
+            GROWTH_ALLOWED_AFTER_A_MERGE_HUNDREDTHS_OF_A_PERCENT,
+            "a merge",
+        )
+    } else {
+        (
+            rule::grew_past_a_changes_allowance(base_count, count),
+            GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT,
+            "a change",
+        )
+    };
+    let baseline_set_to_cover_it =
+        base.gives_another_baseline(baseline) && !rule::grew_past_the_allowance(was, count);
+    (grew_past_it && !baseline_set_to_cover_it).then(|| {
         format!(
-            "{interaction} grew to {count} instructions, {} over its base's {base}, past the {} a change may add: \
+            "{interaction} grew to {count} instructions, {} over its base's {base_count}, past the {} {whose} may add: \
              make it do less, or set its baseline in {BASELINE_FILE} to the count, with the reason it grew",
-            percentage_words(change_hundredths(base, count)),
-            percentage_words(GROWTH_ALLOWED_IN_A_CHANGE_HUNDREDTHS_OF_A_PERCENT)
+            percentage_words(change_hundredths(base_count, count)),
+            percentage_words(allowed)
         )
     })
 }
