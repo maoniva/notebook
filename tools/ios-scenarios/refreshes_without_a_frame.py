@@ -8,7 +8,8 @@ and a half apart. The next touch had come in time for it when the simulator made
 95 in 100 of the drag's frames showed, or 8 ms before where those took longer, as touches made later than that were shown
 too. Such a refresh was missed by the app, or by what hands it the touch: where the app was told late, a busy main thread
 and a slow simulator look alike. In the others the played finger itself was late, and there was nothing new to draw.
-The frame of the drag's last move counts too, however late it came."""
+The first frame after the drag's last move counts as that move's, however late it came: the finger goes further than a
+step of the slider in each refresh, so its last move wants a frame like the others."""
 from __future__ import annotations
 
 import os
@@ -69,7 +70,7 @@ def read_drag(folder):
     began, ended = moves[0] + LEAVES_THE_DEFAULT_S, moves[-1]
     frames = [at for kind, at in timing if kind == "drawn" and began <= at <= ended]
     frame_of_the_last_move = next((at for kind, at in timing if kind == "drawn" and at > ended), None)
-    if frame_of_the_last_move:
+    if frame_of_the_last_move is not None:
         frames.append(frame_of_the_last_move)
     touches = [Touch(float(made), float(told))
                for kind, made, told, *_ in fields_of_each_line(folder, "app-scrolled-touch-timing-fingers.txt")
@@ -120,18 +121,18 @@ def print_drag(name, drag, gaps):
     took = [(next(frame for frame in drag.frames if frame >= touch.told_at) - touch.told_at) * 1000
             for touch in drag.touches if touch.told_at <= drag.frames[-1]]
     print(f"{name}: {without_a_frame} of {len(drag.frames) + without_a_frame} refreshes without a frame, {in_time} of "
-          f"them with a touch in time; from the app told of a move to the next frame {statistics.median(took):.1f} ms at the median, 95 in 100 "
-          f"within {statistics.quantiles(took, n=20)[-1]:.1f} ms, {max(took):.1f} ms at most")
+          f"them with a touch in time; from the app told of a move to the next frame {statistics.median(took):.1f} ms "
+          f"at the median, 95 in 100 within {statistics.quantiles(took, n=20)[-1]:.1f} ms, {max(took):.1f} ms at most")
 
 
 def print_gap(drag, gap):
     if gap.next_touch:
         made, told = ((at - gap.began) * 1000 for at in (gap.next_touch.made_at, gap.next_touch.told_at))
-        touch = f"the next touch made {made:.0f} ms and told {told:.0f} ms into it"
+        next_touch = f"the next touch made {made:.0f} ms and told {told:.0f} ms into it"
     else:
-        touch = "no touch after it"
-    print(f"  gap of {(gap.ended - gap.began) * 1000:.0f} ms at {gap.began - drag.began:.2f} s, {touch}, in time for "
-          f"{gap.refreshes_with_a_touch_in_time} of {gap.refreshes_without_a_frame}")
+        next_touch = "no touch after it"
+    print(f"  gap of {(gap.ended - gap.began) * 1000:.0f} ms at {gap.began - drag.began:.2f} s, {next_touch}, in time "
+          f"for {gap.refreshes_with_a_touch_in_time} of {gap.refreshes_without_a_frame}")
 
 
 def every_stop_seen(folder, drag, gaps):

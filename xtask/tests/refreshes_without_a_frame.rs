@@ -7,7 +7,12 @@ use crate::scratch::test_folder;
 
 const REFRESH_MS: f64 = 1000.0 / 60.0;
 const MOVES: u32 = 240;
-const MOVES_IN_QUESTION: [u32; 4] = [60, 100, 140, 180];
+const MOVES_WITHOUT_A_FRAME: [u32; 4] = [60, 100, 140, 180];
+const DROPPED_WITH_ITS_TOUCH_IN_TIME: u32 = 60;
+const DROPPED_WITH_ITS_TOUCH_TOO_LATE: u32 = 100;
+const LAST_FRAME_BEFORE_THE_TOUCHES: u32 = 120;
+const LAST_MOVE_WITH_A_TOUCH: u32 = 229;
+const MOVE_AFTER_THE_TOUCHES_WITHOUT_A_FRAME: u32 = 234;
 const LAST_MOVE: u32 = MOVES - 1;
 
 #[derive(Clone, Copy)]
@@ -16,7 +21,7 @@ enum Played {
     FramesDropped,
     FramesDroppedWhereTouchesAreShownSixMillisecondsLater,
     FrameOfTheLastMoveLate,
-    TouchesLate,
+    TouchesLateAndTheirFramesMissing,
     TouchesEndingBeforeADroppedFrame,
     TouchesOnlyAfterTheLastFrame,
     NoTouchRecorded,
@@ -29,43 +34,45 @@ struct Move {
 }
 
 fn move_of(played: Played, number: u32) -> Move {
-    let in_question = MOVES_IN_QUESTION.contains(&number);
+    let has_no_frame = MOVES_WITHOUT_A_FRAME.contains(&number);
     let punctual = Move {
         made: Some(-10.0),
         told: -5.0,
         drawn: Some(0.0),
     };
     match played {
-        Played::FramesDropped if in_question => Move {
+        Played::FramesDropped if has_no_frame => Move {
             drawn: None,
             ..punctual
         },
         Played::FramesDroppedWhereTouchesAreShownSixMillisecondsLater => Move {
             made: Some(match number {
-                60 => -7.0,
-                100 => -4.0,
+                DROPPED_WITH_ITS_TOUCH_IN_TIME => -7.0,
+                DROPPED_WITH_ITS_TOUCH_TOO_LATE => -4.0,
                 _ => -6.0,
             }),
             told: -3.0,
-            drawn: (number != 60 && number != 100).then_some(0.0),
+            drawn: (number != DROPPED_WITH_ITS_TOUCH_IN_TIME
+                && number != DROPPED_WITH_ITS_TOUCH_TOO_LATE)
+                .then_some(0.0),
         },
         Played::FrameOfTheLastMoveLate if number == LAST_MOVE => Move {
             drawn: Some(300.0),
             ..punctual
         },
-        Played::TouchesLate if in_question => Move {
+        Played::TouchesLateAndTheirFramesMissing if has_no_frame => Move {
             made: Some(0.0),
             told: REFRESH_MS - 5.0,
             drawn: None,
         },
         Played::TouchesEndingBeforeADroppedFrame => Move {
-            made: (number < 230).then_some(-10.0),
-            drawn: (number != 235).then_some(0.0),
+            made: (number <= LAST_MOVE_WITH_A_TOUCH).then_some(-10.0),
+            drawn: (number != MOVE_AFTER_THE_TOUCHES_WITHOUT_A_FRAME).then_some(0.0),
             ..punctual
         },
         Played::TouchesOnlyAfterTheLastFrame => Move {
-            made: (number > 120).then_some(-10.0),
-            drawn: (number <= 120).then_some(0.0),
+            made: (number > LAST_FRAME_BEFORE_THE_TOUCHES).then_some(-10.0),
+            drawn: (number <= LAST_FRAME_BEFORE_THE_TOUCHES).then_some(0.0),
             ..punctual
         },
         Played::NoTouchRecorded => Move {
@@ -115,7 +122,8 @@ fn count(name: &str, first: Played, stopped: Played, first_line_height: &str) ->
     record_drag(&folder.join("stopped"), stopped, "17000\n");
     let mut stops = String::new();
     for number in 0..7 {
-        let start = 10.0 + f64::from(MOVES_IN_QUESTION[number % 4]) * REFRESH_MS / 1000.0 - 0.012;
+        let start =
+            10.0 + f64::from(MOVES_WITHOUT_A_FRAME[number % 4]) * REFRESH_MS / 1000.0 - 0.012;
         writeln!(stops, "{start:.4} {:.4}", start + 0.02).expect("text");
     }
     fs::write(folder.join("stops.txt"), stops).expect("the stops");
@@ -161,7 +169,7 @@ fn a_single_frame_the_app_drops_is_a_refresh_with_a_touch_in_time() {
 fn a_frame_missing_because_the_finger_was_late_has_no_touch_in_time() {
     let said = count(
         "a-finger-late",
-        Played::TouchesLate,
+        Played::TouchesLateAndTheirFramesMissing,
         Played::FramesDropped,
         "17000\n",
     );
@@ -252,7 +260,7 @@ fn a_gap_no_touch_follows_is_told_without_one() {
         "17000\n",
     );
     assert!(
-        said[1].starts_with("  gap of 33 ms at 3.71 s, no touch after it"),
+        said[1].starts_with("  gap of 33 ms at 3.69 s, no touch after it"),
         "{said:?}"
     );
 }

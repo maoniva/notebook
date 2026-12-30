@@ -302,8 +302,9 @@ none of which is on an `ssh` command's `PATH`.
   every few minutes.
 - Two runs of one scenario at once, in two simulators, share its log under `~/Library/Caches/`, and the first to end
   removes the other's.
-- The Mac's `python3`, which the scenarios' scripts run on, is 3.9.6: `zip(..., strict=True)`, `match`, and `X | None` in
-  a class or a function without `from __future__ import annotations` pass on Linux and fail there (30 December 2026).
+- The Mac's `python3`, which the scenarios' scripts run on, is 3.9.6 (30 December 2026). These pass on Linux and fail
+  on the Mac: `zip(..., strict=True)`, `match`, and `X | None` in a class or a function without `from __future__ import
+  annotations`.
 - `simctl launch --stderr=<path>` cannot write under `/var/tmp`; write under `~/Library/Caches/` instead.
 - `simctl launch --stderr=<path>` adds to a file already at `<path>` rather than starting it again: remove it before a
   launch whose frame log is read alone, or the lines of earlier launches come first.

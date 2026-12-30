@@ -5,10 +5,10 @@ Phases 0 to 2 are built, and Phase 3 up to the component kit (#308). Phase 3's s
 (#684), with its checks on the Mac and the iPhone waiting in #747, Phase 4.1 (#185), and spelling (#685), with its open
 checks in #890. Phase 3.3, frame layers (#307), was built and measured on a branch and stays out of the app (ADR 0023).
 Phase 4 has six approved specs, of which the first, Phase 4.1, is done. The three specs under "Interface changes" are
-done: the interface fixes (#938), the sidebars' new layout (#939), and native menus and sheets (#940). What only a person
-can judge of them on the devices waits in #990 and #1218, and the Mac's scrolling is to be measured again in #1047.
-The current work is native views (#1158). Gestures (#1159) follow it, and the rest of Phase 4 comes after them, or
-before the gestures if the owner so decides.
+done: the interface fixes (#938), the sidebars' new layout (#939), and native menus and sheets (#940). What only a
+person can judge of them on the devices waits in #990 and #1218, and the Mac's scrolling is to be measured again in
+#1047. The current work is native views (#1158). Gestures (#1159) follow it, and the rest of Phase 4 comes after them,
+or before the gestures if the owner so decides.
 Everything after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 

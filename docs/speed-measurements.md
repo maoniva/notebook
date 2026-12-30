@@ -2622,7 +2622,7 @@ Refreshes without a frame, and in brackets those with a touch in time, of about 
 - **Over the large library two of twelve drags missed one refresh each with a touch in time**, so laying out the
   notebook held up no frame for longer than that. Both were gaps of 25 to 30 ms, which may be one frame drawn late and
   no refresh missed. The next frame came 5.0 to 5.5 ms after the app was told of a move, at the median. One more drag
-  over the small library, the third of its third run, missed a single refresh the same way.
+  over the small library, the third of its third run, missed a single refresh with a touch in time, in a gap of 34 ms.
 - **Two of the twelve drags over the small library stalled** (#1214): one for 83 ms, and one three times, for 278, 293
   and 106 ms, with a frame that came up to 265 ms after the app was told of a move. The second was the first drag after
   an install. The load average was 5.6 at its start, but 32.7 and 51.9 over the 5 and 15 minutes before, and the played
@@ -2633,10 +2633,10 @@ Refreshes without a frame, and in brackets those with a touch in time, of about 
   touch for 217 and 282 ms, then several at once. A touch told late does not show this by itself, since a stopped app
   is told late as well.
 - A single missed refresh is the hardest to sort, as a touch made a millisecond or two later belongs to the next one.
-  Taking one drawn frame at a time out of the recordings of the 24 drags left a refresh with a touch in time in about
-  99 of 100 cases. Each of the 122 stops in the counted parts left one too.
-- The first three runs were counted again from their recordings with the script as it is now. The fourth ran with it, on
-  a Mac with little else to do, and missed nothing. In the others, other agents worked on the Mac.
+  Taking one drawn frame at a time out of the recordings of the 24 drags left a refresh with a touch in time in all
+  but about 33 of 5237 cases. Each of the 122 stops in the counted parts left one too.
+- All the runs were counted again from their recordings with the script as it is now (#974). The fourth ran on a Mac with
+  little else to do, and missed nothing. In the others, other agents worked on the Mac.
 - An earlier path of the drag turned round at the line height's default, where the slider holds its value for a few
   points. Each of its three drags counted 3 refreshes, 2 of them there, where no frame was wanted.
 - A simulator is not a phone. It draws with the Mac's processor and graphics card, its refreshes are the Mac's 60 a
