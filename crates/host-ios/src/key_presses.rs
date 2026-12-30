@@ -19,15 +19,39 @@ pub struct KeysAppTook {
 }
 
 impl KeysAppTook {
-    /// Offers the app each of `presses` that is a key's and that `goes_to_app` picks, and gives the presses it did not
-    /// take. While text is `composing` no key is its own.
-    pub fn offer_pressed(
+    /// Offers the app of `scroll_view` each of `presses` that is a key's and the app's to take first, and gives the
+    /// presses it did not take: all of them without a scroll view. While text is `composing` no key is the app's.
+    pub fn offer_apps_presses(
         &self,
         presses: &NSSet<UIPress>,
-        scroll_view: &HostScrollView,
+        scroll_view: Option<&HostScrollView>,
+        composing: bool,
+    ) -> Vec<Retained<UIPress>> {
+        self.offer(presses, scroll_view, composing, |taker| {
+            taker == KeyTaker::App
+        })
+    }
+
+    /// Offers the app of `scroll_view` each of `presses` that is a key's, also one that types, where no text input is
+    /// there to take it, and gives the presses the app did not take: all of them without a scroll view.
+    pub fn offer_every_press(
+        &self,
+        presses: &NSSet<UIPress>,
+        scroll_view: Option<&HostScrollView>,
+    ) -> Vec<Retained<UIPress>> {
+        self.offer(presses, scroll_view, false, |_| true)
+    }
+
+    fn offer(
+        &self,
+        presses: &NSSet<UIPress>,
+        scroll_view: Option<&HostScrollView>,
         composing: bool,
         goes_to_app: impl Fn(KeyTaker) -> bool,
     ) -> Vec<Retained<UIPress>> {
+        let Some(scroll_view) = scroll_view else {
+            return presses.iter().collect();
+        };
         let mtm = MainThreadMarker::from(scroll_view);
         (presses.iter())
             .filter(|press| {
@@ -51,12 +75,16 @@ impl KeysAppTook {
             .collect()
     }
 
-    /// Tells the app of the release of each of `presses` that it took, and gives the others.
+    /// Tells the app of `scroll_view` of the release of each of `presses` that it took, and gives the others: all of
+    /// them without a scroll view.
     pub fn tell_released(
         &self,
         presses: &NSSet<UIPress>,
-        scroll_view: &HostScrollView,
+        scroll_view: Option<&HostScrollView>,
     ) -> Vec<Retained<UIPress>> {
+        let Some(scroll_view) = scroll_view else {
+            return presses.iter().collect();
+        };
         let mtm = MainThreadMarker::from(scroll_view);
         (presses.iter())
             .filter(|press| {

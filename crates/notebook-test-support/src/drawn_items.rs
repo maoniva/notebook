@@ -1,5 +1,5 @@
 use drawing::{Colour, DisplayItem, DisplayList, GlyphRun, Path, PathStep, RoundedRectShadow};
-use geometry::{Point, Rect, Size, Vector};
+use geometry::{Point, Rect, Size};
 use host_contract::{Frame, SheetArea};
 
 use crate::drawn_items::font_tables::{FontTables, GlyphBox};
@@ -88,10 +88,12 @@ pub fn drawn_items(frame: &Frame) -> Vec<DrawnItem> {
 /// no sheet.
 pub fn drawn_items_in_sheet(frame: &Frame) -> Option<Vec<DrawnItem>> {
     let sheet = frame.sheet.as_ref()?;
-    let to_app_area = Vector::new(SheetArea::CORNER.x, SheetArea::CORNER.y);
     let mut items = list_drawn_items(&sheet.display_list, sheet.size);
     for item in &mut items {
-        item.bounds = item.bounds.moved_by(to_app_area);
+        item.bounds.origin = SheetArea::in_app_area_coordinates(item.bounds.origin);
+        if let DrawnShape::Text(text) = &mut item.shape {
+            text.baseline = SheetArea::in_app_area_coordinates(Point::new(0.0, text.baseline)).y;
+        }
     }
     Some(items)
 }

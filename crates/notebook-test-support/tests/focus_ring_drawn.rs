@@ -105,6 +105,22 @@ fn the_focus_drawn_fails_when_the_last_frame_draws_no_ring_in_the_sheet() {
 }
 
 #[test]
+fn the_focus_drawn_fails_when_the_last_frame_was_drawn_before_the_sheet() {
+    let text = format!(
+        "{}press key tab\nexpect focus on button \"First\" drawn\n",
+        SHEET_PAGE_WITH_ITS_SHEET_OPEN.replace("refresh\npress key tab\n", "")
+    );
+
+    assert_eq!(
+        outcome_of("focus-drawn-before-the-sheet", &text),
+        Err(
+            "9: expected to read a focus ring in the sheet, but the last frame drew no sheet"
+                .to_owned()
+        )
+    );
+}
+
+#[test]
 fn the_focus_drawn_fails_first_on_a_control_without_the_focus() {
     let text = format!(
         "{LIST_PAGE}refresh\npress key down\nrefresh\nexpect focus on list row \"Row 5\" drawn\n"

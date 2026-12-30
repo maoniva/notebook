@@ -1,5 +1,3 @@
-use host_apple::KeyTaker;
-use objc2::rc::Retained;
 use objc2::{DefinedClass, msg_send};
 use objc2_foundation::NSSet;
 use objc2_ui_kit::{UIPress, UIPressesEvent};
@@ -11,15 +9,9 @@ impl TextInputView {
         let composing = self
             .with_document(|document| document.marked_range().is_some())
             .unwrap_or(false);
-        let passed_on = self.ivars().scroll_view.load().map_or_else(
-            || presses.iter().collect(),
-            |scroll_view| {
-                let app_keys = &self.ivars().app_keys;
-                app_keys.offer_pressed(presses, &scroll_view, composing, |taker| {
-                    taker == KeyTaker::App
-                })
-            },
-        );
+        let scroll_view = self.ivars().scroll_view.load();
+        let passed_on =
+            (self.ivars().app_keys).offer_apps_presses(presses, scroll_view.as_deref(), composing);
         if !passed_on.is_empty() {
             let rest = NSSet::from_retained_slice(&passed_on);
             // SAFETY: `pressesBegan:withEvent:` takes a set of presses and an optional event and returns nothing, on
@@ -34,10 +26,8 @@ impl TextInputView {
         event: Option<&UIPressesEvent>,
         cancelled: bool,
     ) {
-        let passed_on: Vec<Retained<UIPress>> = self.ivars().scroll_view.load().map_or_else(
-            || presses.iter().collect(),
-            |scroll_view| (self.ivars().app_keys).tell_released(presses, &scroll_view),
-        );
+        let scroll_view = self.ivars().scroll_view.load();
+        let passed_on = (self.ivars().app_keys).tell_released(presses, scroll_view.as_deref());
         if passed_on.is_empty() {
             return;
         }

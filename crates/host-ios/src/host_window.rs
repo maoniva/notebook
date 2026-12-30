@@ -24,14 +24,9 @@ define_class!(
     impl HostWindow {
         #[unsafe(method(pressesBegan:withEvent:))]
         fn presses_began(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
-            let taker = (self.scroll_view())
-                .filter(|scroll_view| scroll_view.leaves_keys_to_sheet());
-            let rest = taker.map_or_else(
-                || presses.iter().collect(),
-                |scroll_view| {
-                    (self.ivars().keys).offer_pressed(presses, &scroll_view, false, |_| true)
-                },
-            );
+            let scroll_view =
+                (self.scroll_view()).filter(|scroll_view| scroll_view.app_takes_keys_in_sheet());
+            let rest = (self.ivars().keys).offer_every_press(presses, scroll_view.as_deref());
             if !rest.is_empty() {
                 let rest = NSSet::from_retained_slice(&rest);
                 // SAFETY: `pressesBegan:withEvent:` takes a set of presses and an optional event and returns nothing,
@@ -43,27 +38,12 @@ define_class!(
 
         #[unsafe(method(pressesEnded:withEvent:))]
         fn presses_ended(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
-            let rest = self.tell_released(presses);
-            if !rest.is_empty() {
-                let rest = NSSet::from_retained_slice(&rest);
-                // SAFETY: `pressesEnded:withEvent:` takes a set of presses and an optional event and returns nothing,
-                // on UIResponder as here, and is called with the presses the app did not take and the event UIKit
-                // passed.
-                let () = unsafe { msg_send![super(self), pressesEnded: &*rest, withEvent: event] };
-            }
+            self.presses_up(presses, event, false);
         }
 
         #[unsafe(method(pressesCancelled:withEvent:))]
         fn presses_cancelled(&self, presses: &NSSet<UIPress>, event: Option<&UIPressesEvent>) {
-            let rest = self.tell_released(presses);
-            if !rest.is_empty() {
-                let rest = NSSet::from_retained_slice(&rest);
-                // SAFETY: `pressesCancelled:withEvent:` takes a set of presses and an optional event and returns
-                // nothing, on UIResponder as here, and is called with the presses the app did not take and the event
-                // UIKit passed.
-                let () =
-                    unsafe { msg_send![super(self), pressesCancelled: &*rest, withEvent: event] };
-            }
+            self.presses_up(presses, event, true);
         }
     }
 );
@@ -78,7 +58,7 @@ impl HostWindow {
         unsafe { msg_send![super(this), initWithWindowScene: scene] }
     }
 
-    /// Gives the keys to `scroll_view`'s app.
+    /// Gives the keys to `scroll_view`'s app, for as long as the window lives.
     pub fn give_keys_to(&self, scroll_view: &HostScrollView) {
         let _ = self.ivars().scroll_view.set(Weak::from(scroll_view));
     }
@@ -87,10 +67,25 @@ impl HostWindow {
         self.ivars().scroll_view.get().and_then(Weak::load)
     }
 
-    fn tell_released(&self, presses: &NSSet<UIPress>) -> Vec<Retained<UIPress>> {
-        self.scroll_view().map_or_else(
-            || presses.iter().collect(),
-            |scroll_view| self.ivars().keys.tell_released(presses, &scroll_view),
-        )
+    fn presses_up(
+        &self,
+        presses: &NSSet<UIPress>,
+        event: Option<&UIPressesEvent>,
+        cancelled: bool,
+    ) {
+        let rest = (self.ivars().keys).tell_released(presses, self.scroll_view().as_deref());
+        if rest.is_empty() {
+            return;
+        }
+        let rest = NSSet::from_retained_slice(&rest);
+        if cancelled {
+            // SAFETY: `pressesCancelled:withEvent:` takes a set of presses and an optional event and returns nothing,
+            // on UIResponder as here, and is called with the presses the app did not take and the event UIKit passed.
+            let () = unsafe { msg_send![super(self), pressesCancelled: &*rest, withEvent: event] };
+        } else {
+            // SAFETY: `pressesEnded:withEvent:` takes a set of presses and an optional event and returns nothing, on
+            // UIResponder as here, and is called with the presses the app did not take and the event UIKit passed.
+            let () = unsafe { msg_send![super(self), pressesEnded: &*rest, withEvent: event] };
+        }
     }
 }
