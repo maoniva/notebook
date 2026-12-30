@@ -62,16 +62,12 @@ impl<A: App> ScrollerHost<A> {
         self.sheet.change.take()
     }
 
-    /// Tells the app the area of the sheet that shows, with no keyboard over it, if that changed and the app wants a
-    /// sheet. The area of one it closed is kept while the close is yet to be handed over, and told once the app asks
-    /// for a sheet again.
-    pub fn set_sheet(&mut self, sheet: SheetArea, now: HostTime) {
-        self.set_sheet_under_keyboard(sheet, 0.0, now);
-    }
-
-    /// Does as [`Self::set_sheet`] for a sheet of which an on-screen keyboard covers the lowest `height_under_keyboard`
-    /// points. `sheet` says what else covers it. The keyboard counts as covering it only while it belongs to the sheet,
-    /// for text input that started there.
+    /// Tells the app the area of the sheet that shows, if that changed and the app wants a sheet. The area of one it
+    /// closed is kept while the close is yet to be handed over, and told once the app asks for a sheet again.
+    ///
+    /// An on-screen keyboard covers the lowest `height_under_keyboard` points of the sheet, and `sheet` says what else
+    /// covers it. The keyboard counts as covering it only while it belongs to the sheet, for text input that started
+    /// there.
     pub fn set_sheet_under_keyboard(
         &mut self,
         sheet: SheetArea,
@@ -112,7 +108,8 @@ impl<A: App> ScrollerHost<A> {
 
     /// Tells the app that the sheet it had is gone, if it still has one, as the caller presents the next. An app that
     /// closed a sheet and asked for one again before the close was handed over still has the one it closed, which the
-    /// person may have dismissed meanwhile. It is told the next one's area by [`Self::set_sheet`].
+    /// person may have dismissed meanwhile. It is told the next one's area by
+    /// [`Self::set_sheet_under_keyboard`].
     pub fn next_sheet_is_presented(&mut self, now: HostTime) {
         self.tell_that_the_sheet_is_gone(now);
     }

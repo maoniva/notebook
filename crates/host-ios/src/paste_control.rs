@@ -76,8 +76,8 @@ pub struct PasteControlView {
 
 impl PasteControlView {
     /// A paste control on `root`, the window's root view or the platform sheet's, over everything on it, hidden until a
-    /// frame names its place, that pastes into `target`. It shows the word Paste in a capsule, black on
-    /// white until a frame names its colours.
+    /// frame names its place, that pastes into `target`. It shows the word Paste in a capsule, black on white until a
+    /// frame names its colours.
     pub fn on(root: &UIView, target: &TextInputView, mtm: MainThreadMarker) -> Self {
         let shown_part = ShownPart::new(mtm, target.place());
         clip_and_clear(&shown_part);

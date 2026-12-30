@@ -4,7 +4,7 @@ use host_contract::{HostEventKind, HostRequest, Lifecycle, SheetArea, Sheets};
 use host_ios::IOS_ABILITIES;
 use host_test_apps::RecordingApp;
 
-use crate::support::{AT_START, LATER, SHEET, starting_on_a_phone};
+use crate::support::{AT_START, LATER, SHEET, set_sheet, starting_on_a_phone};
 
 fn asking(
     requests: impl Fn(&HostEventKind) -> Vec<HostRequest> + 'static,
@@ -23,7 +23,7 @@ fn showing_a_sheet_closed_in_the_background() -> ScrollerHost<RecordingApp> {
         _ => Vec::new(),
     });
     host.take_sheet_change();
-    host.set_sheet(SHEET, LATER);
+    set_sheet(&mut host, SHEET, LATER);
     host
 }
 
@@ -76,15 +76,15 @@ fn the_sheets_area_is_told_once_until_it_changes() {
         _ => Vec::new(),
     });
 
-    host.set_sheet(SHEET, LATER);
-    host.set_sheet(SHEET, LATER);
+    set_sheet(&mut host, SHEET, LATER);
+    set_sheet(&mut host, SHEET, LATER);
     assert_eq!(sheets_told(&host), [None, Some(SHEET)]);
 
     let taller = SheetArea {
         size: Size::new(375.0, 500.0),
         ..SHEET
     };
-    host.set_sheet(taller, LATER);
+    set_sheet(&mut host, taller, LATER);
     assert_eq!(sheets_told(&host), [None, Some(SHEET), Some(taller)]);
 }
 
@@ -149,7 +149,7 @@ fn closing_in_the_background_and_asking_again_in_the_foreground() -> ScrollerHos
         _ => Vec::new(),
     });
     host.take_sheet_change();
-    host.set_sheet(SHEET, LATER);
+    set_sheet(&mut host, SHEET, LATER);
     host
 }
 
@@ -188,7 +188,7 @@ fn a_sheet_the_app_closed_is_not_told_as_there_when_it_is_laid_out_once_more() {
     let mut host = showing_a_sheet_closed_in_the_background();
 
     host.set_lifecycle(Lifecycle::Background, LATER);
-    host.set_sheet(SHEET, LATER);
+    set_sheet(&mut host, SHEET, LATER);
 
     assert_eq!(sheets_told(&host), [None, Some(SHEET), None]);
 }
@@ -228,7 +228,7 @@ fn a_sheet_closed_before_its_area_was_known_is_told_as_there_only_when_asked_for
     host.take_sheet_change();
     host.set_lifecycle(Lifecycle::Background, LATER);
 
-    host.set_sheet(SHEET, LATER);
+    set_sheet(&mut host, SHEET, LATER);
     assert_eq!(sheets_told(&host), [None]);
 
     host.set_lifecycle(Lifecycle::Foreground, LATER);
@@ -262,7 +262,7 @@ fn a_sheet_presented_in_place_of_one_that_is_gone_is_told_by_its_own_area() {
     host.take_sheet_change();
 
     host.next_sheet_is_presented(LATER);
-    host.set_sheet(SHEET, LATER);
+    set_sheet(&mut host, SHEET, LATER);
 
     assert_eq!(
         sheets_told(&host),

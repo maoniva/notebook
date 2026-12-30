@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use geometry::{Insets, Point, Rect, Size};
 use host_apple::{ScrollerHost, StartingState, ViewSize};
-use host_contract::{HostTime, Key, KeyEvent, KeyState, Modifiers, NamedKey, SheetArea};
+use host_contract::{App, HostTime, Key, KeyEvent, KeyState, Modifiers, NamedKey, SheetArea};
 use host_ios::IOS_ABILITIES;
 use host_shared::fallback_preferences;
 use host_test_apps::{ControlsApp, ControlsPage, POINT_IN_SHEET_FIELD, finger_tap};
@@ -63,6 +63,10 @@ pub fn lay_out(host: &mut ScrollerHost<ControlsApp>) {
     host.tell_of_keyboard_where_text_input_started(LATER);
 }
 
+pub fn set_sheet<A: App>(host: &mut ScrollerHost<A>, sheet: SheetArea, now: HostTime) {
+    host.set_sheet_under_keyboard(sheet, 0.0, now);
+}
+
 pub fn opening_the_sheet_from_the_pages_field() -> ScrollerHost<ControlsApp> {
     let mut host = ScrollerHost::new(
         ControlsApp::new(ControlsPage::Sheet),
@@ -74,7 +78,7 @@ pub fn opening_the_sheet_from_the_pages_field() -> ScrollerHost<ControlsApp> {
     assert!(!host.text_input_lies_in_sheet());
     tap(&mut host, OPEN_BUTTON);
     host.take_sheet_change();
-    host.set_sheet(SHEET, LATER);
+    set_sheet(&mut host, SHEET, LATER);
     lay_out(&mut host);
     host
 }

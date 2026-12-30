@@ -9,7 +9,7 @@ use super::HostScrollView;
 use crate::platform_sheet::{PlatformSheet, SheetView};
 use crate::sheet_presence::{SheetPresence, SheetStep};
 
-/// The platform sheet that shows or still moves away, if any, what the app asked of it since.
+/// The platform sheet that shows or still moves away, if any, and what the app asked of it since.
 #[derive(Default)]
 pub struct SheetShowing {
     presence: SheetPresence,

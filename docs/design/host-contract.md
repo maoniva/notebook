@@ -1853,6 +1853,8 @@ pub trait App {
     fn takes_keys_before_text_input(&self) -> bool { false }
     fn hit_kind(&self, point: Point) -> HitKind;
     fn is_bare_paper(&self, point: Point) -> bool { .. }
+    fn held_row(&self) -> Option<HeldRow> { None }
+    fn place_of_row(&self, row: HeldRowId) -> Option<Rect> { None }
     fn window_place_at_open(&mut self) -> Option<WindowPlace> { None }
     fn wake_from_threads_with(&mut self, waker: ThreadWaker) {}
     fn warm_up_display_list(&mut self, number: usize) -> Option<DisplayList> { None }
@@ -1914,6 +1916,8 @@ pub enum HostEventKind {
     TextInputEnded,
     PlatformPasteControlPressed,
     SheetDismissed,
+    HeldRowLifted { id: HeldRowId, at: Point }, // under "Rows the platform lifts"
+    LiftedRowBack,
     ServiceReply { id: RequestId, result: ServiceResult },
     WindowPlaced(WindowPlace),
     AlertTextChanged { alert: RequestId, text: String },
@@ -1933,10 +1937,14 @@ pub struct HostAbilities {
     pub haptics: Haptics,                       // Played, NotPlayed
     pub covered_top: CoveredTop,                // Backed, TextOnly
     pub sheets: Sheets,                         // NotShown, Shown
-    pub menus: Menus,                           // Drawn, Platform
+    pub menus: Menus,                           // Drawn, Platform, PlatformWithButtonRows
+    pub held_rows: HeldRows,                    // TimedByApp, LiftedByPlatform
     pub alerts: Alerts,                         // Drawn, Platform
     pub day_pickers: DayPickers,                // Drawn, Platform
+    pub edit_menu: EditMenu,                    // None, OnRequest(name)
+    pub paste_control: PasteControl,            // Drawn, Platform
     pub spell_checker: SpellChecker,            // None, FindsAndSuggests, FindsAndReplaces
+    pub text_look_up: TextLookUp,               // None, Panel
 }
 pub struct Preferences {
     pub appearance: Appearance,                 // Light, Dark
@@ -1963,6 +1971,8 @@ pub enum HostRequest {
     TextInput(TextInputRequest),
     SetScroller(Scroller),                      // under "Scrolling"
     RemoveScroller(ScrollerName),
+    ShowEditMenu,
+    LookUp(TextToLookUp),
     Service { id: RequestId, service: ServiceRequest },
     ShowSheet { height: f32 },
     CloseSheet,

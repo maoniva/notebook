@@ -8,7 +8,7 @@ use host_contract::{
     HostRequest, Lifecycle, PlatformPasteControl, PlatformViewSlot, SheetFrame, TextInputDocument,
 };
 
-use crate::support::{AT_START, LATER, SHEET, starting_on_a_phone};
+use crate::support::{AT_START, LATER, SHEET, set_sheet, starting_on_a_phone};
 
 const AREA: Size = Size::new(375.0, 812.0);
 
@@ -120,7 +120,7 @@ fn showing_a_sheet(frames: impl Into<VecDeque<Frame>>) -> ScrollerHost<FrameGive
         AT_START,
     );
     host.take_sheet_change();
-    host.set_sheet(SHEET, AT_START);
+    set_sheet(&mut host, SHEET, AT_START);
     host
 }
 

@@ -57,7 +57,7 @@ fn note_behind_the_sheet() -> Host {
     );
     host.frame(LATER);
     host.take_sheet_change();
-    host.set_sheet(SHEET, LATER);
+    host.set_sheet_under_keyboard(SHEET, 0.0, LATER);
     host.frame(LATER);
     host
 }

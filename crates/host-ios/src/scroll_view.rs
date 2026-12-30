@@ -144,6 +144,11 @@ define_class!(
             self.wake_app();
         }
 
+        #[unsafe(method(wakeForShownOverApp:))]
+        fn wake_after_a_pause(&self, _argument: Option<&AnyObject>) {
+            self.wake_for_shown_over_app();
+        }
+
         #[unsafe(method(followKeyboard:))]
         fn follow_keyboard(&self, display_link: &CADisplayLink) {
             self.report_keyboard(display_link);

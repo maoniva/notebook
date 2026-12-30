@@ -4,7 +4,6 @@ use std::rc::Rc;
 
 use block2::RcBlock;
 use geometry::{Point, Rect, pixels_from_f64};
-use host_apple::ScrollerHost;
 use host_contract::{HeldRow, HeldRowId};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::ProtocolObject;
@@ -258,6 +257,7 @@ impl HeldRowLifting {
         let picture = self.ivars().picture.borrow().clone()?;
         let scroll_view = self.ivars().scroll_view.load()?;
         self.ivars().chosen.set(None);
+        scroll_view.tell_of_untold_menu_end_and_row_back();
         let menu = scroll_view
             .with_host(|host, now| host.lift_held_row(picture.id, picture.held_at, now))
             .flatten();
@@ -306,9 +306,7 @@ impl HeldRowLifting {
         }
         self.ivars().lift.set(Lift::RowBack);
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
-            if (scroll_view.with_host(ScrollerHost::lifted_row_back)).is_none() {
-                eprintln!("notebook: the app was not told a lifted row is back: the host was busy");
-            }
+            scroll_view.lifted_row_is_back();
             scroll_view.lay_out_now();
         }
     }
