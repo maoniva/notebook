@@ -43,6 +43,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -57,6 +58,11 @@ MAC_HOST = os.environ.get("NOTEBOOK_MAC_HOST", "avinoam.local")
 SSH_OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=10",
                "-o", "ServerAliveCountMax=3"]
 NOT_OVER_YET = 75
+SHORTEST_CHECKOUT_SECONDS = 20
+LONGEST_UNINSTALL_SECONDS = 60
+SECONDS_FOR_A_SCENARIO_TO_END = 3
+SECONDS_FOR_A_LEASE_TO_END = LONGEST_UNINSTALL_SECONDS + 4 * SECONDS_FOR_A_SCENARIO_TO_END
+THE_RUNS_OWN_VARIABLES = ("SCENARIO_UDID", "SCENARIO_RESULTS", "SCENARIO_LIBRARY", "SCENARIO_SCRIPTS")
 SSH_FAILED = 255
 SECONDS_BETWEEN_RENEWALS = float(os.environ.get("NOTEBOOK_SCENARIO_LEASE_RENEWAL_SECONDS", "240"))
 PASSED_LINES = ("ALL AS EXPECTED", "ALL SAME")
@@ -79,28 +85,41 @@ class MacJob:
         self.checkout = SHARED_FOLDER / f"ios-scenarios-checkout-{name}"
         self.folder = SHARED_FOLDER / f"ios-scenarios-run-{name}"
         self.results_here = RESULTS_ON_LINUX / name
+        self.known_here = RESULTS_ON_LINUX / f".{name}.json"
+
+    def remember(self, run_id, lines_said):
+        """Keeps here which run was asked for, so that `wait` never takes an earlier one's results for it."""
+        self.known_here.parent.mkdir(parents=True, exist_ok=True)
+        self.known_here.write_text(json.dumps({"run_id": run_id, "lines_said": lines_said}))
 
 
-def on_mac(command, **options):
+def on_mac(command, text=True, **options):
     """The finished `command` on the Mac; raises `MacAway` when the Mac did not answer or the connection broke."""
-    ran = subprocess.run(["ssh", *SSH_OPTIONS, MAC_HOST, command], text=True, capture_output=True, **options)
+    ran = subprocess.run(["ssh", *SSH_OPTIONS, MAC_HOST, command], text=text, capture_output=True, **options)
     if ran.returncode == SSH_FAILED:
-        raise MacAway(ran.stderr.strip())
+        raise MacAway(ran.stderr.strip() if text else "")
     return ran
 
 
 def checked_on_mac(command, **options):
     ran = on_mac(command, **options)
     if ran.returncode != 0:
-        raise Stopped(f"The Mac failed at: {command}\n{ran.stdout}{ran.stderr}".rstrip())
+        raise Stopped(f"The Mac failed at: {command}\n{ran.stderr}".rstrip())
     return ran.stdout
 
 
-def copy(sources, destination):
-    copied = subprocess.run(["rsync", "-a", "-e", shlex.join(["ssh", *SSH_OPTIONS]), *map(str, sources), destination],
-                            text=True, capture_output=True)
-    if copied.returncode != 0:
-        raise MacAway(copied.stderr.strip())
+def packed(folder, names):
+    """The files `names` of `folder` as a tar archive."""
+    listed = "\0".join(map(str, names)).encode()
+    return subprocess.run(["tar", "-C", str(folder), "--null", "-T", "-", "-cf", "-"], input=listed,
+                          capture_output=True, check=True).stdout
+
+
+def unpack_on_mac(archive, folder):
+    """Unpacks into `folder` on the Mac, each file with the time it is now, since cargo takes a file older than its
+    last build for one that build saw."""
+    checked_on_mac(f"mkdir -p {shlex.quote(str(folder))} && tar -xmf - -C {shlex.quote(str(folder))}", input=archive,
+                   text=False)
 
 
 def growing_waits():
@@ -133,33 +152,38 @@ def wait_for_the_mac(deadline):
 
 
 def job_state(job):
-    """The lines the job has written, and whether it still runs."""
+    """The lines the job has written, the id of the run it is of, and whether it is `running`, `over` or, where no job
+    was started, `none`."""
     folder = shlex.quote(str(job.folder))
     output = on_mac(
-        f"cat {folder}/progress.txt 2>/dev/null; echo '<state>'; "
-        f"pid=$(cat {folder}/pid 2>/dev/null) && ps -o command= -p \"$pid\" 2>/dev/null | grep -F -- {folder} "
-        "|| echo gone"
+        f"if pid=$(cat {folder}/pid 2>/dev/null); then "
+        f"ps -o command= -p \"$pid\" 2>/dev/null | grep -qF -- {folder} && state=running || state=over; "
+        f"else state=none; fi; cat {folder}/progress.txt 2>/dev/null; echo '<state>'; "
+        f"cat {folder}/run-id 2>/dev/null || echo; echo $state"
     ).stdout
     progress, _, state = output.rpartition("<state>\n")
-    return progress.splitlines(), state.strip() != "gone"
+    run_id, state = state.splitlines()
+    return progress.splitlines(), run_id, state
 
 
 def follow(job, deadline):
-    job.results_here.mkdir(parents=True, exist_ok=True)
-    seen_file = job.results_here / "lines-said"
-    seen = int(seen_file.read_text()) if seen_file.exists() else 0
+    known = json.loads(job.known_here.read_text()) if job.known_here.exists() else {}
+    seen = known.get("lines_said", 0)
     away = False
     for seconds in growing_waits():
         try:
-            lines, running = job_state(job)
+            lines, run_id, state = job_state(job)
             if away:
                 print("The Mac answers again", flush=True)
             away = False
+            if state == "none" or known.get("run_id", run_id) != run_id:
+                print("The Mac has not started this run: use `run` again", flush=True)
+                return NOT_OVER_YET if known else 1
             for line in lines[seen:]:
                 print(line, flush=True)
             seen = max(seen, len(lines))
-            seen_file.write_text(str(seen))
-            if not running:
+            job.remember(run_id, seen)
+            if state == "over":
                 return finish(job)
         except MacAway:
             if not away:
@@ -172,9 +196,10 @@ def follow(job, deadline):
 
 
 def finish(job):
-    if on_mac(f"test -d {shlex.quote(str(job.folder))}/results").returncode != 0:
-        raise Stopped(f"The Mac holds no run named {job.name}")
-    copy([f"{MAC_HOST}:{job.folder}/results/"], f"{job.results_here}/")
+    archive = checked_on_mac(f"COPYFILE_DISABLE=1 tar -cf - -C {shlex.quote(str(job.folder))}/results .", text=False)
+    shutil.rmtree(job.results_here, ignore_errors=True)
+    job.results_here.mkdir(parents=True)
+    subprocess.run(["tar", "-xf", "-", "-C", str(job.results_here)], input=archive, check=True)
     print(f"The results are in {job.results_here}")
     summary_file = job.results_here / "summary.json"
     if not summary_file.exists():
@@ -184,7 +209,7 @@ def finish(job):
     if summary["trouble"]:
         print(summary["trouble"])
     for result in summary["scenarios"]:
-        print(f"{result['verdict']}: {result['name']} in {result['seconds']} s: {result['last_line']}")
+        print(f"{result['verdict']}: {result['name']}: {result['last_line']} ({result['seconds']} s)")
     return 0 if not summary["trouble"] and all(r["verdict"] != "FAILED" for r in summary["scenarios"]) else 1
 
 
@@ -202,6 +227,8 @@ def variables(given):
     for one in given:
         if not re.fullmatch(r"SCENARIO_[A-Z_]+=.*", one, re.DOTALL):
             raise Stopped(f"--set takes SCENARIO_X=<value>, not {one}")
+        if one.split("=", 1)[0] in THE_RUNS_OWN_VARIABLES:
+            raise Stopped(f"{one.split('=', 1)[0]} is the run's own to give")
     return dict(one.split("=", 1) for one in given)
 
 
@@ -210,23 +237,33 @@ def git(*arguments):
                           check=True).stdout
 
 
-def check_out_on_the_mac(job):
-    """Checks the branch out there, then copies what is not committed, with a new time, since cargo takes a file older
-    than its last build for one that build saw."""
-    uncommitted = [
-        path for path in git("ls-files", "-z", "--modified", "--others", "--exclude-standard").split("\0")
-        + git("diff", "--cached", "--name-only", "-z").split("\0") if path and (REPOSITORY / path).is_file()
-    ]
-    commands = [[]] + ([["--work-tree"]] if uncommitted else [])
-    for options in commands:
-        ran = subprocess.run(["tools/sync-mac.sh", *options, str(job.checkout)], cwd=REPOSITORY, text=True,
-                             capture_output=True)
-        if ran.returncode != 0:
-            raise Stopped(f"tools/sync-mac.sh failed\n{ran.stdout}{ran.stderr}".rstrip())
-    if uncommitted:
-        checked_on_mac(f"cd {shlex.quote(str(job.checkout))} && xargs -0 touch -c", input="\0".join(uncommitted))
+def changed_files(*filters):
+    return [path for path in git("diff", "--name-only", "--no-renames", "-z", *filters, "HEAD").split("\0") if path]
+
+
+def check_out_on_the_mac(job, deadline):
+    """Checks the branch out there, then makes its files those of this work tree, committed or not."""
+    sync = subprocess.Popen(["tools/sync-mac.sh", str(job.checkout)], cwd=REPOSITORY, text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        said, _ = sync.communicate(timeout=max(deadline - time.monotonic(), SHORTEST_CHECKOUT_SECONDS))
+    except subprocess.TimeoutExpired:
+        os.killpg(sync.pid, signal.SIGKILL)
+        sync.communicate()
+        raise MacAway("The checkout there took too long") from None
+    if sync.returncode != 0:
+        on_mac("true")
+        raise Stopped(f"tools/sync-mac.sh failed\n{said}".rstrip())
+    untracked = [path for path in git("ls-files", "-z", "--others", "--exclude-standard").split("\0") if path]
+    changed = changed_files("--diff-filter=d") + untracked
+    deleted = changed_files("--diff-filter=D")
+    if changed:
+        unpack_on_mac(packed(REPOSITORY, changed), job.checkout)
+    if deleted:
+        checked_on_mac(f"cd {shlex.quote(str(job.checkout))} && xargs -0 rm -f --", input="\0".join(deleted))
     print(f"The Mac has {git('rev-parse', '--short', 'HEAD').strip()}"
-          + (f" and {len(set(uncommitted))} files not committed" if uncommitted else ""), flush=True)
+          + (f" with {len(changed)} files changed and {len(deleted)} deleted, not committed" if changed or deleted
+             else ""), flush=True)
 
 
 def run(arguments, job, deadline):
@@ -246,16 +283,19 @@ def run(arguments, job, deadline):
         ],
     }
     wait_for_the_mac(deadline)
-    if job_state(job)[1]:
+    if job_state(job)[2] == "running":
         raise Stopped(f"A run named {job.name} is not over: wait for it, stop it, or give this one another --name")
-    check_out_on_the_mac(job)
-    folder = shlex.quote(str(job.folder))
-    checked_on_mac(f"rm -rf {folder} && mkdir -p {folder}/results {folder}/scripts")
-    checked_on_mac(f"cat >{folder}/plan.json", input=json.dumps(plan))
-    copy([library], f"{MAC_HOST}:{job.folder}/library.sqlite")
-    if own_scripts:
-        copy(own_scripts, f"{MAC_HOST}:{job.folder}/scripts/")
+    run_id = uuid.uuid4().hex
     shutil.rmtree(job.results_here, ignore_errors=True)
+    job.remember(run_id, 0)
+    check_out_on_the_mac(job, deadline)
+    folder = shlex.quote(str(job.folder))
+    checked_on_mac(f"rm -rf {folder} && mkdir -p {folder}/results {folder}/outcomes")
+    checked_on_mac(f"cat >{folder}/plan.json", input=json.dumps(plan))
+    checked_on_mac(f"cat >{folder}/library.sqlite", input=library.read_bytes(), text=False)
+    for script in own_scripts:
+        unpack_on_mac(packed(script.parent, [script.name]), job.folder / "scripts")
+    checked_on_mac(f"echo {run_id} >{folder}/run-id")
     checked_on_mac(
         f"cd {shlex.quote(str(job.checkout))} && . tools/mac-env.sh && "
         f"{{ nohup python3 -I tools/run-ios-scenarios.py on-the-mac {folder} "
@@ -266,19 +306,19 @@ def run(arguments, job, deadline):
 
 def stop(job):
     folder = shlex.quote(str(job.folder))
-    if not job_state(job)[1]:
+    if job_state(job)[2] != "running":
         print(f"No run named {job.name} is going on")
         return 0
     checked_on_mac(f"kill -TERM \"$(cat {folder}/pid)\"")
     for seconds in growing_waits():
-        if not job_state(job)[1]:
+        if job_state(job)[2] != "running":
             print(f"Stopped {job.name}")
             return 0
         time.sleep(seconds)
 
 
 def clean(job):
-    if job_state(job)[1]:
+    if job_state(job)[2] == "running":
         raise Stopped(f"A run named {job.name} is not over: stop it first")
     checked_on_mac(f"rm -rf {shlex.quote(str(job.folder))} {shlex.quote(str(job.checkout))}")
     print(f"Removed the checkout and the results of {job.name} from the Mac")
@@ -297,6 +337,7 @@ class RunningCommand:
     """The one command this process is in, in a process group of its own, which ends when this process is told to."""
 
     current = None
+    seconds_to_end = SECONDS_FOR_A_SCENARIO_TO_END
 
     @classmethod
     def run(cls, command, **options):
@@ -317,17 +358,17 @@ class RunningCommand:
         for sent in (signal.SIGTERM, signal.SIGKILL):
             try:
                 os.killpg(command.pid, sent)
-            except ProcessLookupError:
+            except (ProcessLookupError, PermissionError):
                 return
-            if sent == signal.SIGTERM:
-                for _ in range(50):
-                    if command.poll() is not None:
-                        break
-                    time.sleep(0.1)
+            last_moment = time.monotonic() + (cls.seconds_to_end if sent == signal.SIGTERM else 0)
+            while command.poll() is None and time.monotonic() < last_moment:
+                time.sleep(0.05)
 
     @classmethod
     def ends_with_this_process(cls):
         def told_to_end(_signal, _frame):
+            for further in (signal.SIGTERM, signal.SIGINT):
+                signal.signal(further, signal.SIG_IGN)
             raise SystemExit(143)
 
         for sent in (signal.SIGTERM, signal.SIGINT):
@@ -337,6 +378,7 @@ class RunningCommand:
 def whole_job(folder):
     """Builds the app and runs each scenario in a lease of its own, writing `results/summary.json` at the end."""
     plan = json.loads((folder / "plan.json").read_text())
+    RunningCommand.seconds_to_end = SECONDS_FOR_A_LEASE_TO_END
     RunningCommand.ends_with_this_process()
     summary = {"trouble": "", "scenarios": []}
     say(folder, "building the scenarios' app")
@@ -363,7 +405,7 @@ def build(folder, plan):
 def one_scenario(folder, name):
     wait_while_on_battery(folder)
     say(folder, f"{name}: waiting for the simulator")
-    result_file = folder / f"{name}.json"
+    result_file = folder / "outcomes" / f"{name}.json"
     status = RunningCommand.run(["livetree", "simulator", "run", "--platform", "ios", "--light", "--wait", "--",
                                  sys.executable, "-I", str(Path(__file__).resolve()), "in-the-simulator",
                                  str(folder), name])
@@ -416,21 +458,28 @@ def in_the_simulator(folder, name):
     try:
         with open(output_file, "w") as output:
             to_output = {"cwd": plan["checkout"], "env": environment, "stdout": output, "stderr": subprocess.STDOUT}
+            limit.start()
             status = RunningCommand.run([*step, "install", str(folder / "scenarios.app")], **to_output)
-            if status == 0:
-                limit.start()
+            if status == 0 and not out_of_time.is_set():
                 status = RunningCommand.run(["bash", script], **to_output)
     finally:
         limit.cancel()
-        subprocess.run([*step, "uninstall"], cwd=plan["checkout"], env=environment, capture_output=True)
+        uninstall(folder, name, [*step, "uninstall"], cwd=plan["checkout"], env=environment)
     lines = output_file.read_text(errors="replace").splitlines()
     last_line = lines[-1] if lines else "no output"
     if out_of_time.is_set():
         status, last_line = 1, f"stopped after {plan['minutes']:g} minutes, at: {last_line}"
-    (folder / f"{name}.json").write_text(json.dumps({
+    (folder / "outcomes" / f"{name}.json").write_text(json.dumps({
         "name": name, "verdict": verdict(status, last_line), "seconds": round(time.monotonic() - began),
         "last_line": last_line[:400],
     }))
+
+
+def uninstall(folder, name, command, **options):
+    try:
+        subprocess.run(command, capture_output=True, timeout=LONGEST_UNINSTALL_SECONDS, **options)
+    except subprocess.TimeoutExpired:
+        say(folder, f"{name}: the app was not uninstalled in {LONGEST_UNINSTALL_SECONDS} s")
 
 
 def verdict(status, last_line):

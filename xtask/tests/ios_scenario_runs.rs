@@ -7,13 +7,17 @@ use std::time::{Duration, Instant};
 use crate::git_environment::in_folder_repository;
 
 const SCENARIO_FILES: [(&str, &str); 6] = [
-    ("scenario.sh", "echo \"$1\" >>\"$MAC/steps.txt\"\n"),
+    (
+        "scenario.sh",
+        "echo \"$1\" >>\"$MAC/steps.txt\"\n\
+         [ \"$1\" != install ] || [ ! -e \"$MAC/install-hangs\" ] || sleep 60\n",
+    ),
     ("s1-passes.sh", "echo ALL AS EXPECTED\n"),
     ("s2-fails.sh", "echo NOT AS EXPECTED\n"),
     ("s3-pictures.sh", "echo look at the pictures\n"),
     (
         "s4-hangs.sh",
-        "echo $$ >\"$MAC/hanging.pid\"\necho before the hang\nsleep 60\n",
+        "sleep 60 &\necho $! >\"$MAC/hanging.pid\"\necho before the hang\nwait\n",
     ),
     (
         "s5-waits-for-a-renewal.sh",
@@ -72,11 +76,13 @@ impl StandInMac {
             &tools.join("protected-data-folders.txt"),
             "stand-in-notes\n",
         );
+        write(&mac.repository().join(".gitignore"), "__pycache__/\n");
         write(&tools.join("mac-env.sh"), "true\n");
         write_program(&tools.join("bundle-ios.sh"), "true\n");
         write_program(
             &tools.join("sync-mac.sh"),
-            "[ \"$1\" != --work-tree ] || shift\nmkdir -p \"$1\" && cp -R tools \"$1/\"\n",
+            "[ ! -e \"$MAC/drops-at-checkout\" ] || { touch \"$MAC/away\"; exit 255; }\n\
+             rm -rf \"$1\" && git clone --quiet . \"$1\" 2>/dev/null\n",
         );
         for (file, text) in SCENARIO_FILES {
             write(&tools.join("ios-scenarios").join(file), text);
@@ -182,6 +188,10 @@ impl Drop for StandInMac {
         ] {
             let _gone = fs::remove_dir_all(folder);
         }
+        let _gone = fs::remove_file(
+            self.results()
+                .with_file_name(format!(".{}.json", self.name)),
+        );
     }
 }
 
@@ -224,8 +234,8 @@ fn each_scenario_runs_in_a_lease_of_its_own_and_its_output_comes_back() {
         &output,
         0,
         &[
-            "passed: s1-passes in 0 s: ALL AS EXPECTED\n",
-            "LOOK AT IT: s3-pictures in 0 s: look at the pictures\n",
+            "passed: s1-passes: ALL AS EXPECTED (",
+            "LOOK AT IT: s3-pictures: look at the pictures (",
         ],
     );
     assert_eq!(
@@ -247,10 +257,7 @@ fn a_failed_scenario_fails_the_run_and_the_next_one_still_runs() {
     assert_ended(
         &output,
         1,
-        &[
-            "FAILED: s2-fails in 0 s: NOT AS EXPECTED\n",
-            "passed: s1-passes",
-        ],
+        &["FAILED: s2-fails: NOT AS EXPECTED (", "passed: s1-passes"],
     );
 }
 
@@ -306,11 +313,76 @@ fn a_scenario_past_its_minutes_is_stopped_with_all_it_started_and_the_next_one_r
         &output,
         1,
         &[
-            "stopped after 0.01 minutes, at: before the hang\n",
+            "stopped after 0.01 minutes, at: before the hang (",
             "passed: s1-passes",
         ],
     );
     assert!(!runs(&mac.folder.join("hanging.pid")));
+}
+
+#[test]
+fn an_install_that_hangs_is_stopped_at_the_minutes_given_too() {
+    let mac = StandInMac::new("install-hangs").marked("install-hangs");
+
+    let output = mac.run(&["--minutes", "0.005"], &["s1-passes"]);
+
+    assert_ended(
+        &output,
+        1,
+        &["FAILED: s1-passes: stopped after 0.005 minutes, at: no output"],
+    );
+    assert_eq!(mac.steps(), "lease\ninstall\nuninstall\n");
+}
+
+#[test]
+fn a_run_cut_off_before_it_started_never_reports_the_one_before_it() {
+    let mac = StandInMac::new("cut-off");
+    let before = mac.run(&[], &["s1-passes"]);
+    let mac = mac.marked("drops-at-checkout");
+
+    let cut_off = mac.run(&[], &["s2-fails"]);
+    mac.unmark("away");
+    let after = mac.tool(&["wait"]);
+
+    assert_ended(&before, 0, &["passed: s1-passes"]);
+    assert_ended(&cut_off, 75, &["The Mac does not answer: run this again"]);
+    assert_ended(
+        &after,
+        75,
+        &["The Mac has not started this run: use `run` again"],
+    );
+    assert!(!mac.results().exists());
+}
+
+#[test]
+fn the_mac_gets_the_work_tree_with_what_is_not_committed_and_without_what_is_deleted() {
+    let mac = StandInMac::new("work-tree");
+    let scenarios = mac.repository().join("tools/ios-scenarios");
+    fs::remove_file(scenarios.join("s2-fails.sh")).expect("a scenario");
+    write(&scenarios.join("s1-passes.sh"), "ls \"${0%/*}\" | xargs\n");
+    write(&scenarios.join("s6-new.sh"), "echo ALL SAME\n");
+
+    let output = mac.run(&[], &["s1-passes", "s6-new"]);
+
+    assert_ended(
+        &output,
+        0,
+        &[
+            "with 2 files changed and 1 deleted, not committed\n",
+            "LOOK AT IT: s1-passes: s1-passes.sh s3-pictures.sh s4-hangs.sh s5-waits-for-a-renewal.sh s6-new.sh \
+             scenario.sh (",
+            "passed: s6-new: ALL SAME (",
+        ],
+    );
+}
+
+#[test]
+fn the_simulator_a_run_drives_cannot_be_given() {
+    let mac = StandInMac::new("own-simulator");
+
+    let output = mac.run(&["--set", "SCENARIO_UDID=another"], &["s1-passes"]);
+
+    assert_ended(&output, 1, &["SCENARIO_UDID is the run's own to give"]);
 }
 
 #[test]
@@ -372,7 +444,7 @@ fn a_script_of_ones_own_gets_the_scenarios_folder_and_the_variables_set() {
         &[&own.display().to_string()],
     );
 
-    assert_ended(&output, 0, &["LOOK AT IT: look in 0 s: en-US de-DE\n"]);
+    assert_ended(&output, 0, &["LOOK AT IT: look: en-US de-DE ("]);
     assert_eq!(
         fs::read_to_string(mac.results().join("look/copy")).expect("the copy"),
         "a library"
