@@ -79,6 +79,18 @@ impl HostScrollView {
         self.wake_warm_up_step();
     }
 
+    pub(super) fn lays_out_once_nothing_moves_over_app(&self) -> bool {
+        let scroll_view = Weak::new(self);
+        self.topmost_controller().is_some_and(|top| {
+            is_moving(&top)
+                && once_settled(&top, move || {
+                    if let Some(scroll_view) = scroll_view.load() {
+                        scroll_view.need_layout();
+                    }
+                })
+        })
+    }
+
     fn topmost_controller(&self) -> Option<Retained<UIViewController>> {
         let mut top = self.window()?.rootViewController()?;
         while let Some(presented) = top.presentedViewController() {

@@ -148,7 +148,8 @@ but these:
   close is handed over tells the app only that the sheet is gone, with no `SheetDismissed`, and keeps the request
   (`ScrollerHost::dismiss_sheet`).
 - A sheet the host is too busy to present waits for the next layout pass, unless the app closes it first
-  (`SheetPresence`).
+  (`SheetPresence`). So does one asked for while a menu, an alert or the day picker is still opening or closing. A sheet
+  `UIKit` refuses all the same is told to the app as dismissed.
 - A scroller in the sheet area gets a child scroll view inside the sheet's view (`ChildScrollViews`), never the window's
   first scroll view. It hands its touches to the sheet's view, so the sheet's fingers are followed in one place. `UIKit`
   finds it there and hands a finger that goes down from its top over to the sheet's drag. The app has no part in that.
