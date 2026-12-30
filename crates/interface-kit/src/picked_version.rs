@@ -23,9 +23,7 @@ pub struct VersionOnEachPlatform {
     pub linux: Version,
 }
 
-/// The version that shows on a host with these `abilities`: the platform's where the host can show it and `wanted` asks
-/// for it on the host's platform, and the drawn one otherwise.
-pub const fn picked_version(
+const fn picked_version(
     abilities: &HostAbilities,
     host_can_show: bool,
     wanted: VersionOnEachPlatform,
@@ -37,5 +35,23 @@ pub const fn picked_version(
         HostPlatform::Ios => wanted.ios,
         HostPlatform::Macos => wanted.macos,
         HostPlatform::Linux => wanted.linux,
+    }
+}
+
+/// What a component's version is picked by: the version wanted on each platform, and whether a host can show the
+/// platform's.
+#[derive(Clone, Copy, Debug)]
+pub struct VersionChoice {
+    /// The version wanted on each platform.
+    pub wanted: VersionOnEachPlatform,
+    /// Whether a host with these abilities can show the platform's version.
+    pub host_can_show: fn(&HostAbilities) -> bool,
+}
+
+impl VersionChoice {
+    /// The version that shows on a host with these `abilities`: the platform's where the host can show it and it is
+    /// wanted on the host's platform, and the drawn one otherwise.
+    pub fn picked_on(&self, abilities: &HostAbilities) -> Version {
+        picked_version(abilities, (self.host_can_show)(abilities), self.wanted)
     }
 }

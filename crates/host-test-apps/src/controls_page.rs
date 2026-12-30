@@ -10,7 +10,8 @@ pub enum ControlsPage {
     /// "Fruit" too, has items with a check mark, a second line, sections, a disabled item, a submenu "Berries" and a
     /// destructive item. A press on the button, or Down, Return or Space, opens it; a second menu button, "Low Fruit",
     /// as large and as far left, [`crate::LOW_MENU_BUTTON_ABOVE_BOTTOM`] above the bottom of the app area, opens the
-    /// same items in a menu labelled "Low Fruit"; a secondary press anywhere else opens them at the pointer. A line of
+    /// same items in a menu labelled "Low Fruit"; a third, "Our Fruit", as large, at [`crate::OUR_MENU_BUTTON`], opens
+    /// them in a menu labelled "Our Fruit", which is the kit's on an iPhone whose platform shows menus too; a secondary press anywhere else opens them at the pointer. A line of
     /// text says "Nothing Chosen", or "Chose" and the item chosen last.
     Menu,
     /// A rounded text field labelled "Name" at [`crate::FIELD_ORIGIN`], [`crate::FIELD_WIDTH`] wide, with the

@@ -1,0 +1,34 @@
+# A button may ask for the kit's menu on the iPhone while the others there open the platform's. The kit's menu is drawn
+# at a place of its own, and iOS's is not drawn and has no size. A choice closes either and is said in the same way.
+controls menu
+# `drive` skips it, since the script driver runs no page of controls.
+host ios showing the platform's menus
+app area 400 by 500
+
+refresh
+click menu button "Our Fruit"
+refresh
+wait 1000 ms
+refresh
+expect menu button "Our Fruit" is expanded
+expect menu "Our Fruit" at 172 52, 220 by 268
+click menu item "Apricots"
+refresh
+wait 1000 ms
+refresh
+expect no menu "Our Fruit"
+expect text "Chose Apricots" is plain
+
+click menu button "Our Fruit"
+refresh
+click at 100 450
+refresh
+expect no menu "Our Fruit"
+
+click menu button "Fruit"
+refresh
+expect menu "Fruit" at 20 20, 0 by 0
+click menu item "Apples"
+refresh
+expect no menu "Fruit"
+expect text "Chose Apples" is plain

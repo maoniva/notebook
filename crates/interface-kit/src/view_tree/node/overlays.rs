@@ -169,6 +169,7 @@ impl<A: Clone + 'static> Node<A> {
         if shown && (overlay.mounted.is_none() || overlay.is_going()) {
             overlay.unmount(layouts, &mut self.requests_of_views_gone);
             let view = set_up_in_scope_for_kit(scope, || (overlay.opening.shown_when.set_up)())
+                .with_version_picked(mounting.host_state.state())
                 .layer(LayerKind::Overlay);
             let mut mounted = Self::mount(view, mounting.frame, overlay.path);
             mounted.lies_in_sheet = mounting.host_state.lies_in_sheet();

@@ -257,7 +257,18 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
-    pub fn mount(mut view: View<A>, frame: FrameValues, path: u64) -> Self {
+    ///
+    /// A view that still has a platform leaf fails in a debug build.
+    pub fn mount(view: View<A>, frame: FrameValues, path: u64) -> Self {
+        debug_assert!(
+            view.platform_leaf.is_none(),
+            "a component such as a menu picks its version only as the one view of an overlay, once the host has started \
+             the app"
+        );
+        Self::mount_after_check(view, frame, path)
+    }
+
+    fn mount_after_check(mut view: View<A>, frame: FrameValues, path: u64) -> Self {
         let (keeps_branch, holds) = (keeps_branch(&view, path), ViewsHeld::of(&view));
         let rows = view.rows.take().map(NodeRows::new);
         let looks = Rc::new(std::mem::take(&mut view.looks));

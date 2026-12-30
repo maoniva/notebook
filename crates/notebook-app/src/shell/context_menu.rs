@@ -150,7 +150,7 @@ impl NotebookShell {
             None
         };
         let shown = MenuShown {
-            from: self.context_menu_opens_from(right_clicked_at, spelling.as_ref()),
+            from: context_menu_opens_from(right_clicked_at, spelling.as_ref()),
             content: self.context_menu_content(spelling, can_be_pasted),
             opened_by: MenuOpenedBy::Release,
         };
@@ -158,20 +158,6 @@ impl NotebookShell {
             menu.shown = Some(shown);
             self.requests.push(HostRequest::Frame);
         }
-    }
-
-    fn context_menu_opens_from(
-        &self,
-        right_clicked_at: Point,
-        spelling: Option<&SpellingChoices>,
-    ) -> MenuFrom {
-        let platform_shows_menus =
-            self.host_state_is(|host| host.abilities.menus.are_the_platforms());
-        spelling
-            .filter(|_| !platform_shows_menus)
-            .map_or(MenuFrom::PointOverText(right_clicked_at), |choices| {
-                MenuFrom::Text(choices.word_rect)
-            })
     }
 
     fn context_menu_content(
@@ -263,4 +249,16 @@ impl NotebookShell {
     pub(super) const fn a_menu_over_text_holds_toolbar_back(&self) -> bool {
         self.context_menu.is_some() || self.spelling.menu.is_some()
     }
+}
+
+fn context_menu_opens_from(
+    right_clicked_at: Point,
+    spelling: Option<&SpellingChoices>,
+) -> MenuFrom {
+    spelling.map_or(MenuFrom::PointOverText(right_clicked_at), |choices| {
+        MenuFrom::PointOverWord {
+            point: right_clicked_at,
+            word: choices.word_rect,
+        }
+    })
 }

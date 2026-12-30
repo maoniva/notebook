@@ -1452,13 +1452,15 @@ nothing (#1154), so the rows and headers that scroll under the buttons are seen 
 
 The `menu` view shows a column of items in a panel that floats over everything but a dialog.
 
-On a host whose menus are the platform's, the Mac's and the iPhone's, the view draws and describes nothing, and keeps the pointer from
-what lies under it: it hands its content to the host with `ShowMenu` as it is mounted, and sends `chosen` and `closed`
-when the host answers
+It is an adaptive component (`docs/design/native-views.md`): `MENU_VERSIONS` wants the platform's on every platform, so a
+host that shows menus, the Mac's and the iPhone's, shows its own. `menu_wanting` takes other versions for one use, and a
+button that opens such a menu under a resting finger says the same with `opens_menu_wanting_under_a_resting_finger`. The
+version is picked as the menu opens, and stays until it closes.
+
+The platform's draws and describes nothing, and keeps the pointer from what lies under it: it hands its content to the
+host with `ShowMenu` as it is mounted, and sends `chosen` and `closed` when the host answers
 (`docs/design/host-contract.md`, "Menus the platform shows"). It sends `CloseMenu` when it goes before the answer. So
-whoever shows a menu says the same on every host, and what follows is of the menu the kit draws. A menu from text is
-the kit's on every host: iOS opens its own over what it opens from, which would hide the word the menu is about. The
-iPhone's choices for a misspelled word are no menu of the kit's but a bar (`docs/design/spelling.md`, "The iPhone").
+whoever shows a menu says the same on every host, and what follows is of the menu the kit draws. The iPhone's choices for a misspelled word are no menu of the kit's but a bar (`docs/design/spelling.md`, "The iPhone").
 
 ```rust
 pub enum MenuItem<K> {
@@ -1474,7 +1476,7 @@ pub struct MenuContent<K> { pub id: ControlId, pub label: String, pub items: Vec
 pub struct MenuShown<K> { pub content: MenuContent<K>, pub from: MenuFrom, pub opened_by: MenuOpenedBy }
 pub struct MenuEvents<K, A> { pub chosen: fn(K) -> A, pub closed: fn() -> A }
 
-pub enum MenuFrom { Control(Rect), Text(Rect), Point(Point), PointOverText(Point) }
+pub enum MenuFrom { Control(Rect), Point(Point), PointOverText(Point), PointOverWord { point: Point, word: Rect } }
 pub enum MenuOpenedBy { Key, Press, Release }    // only a press still down may be let go on an item to choose it
 ```
 
@@ -1503,7 +1505,7 @@ a section, or a submenu, needs an item that a list keeps. `destructive_in_a_row`
   and never chosen, and the keys still stop on it, so that its second line can be read. A destructive item's label
   is in the destructive colour.
 - **Where it opens.** The room is the app area less 8 on every side.
-  - From a control or from text: 4 below it, its leading edge at the control's; 4 above it when it does not fit below and fits
+  - From a control, or from the word of `PointOverWord`, where a platform's opens at the point: 4 below it, its leading edge at the control's; 4 above it when it does not fit below and fits
     above; otherwise on the side with more room, as tall as that room.
   - At a point, as a context menu: its top leading corner at the point; when it does not fit below the point, its
     bottom corner there.
@@ -1858,8 +1860,8 @@ opened with.
 - **Its button** is a `bar_button` showing the chosen value's words, as a worded button is drawn, at the theme of a form
   row's sizes it shares with the segmented control (`host_theme_at_form_row_sizes` in `form.rs`), so
   `form_control_height`, 28 / 36, tall, in the host's theme.
-- **A finger that rests** on a button whose press opens a menu opens it while it is still down, on a host whose `menus`
-  are the platform's (`opens_menu_under_a_resting_finger`, #1086): after 150 ms on a button that stays where it is, the
+- **A finger that rests** on a button whose press opens a menu opens it while it is still down, where that menu is
+  the platform's (`opens_menu_under_a_resting_finger`, #1086): after 150 ms on a button that stays where it is, the
   note list filter button and the notebook switcher, and after 300 ms on one that scrolls with what is around it, this
   row and Note Actions, as iOS's own menu buttons do (`docs/research/ios-native-menus.md`, "How long iOS's own buttons
   wait"). The platform then follows the finger into the menu, and its lift sends nothing. A finger that moves further

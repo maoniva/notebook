@@ -35,12 +35,14 @@ mod press_views;
 mod reach_views;
 
 pub use press_views::{
-    Clipping, FingerPresses, FingerRestForMenu, PressSends, PressTaking, SecondaryPresses,
-    ViewPressParts,
+    Clipping, FingerPresses, FingerRestForMenu, MenuUnderAFinger, PressSends, PressTaking,
+    SecondaryPresses, ViewPressParts,
 };
 mod timed_views;
+mod version_views;
 
 pub use timed_views::VisitTiming;
+pub use version_views::PlatformLeaf;
 
 pub use motion_views::{Drag, DragStart, ViewMotion, animation, animation_with};
 pub use platform_views_in_place::{PasteControlLook, PlatformViewInPlace};
@@ -113,6 +115,7 @@ pub struct View<A> {
     pub(crate) style_from: Option<Box<dyn Fn() -> Style>>,
     pub(crate) children: Vec<Self>,
     pub(crate) leaf: Option<Rc<dyn Leaf<A>>>,
+    pub(crate) platform_leaf: Option<PlatformLeaf<A>>,
     pub(crate) leaf_work: LeafWork,
     pub(crate) looks: Vec<Look>,
     pub(crate) press: Option<ViewPressParts<A>>,
@@ -166,6 +169,7 @@ impl<A> View<A> {
             style_from: None,
             children,
             leaf: None,
+            platform_leaf: None,
             leaf_work: LeafWork::Any,
             looks: Vec::new(),
             press: None,

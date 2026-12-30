@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use host_contract::{Haptic, PointerKind};
 
+use crate::picked_version::VersionChoice;
 use crate::view_tree::property::Property;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::View;
@@ -91,6 +92,14 @@ impl FingerRestForMenu {
     }
 }
 
+/// The menu a button opens under a finger that rests on it: how long the finger rests, and what the
+/// menu's version is picked by.
+#[derive(Clone, Copy, Debug)]
+pub struct MenuUnderAFinger {
+    pub rest: FingerRestForMenu,
+    pub choice: VersionChoice,
+}
+
 /// Whether a secondary press on a view goes to what lies under it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SecondaryPresses {
@@ -101,14 +110,14 @@ pub enum SecondaryPresses {
 }
 
 /// How a view takes presses: the haptic its press plays, whether it takes one now, and where a finger's press and a
-/// secondary press on it go, how long a finger rests on it before the menu it opens does, and whether only a finger's
+/// secondary press on it go, the menu it opens under a finger that rests on it, and whether only a finger's
 /// press shows it held.
 pub struct PressTaking {
     pub haptic: Option<Haptic>,
     pub enabled_from: Option<Box<dyn Fn() -> bool>>,
     pub finger_presses: FingerPresses,
     pub secondary_presses: SecondaryPresses,
-    pub finger_rest_for_menu: Option<FingerRestForMenu>,
+    pub menu_under_a_finger: Option<MenuUnderAFinger>,
     pub shown_held_by_a_finger_only: bool,
 }
 
@@ -118,7 +127,7 @@ impl PressTaking {
         enabled_from: None,
         finger_presses: FingerPresses::UnderTheFinger,
         secondary_presses: SecondaryPresses::Kept,
-        finger_rest_for_menu: None,
+        menu_under_a_finger: None,
         shown_held_by_a_finger_only: false,
     };
 }
@@ -174,16 +183,6 @@ impl<A> View<A> {
             PressSends::OnRelease,
             Sent::Action(action),
         ));
-        self
-    }
-
-    /// The view, whose press opens a menu, sending what a finger's lift over it sends already once the finger has
-    /// rested on it for as long as `rest` says, on a host whose platform shows the menus, which then follows the finger
-    /// into the menu. The lift then sends nothing. Where the kit draws the menus the finger's lift opens them, as
-    /// without this.
-    #[must_use]
-    pub const fn opens_menu_under_a_resting_finger(mut self, rest: FingerRestForMenu) -> Self {
-        self.press_taking.finger_rest_for_menu = Some(rest);
         self
     }
 
