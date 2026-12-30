@@ -16,7 +16,8 @@ use crate::typefaces::Typefaces;
 
 const RADIUS_SHORT_OF_HALF_THE_SIDE: f32 = 0.001;
 
-/// Makes the canvas calls of `display_list` on `canvas`, at `scale`: the one translation of a display list into Skia's calls, which every target of the renderer shares.
+/// Makes the canvas calls of `display_list` on `canvas`, at `scale`: the one translation of a display list into Skia's
+/// calls, which every target of the renderer shares.
 ///
 /// A clip with square corners lets through whole device pixels, those whose centres it holds, and covers none part
 /// way: its edges are moved to the nearest edges between device pixels before Ganesh sees it. So Ganesh cuts with the

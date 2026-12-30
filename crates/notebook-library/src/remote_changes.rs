@@ -62,10 +62,10 @@ impl OpenLibrary {
     /// storage answers a change it writes with every notebook as stored and names are unique across notebooks, or when
     /// it removes a notebook while a block or note is unsaved, which may be the notebook's, or a block that is not
     /// loaded while a note moved, copied or deleted out of the open notebook's notes is unsaved, which may be the
-    /// block's, it first saves every unsaved edit, as an ordinary save with what `view` holds, so that the two never meet; a change that meets none
-    /// saves nothing. An unsaved ignored word meets none, since no change takes a word away. It then sends storage the
-    /// change and waits for its answer; and gives what storage wrote and refused, with the patch
-    /// [`OpenLibrary::apply_remote`] applies.
+    /// block's, it first saves every unsaved edit, as an ordinary save with what `view` holds, so that the two never
+    /// meet; a change that meets none saves nothing. An unsaved ignored word meets none, since no change takes a word
+    /// away. It then sends storage the change and waits for its answer; and gives what storage wrote and refused, with
+    /// the patch [`OpenLibrary::apply_remote`] applies.
     ///
     /// When storage refuses that save, the change still meets an unsaved edit: it is not sent, and every item is
     /// refused, for the engine to read and merge again once the edit is saved. A failure of storage refuses every

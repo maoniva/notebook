@@ -143,9 +143,9 @@ impl ShownHeader {
 
 /// The headers that show for `notes` as `look` lays them out.
 ///
-/// `notes` are in notebook order, with the one after the last in view when there is one. Each note has a header while any
-/// of the header is in view, holding the note's Created line, or Written when a written day is set, and its Edited line,
-/// its dates in words at the look's time now.
+/// `notes` are in notebook order, with the one after the last in view when there is one. Each note has a header while
+/// any of the header is in view, holding the note's Created line, or Written when a written day is set, and its Edited
+/// line, its dates in words at the look's time now.
 #[must_use]
 pub fn shown_headers(notes: &[HeaderNote], look: &InfoSidebarLook) -> Vec<ShownHeader> {
     let contents: Vec<NoteContentOnScreen> =

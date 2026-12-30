@@ -101,8 +101,8 @@ pub enum SecondaryPresses {
 }
 
 /// How a view takes presses: the haptic its press plays, whether it takes one now, and where a finger's press and a
-/// secondary press on it go, how long a finger rests on it before the menu it opens does, and whether only a finger's press
-/// shows it held.
+/// secondary press on it go, how long a finger rests on it before the menu it opens does, and whether only a finger's
+/// press shows it held.
 pub struct PressTaking {
     pub haptic: Option<Haptic>,
     pub enabled_from: Option<Box<dyn Fn() -> bool>>,
@@ -177,17 +177,18 @@ impl<A> View<A> {
         self
     }
 
-    /// The view, whose press opens a menu, sending what a finger's lift over it sends already once the finger has rested on
-    /// it for as long as `rest` says, on a host whose platform shows the menus, which then follows the finger into the
-    /// menu. The lift then sends nothing. Where the kit draws the menus the finger's lift opens them, as without this.
+    /// The view, whose press opens a menu, sending what a finger's lift over it sends already once the finger has
+    /// rested on it for as long as `rest` says, on a host whose platform shows the menus, which then follows the finger
+    /// into the menu. The lift then sends nothing. Where the kit draws the menus the finger's lift opens them, as
+    /// without this.
     #[must_use]
     pub const fn opens_menu_under_a_resting_finger(mut self, rest: FingerRestForMenu) -> Self {
         self.press_taking.finger_rest_for_menu = Some(rest);
         self
     }
 
-    /// The view shown held ([`DrawContext::held`](crate::DrawContext::held)) only under a finger's press, and not under a
-    /// mouse's. It is for a view whose mouse press sends its action as it goes down.
+    /// The view shown held ([`DrawContext::held`](crate::DrawContext::held)) only under a finger's press, and not under
+    /// a mouse's. It is for a view whose mouse press sends its action as it goes down.
     #[must_use]
     pub const fn shown_held_by_a_finger_only(mut self) -> Self {
         self.press_taking.shown_held_by_a_finger_only = true;

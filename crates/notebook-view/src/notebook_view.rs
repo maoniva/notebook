@@ -66,9 +66,9 @@ pub struct LaidOutRun {
 ///
 /// A short note's margins follow its size: when an edit changes them, its note view's top keeps its place on screen
 /// in place of the viewport anchor's block, if that block is in the note, so the note's text moves by as much as its
-/// top margin changes. While margins are held, as while an on-screen keyboard is up, each note an edit changes keeps the
-/// margins it had before its first change. Held margins can be given up a share at a time, and the room below the last
-/// note taken away a part at a time, so that the text eases into place once the keyboard is gone.
+/// top margin changes. While margins are held, as while an on-screen keyboard is up, each note an edit changes keeps
+/// the margins it had before its first change. Held margins can be given up a share at a time, and the room below the
+/// last note taken away a part at a time, so that the text eases into place once the keyboard is gone.
 #[derive(Clone, Debug)]
 pub struct NotebookView {
     pub(crate) notes: Vec<NoteEntry>,

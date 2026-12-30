@@ -163,11 +163,11 @@ impl<A: App> TestHost<A> {
     /// The platform's selection gestures keep a pan that starts where the app answers `HitKind::SelectionHandle`, and
     /// any while the platform drags the selection: it sends nothing and gives `Ignored`.
     ///
-    /// A pan that starts on the sheet and goes mostly down dismisses the sheet, as [`dismiss_sheet`](Self::dismiss_sheet)
-    /// does, unless a scroller under it can go back, which then moves instead. Where the app answers
-    /// `HitKind::Toolbar` or `HitKind::KeepsPans`, or `HitKind::Control` with no scroller there, no pan begins and the
-    /// touch goes on to the app. When a pan does begin on the sheet, the app is sent the finger's `Down` and then its
-    /// `Cancel`, wherever it started, since the platform's sheet passes the app every finger on it.
+    /// A pan that starts on the sheet and goes mostly down dismisses the sheet, as
+    /// [`dismiss_sheet`](Self::dismiss_sheet) does, unless a scroller under it can go back, which then moves instead.
+    /// Where the app answers `HitKind::Toolbar` or `HitKind::KeepsPans`, or `HitKind::Control` with no scroller there,
+    /// no pan begins and the touch goes on to the app. When a pan does begin on the sheet, the app is sent the finger's
+    /// `Down` and then its `Cancel`, wherever it started, since the platform's sheet passes the app every finger on it.
     ///
     /// # Panics
     ///

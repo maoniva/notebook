@@ -314,9 +314,9 @@ fn root(values: &RootValues) -> View<AppNews> {
 /// at once when the app leaves the screen; when the person asks to close the window it saves and asks the host to
 /// close once storage has answered. A save carries the exact note heights and the viewport anchor, and the app
 /// waits for its answer; one storage refuses is tried again 5 s later. A close request whose save storage refuses
-/// keeps the window open and tries again every 500 ms, closing once a save is taken or 5 s after the request. An input method's composing text is drawn in
-/// its block, underlined, and goes into it as one edit and one undo step when the composition ends, which a press, a
-/// key the app acts on, leaving the screen or closing makes happen first.
+/// keeps the window open and tries again every 500 ms, closing once a save is taken or 5 s after the request. An input
+/// method's composing text is drawn in its block, underlined, and goes into it as one edit and one undo step when the
+/// composition ends, which a press, a key the app acts on, leaving the screen or closing makes happen first.
 ///
 /// It lays out at the text size in effect in the current notebook: the notebook's own, else the library's for this
 /// device, else the platform's size of body text the host reports. The keys for a larger and a smaller text size step

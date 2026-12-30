@@ -23,9 +23,9 @@ impl NotebookShell {
             .is_some_and(|menu| matches!(menu.stage, SpellingMenuStage::Open { .. }))
     }
 
-    /// `event` with the primary button in place of any other of a mouse's that goes down while the spelling bar is open,
-    /// over it or beside it, and in place of the same button as it is let go. One that goes down while the mouse holds
-    /// another button's press stays itself.
+    /// `event` with the primary button in place of any other of a mouse's that goes down while the spelling bar is
+    /// open, over it or beside it, and in place of the same button as it is let go. One that goes down while the mouse
+    /// holds another button's press stays itself.
     pub fn with_primary_button_while_spelling_bar_is_open(
         &mut self,
         event: HostEvent,

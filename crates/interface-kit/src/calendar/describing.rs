@@ -16,10 +16,10 @@ impl Calendar {
         self.content.id
     }
 
-    /// Adds itself, inside no control and covering `rect`, as a [`Role::Calendar`], labelled by what the day is for, with the
-    /// month it shows as its value and `Focused` when `focused`; then its buttons for the month before and after, and
-    /// its days as [`Role::Day`]s, each labelled in full, the chosen one `Marked`, and `Focused` too when `focused`,
-    /// and today `On`.
+    /// Adds itself, inside no control and covering `rect`, as a [`Role::Calendar`], labelled by what the day is for,
+    /// with the month it shows as its value and `Focused` when `focused`; then its buttons for the month before and
+    /// after, and its days as [`Role::Day`]s, each labelled in full, the chosen one `Marked`, and `Focused` too when
+    /// `focused`, and today `On`.
     pub fn describe(&self, rect: Rect, focused: bool, descriptions: &mut ControlDescriptions) {
         let id = self.content.id;
         descriptions.push(ControlDescription {

@@ -210,8 +210,8 @@ impl TapWatch {
     }
 
     /// Notes where the finger of `touches` is and whether it drives a gesture of the platform's over the text by now,
-    /// and tells the text input view. A gesture on a view around the text is none, such as a scroll view's pan or one of
-    /// `UIKit`'s sheet over the app.
+    /// and tells the text input view. A gesture on a view around the text is none, such as a scroll view's pan or one
+    /// of `UIKit`'s sheet over the app.
     pub fn see_finger(&self, touches: &NSSet<UITouch>) {
         let touch = (touches.count() == 1)
             .then(|| touches.anyObject())

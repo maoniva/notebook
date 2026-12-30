@@ -88,8 +88,8 @@ pub enum MenuAnchor {
 
 impl PlatformMenu {
     /// Its items in the order [`ServiceResult::MenuClosed`](crate::ServiceResult::MenuClosed) counts them: top to
-    /// bottom as `entries` lists them, wherever the platform shows them, a submenu's in the place of the line that opens
-    /// it.
+    /// bottom as `entries` lists them, wherever the platform shows them, a submenu's in the place of the line that
+    /// opens it.
     #[must_use]
     pub fn items(&self) -> Vec<&PlatformMenuItem> {
         let mut items = Vec::new();

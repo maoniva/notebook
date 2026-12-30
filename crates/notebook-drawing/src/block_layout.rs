@@ -48,7 +48,8 @@ pub struct SelectedInBlock {
 pub struct DrawnBlock {
     /// The part of its text a selection covers, if any.
     pub selected: Option<SelectedInBlock>,
-    /// The found word of the search hit opened last, as UTF-8 byte offsets into the block's text, if it is in this block.
+    /// The found word of the search hit opened last, as UTF-8 byte offsets into the block's text, if it is in this
+    /// block.
     pub found_word: Option<Range<usize>>,
     /// The misspelled words to underline, as UTF-8 byte offsets into the block's text.
     pub misspelled: Vec<Range<usize>>,
@@ -217,9 +218,9 @@ impl BlockLayout {
 
     /// The caret's rectangle at `caret`, a text position in the block, from the block's top left corner: as tall as
     /// its line, as wide as the caret, and centred on a whole pixel. Where a line breaks inside a word, its
-    /// affinity says whether it sits at the end of that line or the start of the next. After spaces that run on past the
-    /// end of a full line it stops at the end of the room beside the text, where that is narrower than the default side
-    /// margin.
+    /// affinity says whether it sits at the end of that line or the start of the next. After spaces that run on past
+    /// the end of a full line it stops at the end of the room beside the text, where that is narrower than the default
+    /// side margin.
     #[must_use]
     pub fn caret_rect(&self, caret: TextPosition) -> Rect {
         let place = self.paragraph.caret_place(CaretOffset {

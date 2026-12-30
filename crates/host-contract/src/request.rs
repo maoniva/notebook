@@ -307,17 +307,18 @@ pub enum ServiceRequest {
         word: String,
     },
     /// Show a menu of the platform's, once the call that made this request has returned. Asked only of a host whose
-    /// [`HostAbilities::menus`](crate::HostAbilities) says the menus are the platform's ([`Menus`](crate::Menus)). Answered with
-    /// [`ServiceResult::MenuClosed`] when the menu closes, and events go on reaching the app until then.
+    /// [`HostAbilities::menus`](crate::HostAbilities) says the menus are the platform's ([`Menus`](crate::Menus)).
+    /// Answered with [`ServiceResult::MenuClosed`] when the menu closes, and events go on reaching the app until then.
     ShowMenu(PlatformMenu),
     /// Show an alert of the platform's, once the call that made this request has returned. Asked only of a host whose
     /// [`HostAbilities::alerts`](crate::HostAbilities) is [`Alerts::Platform`](crate::Alerts::Platform). Answered with
     /// [`ServiceResult::AlertAnswered`] when the alert closes. It is boxed, since a request is as large as its largest
     /// kind and an alert is twice the size of any other.
     ShowAlert(Box<PlatformAlert>),
-    /// Show a day picker of the platform's, once the call that made this request has returned. Asked only of a host whose
-    /// [`HostAbilities::day_pickers`](crate::HostAbilities) is [`DayPickers::Platform`](crate::DayPickers::Platform).
-    /// Answered with [`ServiceResult::DayPicked`] when it closes.
+    /// Show a day picker of the platform's, once the call that made this request has returned. Asked only of a host
+    /// whose [`HostAbilities::day_pickers`](crate::HostAbilities) is
+    /// [`DayPickers::Platform`](crate::DayPickers::Platform). Answered with [`ServiceResult::DayPicked`] when it
+    /// closes.
     ShowDayPicker(PlatformDayPicker),
 }
 
@@ -429,8 +430,8 @@ pub enum ServiceResult {
     /// What the platform puts in place of the text just typed, each wholly in the stretch that may be replaced, in
     /// order and not overlapping: one for each word, quote, dash and pair of spaces, never two as one.
     TypedReplaced(Vec<PlatformReplacement>),
-    /// The word goes into the person's dictionary. Every request to find misspelled words made after the one to learn it
-    /// knows of it, though the dictionary may not hold it yet as this reply comes.
+    /// The word goes into the person's dictionary. Every request to find misspelled words made after the one to learn
+    /// it knows of it, though the dictionary may not hold it yet as this reply comes.
     SpellingLearned,
     /// The menu closed.
     MenuClosed {

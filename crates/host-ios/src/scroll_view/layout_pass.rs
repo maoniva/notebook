@@ -83,10 +83,10 @@ impl HostScrollView {
             view.redraw_selection();
         }
         self.follow_text_input(after.text_input, after.text_input_place);
+        self.follow_menus(after.shown_by_platform.menus);
         if let Some(change) = after.sheet {
             self.change_sheet(change);
         }
-        self.follow_menus(after.shown_by_platform.menus);
         if let Some(appearance) = after.appearance {
             self.draw_window_in(appearance);
         }

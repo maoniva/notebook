@@ -139,8 +139,9 @@ pub enum DisplayItem {
     RoundedRectShadow(RoundedRectShadow),
     /// Glyphs from one font, at one size, in one colour.
     GlyphRun(GlyphRun),
-    /// The line of a rectangle with its corners rounded to quarter circles, drawn with a pen of one width in one colour.
-    /// A renderer needs no path of it, so one that changes its size in every frame costs no more than one that does not.
+    /// The line of a rectangle with its corners rounded to quarter circles, drawn with a pen of one width in one
+    /// colour. A renderer needs no path of it, so one that changes its size in every frame costs no more than one that
+    /// does not.
     StrokeRoundedRect {
         /// The rectangle whose edge the middle of the pen follows, corners and all.
         rect: Rect,

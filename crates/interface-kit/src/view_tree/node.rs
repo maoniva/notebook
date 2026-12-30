@@ -73,7 +73,8 @@ use views_held::ViewsHeld;
 
 pub type Layouts = TaffyTree<Size>;
 
-/// What a view set up after the app started is given when the kit mounts it: the frame's values, the time, and the host's state.
+/// What a view set up after the app started is given when the kit mounts it: the frame's values, the time, and the
+/// host's state.
 #[derive(Clone, Debug)]
 pub struct Mounting {
     pub frame: FrameValues,

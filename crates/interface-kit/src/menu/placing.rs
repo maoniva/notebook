@@ -75,8 +75,8 @@ fn widest_words<K: MenuItemKey>(items: &[MenuItem<K>], theme: &Theme, fonts: &mu
         .fold(0.0, f32::max)
 }
 
-/// Lays out a panel of those of `items` a list holds, at the width its widest item asks, within its limits and `room`, and as tall as its
-/// items or `room`, with its corner at the room's corner until it is placed.
+/// Lays out a panel of those of `items` a list holds, at the width its widest item asks, within its limits and `room`,
+/// and as tall as its items or `room`, with its corner at the room's corner until it is placed.
 pub fn lay_out_panel<K: MenuItemKey>(
     items: Vec<MenuItem<K>>,
     theme: &Theme,

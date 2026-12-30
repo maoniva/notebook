@@ -13,11 +13,11 @@ impl<A: App> ScrollerHost<A> {
         self.app.held_row()
     }
 
-    /// Tells the app the platform lifts the row `id`, which a finger holds at `at`, and gives the menu to show beside it,
-    /// as [`Self::take_menu_to_open`] does. The app draws a frame in this call when it needs one to ask for the menu,
-    /// and the next one it draws is shown. With no menu, the row is told to be back and `None` given. While a menu, an
-    /// alert or a day picker of the platform's is open or waits to open, as when another finger opened a menu since
-    /// [`Self::held_row`] was asked, the app is told nothing and `None` given.
+    /// Tells the app the platform lifts the row `id`, which a finger holds at `at`, and gives the menu to show beside
+    /// it, as [`Self::take_menu_to_open`] does. The app draws a frame in this call when it needs one to ask for the
+    /// menu, and the next one it draws is shown. With no menu, the row is told to be back and `None` given. While a
+    /// menu, an alert or a day picker of the platform's is open or waits to open, as when another finger opened a menu
+    /// since [`Self::held_row`] was asked, the app is told nothing and `None` given.
     pub fn lift_held_row(
         &mut self,
         id: HeldRowId,

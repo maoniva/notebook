@@ -101,8 +101,8 @@ impl NotesSidebarDialog {
         Self::note_opened_from(asks, NotesSidebarDialogOpener::Row)
     }
 
-    /// The note dialog that asks `asks`, opened by an item of the menu of the note's row, which keeps the outline it had
-    /// under the menu.
+    /// The note dialog that asks `asks`, opened by an item of the menu of the note's row, which keeps the outline it
+    /// had under the menu.
     #[must_use]
     pub fn note_from_row_menu(asks: NoteDialogAsks) -> Self {
         Self::note_opened_from(asks, NotesSidebarDialogOpener::RowMenu)

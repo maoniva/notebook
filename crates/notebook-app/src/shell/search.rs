@@ -184,10 +184,11 @@ impl NotebookShell {
         self.requests.push(HostRequest::Frame);
     }
 
-    /// The rectangles the last frame filled behind the found word of the search hit opened last, in the order it drew them.
+    /// The rectangles the last frame filled behind the found word of the search hit opened last, in the order it drew
+    /// them.
     ///
-    /// A host sees the frame's pixels but not which of them mark the found word, so this is how a script sees where it was
-    /// drawn.
+    /// A host sees the frame's pixels but not which of them mark the found word, so this is how a script sees where it
+    /// was drawn.
     #[must_use]
     pub fn found_word_rects_drawn(&self) -> &[Rect] {
         &self.last_frame.found_word_rects

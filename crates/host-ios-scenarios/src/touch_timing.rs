@@ -22,7 +22,8 @@ thread_local! {
 
 struct TouchTimingWatch;
 
-/// Starts timing the fingers on the window of `view`, what the app is told of them, its frames and the platform's menus.
+/// Starts timing the fingers on the window of `view`, what the app is told of them, its frames and the platform's
+/// menus.
 pub fn start_touch_timing(view: &UIView) {
     let Some(window) = view.window() else {
         return;
@@ -36,10 +37,11 @@ pub fn start_touch_timing(view: &UIView) {
 
 /// Ends the timing and writes it to `folder`: to `scrolled-touch-timing-fingers.txt` what
 /// [`FingerRecording::take_lines`] gives, and to `scrolled-touch-timing.txt` a line for each touch event that reached
-/// the host, `told-` and the phase iOS gave it, one for each frame presented, `drawn`, one for each menu the host turned
-/// to open that then showed, `menu-turned-to`, and one for its showing, `menu-shown`, each with when it was, on the
-/// system's clock in seconds. Both lines of a menu are written as it shows, so `menu-turned-to` may come after lines of
-/// later moments. The names start with `scrolled-` for `drive.sh`, which copies such files out of the simulator.
+/// the host, `told-` and the phase iOS gave it, one for each frame presented, `drawn`, one for each menu the host
+/// turned to open that then showed, `menu-turned-to`, and one for its showing, `menu-shown`, each with when it was, on
+/// the system's clock in seconds. Both lines of a menu are written as it shows, so `menu-turned-to` may come after
+/// lines of later moments. The names start with `scrolled-` for `drive.sh`, which copies such files out of the
+/// simulator.
 pub fn end_touch_timing(folder: &Path) {
     stop_watching_frames();
     if let Some(timing) = TOUCH_TIMING.take() {

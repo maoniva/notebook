@@ -248,11 +248,11 @@ fn page_sheet(values: SheetPageValues) -> View<ControlsAction> {
     .style(FILLS_ITS_PARENT)
 }
 
-/// The sheet page: a button "Open Sheet" that opens a sheet of the platform's, over a list of `rows`, marked as `marked`
-/// says, across the app area. The sheet scrolls a button "First", a button "Close", a slider "Amount", a text field
-/// "Word", beside it the platform's paste control on a host that lays one, and, out of sight at its end, the words "The
-/// End"; a line beside the button that opens it says how many times "First" was pressed and the slider's amount, and
-/// above them the page has a text field "Page Word" of its own.
+/// The sheet page: a button "Open Sheet" that opens a sheet of the platform's, over a list of `rows`, marked as
+/// `marked` says, across the app area. The sheet scrolls a button "First", a button "Close", a slider "Amount", a text
+/// field "Word", beside it the platform's paste control on a host that lays one, and, out of sight at its end, the
+/// words "The End"; a line beside the button that opens it says how many times "First" was pressed and the slider's
+/// amount, and above them the page has a text field "Page Word" of its own.
 pub fn sheet_page(
     values: SheetPageValues,
     rows: Derived<Vec<ListPageRow>>,

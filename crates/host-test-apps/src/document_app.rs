@@ -104,7 +104,8 @@ impl DocumentApp {
         self
     }
 
-    /// The same app, its text `text_top` points down the app area while `scroller` is at its start, and scrolling with it.
+    /// The same app, its text `text_top` points down the app area while `scroller` is at its start, and scrolling with
+    /// it.
     #[must_use]
     pub const fn scrolling_with(mut self, scroller: ScrollerName, text_top: f32) -> Self {
         self.scrolls_with = Some(scroller);

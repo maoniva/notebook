@@ -147,8 +147,8 @@ impl ToolbarPlacement {
         })
     }
 
-    /// Places the toolbar for `input`, and gives its top left corner, at whole pixels, or `None` when it does not fit inside the
-    /// room, outside the covered parts and off the keyboard.
+    /// Places the toolbar for `input`, and gives its top left corner, at whole pixels, or `None` when it does not fit
+    /// inside the room, outside the covered parts and off the keyboard.
     ///
     /// With a mouse it floats 8 pixels above the selection when that fits, and below it otherwise, centred on it and
     /// kept 12 from the room's sides. With a finger it spans the room 16 in from its sides, and floats 15 above the

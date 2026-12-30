@@ -141,12 +141,12 @@ impl TextInputView {
     }
 
     /// Passes the app the touches that start on a control, on the toolbar or where the app keeps pans from scrollers
-    /// (`HitKind::KeepsPans`), and the rest on to the platform. A touch on the text, a selection handle or the paper, or
-    /// one on a control or where the app keeps pans that the app did not take, goes to the platform and is watched by
-    /// the app as well, which may take it for a pan of its own as it moves, such as the phone's strip of sidebars, but
-    /// not from a selection handle. A touch the app took on `HitKind::ControlLettingPans` is still a scroll view's to
-    /// pan with, which cancels it. A touch on the toolbar that the app did not take goes to the platform alone, and the
-    /// app is told it was cancelled. The platform's gestures over the text that have not begun and that no other
+    /// (`HitKind::KeepsPans`), and the rest on to the platform. A touch on the text, a selection handle or the paper,
+    /// or one on a control or where the app keeps pans that the app did not take, goes to the platform and is watched
+    /// by the app as well, which may take it for a pan of its own as it moves, such as the phone's strip of sidebars,
+    /// but not from a selection handle. A touch the app took on `HitKind::ControlLettingPans` is still a scroll view's
+    /// to pan with, which cancels it. A touch on the toolbar that the app did not take goes to the platform alone, and
+    /// the app is told it was cancelled. The platform's gestures over the text that have not begun and that no other
     /// finger is on let go of a touch the app took, since those that wait for a second tap would keep its lift from the
     /// app for 0.3 s.
     pub fn touches_down(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
@@ -205,8 +205,9 @@ impl TextInputView {
     }
 
     /// Passes the app the moves of the touches it took, and the rest on to the platform. A watched touch whose move the
-    /// app takes, as the start of its own pan, becomes the app's: the platform is told it was cancelled, and its gestures
-    /// over the text let go of it. The app hears first of a drag of the selection the platform began with the same move.
+    /// app takes, as the start of its own pan, becomes the app's: the platform is told it was cancelled, and its
+    /// gestures over the text let go of it. The app hears first of a drag of the selection the platform began with the
+    /// same move.
     pub fn touches_moved_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>) {
         tell_watcher_of_touch(event, PointerPhase::Move);
         self.tell_sheet_of_fingers(touches, PointerPhase::Move);

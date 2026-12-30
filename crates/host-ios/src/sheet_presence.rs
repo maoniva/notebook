@@ -90,8 +90,8 @@ impl SheetPresence {
         }
     }
 
-    /// Notes that the host was too busy to present the sheet it was just given the step for, which [`Self::waiting`] gives
-    /// again unless the app closes that sheet first.
+    /// Notes that the host was too busy to present the sheet it was just given the step for, which [`Self::waiting`]
+    /// gives again unless the app closes that sheet first.
     pub const fn presenting_waits(&mut self) {
         if let LastSheet::Shown { height } = self.last {
             self.last = LastSheet::WaitingToBePresented { height };

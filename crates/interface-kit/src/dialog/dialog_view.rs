@@ -76,8 +76,9 @@ struct DialogLeaf<A> {
 /// the kit's text field, which holds the host's text input while it has the dialog's focus. It sends
 /// `events.answered` when a button is pressed, and goes once its opener's value turns false.
 ///
-/// On a host whose alerts are the platform's ([`Alerts::Platform`]) it draws nothing: it hands the host what it shows, and
-/// sends the same answer when the host says how the alert closed. A dialog that has no `Cancel` button is the kit's there too.
+/// On a host whose alerts are the platform's ([`Alerts::Platform`]) it draws nothing: it hands the host what it shows,
+/// and sends the same answer when the host says how the alert closed. A dialog that has no `Cancel` button is the kit's
+/// there too.
 #[must_use]
 pub fn dialog<A: 'static>(
     content: impl Property<DialogContent>,

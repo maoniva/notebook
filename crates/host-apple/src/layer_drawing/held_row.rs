@@ -6,8 +6,8 @@ use host_contract::HeldRow;
 use super::LayerDrawing;
 
 impl LayerDrawing {
-    /// What the app draws for `row` at `scale`, read back from the graphics card, since `UIKit` copies the view it lifts
-    /// from its place and copies nothing of a layer the graphics card presents to.
+    /// What the app draws for `row` at `scale`, read back from the graphics card, since `UIKit` copies the view it
+    /// lifts from its place and copies nothing of a layer the graphics card presents to.
     ///
     /// # Errors
     ///

@@ -88,8 +88,8 @@ fn shows_kind<A: 'static>(props: OverlayProps<A>, kind: ShowsKind) -> Derived<bo
     })
 }
 
-/// The Note Actions button of `note`'s header with its menu, its calendar, its day picker and its dialog as overlays of it, each
-/// open while `look` holds it open on this note.
+/// The Note Actions button of `note`'s header with its menu, its calendar, its day picker and its dialog as overlays of
+/// it, each open while `look` holds it open on this note.
 pub fn with_note_actions<A: 'static>(
     button: View<A>,
     look: Reactive<InfoSidebarLook>,

@@ -93,6 +93,10 @@ impl HostScrollView {
     }
 
     fn present_sheet(&self, height: f32, number: u64) {
+        if self.lays_out_once_nothing_moves_over_app() {
+            self.ivars().sheet.borrow_mut().presence.presenting_waits();
+            return;
+        }
         let Ok(mut running) = self.ivars().running.try_borrow_mut() else {
             self.ivars().sheet.borrow_mut().presence.presenting_waits();
             self.need_layout();
@@ -121,7 +125,10 @@ impl HostScrollView {
         self.need_layout();
         let sheet = Rc::new(sheet);
         self.ivars().sheet.borrow_mut().sheet = Some(Rc::clone(&sheet));
-        sheet.present(&presenting);
+        if !sheet.present(&presenting) {
+            self.note_happening("sheet not presented", "");
+            self.person_dismissed_sheet(number);
+        }
     }
 
     fn leave_sheet_drawing(&self) {

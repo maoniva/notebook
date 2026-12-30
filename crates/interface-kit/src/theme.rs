@@ -32,9 +32,10 @@ pub struct Theme {
     /// The fill of a floating control, such as those over a sidebar's foot: the row fill, closer to opaque, since what
     /// scrolls under the sidebars' controls does not fade there and its words would show through theirs.
     pub floating_control_fill: Colour,
-    /// Whether the controls that float over a sidebar, and a text field in their look, have the row's hairline edge round
-    /// them. Without one their fill and their shadow alone set them off from what is under them. A control drawn by
-    /// [`FloatingControlDrawing::draw_with_hairline`](crate::FloatingControlDrawing::draw_with_hairline) has one always.
+    /// Whether the controls that float over a sidebar, and a text field in their look, have the row's hairline edge
+    /// round them. Without one their fill and their shadow alone set them off from what is under them. A control drawn
+    /// by [`FloatingControlDrawing::draw_with_hairline`](crate::FloatingControlDrawing::draw_with_hairline) has one
+    /// always.
     pub floating_control_has_hairline: bool,
     /// The colour of a row's soft shadow where it is deepest. The shadow falls
     /// [`ControlSizes::row_shadow_drop`] below the row, blurred by [`ControlSizes::row_shadow_blur_deviation`], and
@@ -71,8 +72,8 @@ pub struct Theme {
     pub coast: CoastTimes,
     /// The fill of a list's marked row: about halfway between the paper and the menu highlight fill, opaque.
     pub marked_row_fill: Colour,
-    /// The outline of the list row a menu was opened on, while the menu shows: opaque, as clear on the marked row's fill
-    /// as on the paper.
+    /// The outline of the list row a menu was opened on, while the menu shows: opaque, as clear on the marked row's
+    /// fill as on the paper.
     pub list_row_outline: Colour,
     /// Words a person reads beside the main ones: a list row's second line.
     pub secondary_ink: Colour,

@@ -194,8 +194,8 @@ pub fn press_shift_and_right_arrow(window: &NSWindow) {
 }
 
 /// Gives Escape to an open menu: to the window's first responder for a menu the kit draws, and otherwise to the
-/// program's queue, where the loop of an open `NSMenu` takes the press. The release would come after the menu closed, so
-/// that menu gets none.
+/// program's queue, where the loop of an open `NSMenu` takes the press. The release would come after the menu closed,
+/// so that menu gets none.
 pub fn press_escape(window: &NSWindow, menus: Menus) {
     let Some(key_code) = key_code_of(NamedKey::Escape) else {
         eprintln!("input not given: Escape has no key code");

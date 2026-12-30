@@ -166,8 +166,8 @@ impl FrameDrawing {
     }
 
     /// Draws and presents the app's frame if the app asked for one or one is owed, the scene can be seen and the
-    /// graphics card is ready, keeping the layer's frame equal to the drawing view's bounds. Of a frame, neither the app
-    /// area nor the sheet is drawn again when it equals the last one presented.
+    /// graphics card is ready, keeping the layer's frame equal to the drawing view's bounds. Of a frame, neither the
+    /// app area nor the sheet is drawn again when it equals the last one presented.
     pub fn draw_if_wanted<A: App>(
         &mut self,
         host: &mut ScrollerHost<A>,

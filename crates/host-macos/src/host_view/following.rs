@@ -27,9 +27,9 @@ use host_apple::{
 
 /// What the content view keeps of what the app asked of the platform: whether text input is started, the timer
 /// that wakes the app and the pointer's shape, with the window's place before it was zoomed, what tells a drag that
-/// moves the window from the app's presses, the button the mouse's main one stands for, the number of the press that activates the window, the menu and the
-/// alert that are open,
-/// and a growth of the window under way with the timer that steps it.
+/// moves the window from the app's presses, the button the mouse's main one stands for, the number of the press that
+/// activates the window, the menu and the alert that are open, and a growth of the window under way with the timer that
+/// steps it.
 #[derive(Debug, Default)]
 pub struct Following {
     pub text_input_started: bool,

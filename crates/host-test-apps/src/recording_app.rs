@@ -11,7 +11,8 @@ const SQUARE_COLOUR: Colour = Colour::opaque(200, 40, 40);
 
 /// An app that records every event its host sends it and the time of every frame it draws.
 ///
-/// It answers each event with the requests its response gives, and draws a white app area with a small square at its top left.
+/// It answers each event with the requests its response gives, and draws a white app area with a small square at its
+/// top left.
 pub struct RecordingApp {
     /// Every event the host sent, in order.
     pub events: Vec<HostEvent>,

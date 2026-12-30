@@ -1,0 +1,16 @@
+# A clipboard that refuses to say what it holds leaves Paste enabled in the context menu, as in the menu bar's Edit
+# menu, so that no paste is refused on a guess. One that holds nothing to paste dims it.
+
+note
+  body "Milk and bread"
+  body "Tea"
+host linux desktop, macos desktop, macos desktop showing the platform's menus
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+window gains focus
+refresh
+right click at 140 262
+clipboard refuses
+refresh
+expect menu "Edit" holds menu item "Cut", menu item "Copy", menu item "Copy as Markdown", menu item "Paste", menu item "Paste and Match Style"

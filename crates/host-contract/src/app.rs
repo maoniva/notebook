@@ -51,9 +51,10 @@ pub trait App {
     }
 
     /// The row the platform may lift from its list, on a host whose [`HostAbilities::held_rows`] is
-    /// [`HeldRows::LiftedByPlatform`]: the one a finger rests on, whose menu opens if the finger stays. `None` when there
-    /// is none, as once the finger has moved away, and by default. The host follows it with [`Self::place_of_row`] and
-    /// tells of it with [`HostEventKind::HeldRowLifted`] and [`HostEventKind::LiftedRowBack`].
+    /// [`HeldRows::LiftedByPlatform`]: the one a finger rests on, whose menu opens if the finger stays. `None` when
+    /// there is none, as once the finger has moved away, and by default. The host follows it with
+    /// [`Self::place_of_row`] and tells of it with [`HostEventKind::HeldRowLifted`] and
+    /// [`HostEventKind::LiftedRowBack`].
     ///
     /// [`HostAbilities::held_rows`]: crate::HostAbilities::held_rows
     /// [`HeldRows::LiftedByPlatform`]: crate::HeldRows::LiftedByPlatform
@@ -63,9 +64,9 @@ pub trait App {
         None
     }
 
-    /// Where a row that [`Self::held_row`] gave lies in the app area as of the last frame, whether or not the frame drew
-    /// it, or `None` once it has left its list or lies so far out of sight that the list keeps no view of it, and by
-    /// default.
+    /// Where a row that [`Self::held_row`] gave lies in the app area as of the last frame, whether or not the frame
+    /// drew it, or `None` once it has left its list or lies so far out of sight that the list keeps no view of it, and
+    /// by default.
     fn place_of_row(&self, _row: HeldRowId) -> Option<Rect> {
         None
     }
@@ -168,8 +169,9 @@ pub enum HitKind {
     /// text may take a finger there as on [`HitKind::Text`]. The app is sent the touch as it is one there.
     TextTakingTaps,
     /// A selection handle of the platform's, or near one, wherever it lies: over the text, the paper or a list marker.
-    /// The platform's selection gestures may take a finger there, and nothing else does: no scroller's pan begins there.
-    /// The app is still sent the touch, as it is one on [`HitKind::Text`], so that what a press elsewhere closes closes.
+    /// The platform's selection gestures may take a finger there, and nothing else does: no scroller's pan begins
+    /// there. The app is still sent the touch, as it is one on [`HitKind::Text`], so that what a press elsewhere closes
+    /// closes.
     SelectionHandle,
     /// A control of the app, such as a list marker. While the app holds a finger whose press it took there, the pan of
     /// the window's first scroller, the notebook's, does not begin. On the platform a child scroller's pan, such

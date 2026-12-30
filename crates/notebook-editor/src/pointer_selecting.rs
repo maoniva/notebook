@@ -64,9 +64,9 @@ impl RightClicked {
 /// Selecting with the pointer, from a press and the drag after it.
 ///
 /// It counts presses into single, double and triple clicks, and drags by characters, words or blocks from the unit
-/// it first pressed on, or on from a selection it extends with Shift. It keeps what is private to the gesture and gives back the actions that change the selection: [`Action::Press`]
-/// for a press, [`Action::DragSelection`] as the drag moves the selection head and [`Action::ReleasePress`] as it is
-/// released.
+/// it first pressed on, or on from a selection it extends with Shift. It keeps what is private to the gesture and gives
+/// back the actions that change the selection: [`Action::Press`] for a press, [`Action::DragSelection`] as the drag
+/// moves the selection head and [`Action::ReleasePress`] as it is released.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PointerSelecting {
     click_counting: ClickCounting,

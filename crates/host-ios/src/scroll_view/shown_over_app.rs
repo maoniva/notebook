@@ -11,8 +11,8 @@ use super::HostScrollView;
 use super::platform_alerts::AlertShowing;
 use super::platform_day_pickers::DayPickerShowing;
 
-/// The alert and the day picker shown over the app, and the wake whose turn of the main loop tells the app how the last
-/// one closed and opens the next one.
+/// The alert and the day picker shown over the app, and the wake whose turn of the main loop tells the app what it was
+/// not told of them yet and opens the next one.
 #[derive(Default)]
 pub struct ShownOverApp {
     pub(super) alert: AlertShowing,
@@ -55,6 +55,7 @@ impl HostScrollView {
     }
 
     fn tell_of_closed_and_open_next(&self) {
+        self.tell_of_untold_alert_text();
         self.tell_of_closed_alert();
         self.tell_of_closed_day_picker();
         CATransaction::flush();
@@ -76,6 +77,18 @@ impl HostScrollView {
         self.open_next_alert(top.as_deref());
         self.open_next_day_picker(top.as_deref());
         self.wake_warm_up_step();
+    }
+
+    pub(super) fn lays_out_once_nothing_moves_over_app(&self) -> bool {
+        let scroll_view = Weak::new(self);
+        self.topmost_controller().is_some_and(|top| {
+            is_moving(&top)
+                && once_settled(&top, move || {
+                    if let Some(scroll_view) = scroll_view.load() {
+                        scroll_view.need_layout();
+                    }
+                })
+        })
     }
 
     fn topmost_controller(&self) -> Option<Retained<UIViewController>> {

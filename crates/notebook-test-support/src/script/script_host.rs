@@ -434,8 +434,8 @@ pub trait ScriptHost: PlatformMenusAndSheetsHost {
         Err("this host cannot tell where the app lays the platform's paste control".to_owned())
     }
 
-    /// Presses the platform's own paste control the last frame's slot laid, which comes to the app as the platform's paste
-    /// command.
+    /// Presses the platform's own paste control the last frame's slot laid, which comes to the app as the platform's
+    /// paste command.
     ///
     /// # Errors
     ///

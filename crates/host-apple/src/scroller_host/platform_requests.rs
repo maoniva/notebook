@@ -165,8 +165,8 @@ impl<A: App> ScrollerHost<A> {
         self.platform.key_store = Some(key_store);
     }
 
-    /// Has the app's requests about spelling carried out by `spell_checker` from now on, in place of answering that none
-    /// is available. Each answer reaches the app when [`Self::pass_thread_wakes`] is called after it came.
+    /// Has the app's requests about spelling carried out by `spell_checker` from now on, in place of answering that
+    /// none is available. Each answer reaches the app when [`Self::pass_thread_wakes`] is called after it came.
     pub fn use_spell_checker(&mut self, spell_checker: Box<dyn PlatformSpellChecker>) {
         self.platform.spelling = PlatformSpelling::FindsAndReplaces(spell_checker);
     }

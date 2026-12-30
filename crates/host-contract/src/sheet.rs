@@ -64,7 +64,8 @@ impl SheetArea {
     }
 
     /// Whether `point`, in app area coordinates, is one of the sheet area and not of the app area. The sheet area is
-    /// taken as reaching down without end, and up as far as half the way to the app area's top, for a finger that has left it.
+    /// taken as reaching down without end, and up as far as half the way to the app area's top, for a finger that has
+    /// left it.
     #[must_use]
     pub const fn is_place_of(point: Point) -> bool {
         point.y >= Self::CORNER.y / 2.0

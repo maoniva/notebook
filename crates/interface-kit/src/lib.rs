@@ -10,22 +10,21 @@
 //! glass, faded part way when its opacity says so, and a [`scrolled_bar`] scrolls them sideways inside the bar when it
 //! is narrower than they are. A button shows letters, a word, a [`Picture`] or a plus, and can be shown on and can be
 //! disabled, and a segmented control slides its raised fill to a newly chosen segment. A [`Fade`] says how opaque a
-//! control fading in and out is. A [`KitScroller`] is no control: it turns scrolling into the motion of one region along
-//! one axis, through the host's scroller where the host has scrollers and with momentum of its own where it has none,
-//! for the [`scroll_view`] or the leaf that holds it. [`side_panels`] lays a middle
-//! part out between a sidebar on each side, moved by their groups' offsets: their [`SidePanelsPlace`] opens and closes
-//! them on a [`SpringValue`] and asks the host for a wider window when there is no room, and the view drags them wider
-//! and narrower by their inner edges. [`panes`] lays panes side by side, moved only by their
-//! group offset: a finger pans between them, they settle on one, and their [`PanesPlace`] shows the one asked for. A [`list`] shows rows of one
-//! height in a column that scrolls, sets up only the rows in view, marks one and reveals a row over an [`Eased`] scroll. A [`HeaderButtonDrawing`] is
-//! a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A [`calendar`] shows a month to choose a day from,
-//! with Cancel and Set beside the control it opened from, and a [`day_picker`] hands that to a host that shows one of the
-//! platform's. A
-//! [`panel`] floats at the top right of the app area, over the views it leaves in sight, or with a finger rises as a
-//! sheet over all of it below what the platform covers at the top, and scrolls what its user lays on it. Every size,
-//! colour and timing comes from its [`Theme`], whose [`ControlSizes`] depend on the pointer. Each control says what it
-//! is and what it is called, as a [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a
-//! screen reader could read.
+//! control fading in and out is. A [`KitScroller`] is no control: it turns scrolling into the motion of one region
+//! along one axis, through the host's scroller where the host has scrollers and with momentum of its own where it has
+//! none, for the [`scroll_view`] or the leaf that holds it. [`side_panels`] lays a middle part out between a sidebar on
+//! each side, moved by their groups' offsets: their [`SidePanelsPlace`] opens and closes them on a [`SpringValue`] and
+//! asks the host for a wider window when there is no room, and the view drags them wider and narrower by their inner
+//! edges. [`panes`] lays panes side by side, moved only by their group offset: a finger pans between them, they settle
+//! on one, and their [`PanesPlace`] shows the one asked for. A [`list`] shows rows of one height in a column that
+//! scrolls, sets up only the rows in view, marks one and reveals a row over an [`Eased`] scroll. A
+//! [`HeaderButtonDrawing`] is a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A
+//! [`calendar`] shows a month to choose a day from, with Cancel and Set beside the control it opened from, and a
+//! [`day_picker`] hands that to a host that shows one of the platform's. A [`panel`] floats at the top right of the app
+//! area, over the views it leaves in sight, or with a finger rises as a sheet over all of it below what the platform
+//! covers at the top, and scrolls what its user lays on it. Every size, colour and timing comes from its [`Theme`],
+//! whose [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
+//! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
 
 mod animation;
 mod bar_button_content;

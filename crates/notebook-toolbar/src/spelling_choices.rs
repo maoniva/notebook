@@ -16,8 +16,8 @@ pub enum SpellingMenuItem {
     IgnoreSpelling,
 }
 
-/// The items of the choices for a misspelled word with these `suggestions`, best first, whose last is Ignore: those that
-/// lead the context menu, and those of the spelling bar.
+/// The items of the choices for a misspelled word with these `suggestions`, best first, whose last is Ignore: those
+/// that lead the context menu, and those of the spelling bar.
 #[must_use]
 pub fn spelling_menu_items(
     suggestions: &[String],

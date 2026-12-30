@@ -52,12 +52,12 @@ impl<A> Clone for ControlProps<A> {
 
 impl<A> Copy for ControlProps<A> {}
 
-/// The info sidebar controls over the sidebar's foot, with, above them, the label of the switch pressed last, which their shadows fall over. `header_rects` is where the
-/// headers show, in the sidebar's coordinates.
+/// The info sidebar controls over the sidebar's foot, with, above them, the label of the switch pressed last, which
+/// their shadows fall over. `header_rects` is where the headers show, in the sidebar's coordinates.
 ///
 /// Under them lies what is over the headers in `arrangement`: the header band beside the notebook view, or on a phone's
-/// strip the paper the headers fade into. It is mounted with them, only while the sidebar shows, so that a closed one adds
-/// no view for it.
+/// strip the paper the headers fade into. It is mounted with them, only while the sidebar shows, so that a closed one
+/// adds no view for it.
 pub fn info_sidebar_controls<A: Clone + 'static>(
     look: Reactive<InfoSidebarLook>,
     arrangement: SidebarArrangement,

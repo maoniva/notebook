@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use host_apple::ScrollerHost;
@@ -9,10 +9,12 @@ use objc2_ui_kit::UIViewController;
 use super::HostScrollView;
 use crate::platform_alert::AlertOnScreen;
 
-/// The alert that is open, if any, and how the last one closed until the app was told.
+/// The alert that is open, if any, whether the app is yet to be told of a change of its field's text, and how the last
+/// one closed until the app was told.
 #[derive(Default)]
 pub struct AlertShowing {
     open: RefCell<Option<Rc<AlertOnScreen>>>,
+    text_is_untold: Cell<bool>,
     untold_answer: RefCell<Option<AlertAnswer>>,
 }
 
@@ -82,9 +84,16 @@ impl HostScrollView {
         match self.with_host(|host, now| host.alert_text_changed(text, now)) {
             Some(Some(check)) => alert.show_check(check),
             Some(None) => {}
-            None => eprintln!(
-                "notebook: the app was not told of the text in an alert's field: the host was busy"
-            ),
+            None => {
+                self.ivars().shown_over_app.alert.text_is_untold.set(true);
+                self.wake_for_shown_over_app();
+            }
+        }
+    }
+
+    pub(super) fn tell_of_untold_alert_text(&self) {
+        if self.ivars().shown_over_app.alert.text_is_untold.take() {
+            self.tell_of_alert_text();
         }
     }
 }

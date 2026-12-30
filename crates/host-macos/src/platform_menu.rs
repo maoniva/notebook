@@ -12,8 +12,8 @@ use objc2_app_kit::{
 use objc2_foundation::{NSAttributedString, NSDictionary, NSString};
 
 /// A menu of `AppKit`'s that shows what the app described. Each of its items sends `platformMenuItemChosen:` to
-/// `target` with the item, whose tag is its place among [`PlatformMenu::items`], and `target` is the menu's delegate, for
-/// [`show_highlight`].
+/// `target` with the item, whose tag is its place among [`PlatformMenu::items`], and `target` is the menu's delegate,
+/// for [`show_highlight`].
 ///
 /// # Safety
 ///

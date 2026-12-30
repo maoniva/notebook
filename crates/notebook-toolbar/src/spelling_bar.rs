@@ -19,8 +19,8 @@ const DIVIDER_KEYS_START_AT: u64 = 1000;
 
 /// The choices for a misspelled word a finger tapped, side by side in a bar that looks as the toolbar does.
 ///
-/// It holds the items that lead the context menu of a right-click on such a word, each answering its key, with a divider between
-/// each two in place of the menu's sections.
+/// It holds the items that lead the context menu of a right-click on such a word, each answering its key, with a
+/// divider between each two in place of the menu's sections.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SpellingBar {
     theme: Theme,
@@ -225,8 +225,8 @@ struct BarGrowth {
     grows_from: Point,
 }
 
-/// What the spelling bar's views read: whether it is shown, the bar as it was last shown, which it goes on showing while
-/// it goes, and how far it has come.
+/// What the spelling bar's views read: whether it is shown, the bar as it was last shown, which it goes on showing
+/// while it goes, and how far it has come.
 #[derive(Clone, Copy, Debug)]
 pub struct SpellingBarValues {
     shown: Reactive<bool>,
@@ -259,8 +259,8 @@ impl SpellingBarValues {
     /// `root` with the bar over it while it is shown, as an overlay of views: a press beside the bar and Escape send
     /// `events.closed`, and a press of a choice sends what `events.chosen` gives of its key.
     ///
-    /// The bar is the kit's bar, scrolling sideways by [`SPELLING_BAR_SCROLLER`] when its choices are wider than it, and
-    /// is described as a menu labelled with the word, its choices as the menu's items.
+    /// The bar is the kit's bar, scrolling sideways by [`SPELLING_BAR_SCROLLER`] when its choices are wider than it,
+    /// and is described as a menu labelled with the word, its choices as the menu's items.
     #[must_use]
     pub fn bar_over<A: Clone + 'static>(
         self,

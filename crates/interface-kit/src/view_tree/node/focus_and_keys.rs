@@ -20,7 +20,8 @@ pub enum KeyTaken {
     ByFocused,
     /// A view around the focused one took it.
     ByViewAround,
-    /// A leaf inside the focused view that describes nothing took it, which leaves whether the focus is drawn as it was.
+    /// A leaf inside the focused view that describes nothing took it, which leaves whether the focus is drawn as it
+    /// was.
     ByLeafInside,
 }
 

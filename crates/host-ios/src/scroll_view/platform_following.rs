@@ -137,8 +137,8 @@ impl HostScrollView {
         }
     }
 
-    /// Reads the on-screen keyboard at each screen refresh from now until it stays still, over the app area and over the
-    /// sheet.
+    /// Reads the on-screen keyboard at each screen refresh from now until it stays still, over the app area and over
+    /// the sheet.
     pub fn start_following_keyboard(&self) {
         let target: &AnyObject = self.as_ref();
         self.ivars().keyboard.start(target, sel!(followKeyboard:));
