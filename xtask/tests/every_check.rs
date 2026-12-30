@@ -51,8 +51,9 @@ fn check_with_no_names_runs_every_check_in_order() {
          blocking-work: ok\n  not checked: calls written inside a macro's arguments, the file system reached \
          through a method of Path or PathBuf, and the file system or the network reached through another library \
          (docs/not-yet.md)\n\
-         no-settings: ok\nhost-platform-readers: ok\n  not checked: a pattern that names every field of HostAbilities, and the platform told from another value, such as \
-         settings_platform or a whole HostAbilities compared with another\n"
+         no-settings: ok\nhost-platform-readers: ok\n  not checked: a pattern that names every field of HostAbilities, the platform told from settings_platform or from \
+         a whole HostAbilities compared with another or printed, and an adaptive component used to tell it \
+         (docs/not-yet.md)\n"
     );
     assert!(outcome.succeeded);
 }

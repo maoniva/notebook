@@ -53,7 +53,7 @@ separator, note date, slider and selection end. These are for how the code is bu
 | Three tables, and `saved_text_size` moved into one of them | "Tables" |
 | A record for the library's settings, and a notebook's values in its own record | "Records" |
 | One merge rule | "The merge rule" |
-| An overlay of several views, a panel, a form, a choice and a slider in the interface kit | "What the interface kit gains" |
+| An overlay of several views, a panel, a form, a segmented control and a slider in the interface kit | "What the interface kit gains" |
 | A screen crate for the settings pane, a field of the interface model and its actions | "The settings pane" |
 | The settings in effect as values in the root's scope | "How the settings reach the views" |
 | A typography made from the settings | "How an amount becomes pixels" |
@@ -713,7 +713,8 @@ settings in effect, and applies the actions it names.
     the panel's title and described as a heading. It scrolls with the settings. A pull down from their top moves the
     sheet, and the title with it.
   - It draws no paper. The background is the platform's (`docs/design/platform-sheet.md`), glass from iOS 26 on, over
-    which the labels and values are in the kit's ink and the sliders, choices and the field have the kit's fills.
+    which the labels and values are in the kit's ink and the sliders, segmented controls and the field have the kit's
+    fills.
   - The tick, Escape and a drag down that finds the page at its top close it. With the keyboard up for the custom
     format's field, `UIKit` takes a first drag down to put the keyboard away, and the next closes the pane.
   - The page behind it can only be scrolled (`PageBehindSheet::OnlyScrolls`): a press there edits, selects, opens and

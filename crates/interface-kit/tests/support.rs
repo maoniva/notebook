@@ -3,12 +3,14 @@ use std::time::Duration;
 use drawing::{Colour, DisplayItem, DisplayList, Group, PathStep};
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, EventOutcome, Frame, HostEventKind, HostRequest, HostState, Key, KeyEvent, KeyState,
-    Menus, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
-    TextInputRequest,
+    App, EventOutcome, Frame, HostAbilities, HostEventKind, HostPlatform, HostRequest, HostState,
+    Key, KeyEvent, KeyState, Menus, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId,
+    PointerKind, PointerPhase, TextInputRequest,
 };
 use host_shared::offer_thread_working_time_to_time_limit;
-use interface_kit::{KitApp, KitParts, Theme};
+use interface_kit::{DescribesControls, KitApp, KitParts, Theme, View};
+
+use crate::view_tree::{Action, Values, frame_at, started_app_on};
 
 /// The props of a component that needs none.
 #[derive(Clone, Copy)]
@@ -43,6 +45,47 @@ pub fn showing_platform_menus(size: Size) -> HostState {
     let mut state = crate::view_tree::state(size, 1.0);
     state.abilities.menus = Menus::Platform;
     state
+}
+
+/// A Linux host that shows menus of its platform's, which stand in for a platform's version of a component.
+pub fn able_linux_host() -> HostState {
+    showing_platform_menus(Size::new(300.0, 100.0))
+}
+
+/// The host of [`able_linux_host`] on an iPhone.
+pub fn able_ios_host() -> HostState {
+    let mut state = able_linux_host();
+    state.abilities = HostAbilities {
+        host_platform: HostPlatform::Ios,
+        ..state.abilities
+    };
+    state
+}
+
+/// The host of [`able_linux_host`] on a Mac.
+pub fn able_macos_host() -> HostState {
+    let mut state = able_linux_host();
+    state.abilities = HostAbilities {
+        host_platform: HostPlatform::Macos,
+        ..state.abilities
+    };
+    state
+}
+
+/// The labels of the controls an app describes, in order.
+pub fn labels_shown(app: &impl DescribesControls) -> Vec<String> {
+    app.control_descriptions()
+        .as_slice()
+        .iter()
+        .map(|control| control.label.clone())
+        .collect()
+}
+
+/// The labels of the controls `root` describes on `host` after its first frame.
+pub fn labels_shown_on(root: fn(&Values) -> View<Action>, host: HostState) -> Vec<String> {
+    let mut app = started_app_on(root, host);
+    app.draw_frame(frame_at(1));
+    labels_shown(&app)
 }
 
 /// A press and a release of the mouse at a point, a millisecond apart, and the frame after them.

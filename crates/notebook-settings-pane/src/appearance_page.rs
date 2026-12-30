@@ -9,7 +9,7 @@ use notebook_settings::{
 use reactive_values::{Readable, derived};
 
 use crate::library_value::library_value;
-use crate::note_date_rows::{note_date_rows_while_one_shows, note_date_shown_choice};
+use crate::note_date_rows::{note_date_rows_while_one_shows, note_date_shown_segmented_control};
 use crate::reset_appearance::reset_appearance;
 use crate::setting_segment::setting_segment;
 use crate::setting_sliders::{
@@ -32,8 +32,8 @@ pub fn appearance_page<A: Clone + From<SettingsPaneAction> + 'static>(
         form_group(
             "Text",
             (
-                form_row("Mode", mode_choice(props)),
-                form_row("Font", font_choice(props)),
+                form_row("Mode", mode_segmented_control(props)),
+                form_row("Font", font_segmented_control(props)),
                 weight_row(props),
                 form_row_across(text_size_slider(props)),
                 form_row_across(line_height_slider(props)),
@@ -59,7 +59,7 @@ pub fn appearance_page<A: Clone + From<SettingsPaneAction> + 'static>(
         form_group(
             "Note date",
             (
-                form_row("Show", note_date_shown_choice(props)),
+                form_row("Show", note_date_shown_segmented_control(props)),
                 note_date_rows_while_one_shows(props),
             ),
         ),
@@ -67,7 +67,9 @@ pub fn appearance_page<A: Clone + From<SettingsPaneAction> + 'static>(
     ))
 }
 
-fn mode_choice<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {
+fn mode_segmented_control<A: Clone + From<SettingsPaneAction> + 'static>(
+    props: SettingsPaneProps,
+) -> View<A> {
     let chosen = library_value(props, "settings pane mode", Some(0), |library| {
         APPEARANCE_MODE_CHOICES
             .iter()
@@ -111,7 +113,9 @@ fn offered_fonts() -> impl Iterator<Item = OfferedFont> {
     })
 }
 
-fn font_choice<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPaneProps) -> View<A> {
+fn font_segmented_control<A: Clone + From<SettingsPaneAction> + 'static>(
+    props: SettingsPaneProps,
+) -> View<A> {
     let chosen = library_value(props, "settings pane font", Some(0), |library| {
         offered_fonts().position(|offered| offered.font == library.font)
     });
@@ -137,11 +141,11 @@ fn weight_row<A: Clone + From<SettingsPaneAction> + 'static>(props: SettingsPane
         font_has_every_weight,
         "settings pane weight row",
         props,
-        |props| form_row("Weight", weight_choice(props)),
+        |props| form_row("Weight", weight_segmented_control(props)),
     )
 }
 
-fn weight_choice<A: Clone + From<SettingsPaneAction> + 'static>(
+fn weight_segmented_control<A: Clone + From<SettingsPaneAction> + 'static>(
     props: SettingsPaneProps,
 ) -> View<A> {
     let chosen = library_value(props, "settings pane weight", Some(0), |library| {

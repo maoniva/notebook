@@ -1,23 +1,20 @@
-use geometry::Size;
-use host_contract::{App, HostState};
 use interface_kit::{
-    ControlSegment, DescribesControls, SEGMENTED_CONTROL_VERSIONS, Version, VersionOnEachPlatform,
-    View, segmented_control, segmented_control_wanting,
+    FormSegment, SEGMENTED_CONTROL_VERSIONS, Version, VersionOnEachPlatform, View,
+    segmented_control, segmented_control_wanting,
 };
 use reactive_values::Reactive;
 
-use crate::adaptive_components::able_ios_host;
-use crate::support::showing_platform_menus;
-use crate::view_tree::{Action, Values, frame_at, started_app_on};
+use crate::support::{able_ios_host, able_linux_host, labels_shown_on};
+use crate::view_tree::{Action, Values};
 
-fn segments() -> Vec<ControlSegment<Action>> {
+fn segments() -> Vec<FormSegment<Action>> {
     vec![
-        ControlSegment {
+        FormSegment {
             name: "wide segment",
             words: "Wide",
             action: Action::Widen,
         },
-        ControlSegment {
+        FormSegment {
             name: "hidden segment",
             words: "Hidden",
             action: Action::HideInner,
@@ -47,26 +44,13 @@ fn wanting_the_platforms_on_linux(_: &Values) -> View<Action> {
     )
 }
 
-fn labels_shown(root: fn(&Values) -> View<Action>, host: HostState) -> Vec<String> {
-    let mut app = started_app_on(root, host);
-    app.draw_frame(frame_at(1));
-    app.control_descriptions()
-        .as_slice()
-        .iter()
-        .map(|control| control.label.clone())
-        .collect()
-}
-
 #[test]
-fn a_segmented_control_is_ours_on_a_host_with_none_whichever_version_is_wanted() {
+fn a_segmented_control_has_no_version_of_the_platform_s_so_ours_shows_whichever_is_wanted() {
     let ours = ["Width", "Wide", "Hidden"];
 
-    assert_eq!(labels_shown(by_default, able_ios_host()), ours);
+    assert_eq!(labels_shown_on(by_default, able_ios_host()), ours);
     assert_eq!(
-        labels_shown(
-            wanting_the_platforms_on_linux,
-            showing_platform_menus(Size::new(300.0, 100.0))
-        ),
+        labels_shown_on(wanting_the_platforms_on_linux, able_linux_host()),
         ours
     );
 }

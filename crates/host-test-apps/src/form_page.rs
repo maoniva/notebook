@@ -1,10 +1,10 @@
 use host_contract::{ScrollAxis, ScrollBar, ScrollerName};
 use interface_kit::{
-    Alignment, ControlSegment, FollowedTextWithProblem, Length, MenuRowValue, Role,
-    ScrollViewOptions, SliderAmounts, SliderEvents, Style, TextFieldEvents, TextFieldLook,
-    TextFieldShape, TextLook, View, button, column, form, form_group, form_row, form_row_across,
-    menu_row, scroll_view, segmented_control, shown_when, slider, text, text_field,
-    text_field_following_marked, text_field_marked,
+    Alignment, FollowedTextWithProblem, FormSegment, Length, MenuRowValue, Role, ScrollViewOptions,
+    SliderAmounts, SliderEvents, Style, TextFieldEvents, TextFieldLook, TextFieldShape, TextLook,
+    View, button, column, form, form_group, form_row, form_row_across, menu_row, scroll_view,
+    segmented_control, shown_when, slider, text, text_field, text_field_following_marked,
+    text_field_marked,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -225,8 +225,8 @@ fn stored_pattern_words(pattern: Reactive<String>) -> View<ControlsAction> {
     })
 }
 
-const fn size_segment(name: &'static str, index: usize) -> ControlSegment<ControlsAction> {
-    ControlSegment {
+const fn size_segment(name: &'static str, index: usize) -> FormSegment<ControlsAction> {
+    FormSegment {
         name,
         words: SIZE_WORDS[index],
         action: ControlsAction::SizeChosen(index),

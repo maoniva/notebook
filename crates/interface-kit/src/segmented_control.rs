@@ -14,7 +14,7 @@ use crate::view_tree::{Property, View, column, lay_out_line, with_kit_fonts};
 
 /// One value of a [`segmented_control`].
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ControlSegment<A> {
+pub struct FormSegment<A> {
     /// The name of its view, its own among the views described around it.
     pub name: &'static str,
     /// The words it shows, which also label it.
@@ -49,7 +49,7 @@ pub fn segmented_control<A: Clone + 'static>(
     name: &'static str,
     label: &'static str,
     chosen: impl Property<Option<usize>> + Copy,
-    segments: Vec<ControlSegment<A>>,
+    segments: Vec<FormSegment<A>>,
 ) -> View<A> {
     segmented_control_wanting(SEGMENTED_CONTROL_VERSIONS, name, label, chosen, segments)
 }
@@ -62,7 +62,7 @@ pub fn segmented_control_wanting<A: Clone + 'static>(
     name: &'static str,
     label: &'static str,
     chosen: impl Property<Option<usize>> + Copy,
-    segments: Vec<ControlSegment<A>>,
+    segments: Vec<FormSegment<A>>,
 ) -> View<A> {
     let drawn = move || drawn_segmented_control(name, label, chosen, segments.clone());
     adaptive(wanted, drawn, None)
@@ -72,7 +72,7 @@ fn drawn_segmented_control<A: Clone + 'static>(
     name: &'static str,
     label: &'static str,
     chosen: impl Property<Option<usize>> + Copy,
-    segments: Vec<ControlSegment<A>>,
+    segments: Vec<FormSegment<A>>,
 ) -> View<A> {
     let (theme, follower) = host_theme_at_form_row_sizes("segmented control theme");
     let words: Vec<&'static str> = segments.iter().map(|segment| segment.words).collect();
@@ -116,7 +116,7 @@ fn control_segment<A: 'static>(
     form_row_theme: Derived<Theme>,
     chosen: Derived<Option<usize>>,
     index: usize,
-    segment: ControlSegment<A>,
+    segment: FormSegment<A>,
 ) -> View<A> {
     let words = segment.words;
     let theme = derived_for_kit("control segment theme at its words' width", move || {

@@ -51,6 +51,7 @@ mod floating_control;
 mod form;
 mod header_band;
 mod header_button;
+mod host_follower;
 mod keyboard_focus;
 mod keys_among_choices;
 mod kit_scroller;
@@ -128,7 +129,7 @@ pub use picked_version::{Version, VersionOnEachPlatform};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use room::uncovered_room;
 pub use segmented_control::{
-    ControlSegment, SEGMENTED_CONTROL_VERSIONS, segmented_control, segmented_control_wanting,
+    FormSegment, SEGMENTED_CONTROL_VERSIONS, segmented_control, segmented_control_wanting,
 };
 pub use selection_handles::selection_handle_lies_at;
 pub use side_panels::{

@@ -405,8 +405,10 @@ the sync engine.
 31. Only the interface kit's picking function, in its `picked_version.rs`, reads the platform a host names,
     `HostAbilities::host_platform`: it picks between the platform's version of an adaptive component and the drawn one
     (ADR 0026). Everything else asks what the host provides (ADR 0006). A host, or a test's, names its platform as
-    `host_platform: HostPlatform::Ios` and the like; any other use of the field fails, in tests too. A pattern that
-    names every field of `HostAbilities`, and the platform told from another value, are not seen.
+    `host_platform: HostPlatform::Ios` and the like; that literal is the one way to name it, and any other use of the
+    field fails, in tests too. A pattern that names every field of `HostAbilities`, the platform told from
+    `settings_platform` or from a whole `HostAbilities`, and `adaptive` used to tell it are not seen
+    (`docs/not-yet.md`).
 
 An exception to any rule is one line in `exceptions.txt`, naming the check, the place and the reason. Nothing is
 switched off at the spot in the code. `cargo xtask check` runs every check, and `cargo xtask check <name>` runs one.

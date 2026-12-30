@@ -164,10 +164,10 @@ own result. It holds exactly what its view shows.
   `component` and the rest) and their properties: its name (`.named(...)`), style, drawing and fill, hit kind,
   description (`.describe(role, label)`), press, and whether it declares a layer and of which kind, through one
   function. A view with no name is named by the kit after its builder, and a row's view after its list and its key.
-- **A property** takes a value, a handle, or a handle with a plain function of its value. **An event** takes the
-  action as a value, such as `Action::Mark(note)`, or a plain function of the event's data, such as
-  `Action::SearchEdited`. A capturing closure is written only for a derived value or a worker value, and for the
-  kit's own views in `on_key_for_kit`, which a choice uses to read its chosen index; screen crates keep to `on_key`.
+- **A property** takes a value, a handle, or a handle with a plain function of its value. **An event** takes the action
+  as a value, such as `Action::Mark(note)`, or a plain function of the event's data, such as `Action::SearchEdited`. A
+  capturing closure is written only for a derived value or a worker value, and for the kit's own views in
+  `on_key_for_kit`, which a segmented control uses to read its chosen index; screen crates keep to `on_key`.
 - **The tree is generic over the app's action type, which must be `Send`**, so no handle can travel in an action.
   The kit knows no Notebook action, and the model changes only in `apply` (ADR 0014).
 - **A component** is set up by `component(name, props, set_up)`: a plain `fn` given `Copy` props, run once in a scope
@@ -631,8 +631,8 @@ content where there is room, and scrolls in what room there is where there is no
   that describe nothing (#575, "Leaves"), then its leaf, then its `on_key`, then, for Return or Space, its press;
   then up through the views around it, each its leaf and then its `on_key`; then to `other_events`.
   Since the focus's own keys come first, a focused leaf never sees Tab or Left and Right in a group of buttons, but
-  for a group of segments alone, whose own keys Left and Right are: a choice, or a bar described as a group that
-  holds a segmented control alone. Escape
+  for a group of segments alone, whose own keys Left and Right are: a form's segmented control, or a bar described as
+  a group that holds a segmented control alone. Escape
   is the exception: it goes to the views first, and gives the focus back only when none took it, so a text field cancels
   with it and keeps the focus. A view marked `focused_at_start` has the focus when the app starts. When no such view
   describes a control then, such as one shown only once the app's data loads, the first one described gets it
@@ -1099,10 +1099,9 @@ to give it back.
 
 ## The kit's views
 
-A text leaf, buttons and rows, a scroll view (ADR 0015), a scrolled list of rows by key, a text field, a menu, a
-dialog, a calendar, a form with its choice and menu row, panes panned between, side panels, an animation and a
-platform view slot. Each is described here
-by the ticket that builds it.
+A text leaf, buttons and rows, a scroll view (ADR 0015), a scrolled list of rows by key, a text field, a menu, a dialog,
+a calendar, a form with its segmented control and menu row, panes panned between, side panels, an animation and a
+platform view slot. Each is described here by the ticket that builds it.
 
 - **The text** (#327): one line of a property's words in a `TextLook`, its paragraph style and its ink, measured by
   its layout.
@@ -1807,8 +1806,8 @@ The `ControlsApp` page `form` shows it, and the scripts `form-wraps-a-wide-view-
 `form-tab-visits-each-row-and-a-hidden-row-takes-no-room` and `form-rows-at-a-finger-s-sizes` check it. The page holds
 one of each of the views below too, but for the form's button, which the settings pane's scripts show, and
 `form-with-one-of-each-under-a-mouse` and `form-with-one-of-each-with-a-finger` (#198) compare the whole page in a
-narrow room with a stored image: the field "Name" marked, the row "Wide" wrapped, the choice, the menu row and the
-slider. The page lies in a scroll view, so it scrolls where the app area is lower than it.
+narrow room with a stored image: the field "Name" marked, the row "Wide" wrapped, the segmented control, the menu row
+and the slider. The page lies in a scroll view, so it scrolls where the app area is lower than it.
 
 ### The form's button
 
@@ -1821,7 +1820,7 @@ release of a press and on Return or Space, and while `enabled` is false it is dr
 `segmented_control(name, label, chosen, segments)` in `segmented_control.rs` is an adaptive component
 (`docs/design/native-views.md`), which shows its drawn version everywhere so far (#1161). As built (#754), the drawn
 version is the bar's segmented control at the form's sizes, for two to four values, one chosen by its index. Each
-`ControlSegment` gives its view's name, its words, which also label it, and the action that chooses it.
+`FormSegment` gives its view's name, its words, which also label it, and the action that chooses it.
 
 - **Built on the bar's.** `bar_segmented_control` and the drawn version share `sliding_segments` in `bar_segments.rs`:
   the track, and the raised fill that slides to the chosen segment over `segment_slide_millis`. Each segment is a
@@ -1922,13 +1921,13 @@ side and its value's words at the trailing side, `slider_side_room`, 10 / 12, in
   The second press of a double-click, or the second tap of a double tap, puts the slider there in one change. The first
   press of a double-click has set it where it lies, since no press can know that another follows. The rest
   of the second press does nothing, moved or let go.
-- **Keys.** It is one Tab stop. Left and Right move it a step, with Shift ten, and Home and End go to its ends. The steps
-  are the ones a drag offers, counted from the least, so a key from an amount between two goes to the next one, and only
-  Shift's ten pass the default. A key goes on past an amount whose words are the ones shown, so each press that moves it
-  changes what a person reads: Right from a line height of 15294, "1.53", goes to 15400, not to 15300. While it is dragged these keys are taken and do nothing. A press
-  leaves the focus where it was, as on the choice. Escape during a drag puts back the value from before it, settled,
-  wherever the focus is, since the kit offers Escape first to a leaf that holds the pointer and asks
-  for it (`Leaf::takes_escape_while_held`); the rest of that drag does
+- **Keys.** It is one Tab stop. Left and Right move it a step, with Shift ten, and Home and End go to its ends. The
+  steps are the ones a drag offers, counted from the least, so a key from an amount between two goes to the next one,
+  and only Shift's ten pass the default. A key goes on past an amount whose words are the ones shown, so each press that
+  moves it changes what a person reads: Right from a line height of 15294, "1.53", goes to 15400, not to 15300. While it
+  is dragged these keys are taken and do nothing. A press leaves the focus where it was, as on the segmented control.
+  Escape during a drag puts back the value from before it, settled, wherever the focus is, since the kit offers Escape
+  first to a leaf that holds the pointer and asks for it (`Leaf::takes_escape_while_held`); the rest of that drag does
   nothing.
 - **Described** as a `Slider` labelled by its label, with its value's words as its value, and `ValueSteps`, whether it can
   go a step up and a step down.

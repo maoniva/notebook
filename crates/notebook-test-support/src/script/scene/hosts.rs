@@ -8,7 +8,7 @@ use host_test::{ios_state, linux_desktop_state, macos_desktop_state};
 use crate::script::words::Values;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum HostPlatform {
+enum StandInHost {
     LinuxDesktop,
     MacosDesktop,
     MacosDesktopSigned,
@@ -17,7 +17,7 @@ enum HostPlatform {
     IosLeavingScrollingToTheApp,
 }
 
-impl HostPlatform {
+impl StandInHost {
     fn state(self, size: Size) -> HostState {
         match self {
             Self::LinuxDesktop => linux_desktop_state(size),
@@ -65,7 +65,7 @@ impl HostPlatform {
 /// macOS's keeps no secrets, so it syncs nothing, unless it is signed for the keychain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HostKind {
-    platform: HostPlatform,
+    platform: StandInHost,
     spell_checker: SpellChecker,
     shown_by_platform: ShownByPlatform,
     text_look_up: TextLookUp,
@@ -147,18 +147,18 @@ const SPELL_CHECKERS: &[(&str, SpellChecker)] = &[
     ),
 ];
 
-const HOSTS: &[(&str, HostPlatform)] = &[
-    ("linux desktop", HostPlatform::LinuxDesktop),
-    ("macos desktop", HostPlatform::MacosDesktop),
+const HOSTS: &[(&str, StandInHost)] = &[
+    ("linux desktop", StandInHost::LinuxDesktop),
+    ("macos desktop", StandInHost::MacosDesktop),
     (
         "macos desktop signed for the keychain",
-        HostPlatform::MacosDesktopSigned,
+        StandInHost::MacosDesktopSigned,
     ),
-    ("ios", HostPlatform::Ios),
-    ("ios without haptics", HostPlatform::IosWithoutHaptics),
+    ("ios", StandInHost::Ios),
+    ("ios without haptics", StandInHost::IosWithoutHaptics),
     (
         "ios leaving scrolling to the app",
-        HostPlatform::IosLeavingScrollingToTheApp,
+        StandInHost::IosLeavingScrollingToTheApp,
     ),
 ];
 

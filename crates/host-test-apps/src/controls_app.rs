@@ -77,7 +77,7 @@ pub enum ControlsAction {
     PatternPut(&'static str),
     /// The form page's row "Nickname" shows, or hides.
     ToggleNickname,
-    /// The form page's choice "Size" chose its segment of this index.
+    /// The form page's segmented control "Size" chose its segment of this index.
     SizeChosen(usize),
     /// The form page's slider "Amount" asks for this change.
     AmountSet(SliderChange),

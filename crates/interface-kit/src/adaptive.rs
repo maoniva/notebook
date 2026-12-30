@@ -1,12 +1,11 @@
 use std::fmt;
 
-use drawing::DisplayList;
-use geometry::Size;
-use host_contract::{HostAbilities, HostState};
+use host_contract::HostAbilities;
 use reactive_values::{Reactive, Readable, derived_for_kit};
 
+use crate::host_follower::host_follower;
 use crate::picked_version::{Version, VersionOnEachPlatform, picked_version};
-use crate::view_tree::{DrawContext, Leaf, View, column, leaf, shown_when_set_up_by};
+use crate::view_tree::{View, column, shown_when_set_up_by};
 
 /// The platform's version of an adaptive component.
 pub struct PlatformVersion<A> {
@@ -46,36 +45,15 @@ pub fn adaptive<A: 'static>(
         derived_for_kit("version shows", move || picked.get() == Some(version))
     };
     column((
-        leaf(
-            "version picker",
-            VersionPicker {
+        host_follower("version picker", move |state| {
+            let abilities = &state.abilities;
+            picked.set(Some(picked_version(
+                abilities,
+                host_can_show(abilities),
                 wanted,
-                host_can_show,
-                picked,
-            },
-        ),
+            )));
+        }),
         shown_when_set_up_by(shows(Version::Drawn), drawn),
         shown_when_set_up_by(shows(Version::Platform), view),
     ))
-}
-
-struct VersionPicker {
-    wanted: VersionOnEachPlatform,
-    host_can_show: fn(&HostAbilities) -> bool,
-    picked: Reactive<Option<Version>>,
-}
-
-impl<A> Leaf<A> for VersionPicker {
-    fn measure(&self) -> Size {
-        Size::new(0.0, 0.0)
-    }
-
-    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
-
-    fn follow_host(&self, state: &HostState) {
-        let abilities = &state.abilities;
-        let host_can_show = (self.host_can_show)(abilities);
-        self.picked
-            .set(Some(picked_version(abilities, host_can_show, self.wanted)));
-    }
 }

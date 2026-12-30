@@ -1,17 +1,16 @@
-use drawing::DisplayList;
-use geometry::{Insets, Point, Size};
-use host_contract::HostState;
+use geometry::Insets;
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
 use crate::bar_button_content::BarButtonContent;
 use crate::bar_views::bar_button;
 use crate::describing::Role;
+use crate::host_follower::host_follower;
 use crate::keyboard_focus::presses_button;
 use crate::theme::Theme;
 use crate::themed_words::themed_words;
 use crate::view_tree::{
-    Alignment, Children, DrawContext, Leaf, Length, Placing, Property, Style, TextLook, View,
-    column, cut_text, leaf, row, with_kit_fonts,
+    Alignment, Children, Length, Property, Style, TextLook, View, column, cut_text, row,
+    with_kit_fonts,
 };
 
 const fn group_title_look(theme: &Theme) -> TextLook {
@@ -28,25 +27,12 @@ const fn row_label_look(theme: &Theme) -> TextLook {
     }
 }
 
-struct ThemeFollower {
-    theme: Reactive<Theme>,
-}
-
-impl<A> Leaf<A> for ThemeFollower {
-    fn measure(&self) -> Size {
-        Size::new(0.0, 0.0)
-    }
-
-    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
-
-    fn follow_host(&self, state: &HostState) {
-        self.theme.set(Theme::for_host(state));
-    }
-}
-
 pub fn host_theme<A>(name: &'static str) -> (Reactive<Theme>, View<A>) {
     let theme = Reactive::new_for_kit(name, Theme::LIGHT);
-    (theme, host_theme_follower(theme))
+    let follower = host_follower("host theme follower", move |state| {
+        theme.set(Theme::for_host(state));
+    });
+    (theme, follower)
 }
 
 pub fn host_theme_at_form_row_sizes<A>(name: &'static str) -> (Derived<Theme>, View<A>) {
@@ -66,15 +52,6 @@ const fn theme_at_form_row_sizes(theme: &Theme) -> Theme {
     sizes.segment_lead = 0;
     sizes.segment_label = theme.sizes.words;
     at_form_row_sizes
-}
-
-fn host_theme_follower<A>(theme: Reactive<Theme>) -> View<A> {
-    leaf("host theme follower", ThemeFollower { theme }).style(Style {
-        placing: Placing::At(Point::new(0.0, 0.0)),
-        width: Length::Fixed(0.0),
-        height: Length::Fixed(0.0),
-        ..Style::COLUMN
-    })
 }
 
 fn side_room(theme: &Theme) -> f32 {
