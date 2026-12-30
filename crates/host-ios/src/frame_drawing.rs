@@ -156,10 +156,22 @@ impl FrameDrawing {
         work
     }
 
-    /// Draws and presents the app's frame if the app asked for one or one is owed, the scene can be seen and the
-    /// graphics card is ready, keeping the layer's frame equal to the drawing view's bounds. Of a frame, neither the
-    /// app area nor the sheet is drawn again when it equals the last one presented.
-    pub fn draw_if_wanted<A: App>(
+    /// Draws and presents the frame the watcher gave in place of the app's if it gave one, after which the app's is
+    /// owed. Otherwise draws and presents the app's if the app asked for one or one is owed, the scene can be seen and
+    /// the graphics card is ready. Neither the app area nor the sheet is drawn again when it equals the last one
+    /// presented.
+    pub fn draw_next_frame<A: App>(
+        &mut self,
+        host: &mut ScrollerHost<A>,
+        frame_log: Option<&mut FrameLog>,
+        now: HostTime,
+    ) {
+        if !self.draw_in_place_of_app(host.frame_size(), frame_log.as_deref()) {
+            self.draw_if_wanted(host, frame_log, now);
+        }
+    }
+
+    fn draw_if_wanted<A: App>(
         &mut self,
         host: &mut ScrollerHost<A>,
         frame_log: Option<&mut FrameLog>,
@@ -245,10 +257,7 @@ impl FrameDrawing {
 }
 
 impl FrameDrawing {
-    /// Draws and presents the frame the watcher gave in place of the app's, at `size` device pixels, if it gave one,
-    /// and says whether it did. The app's frame is then owed, so that the next frame the app wants is drawn whole.
-    /// With no renderer, the watcher is told the frame was drawn and not presented.
-    pub fn draw_in_place_of_app(&mut self, size: FrameSize) -> bool {
+    fn draw_in_place_of_app(&mut self, size: FrameSize, frame_log: Option<&FrameLog>) -> bool {
         let Some(frame) = self.in_place_of_app.take() else {
             return false;
         };
@@ -260,7 +269,11 @@ impl FrameDrawing {
         };
         fit_layer(layer_drawing, bounds);
         let started = Instant::now();
-        let presented = layer_drawing.draw(&frame, size).is_ok();
+        let presented = layer_drawing.draw(&frame, size);
+        if let Ok(drawn) = &presented {
+            drawn.report_faults(frame_log);
+        }
+        let presented = presented.is_ok();
         self.tell_watcher_of_frame(
             FrameTimes {
                 app_part: std::time::Duration::ZERO,

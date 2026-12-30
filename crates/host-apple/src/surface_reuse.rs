@@ -5,6 +5,8 @@ use drawing::FrameSize;
 ///
 /// One of the same size asks for no memory, so those are given out first. Then a surface takes any that is left, which
 /// changes its size, so that there are never more than the most a frame wanted.
+///
+/// It is public for its tests alone, which run on Linux too, where the tests of the layer drawing cannot.
 #[must_use]
 pub fn kept_surfaces_to_draw_on(kept: &[FrameSize], wanted: &[FrameSize]) -> Vec<Option<usize>> {
     let mut left: Vec<usize> = (0..kept.len()).collect();

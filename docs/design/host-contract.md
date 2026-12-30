@@ -422,8 +422,9 @@ target:
   drawable's presenting: the macOS and iOS hosts draw in their scroll view's layout pass, inside a Core Animation
   transaction, and `host-apple` then commits a command buffer after Skia's, waits until it is scheduled and
   presents the drawable, whose layer presents with the transaction, so the frame reaches the screen in the same
-  commit as the scroll view's move (ADR 0010, ADR 0015). The iPhone draws what goes over the selection onto a
-  second, see-through layer above the platform's selection views, presented with the same commit.
+  commit as the scroll view's move (ADR 0010, ADR 0015). A frame goes onto a main surface
+  and as many see-through upper ones as it needs over the iPhone's selection views and paste controls, all presented
+  with the same commit (`docs/design/native-views.md`, "Surfaces").
 - `drawing-skia`'s processor target, Skia's, draws onto an `Image` in memory, on the calling thread. No app draws
   with it: the test host draws this way only when a test asks for an image, and the Linux host only when
   `livetree task end-to-end` asks for each frame drawn again for its stored images.

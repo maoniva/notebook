@@ -2723,7 +2723,9 @@ surfaces' pixels, and the times are the frame log's.
 
 - **No more refreshes go without a frame than before**, though a frame takes about 0.9 ms longer. Most of that is the
   wait for the drawables of four surfaces, about 1.1 ms in place of 0.03, and 0.3 ms is finding the surfaces. The
-  longest frame of all, 12.56 ms, still fits a refresh of 16.7 ms.
+  longest frame of all, 12.56 ms, still fits the simulator's refresh of 16.7 ms.
+- **This does not settle an iPhone with 120 refreshes a second**, which has 8.3 ms for a frame. The longest frames after
+  the change, 7.96 to 12.56 ms, nearly reach or pass that, where those before took 5.96 to 7.32 ms.
 - The refreshes without a frame are counted between frames less than 100 ms apart. They hold the wait before each
   fade starts, so they are for comparing the two builds and say nothing of how many refreshes wanted a frame. With every
   fourth frame taken out of one of the later logs the count rose from 49 of 227 to 86 of 216.

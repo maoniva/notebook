@@ -10,8 +10,8 @@ use crate::paste_control::PasteControls;
 pub struct UpperSurfaceHolders<'area> {
     /// The view over the platform's selection views and under its paste controls.
     pub over_selection: &'area UIView,
-    /// The area's paste controls, each with a view over it.
-    pub paste_controls: &'area PasteControls,
+    /// The area's paste controls, each with a view over it, once the area has them.
+    pub paste_controls: Option<&'area PasteControls>,
 }
 
 impl FrameDrawing {
@@ -41,8 +41,8 @@ impl UpperSurfaceHolders<'_> {
                 .count();
             if paste_controls_under == 0 {
                 hold_in(self.over_selection, upper.layer);
-            } else {
-                (self.paste_controls)
+            } else if let Some(paste_controls) = self.paste_controls {
+                paste_controls
                     .with_view_over(paste_controls_under, |view| hold_in(view, upper.layer));
             }
         }

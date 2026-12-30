@@ -128,10 +128,11 @@ the area. Drawing that lies over a platform view needs an **upper surface**, in 
 - **No larger than needed.** An upper surface covers the ink on it, which `ink_bounds.rs` in `drawing-skia` works out
   today for a part that fades. Its size is rounded up to steps of 64 points, and surfaces are used again, so that an
   animation seldom asks for memory.
-- **All presented together**, with the commit that moves the platform's views, as the two of today are.
+- **All presented together**, the main surface and every upper one, with the commit that moves the platform's views.
 - **The selection views** follow the same rule, so what lies over them no longer takes a surface as large as the screen.
   iOS places these views itself: it neither clips nor fades them by their slot, and a handle reaches past the text,
-  about 14 points with its knob and 26 with its shadow while a finger holds it. So drawing within 32 points of the
+  about 14 points with its knob and 26 with its shadow while a finger holds it, measured in the simulator's pictures of
+  `s49-selecting-in-the-sheet.sh`. So drawing within 32 points of the
   slot's whole rectangle counts as meeting them.
 - **On the iPhone** each upper surface is a `CAMetalLayer` (`AreaSurfaces` in `host-apple`). One that lies over the
   selection views alone goes in the view over them, and one over a paste control in a view right over that control. A

@@ -308,6 +308,22 @@ fn drawing_beside_the_selection_views_that_a_handle_can_reach_lies_over_them() {
 }
 
 #[test]
+fn a_handle_reaches_32_points_past_the_text() {
+    let drawn_past_the_text = |distance: f32| {
+        split([
+            selection_views(rect(100.0, 100.0, 200.0, 40.0)),
+            ink(100.0, 140.0 + distance, 200.0, 20.0),
+        ])
+    };
+
+    assert_eq!(
+        places(&drawn_past_the_text(31.0)),
+        [(1, rect(100.0, 171.0, 256.0, 64.0))]
+    );
+    assert_eq!(places(&drawn_past_the_text(33.0)), []);
+}
+
+#[test]
 fn the_top_of_a_sheet_lies_over_the_selection_views_of_a_field_scrolled_under_it() {
     let field_scrolled_to = |y: f32| {
         split([

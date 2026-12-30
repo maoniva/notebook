@@ -19,8 +19,8 @@ const POINTS_A_SELECTION_HANDLE_REACHES_PAST_THE_TEXT: f32 = 32.0;
 /// It goes by the rules of `docs/design/native-views.md`, "Surfaces". It keeps the typefaces it measures glyphs with
 /// between frames, from the first list with a slot on.
 ///
-/// The platform places its selection views itself, whole, whatever clips or fades their slot, and their handles reach
-/// past the text. So what is drawn within that reach of the slot's whole rectangle lies over them.
+/// iOS, the only platform with selection views so far, places them itself, whole, whatever clips or fades their slot,
+/// and their handles reach past the text. So what is drawn within that reach of the slot's whole rectangle lies over them.
 #[derive(Debug, Default)]
 pub struct SurfaceSplitter {
     typefaces: Option<Typefaces>,

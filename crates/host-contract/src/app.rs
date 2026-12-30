@@ -230,7 +230,7 @@ pub struct FrameRequest {
 /// host whose [`HostAbilities`](crate::HostAbilities) say it has that view is given: the selection views on a host
 /// that [`draws_selection`](crate::HostAbilities), and the paste control on one whose
 /// [`paste_control`](crate::HostAbilities) is [`PasteControl::Platform`](crate::PasteControl::Platform). A host
-/// draws the stretches of the list between its slots, with each slot's view laid between them.
+/// draws the list onto a main surface under those views, and onto upper surfaces what lies over one of them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
     /// The size of the app area the frame was drawn for.

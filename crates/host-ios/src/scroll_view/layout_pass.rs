@@ -128,11 +128,7 @@ impl HostScrollView {
                 now,
             ));
         }
-        if !running.drawing.draw_in_place_of_app(host.frame_size()) {
-            running
-                .drawing
-                .draw_if_wanted(host, running.timing.frame_log.as_mut(), now);
-        }
+        (running.drawing).draw_next_frame(host, running.timing.frame_log.as_mut(), now);
         let notebook_scroller_set =
             self.apply_scroller_changes(host, running.timing.frame_log.as_ref());
         host.end_layout_pass(now);
@@ -175,16 +171,12 @@ impl HostScrollView {
 
     fn hold_upper_surfaces(&self, drawing: &FrameDrawing) {
         let ivars = self.ivars();
-        if let Some(paste_controls) = ivars.paste_controls.get() {
-            drawing.hold_upper_surfaces(&UpperSurfaceHolders {
-                over_selection: &ivars.over_selection_view,
-                paste_controls,
-            });
-        }
-        if let Some(sheet) = self.sheet_view()
-            && let Some(holders) = sheet.upper_surface_holders()
-        {
-            drawing.hold_upper_surfaces_in_sheet(&holders);
+        drawing.hold_upper_surfaces(&UpperSurfaceHolders {
+            over_selection: &ivars.over_selection_view,
+            paste_controls: ivars.paste_controls.get(),
+        });
+        if let Some(sheet) = self.sheet_view() {
+            drawing.hold_upper_surfaces_in_sheet(&sheet.upper_surface_holders());
         }
     }
 

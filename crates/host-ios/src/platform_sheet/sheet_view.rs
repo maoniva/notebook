@@ -133,12 +133,12 @@ impl SheetView {
     }
 
     /// The views that hold the upper surfaces of what the app draws in the sheet.
-    pub fn upper_surface_holders(&self) -> Option<UpperSurfaceHolders<'_>> {
+    pub fn upper_surface_holders(&self) -> UpperSurfaceHolders<'_> {
         let ivars = self.ivars();
-        Some(UpperSurfaceHolders {
+        UpperSurfaceHolders {
             over_selection: &ivars.over_selection_view,
-            paste_controls: ivars.paste_controls.get()?,
-        })
+            paste_controls: ivars.paste_controls.get(),
+        }
     }
 
     /// Puts `scroll_view`, of a scroller of the sheet's, over the text input view and under what goes over the

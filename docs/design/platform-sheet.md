@@ -71,9 +71,10 @@ SheetFrame { size: Size, display_list: DisplayList }
 - **A platform view slot** lies in the display list of the area its view lies in, so each area can have a paste control,
   and the selection views' slot is in the sheet's list while a field of the sheet has the text input. In the sheet it
   is in that list's own coordinates. A frame with no sheet leaves the sheet its slots with its picture.
-- The host draws it onto a see-through layer inside the sheet, and presents that in the commit that presents the app
-  area's. So there is at most one presented frame in each commit, as without a sheet. A layer whose display list did not
-  change is not drawn again, so scrolling the notebook behind the sheet draws no sheet.
+- The host draws it onto a see-through main surface inside the sheet, with upper ones as in the app area, and presents
+  them in the commit that presents the app area's. So there is at most one presented frame in each commit, as without a
+  sheet. A sheet whose display list did not change is not drawn again, so scrolling the notebook behind the sheet draws
+  no sheet.
 - **The app draws nothing while the platform moves the sheet.** The host sends no event for such a move, and a layout
   pass that finds the sheet area as it was asks for no frame. When the size changes, as when the keyboard comes, the
   state changes and a frame is drawn.
