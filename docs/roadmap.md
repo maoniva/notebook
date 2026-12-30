@@ -7,7 +7,8 @@ checks in #890. Phase 3.3, frame layers (#307), was built and measured on a bran
 Phase 4 has six approved specs, of which the first, Phase 4.1, is done. Of the three specs under "Interface changes",
 the interface fixes (#938) and the sidebars' new layout (#939) are done, with what only a person can judge on the
 devices waiting in #990, and the Mac's scrolling to be measured again in #1047. The current work is the third, native
-menus and sheets (#940), and the rest of Phase 4 comes after it.
+menus and sheets (#940). Native views (#1158) and gestures (#1159) follow it, and the rest of Phase 4 comes after
+them, or before the gestures if the owner so decides.
 Everything after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
@@ -136,6 +137,15 @@ on them. The owner settled these three specs, in this order, on 26 December 2026
 | The sidebars' new layout, done | #939 | One filter button above the note list and three controls at its foot, buttons at the foot of the info sidebar, ignored words, and a new note after five minutes away |
 | Native menus and sheets | #940 | The platform's own menus on iOS and macOS, and Appearance in a native sheet under the person's own notebook (ADR 0024) |
 
+Two more follow #940, in this order, settled with the owner on 29 December 2026 (#1074). They start with a prototype in
+the iPhone's simulator, and each merges into `main` on the owner's word. After the first the owner decides whether the
+second or transcription is next.
+
+| Spec | Issue | Result |
+|---|---|---|
+| Native views and ours behind one component | #1158 | iOS's own segmented controls in the iPhone's settings, and one structure for every component a platform also has (ADR 0026) |
+| One contest decides which gesture wins | #1159 | Views declare their gestures, and a quick drag from a list marker scrolls (ADR 0027) |
+
 The specs of Phase 4 that touch the sidebars, #187 and #193, are revised for the new layout before they
 are built. A comment on each says what in it no longer fits.
 
@@ -176,7 +186,7 @@ Not planned and not approved:
   publishing them to the platform is its own phase (`docs/design/components.md`, "What publishing them would need").
 - More platforms: Android, the web and Windows.
 - More than one window, and drag and drop between the app and other apps.
-- Native controls on iOS beyond the menus and the sheet of #940, such as the toolbar, which the owner may want to try.
+- Native controls on iOS beyond the segmented control of #1158, such as the toolbar, which the owner may want to try.
 - Tables and other blocks that hold blocks (ADR 0002), and marks on text beyond the five formats, such as a link
   or a date.
 - Custom colours for the text and the paper, in light and in dark (#200).

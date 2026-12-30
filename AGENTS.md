@@ -32,6 +32,9 @@ An app for writing notes that read as one continuous scroll, being rebuilt in Ru
   that switch a check off.
 - **Tests** check behaviour through the highest seam that shows it, against literal values, with a fixed clock.
   Most belong in scripts on the test host, in the format of `docs/design/scripts.md`.
+- **Measurements and pictures.** Show a new measurement failing on a known bad case before you report its result or
+  rest a question to the owner on it, and give both readings. Open every picture before you hand it over, and see that
+  it shows what its name says.
 - **Checks and review.** `livetree task check` and `lint` enforce the architecture's mechanical rules, and each
   failure names its rule. A reviewer also checks `CODING_STANDARDS.md`.
 
