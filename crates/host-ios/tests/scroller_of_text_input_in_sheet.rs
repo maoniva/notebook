@@ -7,8 +7,8 @@ use host_contract::{
 use host_test_apps::{DocumentApp, POINT_IN_SHEET_CLOSE_BUTTON};
 
 use crate::support::{
-    AT_START, LATER, SHEET, lay_out, press_of, region_in_sheet, starting_on_a_phone, tap,
-    with_the_focus_in_the_sheets_field,
+    AT_START, LATER, SHEET, lay_out, press_of, region_in_sheet, set_sheet, starting_on_a_phone,
+    tap, with_the_focus_in_the_sheets_field,
 };
 
 const UPPER: ScrollerName = ScrollerName("upper");
@@ -56,7 +56,7 @@ fn with_text_in_sheet(
         });
     let mut host = ScrollerHost::new(app, starting_on_a_phone(), AT_START);
     host.take_sheet_change();
-    host.set_sheet(SHEET, LATER);
+    set_sheet(&mut host, SHEET, LATER);
     host.take_text_input_requests();
     host.take_scroller_changes();
     host
