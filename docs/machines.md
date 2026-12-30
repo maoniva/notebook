@@ -203,6 +203,21 @@ none of which is on an `ssh` command's `PATH`.
   tools below use it. LiveTree cannot move an `ssh` session's windows itself, which lacks Accessibility. Open a
   window only when an acceptance criterion needs it, close it afterwards, and never run the desktop program's tests
   in a way that opens a window.
+- **Never take the owner's keyboard or clipboard.** On 30 December 2026 the owner lost keystrokes to menus an agent
+  opened from its own window while they typed in another app: an `NSMenu` that tracks takes the keyboard of the whole
+  session. For every window an agent opens there:
+  - Nothing takes the keyboard: do not activate the app, make its window key or leave a menu tracking. Read the
+    `NSMenu` the app builds, choose with `performActionForItemAtIndex:` without opening it, and hand keys to your own
+    window.
+  - A step that needs the app active or a menu truly open runs only after 10 minutes with no input
+    (`wait_until_the_mac_is_unused` in `tools/mac-agent-display.sh`). When the wait runs out, leave the step out and
+    say it was not tried.
+  - During such a step watch for real input: `CGEventSourceSecondsSinceLastEventType` with
+    `kCGEventSourceStateHIDSystemState`, which events posted inside your own program leave alone. At the first, close
+    the menu and quit. Keep the step to a few seconds, and end the program between two. The one exception is
+    `tools/menu-openings-mac.sh`, which does not watch yet (`docs/not-yet.md`).
+  - Use a private pasteboard (`pasteboardWithUniqueName`), never the general one. Tell the owner if a step
+    overwrote theirs.
 
 ### What an agent can drive there, and what needs the owner's hand
 
