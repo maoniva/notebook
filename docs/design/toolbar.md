@@ -498,14 +498,13 @@ bar and pressable.
   host's selection views (`selection-beneath-the-toolbar-with-a-finger`, `platform-view-slots-on-the-iphone`). The fade
   goes over the selection too, so the highlight fades out under the status bar as the notes do.
 - On iOS UIKit's `UITextInteraction` draws the highlight, the handles and the caret in views it adds to the text input
-  view, inside the scroll view, which lies over the drawing view and its Metal layer. The host draws the stretches
-  after the selection views' slot onto a second Metal layer, see-through, in a view that takes no touch
-  (`LayerDrawing::add_layer_over_selection`). It lies in the scroll view's content, over the text input view and the
-  child scroll views and under the notebook's scroll bar (`docs/design/scroll-view.md`, "iOS"), and the platform's
-  paste control lies over the whole scroll view. Both layers are drawn by the one renderer and presented with the same
-  commit, so the toolbar and the notes under it never show from different frames. While a frame draws nothing after
-  that slot, the second layer is hidden and nothing is drawn onto it; otherwise a frame is two renders, the second of
-  what lies over the selection alone.
+  view, inside the scroll view, which lies over the drawing view and its Metal layer. The host draws the
+  toolbar onto an upper surface of about its own size, a see-through Metal layer (`docs/design/native-views.md`,
+  "Surfaces"), in a view that takes no touch. That view lies in the scroll view's content, over the text input view and
+  the child scroll views and under the notebook's scroll bar (`docs/design/scroll-view.md`, "iOS"). The platform's
+  paste control lies over the whole scroll view, and what the app draws over it on a surface over that. All surfaces are
+  drawn by the one renderer and presented with the same commit, so the toolbar and the notes under it never show from
+  different frames.
 
 ## What a host does about the platform's edit menu
 

@@ -33,3 +33,7 @@ folder, and so that the test host can pretend to be any mix of abilities.
 - **29 December 2026: one listed exception** (#1074, ADR 0026). The host names its platform, for the kit's one function
   that picks between a platform's version of a component and ours. The check `host-platform-readers` (rule 32 of
   `docs/architecture.md`) keeps every other reader out.
+- **30 December 2026: a host draws by surfaces, not by stretches** (#1164). A host that lays the platform's views draws
+  a frame onto a main surface under them, and onto upper surfaces only what lies over one, as `SurfaceSplitter` in
+  `drawing-skia` splits the list. The slots and what the app emits stay as they were. `docs/design/native-views.md`,
+  "Surfaces", has the rules.

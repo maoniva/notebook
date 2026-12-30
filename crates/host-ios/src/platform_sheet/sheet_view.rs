@@ -8,13 +8,13 @@ use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_foundation::{NSObject, NSSet};
-use objc2_quartz_core::CAMetalLayer;
 use objc2_ui_kit::{
     UIColor, UIEvent, UIGestureRecognizer, UIPanGestureRecognizer, UIResponder, UITouch, UIView,
     UIViewAutoresizing, UIViewController, UIViewControllerTransitionCoordinator,
     UIViewControllerTransitionCoordinatorContext,
 };
 
+use crate::frame_drawing::UpperSurfaceHolders;
 use crate::keyboard_following::KeyboardGuideView;
 use crate::paste_control::PasteControls;
 use crate::scroll_view::{HostScrollView, insets, pan_is_across};
@@ -132,10 +132,13 @@ impl SheetView {
         self.ivars().text_input_view.get().map(|view| &**view)
     }
 
-    /// Holds `layer`, onto which the app draws what goes over the platform's selection views.
-    pub fn hold_over_selection(&self, layer: &CAMetalLayer) {
-        let over_selection_view = &self.ivars().over_selection_view;
-        over_selection_view.layer().addSublayer(layer);
+    /// The views that hold the upper surfaces of what the app draws in the sheet.
+    pub fn upper_surface_holders(&self) -> UpperSurfaceHolders<'_> {
+        let ivars = self.ivars();
+        UpperSurfaceHolders {
+            over_selection: &ivars.over_selection_view,
+            paste_controls: ivars.paste_controls.get(),
+        }
     }
 
     /// Puts `scroll_view`, of a scroller of the sheet's, over the text input view and under what goes over the

@@ -5,7 +5,7 @@ use host_contract::Frame;
 
 /// Draws a frame into an image with Skia's processor target, on the calling thread alone, so the same frame gives the same pixels every time.
 ///
-/// It draws the display list whole, as a host with no views of its own between the stretches of its slots shows it. The image is drawn at one image pixel per pixel, whatever the frame's scale, and is as many
+/// It draws the display list whole, as a host that lays no views of the platform's at its slots shows it. The image is drawn at one image pixel per pixel, whatever the frame's scale, and is as many
 /// pixels wide and tall as cover the frame's size.
 #[must_use]
 pub fn draw_image(frame: &Frame) -> Image {
@@ -23,8 +23,8 @@ pub fn draw_device_image(frame: &Frame) -> Image {
 
 /// Draws only what a frame draws after its slot for the platform's selection views into a clear image.
 ///
-/// These are the stretches a host draws onto the layer it lays over its own selection: nothing when the frame has no
-/// such slot.
+/// That is all that comes after the slot, whether or not it meets the views, so a host may draw some of it under them:
+/// nothing when the frame has no such slot.
 ///
 /// It is drawn at one image pixel per pixel.
 #[must_use]
