@@ -157,6 +157,14 @@ pub enum PasteControl {
     Platform,
 }
 
+impl PasteControl {
+    /// Whether the host lays the platform's own.
+    #[must_use]
+    pub const fn is_the_platforms(self) -> bool {
+        matches!(self, Self::Platform)
+    }
+}
+
 /// Whether a host has a segmented control of the platform's own, which chooses one of a few values side by side.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SegmentedControls {

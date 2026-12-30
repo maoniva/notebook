@@ -1,9 +1,9 @@
 use drawing::DisplayList;
 use geometry::{Rect, Size};
 use host_contract::{
-    App, Appearance, HostEventKind, HostRequest, HostState, LaidPlatformView, NamedKey, RequestId,
-    SegmentedControlContent, SegmentedControls, ServiceFailure, ServiceRequest, ServiceResult,
-    SlotKey,
+    App, Appearance, AppearanceAsked, HostEventKind, HostRequest, HostState, LaidPlatformView,
+    NamedKey, RequestId, SegmentedControlContent, SegmentedControls, ServiceFailure,
+    ServiceRequest, ServiceResult, SlotKey,
 };
 use interface_kit::{
     DescribesControls, DrawContext, FormSegment, KitApp, Leaf, SEGMENTED_CONTROL_VERSIONS, Version,
@@ -11,7 +11,7 @@ use interface_kit::{
 };
 use reactive_values::{Reactive, Readable, derived};
 
-use crate::support::{able_ios_host, key, labels_shown};
+use crate::support::{ModalLeaf, able_ios_host, key, labels_shown};
 use crate::view_tree::{Action, Model, Values, at, frame_at, rect, started_app_on};
 
 type TestApp = KitApp<Model, Values, Action>;
@@ -300,20 +300,6 @@ fn a_choice_that_comes_after_a_frame_whose_slot_takes_no_presses_sends_nothing()
     assert_eq!(app.values().pressed.get(), [Action::HideInner]);
 }
 
-struct ModalLeaf;
-
-impl Leaf<Action> for ModalLeaf {
-    fn measure(&self) -> Size {
-        Size::new(10.0, 10.0)
-    }
-
-    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
-
-    fn is_modal(&self) -> bool {
-        true
-    }
-}
-
 fn under_a_modal_overlay(values: &Values) -> View<Action> {
     column((two_controls(values),)).overlay(values.inner_shown, "modal overlay", (), |()| {
         leaf("modal leaf", ModalLeaf)
@@ -321,7 +307,7 @@ fn under_a_modal_overlay(values: &Values) -> View<Action> {
 }
 
 #[test]
-fn a_choice_that_crosses_a_modal_overlay_opening_sends_nothing_and_asks_for_a_frame() {
+fn a_choice_under_an_open_modal_overlay_sends_nothing_and_asks_for_a_frame() {
     let mut app = started_app_on(under_a_modal_overlay, iphone());
     let control = laid_at(&mut app, 1)[0].key;
     app.drain_requests(&mut Vec::new());
@@ -332,6 +318,40 @@ fn a_choice_that_crosses_a_modal_overlay_opening_sends_nothing_and_asks_for_a_fr
     let mut requests = Vec::new();
     app.drain_requests(&mut requests);
     assert_eq!(requests, [HostRequest::Frame]);
+}
+
+struct AsksForDark;
+
+impl Leaf<Action> for AsksForDark {
+    fn measure(&self) -> Size {
+        Size::new(0.0, 0.0)
+    }
+
+    fn draw(&self, _: &DrawContext, _: &mut DisplayList) {}
+
+    fn drain_requests(&self, requests: &mut Vec<HostRequest>) {
+        requests.push(HostRequest::SetAppearance(AppearanceAsked::Always(
+            Appearance::Dark,
+        )));
+    }
+}
+
+fn beside_what_asks_for_dark(values: &Values) -> View<Action> {
+    column((two_controls(values), leaf("asks for dark", AsksForDark)))
+}
+
+#[test]
+fn an_appearance_asked_for_goes_to_the_host_before_the_measuring_asked_for_ahead_of_it() {
+    let mut app = started_app_on(beside_what_asks_for_dark, iphone());
+    app.draw_frame(frame_at(1));
+
+    let mut requests = Vec::new();
+    app.drain_requests(&mut requests);
+
+    assert_eq!(
+        requests[0],
+        HostRequest::SetAppearance(AppearanceAsked::Always(Appearance::Dark))
+    );
 }
 
 #[test]

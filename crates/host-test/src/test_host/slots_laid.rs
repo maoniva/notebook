@@ -1,7 +1,7 @@
 use std::mem::{Discriminant, discriminant};
 
 use drawing_skia::{SplitOntoSurfaces, SurfaceSplitter};
-use host_contract::{App, Frame, HostState, LaidPlatformView, PasteControl, PlatformView, SlotKey};
+use host_contract::{App, Frame, HostState, LaidPlatformView, PlatformView, SlotKey};
 
 use crate::TestHost;
 
@@ -60,6 +60,11 @@ pub struct NumberedSlot {
 }
 
 impl SlotsLaid {
+    /// Numbers the slots of the next sheet from 1 again, as the sheet goes.
+    pub fn count_slots_in_sheet_anew(&mut self) {
+        self.seen_in_sheet = SlotsSeenInOrder::default();
+    }
+
     /// Lays the slots `frame` holds, on a host in `state`, which must have the view each slot is for.
     ///
     /// # Panics
@@ -72,9 +77,6 @@ impl SlotsLaid {
             .map(|sheet| (self.splitter).split(&sheet.display_list, sheet.size, frame.scale))
             .unwrap_or_default();
         self.seen_in_app_area.follow(&self.in_app_area.views);
-        if state.sheet.is_none() {
-            self.seen_in_sheet = SlotsSeenInOrder::default();
-        }
         self.seen_in_sheet.follow(&self.in_sheet.views);
         for split in [&self.in_app_area, &self.in_sheet] {
             check_views(&split.views, state);
@@ -91,9 +93,7 @@ fn check_views(views: &[LaidPlatformView], state: &HostState) {
     for laid in views {
         let has_the_view = match &laid.view {
             PlatformView::SelectionViews => state.abilities.draws_selection,
-            PlatformView::PasteControl(_) => {
-                state.abilities.paste_control == PasteControl::Platform
-            }
+            PlatformView::PasteControl(_) => state.abilities.paste_control.is_the_platforms(),
             PlatformView::SegmentedControl(_) => {
                 state.abilities.segmented_controls.are_the_platforms()
             }

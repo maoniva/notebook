@@ -176,7 +176,7 @@ fn is_as_expected(control: &LaidPlatformView, expected: &PasteControlExpectation
 }
 
 fn topmost_paste_control(laid: &LaidSlots, slots_in: SlotsIn) -> Option<&LaidPlatformView> {
-    (laid.of(slots_in).views.iter())
+    (laid.of(slots_in).slots.iter())
         .map(|slot| &slot.laid)
         .rfind(|laid| laid.paste_control_colours().is_some())
 }
@@ -201,7 +201,7 @@ pub fn press_platform_paste_control<A: App>(
                 .to_owned(),
         );
     };
-    check_finger_reaches(host.app(), control, slots_in, "paste control")?;
+    check_finger_reaches(host.app(), control, slots_in)?;
     Ok(host.send_platform_paste_control_press())
 }
 

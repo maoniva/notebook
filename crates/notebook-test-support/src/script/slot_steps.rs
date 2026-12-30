@@ -60,25 +60,34 @@ pub struct ExpectedSurface {
     pub over: SlotView,
 }
 
+impl PlatformViewKind {
+    const fn of(view: &PlatformView) -> Self {
+        match view {
+            PlatformView::SelectionViews => Self::SelectionViews,
+            PlatformView::PasteControl(_) => Self::PasteControl,
+            PlatformView::SegmentedControl(_) => Self::SegmentedControl,
+        }
+    }
+
+    const fn words(self) -> &'static str {
+        match self {
+            Self::SelectionViews => "selection views",
+            Self::PasteControl => "paste control",
+            Self::SegmentedControl => "segmented control",
+        }
+    }
+}
+
 impl SlotView {
     const fn of(slot: &NumberedSlot) -> Self {
-        let kind = match &slot.laid.view {
-            PlatformView::SelectionViews => PlatformViewKind::SelectionViews,
-            PlatformView::PasteControl(_) => PlatformViewKind::PasteControl,
-            PlatformView::SegmentedControl(_) => PlatformViewKind::SegmentedControl,
-        };
         Self {
-            kind,
+            kind: PlatformViewKind::of(&slot.laid.view),
             number: slot.number,
         }
     }
 
     fn words(self) -> String {
-        let kind = match self.kind {
-            PlatformViewKind::SelectionViews => "selection views",
-            PlatformViewKind::PasteControl => "paste control",
-            PlatformViewKind::SegmentedControl => "segmented control",
-        };
+        let kind = self.kind.words();
         if self.number == 1 {
             return kind.to_owned();
         }
@@ -108,8 +117,8 @@ pub struct LaidSlots {
 /// The platform's views at the slots of one area, and the surfaces the area's drawing goes onto beside the main one.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LaidArea {
-    /// The views, from back to front, each with its slot's number.
-    pub views: Vec<NumberedSlot>,
+    /// The slots, from back to front, each with its view and its number.
+    pub slots: Vec<NumberedSlot>,
     /// The upper surfaces, from back to front, without what is drawn onto them.
     pub upper_surfaces: Vec<LaidUpperSurface>,
 }
@@ -128,16 +137,16 @@ impl LaidArea {
     #[must_use]
     pub fn on_the_main_surface_alone(views: Vec<LaidPlatformView>) -> Self {
         Self {
-            views: (views.into_iter())
+            slots: (views.into_iter())
                 .map(|laid| NumberedSlot { laid, number: 1 })
                 .collect(),
             upper_surfaces: Vec::new(),
         }
     }
 
-    fn split_onto(split: &SplitOntoSurfaces, views: Vec<NumberedSlot>) -> Self {
+    fn split_onto(split: &SplitOntoSurfaces, slots: Vec<NumberedSlot>) -> Self {
         Self {
-            views,
+            slots,
             upper_surfaces: (split.upper.iter())
                 .map(|surface| LaidUpperSurface {
                     rect: surface.rect,
@@ -177,7 +186,7 @@ pub fn laid_by<A: App>(host: &TestHost<A>) -> Result<LaidSlots, String> {
     })
 }
 
-/// Checks that a finger in the middle of what shows of `view`, the platform's view a script calls `name`, is that view's.
+/// Checks that a finger in the middle of what shows of `view`, one of the platform's views, is that view's.
 ///
 /// # Errors
 ///
@@ -186,8 +195,8 @@ pub fn check_finger_reaches(
     app: &impl App,
     view: &LaidPlatformView,
     slots_in: SlotsIn,
-    name: &str,
 ) -> Result<(), String> {
+    let name = PlatformViewKind::of(&view.view).words();
     if !view.takes_presses {
         return Err(format!(
             "the last frame's slot for the platform's {name} takes no presses, as while what it lies in fades out"
@@ -396,7 +405,7 @@ fn check_surfaces(laid: &LaidArea, expected: &[ExpectedSurface]) -> Result<(), S
     let found: Vec<ExpectedSurface> = (laid.upper_surfaces.iter())
         .map(|surface| ExpectedSurface {
             rect: surface.rect,
-            over: SlotView::of(&laid.views[surface.views_under - 1]),
+            over: SlotView::of(&laid.slots[surface.views_under - 1]),
         })
         .collect();
     if found == expected {
@@ -410,7 +419,7 @@ fn check_surfaces(laid: &LaidArea, expected: &[ExpectedSurface]) -> Result<(), S
 }
 
 fn check_slots(laid: &LaidArea, expected: &[ExpectedSlot]) -> Result<(), String> {
-    let found: Vec<ExpectedSlot> = (laid.views.iter())
+    let found: Vec<ExpectedSlot> = (laid.slots.iter())
         .map(|slot| ExpectedSlot {
             view: SlotView::of(slot),
             rect: slot.laid.place.rect,

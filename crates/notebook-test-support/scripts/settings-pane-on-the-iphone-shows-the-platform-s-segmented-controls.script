@@ -1,7 +1,7 @@
-# On the iPhone Mode, Font, Weight and the note date's Show and Space below are the platform's own segmented controls, in the sheet's
-# list, each as large as the platform says. What is chosen in one is stored, and a change made elsewhere, as by a key,
-# shows in it. Each keeps its number, by its slot's key, once the ones before it have scrolled out of sight. The tick
-# with its shadow is drawn onto a surface over the last of those it reaches.
+# On the iPhone Mode, Font, Weight and the note date's Show and Space below are the platform's own segmented controls,
+# in the sheet's list, each as large as the platform says. What is chosen in one is stored, and a change made
+# elsewhere, as by a key, shows in it. Each keeps its number, by its slot's key, once the ones before it have scrolled
+# out of sight. The tick with its shadow is drawn onto a surface over the last of those it reaches.
 note written 2026-12-01
   body "Milk"
 host ios

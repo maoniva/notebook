@@ -73,11 +73,11 @@ impl<A> KitRequests<A> {
     }
 
     pub(crate) fn drain_host_requests(&mut self, requests: &mut Vec<HostRequest>) {
-        self.put_first_what_later_requests_go_by();
+        self.put_closes_and_appearance_first();
         requests.append(&mut self.host_requests);
     }
 
-    fn put_first_what_later_requests_go_by(&mut self) {
+    fn put_closes_and_appearance_first(&mut self) {
         self.host_requests.sort_by_key(|request| {
             !matches!(
                 request,

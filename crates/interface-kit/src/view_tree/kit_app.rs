@@ -269,7 +269,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 views.scroll_at(scroll, &mut self.requests)
             }
             HostEventKind::PlatformSegmentChosen { control, .. } => {
-                self.route_to_view_of_slot(*control, event)
+                self.route_segment_chosen_to_its_control(*control, event)
             }
             HostEventKind::SheetDismissed => self.close_dismissed_sheet(),
             HostEventKind::HeldRowLifted { id, at } => self.lift_held_row(*id, *at),

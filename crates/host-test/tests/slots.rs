@@ -42,6 +42,7 @@ struct SlotGiver {
     state: Option<HostState>,
     requests: Vec<HostRequest>,
     asks_for_sheet: bool,
+    sheets_dismissed: u64,
     drawn_last: Vec<DisplayItem>,
 }
 
@@ -54,6 +55,10 @@ impl App for SlotGiver {
                 if self.asks_for_sheet {
                     self.requests.push(HostRequest::ShowSheet { height: 200.0 });
                 }
+            }
+            HostEventKind::SheetDismissed => {
+                self.sheets_dismissed += 1;
+                self.requests.push(HostRequest::ShowSheet { height: 200.0 });
             }
             HostEventKind::StateChanged(state) => self.state = Some(state),
             _ => {}
@@ -86,7 +91,7 @@ impl App for SlotGiver {
             display_list,
             sheet: state.sheet.map(|sheet| {
                 let mut display_list = DisplayList::new();
-                display_list.push(slot(2, PASTE_CONTROL));
+                display_list.push(slot(2 + self.sheets_dismissed, PASTE_CONTROL));
                 SheetFrame {
                     size: sheet.size,
                     display_list,
@@ -119,6 +124,7 @@ const fn giver() -> SlotGiver {
         state: None,
         requests: Vec::new(),
         asks_for_sheet: false,
+        sheets_dismissed: 0,
         drawn_last: Vec::new(),
     }
 }
@@ -223,4 +229,20 @@ fn the_slots_in_the_sheet_are_recorded_apart_from_the_app_area_s() {
 #[should_panic(expected = "two slots of one area the same key")]
 fn two_slots_with_one_key_fail_the_test() {
     draw_last(vec![slot(2, PASTE_CONTROL)]);
+}
+
+#[test]
+fn a_sheet_opened_again_with_no_frame_between_counts_its_slots_anew() {
+    let asking_for_a_sheet = SlotGiver {
+        asks_for_sheet: true,
+        ..giver()
+    };
+    let mut host = TestHost::new(asking_for_a_sheet, ios_state(Size::new(390.0, 600.0)));
+    host.force_frame();
+
+    host.dismiss_sheet();
+    host.force_frame();
+
+    let slots = host.last_numbered_slots_in_sheet();
+    assert_eq!((slots[0].laid.key, slots[0].number), (SlotKey(3), 1));
 }

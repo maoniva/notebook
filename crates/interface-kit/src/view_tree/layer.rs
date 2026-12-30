@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
-use host_contract::{HostAbilities, PasteControl};
+use host_contract::HostAbilities;
 
 use crate::view_tree::leaf::LeafIdentity;
 
@@ -140,9 +140,9 @@ impl ViewsHostLays {
         segmented_controls: false,
     };
 
-    pub fn with(abilities: &HostAbilities) -> Self {
+    pub const fn with(abilities: &HostAbilities) -> Self {
         Self {
-            paste_control: abilities.paste_control == PasteControl::Platform,
+            paste_control: abilities.paste_control.is_the_platforms(),
             segmented_controls: abilities.segmented_controls.are_the_platforms(),
         }
     }

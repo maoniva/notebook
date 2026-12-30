@@ -92,7 +92,8 @@ pub enum HostEventKind {
     PlatformPasteControlPressed,
     /// The person chose a segment in one of the platform's own segmented controls, laid where the last frame's slot for
     /// it ([`PlatformView::SegmentedControl`](crate::PlatformView::SegmentedControl)) said. The next frame's slot says
-    /// what is chosen then, which the control shows, also where the app kept the choice as it was.
+    /// what is chosen then, which the control shows, also where the app kept the choice as it was. The
+    /// app does nothing with a choice in a control the last frame did not lay taking presses, or under an open dialog.
     PlatformSegmentChosen {
         /// The key of the control's slot.
         control: SlotKey,

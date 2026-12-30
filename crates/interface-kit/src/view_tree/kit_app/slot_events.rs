@@ -7,7 +7,11 @@ use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::leaf_context::LeafContext;
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
-    pub(super) fn route_to_view_of_slot(&mut self, key: SlotKey, event: &HostEvent) -> bool {
+    pub(super) fn route_segment_chosen_to_its_control(
+        &mut self,
+        key: SlotKey,
+        event: &HostEvent,
+    ) -> bool {
         if !self.last_frame_has_segmented_control_taking_presses(key) {
             return false;
         }

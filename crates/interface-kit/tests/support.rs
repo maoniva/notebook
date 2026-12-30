@@ -280,3 +280,18 @@ pub fn slots_but_for_their_keys(
 
 /// The key [`slots_but_for_their_keys`] gives every slot.
 pub const SOME_KEY: host_contract::SlotKey = host_contract::SlotKey(0);
+
+/// The one leaf of an overlay that settles every input event, as a dialog does.
+pub struct ModalLeaf;
+
+impl<A> interface_kit::Leaf<A> for ModalLeaf {
+    fn measure(&self) -> Size {
+        Size::new(100.0, 40.0)
+    }
+
+    fn draw(&self, _: &interface_kit::DrawContext, _: &mut DisplayList) {}
+
+    fn is_modal(&self) -> bool {
+        true
+    }
+}
