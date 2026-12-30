@@ -1405,7 +1405,8 @@ platforms; where a value differs by pointer it is written "mouse / finger", as `
   one is taken and does nothing, and a second finger pans no panes, so the swipe stays with its finger. Before the
   first finger has moved far enough to swipe, a second finger's press on a row takes the hold from it. A finger that
   leans into a swipe keeps a pan under the list, such as the strip's, from starting (`docs/design/sidebars.md`). No row
-  swipes for a finger that goes down on a list the panes are leaving (#1201).
+  swipes for a finger that goes down on a list the panes are leaving (#1201): the panes are away from the pane they
+  rest on or head for, and the list is on another. While a finger pans them, that is the pane the pan began on.
 - **Keys**, while the list has the focus. The row the keys are on is the list's own, apart from the marked row, and
   ringed.
 

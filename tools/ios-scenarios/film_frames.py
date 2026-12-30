@@ -23,6 +23,7 @@ def grey_frames(path, narrowed="", width=WIDTH):
                            f"scale={WIDTH}:{HEIGHT}:flags=area,{narrowed}format=gray", "-f", "rawvideo", "-"],
                           capture_output=True, check=True).stdout
     size = width * HEIGHT
+    assert len(film) % size == 0, f"the filters leave no frames of {width} by {HEIGHT}"
     return [film[start:start + size] for start in range(0, len(film), size)]
 
 

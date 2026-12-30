@@ -14,8 +14,8 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 use super::{
-    Action, Asked, FIRST, FingerHeard, MIDDLE, Run, Values, fill_pane, pane_content, panes_with,
-    started, started_with,
+    Action, Asked, FIRST, FingerHeard, LAST, MIDDLE, Run, Values, fill_pane, pane_content,
+    panes_with, started, started_with,
 };
 use crate::support::{finger_event_of, pointer};
 use crate::view_tree::{at, frame_at};
@@ -273,6 +273,18 @@ fn a_finger_that_goes_diagonally_from_a_row_of_the_pane_the_panes_are_leaving_ne
     assert_eq!(left_edges_of_the_rows(&mut run, 80), [88.0, 88.0]);
     run.finger_at(PointerPhase::Up, Point::new(380.0, 32.0), 90);
     assert_eq!(run.model.borrow().row_swipes, 0);
+}
+
+#[test]
+fn a_row_beside_the_narrower_pane_the_panes_rest_on_still_swipes() {
+    let mut run = started_with(panes_with_swiped_rows);
+    run.ask(Asked::JumpTo(LAST), 0);
+    assert_eq!(run.middle_at(0), -240.0);
+    run.finger_at(PointerPhase::Down, Point::new(50.0, 20.0), 50);
+    run.finger_at(PointerPhase::Move, Point::new(56.0, 20.0), 60);
+    run.finger_at(PointerPhase::Move, Point::new(90.0, 20.0), 70);
+    let edges = left_edges_of_the_rows(&mut run, 70);
+    assert_eq!(edges[0] - edges[1], 28.0);
 }
 
 #[test]

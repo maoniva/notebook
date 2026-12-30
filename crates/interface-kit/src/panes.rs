@@ -192,11 +192,11 @@ impl PanesPlace {
             .is_some_and(|touch| touch.pan.is_some())
     }
 
-    pub(crate) fn are_leaving_what_lies(self, from_their_left: f32) -> bool {
-        !self.places().get(self.shown()).is_some_and(|pane| {
-            let from_the_pane_s_left = from_their_left - pane.shown.origin.x;
-            (0.0..pane.shown.size.width).contains(&from_the_pane_s_left)
-        })
+    pub(crate) fn are_leaving_the_pane_at(self, x_in_the_panes: f32) -> bool {
+        let shown = self.shown();
+        let point = Point::new(x_in_the_panes, 0.0);
+        let on_the_shown_pane = self.places()[shown].shown.contains(point);
+        !on_the_shown_pane && !same_place(self.shift(), self.resting_shift(shown))
     }
 
     pub(crate) fn let_go_of_unpanned_touch(self, pointer: host_contract::PointerId) -> bool {

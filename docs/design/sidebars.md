@@ -707,9 +707,9 @@ moved sideways, and so are the rectangles the text input document gives the plat
   or at w when the app was closed from the note list (#1085): the first frame shows the note list there, with no
   slide and the keyboard down. The device keeps this as it keeps an open notes sidebar beside the notebook view, in
   `saved_sidebars`. Closed from the info sidebar it starts at 0. A search and Recently Deleted are not kept.
-  The iPhone tells what it covers from the first frame on (#1201). Under a host that tells it only later, a list opened
-  there brings the marked row back into view, at once, when the first covered parts come, unless the person dragged it
-  before then, and never for later ones.
+  The iPhone tells what it covers from the first frame on (#1201). Under a host that tells it only later, of which none
+  is left (#1213), a list opened there brings the marked row back into view, at once, when the first covered parts come,
+  unless the person dragged it before then, and never for later ones.
 - **The spring** is not the desktop's, because it must carry on from the finger's speed and never pass its goal. It is
   the kit's `Motion::Settle(SettleSpring::new(16, 88))`, which the panes' animated value moves on: a spring with a
   frequency of 16 a second, damped 0.88 of critically, that stops as it first reaches the goal, and that starts from

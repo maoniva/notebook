@@ -1,6 +1,6 @@
 """Reads a film of the app opening: how far the picture stood from where it rests, up and down in points, in each frame
 from the first that shows it on, and "unlike" for a frame that shows something else. iOS fades the app in over its launch
-screen, so the first is the one with a tenth of the picture. The rows of the note list are 70 points apart, so a picture
+screen, so the first is the one with a tenth of the picture and little else. The rows of the note list are 70 points apart, so a picture
 a whole row off or more reads as nearer."""
 
 import os
