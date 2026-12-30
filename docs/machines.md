@@ -276,8 +276,8 @@ none of which is on an `ssh` command's `PATH`.
 
 ### The iOS simulator
 
-- `livetree simulator` allows one iOS simulator and leases only its own; the booted `nb2-rustproto2` holds the slot.
-  Drive it with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
+- `livetree simulator` allows two iOS simulators at once and leases only its own, so two agents can each run scenarios.
+  Drive one with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
 - Run scenarios from Linux with `tools/run-ios-scenarios.py run --library <file> <scenario>...` (`docs/tasks.md`). It
   waits for the Mac and its charger, builds the app there, gives each scenario a lease of its own and keeps it, goes on
   when the connection drops, and brings the results back. Give it a script of your own for a look at one screen.

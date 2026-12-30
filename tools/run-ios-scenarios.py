@@ -259,13 +259,13 @@ def check_out_on_the_mac(job, deadline):
     except subprocess.TimeoutExpired:
         os.killpg(sync.pid, signal.SIGTERM)
         try:
-            sync.communicate(timeout=SECONDS_FOR_A_SCENARIO_TO_END)
+            said, _ = sync.communicate(timeout=SECONDS_FOR_A_SCENARIO_TO_END)
         except subprocess.TimeoutExpired:
             os.killpg(sync.pid, signal.SIGKILL)
-            sync.communicate()
-        raise MacAway("The checkout there took too long") from None
+            said, _ = sync.communicate()
+        raise MacAway(f"The checkout there took too long\n{said}".rstrip()) from None
     if sync.returncode in CONNECTION_LOST:
-        raise MacAway("The connection dropped during the checkout there")
+        raise MacAway(f"The connection dropped during the checkout there\n{said}".rstrip())
     if sync.returncode != 0:
         on_mac("true")
         raise Stopped(f"tools/sync-mac.sh failed\n{said}".rstrip())
