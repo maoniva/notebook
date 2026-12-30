@@ -24,16 +24,23 @@ launch_past_the_keyboards_tip() {
   steps maybe:Continue wait:1
 }
 
-# Films the screen into <path>.mp4 while the steps after it run, and 1.5 s more.
-film() {
+# Films the screen into <path>.mp4 while the command after it runs.
+film_while() {
   local path="$1" log="$1.log"
   shift
   xcrun simctl io "$SCENARIO_UDID" recordVideo --codec h264 --force "$path.mp4" >/dev/null 2>"$log" &
   local video=$!
   until grep -q "Recording started" "$log"; do sleep 0.1; done
-  steps wait:0.7 "$@" wait:1.5
+  "$@"
   kill -INT "$video"
   wait "$video" || true
+}
+
+# Films the screen into <path>.mp4 while the steps after it run, and 1.5 s more.
+film() {
+  local path="$1"
+  shift
+  film_while "$path" steps wait:0.7 "$@" wait:1.5
 }
 
 # From here on the app runs on a copy of the library at <path> whose notes show the day they were written.

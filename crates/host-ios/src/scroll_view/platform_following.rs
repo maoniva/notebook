@@ -121,10 +121,17 @@ impl HostScrollView {
             .is_some_and(TextInputView::holds_toolbar_touch)
     }
 
+    /// How far the platform covers the app area from each edge. The scroll view fills the root view, and UIKit tells
+    /// it of its own insets only after the first layout pass, whose frame would then stand too high on the screen.
+    fn insets_of_root(&self) -> UIEdgeInsets {
+        self.root()
+            .map_or_else(|| self.safeAreaInsets(), |root| root.safeAreaInsets())
+    }
+
     /// The part of the scroll view `UITextView` would show text in: below the status bar, and above the home
     /// indicator or the keyboard, whichever is higher.
     pub fn seen_span(&self) -> SeenSpan {
-        let insets = self.safeAreaInsets();
+        let insets = self.insets_of_root();
         let above_home_indicator = self.bounds().size.height - insets.bottom;
         SeenSpan {
             top: insets.top,
@@ -246,7 +253,7 @@ impl HostScrollView {
             height: bounds.size.height,
             scale: if scale > 0.0 { scale } else { 1.0 },
             window_buttons: None,
-            covered: insets(self.safeAreaInsets()),
+            covered: insets(self.insets_of_root()),
         }
     }
 
