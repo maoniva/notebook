@@ -24,7 +24,7 @@ mod text_input;
 
 pub use platform_alerts::AlertsToFollow;
 pub use platform_day_pickers::DayPickersToFollow;
-pub use platform_menus::MenusToFollow;
+pub use platform_menus::{MenuEnd, MenusToFollow};
 use platform_requests::PlatformRequests;
 pub use platform_requests::WindowChange;
 pub use sheet::SheetChange;

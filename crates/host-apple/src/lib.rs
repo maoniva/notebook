@@ -56,7 +56,7 @@ pub use pasteboard_types::pasteboard_type;
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub use platform_ranges::{bytes_of_platform_range, platform_range};
 pub use scroller_host::{
-    AlertsToFollow, DayPickersToFollow, MenusToFollow, ScrollViewPlace, ScrollerChange,
+    AlertsToFollow, DayPickersToFollow, MenuEnd, MenusToFollow, ScrollViewPlace, ScrollerChange,
     ScrollerHost, SheetChange, ShownByPlatformToFollow, SlotArea, SlotInArea, StartingState,
     ViewSize, WindowChange,
 };

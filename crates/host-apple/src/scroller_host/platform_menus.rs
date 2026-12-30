@@ -15,6 +15,18 @@ pub struct MenusToFollow {
     pub opens_next: bool,
 }
 
+/// How the menu [`ScrollerHost::take_menu_to_open`] gave ended, which the caller keeps until it has told the app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuEnd {
+    /// It closed, with the item at the place `chosen` among [`PlatformMenu::items`] chosen, or none.
+    Closed {
+        /// The place of the chosen item.
+        chosen: Option<usize>,
+    },
+    /// The platform could not show it.
+    NotShown,
+}
+
 impl<A: App> ScrollerHost<A> {
     /// What is left to do about the menus since the last call.
     pub fn take_menus_to_follow(&mut self) -> MenusToFollow {
@@ -40,8 +52,8 @@ impl<A: App> ScrollerHost<A> {
     }
 
     /// The menu [`Self::take_menu_to_open`] is to give next, by its request and where it opens from, or `None` when a
-    /// menu, an alert or a day picker is open, or none waits. A caller that has to make ready for a menu does so before it takes it,
-    /// since a menu the app closes while it still waits is answered and never given.
+    /// menu, an alert or a day picker is open, or none waits. A caller that has to make ready for a menu does so before
+    /// it takes it, since a menu the app closes while it still waits is answered and never given.
     pub fn next_menu_to_open(&self) -> Option<(RequestId, MenuAnchor)> {
         if self.platform.alerts.shown.open().is_some() || self.platform.day_pickers.open().is_some()
         {
@@ -68,6 +80,14 @@ impl<A: App> ScrollerHost<A> {
     /// Whether the app closed the open menu since the last call, which the caller then closes.
     pub fn take_open_menu_to_close(&mut self) -> bool {
         self.platform.menus.take_open_to_close()
+    }
+
+    /// Tells the app how the open menu ended.
+    pub fn menu_ended(&mut self, end: MenuEnd, now: HostTime) {
+        match end {
+            MenuEnd::Closed { chosen } => self.menu_closed(chosen, now),
+            MenuEnd::NotShown => self.menu_not_shown(now),
+        }
     }
 
     /// Tells the app the open menu closed, with the item at the place `chosen` among [`PlatformMenu::items`] chosen, or

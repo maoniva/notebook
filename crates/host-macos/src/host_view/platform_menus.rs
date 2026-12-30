@@ -1,5 +1,5 @@
 use geometry::Point;
-use host_apple::{MainThreadWake, MenusToFollow, ScrollerHost};
+use host_apple::{MainThreadWake, MenuEnd, MenusToFollow, ScrollerHost};
 use host_contract::MenuAnchor;
 use objc2::rc::{Retained, Weak};
 use objc2::{DefinedClass, MainThreadOnly};
@@ -13,13 +13,14 @@ use crate::MenuByControl;
 use crate::application::stop_application;
 use crate::platform_menu::new_platform_menu;
 
-/// The menu of `AppKit`'s that is open, the item chosen in it, and what opens the next one from the main run loop, in a
-/// turn of its own.
+/// The menu of `AppKit`'s that is open, the item chosen in it, how the last one ended until the app was told, and what
+/// tells the app of that and opens the next one from the main run loop, in a turn of its own.
 #[derive(Debug, Default)]
 pub struct OpenMenu {
     open_next: Option<MainThreadWake>,
     menu: Option<Retained<NSMenu>>,
     chosen: Option<usize>,
+    untold_end: Option<MenuEnd>,
 }
 
 impl HostContentView {
@@ -37,10 +38,14 @@ impl HostContentView {
         if menus.closes_open {
             self.close_open_menu();
         }
+        if menus.opens_next {
+            self.wake_for_menus();
+        }
+    }
+
+    fn wake_for_menus(&self) {
         let open_next = self.ivars().following.borrow().open_menu.open_next;
-        if menus.opens_next
-            && let Some(open_next) = open_next
-        {
+        if let Some(open_next) = open_next {
             open_next.wake();
         }
     }
@@ -57,6 +62,7 @@ impl HostContentView {
     }
 
     fn open_next_menu(&self) {
+        self.tell_of_ended_menu();
         let Some(described) = self.with_host(ScrollerHost::take_menu_to_open).flatten() else {
             self.go_on_warming_up();
             return;
@@ -71,19 +77,36 @@ impl HostContentView {
             following.open_menu.menu = None;
             following.open_menu.chosen.take()
         };
-        let told = self.with_host(|host, now| {
-            if opened {
-                host.menu_closed(chosen, now);
-            } else {
-                host.menu_not_shown(now);
-            }
-        });
-        if told.is_none() {
-            eprintln!("notebook: the app was not told a menu closed: the window was busy");
-        }
+        let end = if opened {
+            MenuEnd::Closed { chosen }
+        } else {
+            MenuEnd::NotShown
+        };
+        self.ivars().following.borrow_mut().open_menu.untold_end = Some(end);
+        self.tell_of_ended_menu();
         self.go_on_warming_up();
         if self.has_ended() {
             stop_application(self.mtm());
+        }
+    }
+
+    fn tell_of_ended_menu(&self) {
+        let untold_end = self
+            .ivars()
+            .following
+            .borrow_mut()
+            .open_menu
+            .untold_end
+            .take();
+        let Some(end) = untold_end else {
+            return;
+        };
+        if self
+            .with_host(|host, now| host.menu_ended(end, now))
+            .is_none()
+        {
+            self.ivars().following.borrow_mut().open_menu.untold_end = Some(end);
+            self.wake_for_menus();
         }
     }
 

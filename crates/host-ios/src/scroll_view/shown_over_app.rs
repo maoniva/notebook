@@ -11,8 +11,8 @@ use super::HostScrollView;
 use super::platform_alerts::AlertShowing;
 use super::platform_day_pickers::DayPickerShowing;
 
-/// The alert and the day picker shown over the app, and the wake whose turn of the main loop tells the app how the last
-/// one closed and opens the next one.
+/// The alert and the day picker shown over the app, and the wake whose turn of the main loop tells the app what it was
+/// not told of them yet and opens the next one.
 #[derive(Default)]
 pub struct ShownOverApp {
     pub(super) alert: AlertShowing,
@@ -55,6 +55,7 @@ impl HostScrollView {
     }
 
     fn tell_of_closed_and_open_next(&self) {
+        self.tell_of_untold_alert_text();
         self.tell_of_closed_alert();
         self.tell_of_closed_day_picker();
         CATransaction::flush();

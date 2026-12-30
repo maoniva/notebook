@@ -39,7 +39,6 @@ use super::frame_drawing::FrameDrawing;
 use super::frame_watcher::{FrameCause, tell_frame_watcher};
 use super::held_row_lifting::HeldRowLifting;
 use super::keyboard_following::KeyboardFollowing;
-use super::menu_button::MenuButton;
 use super::paste_control::PasteControlView;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
 use super::system_text_checker::SystemTextChecker;
@@ -55,6 +54,7 @@ use moving_refreshes::MovingRefreshes;
 pub use notebook_pan::{is_pan_of_the_window, pan_is_across};
 use platform_following::SystemPreferences;
 pub use platform_following::{insets, moved_rect};
+use platform_menus::MenuShowing;
 use root_view::HostRootView;
 use sheet_showing::SheetShowing;
 use shown_over_app::ShownOverApp;
@@ -86,9 +86,8 @@ pub struct ScrollViewIvars {
     text_input_view: OnceCell<Retained<TextInputView>>,
     text_input_answering: Cell<TextInputAnswering>,
     paste_control: OnceCell<PasteControlView>,
-    button_of_open_menu: RefCell<Option<Retained<MenuButton>>>,
+    menu: MenuShowing,
     held_row_lifting: OnceCell<Retained<HeldRowLifting>>,
-    next_menu_wake: OnceCell<MainThreadWake>,
     shown_over_app: ShownOverApp,
     keyboard: KeyboardFollowing,
     wake_timer: RefCell<WakeTimer>,
@@ -223,9 +222,8 @@ impl HostScrollView {
             text_input_view: OnceCell::new(),
             text_input_answering: Cell::new(TextInputAnswering::default()),
             paste_control: OnceCell::new(),
-            button_of_open_menu: RefCell::default(),
+            menu: MenuShowing::default(),
             held_row_lifting: OnceCell::new(),
-            next_menu_wake: OnceCell::new(),
             shown_over_app: ShownOverApp::default(),
             keyboard,
             wake_timer: RefCell::new(WakeTimer::default()),
