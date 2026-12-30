@@ -35,9 +35,9 @@ every component. It alone reads the name of the platform, and a check fails any 
 what it is, a name to store settings under, and is not read for this.
 
 As built (#1161), the host names its platform in `HostAbilities::host_platform`, and `picked_version` in
-`picked_version.rs` of the kit is the function. A component is written with `adaptive(wanted, drawn, platform)`, which
-mounts the version picked and picks again when the host's abilities change; a component with no platform version gives
-none, and is always the drawn one. `wanted` is a `VersionOnEachPlatform`. The segmented control's default is
+`picked_version.rs` of the kit is the function, which the kit calls through `VersionChoice::picked_on`. A component is
+written with `adaptive(wanted, drawn, platform)`, which mounts the version picked and picks again when the host's
+abilities change; a component with no platform version gives none, and is always the drawn one. `wanted` is a `VersionOnEachPlatform`. The segmented control's default is
 `SEGMENTED_CONTROL_VERSIONS`, the platform's on iOS and ours elsewhere, and `segmented_control_wanting` takes another:
 the default with one platform's version changed.
 

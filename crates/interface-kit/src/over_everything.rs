@@ -14,7 +14,7 @@ use crate::view_tree::{DrawContext, Leaf, LeafContext};
 pub type ActionsOnceClosed<A> = Box<dyn Fn(&ServiceResult) -> Vec<A>>;
 
 /// What a component has the platform show over everything, as it is when the component opens.
-pub struct AskOfPlatform<A> {
+pub struct ShownByPlatform<A> {
     /// The service that shows it, whose one reply says how it closed.
     pub service: ServiceRequest,
     /// The request that closes it, where its opener closes it before the person does.
@@ -25,7 +25,7 @@ pub struct AskOfPlatform<A> {
 
 enum Progress<A> {
     ToDescribe,
-    ToAsk(AskOfPlatform<A>),
+    ToAsk(ShownByPlatform<A>),
     Asked {
         id: RequestId,
         close: fn(RequestId) -> HostRequest,
@@ -45,7 +45,7 @@ struct OverEverything<A, D> {
 /// to show. The host is then asked for it, and its reply sends the actions. Until then it keeps the pointer from what
 /// lies under it. When its opener closes it first, it has the host close it, and no late reply sends anything.
 pub fn over_everything<A: 'static>(
-    describe: impl Fn(&HostState) -> AskOfPlatform<A> + 'static,
+    describe: impl Fn(&HostState) -> ShownByPlatform<A> + 'static,
 ) -> Rc<dyn Leaf<A>> {
     Rc::new(OverEverything {
         describe,
@@ -53,7 +53,9 @@ pub fn over_everything<A: 'static>(
     })
 }
 
-impl<A: 'static, D: Fn(&HostState) -> AskOfPlatform<A> + 'static> Leaf<A> for OverEverything<A, D> {
+impl<A: 'static, D: Fn(&HostState) -> ShownByPlatform<A> + 'static> Leaf<A>
+    for OverEverything<A, D>
+{
     fn measure(&self) -> Size {
         Size::new(0.0, 0.0)
     }
@@ -70,7 +72,7 @@ impl<A: 'static, D: Fn(&HostState) -> AskOfPlatform<A> + 'static> Leaf<A> for Ov
     fn ask_unprompted(&self, ask: &mut dyn FnMut(ServiceRequest) -> RequestId) {
         let mut progress = self.progress.borrow_mut();
         *progress = match std::mem::replace(&mut *progress, Progress::Closed) {
-            Progress::ToAsk(AskOfPlatform {
+            Progress::ToAsk(ShownByPlatform {
                 service,
                 close,
                 actions_once_closed,

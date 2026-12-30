@@ -1,5 +1,5 @@
 use super::MENU_VERSIONS;
-use super::menu_view::menu_choice;
+use super::menu_view::menu_version_choice;
 use crate::picked_version::VersionOnEachPlatform;
 use crate::view_tree::{FingerRestForMenu, MenuUnderAFinger, View};
 
@@ -22,7 +22,7 @@ impl<A> View<A> {
     ) -> Self {
         self.press_taking.menu_under_a_finger = Some(MenuUnderAFinger {
             rest,
-            choice: menu_choice(wanted),
+            choice: menu_version_choice(wanted),
         });
         self
     }

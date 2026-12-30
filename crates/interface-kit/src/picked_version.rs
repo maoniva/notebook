@@ -23,9 +23,7 @@ pub struct VersionOnEachPlatform {
     pub linux: Version,
 }
 
-/// The version that shows on a host with these `abilities`: the platform's where the host can show it and `wanted` asks
-/// for it on the host's platform, and the drawn one otherwise.
-pub const fn picked_version(
+const fn picked_version(
     abilities: &HostAbilities,
     host_can_show: bool,
     wanted: VersionOnEachPlatform,
@@ -51,7 +49,8 @@ pub struct VersionChoice {
 }
 
 impl VersionChoice {
-    /// The version that shows on a host with these `abilities`.
+    /// The version that shows on a host with these `abilities`: the platform's where the host can show it and it is
+    /// wanted on the host's platform, and the drawn one otherwise.
     pub fn picked_on(&self, abilities: &HostAbilities) -> Version {
         picked_version(abilities, (self.host_can_show)(abilities), self.wanted)
     }

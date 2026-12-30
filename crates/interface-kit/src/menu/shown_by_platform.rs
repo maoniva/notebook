@@ -4,7 +4,7 @@ use host_contract::{
 };
 
 use super::{MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuShown};
-use crate::over_everything::AskOfPlatform;
+use crate::over_everything::ShownByPlatform;
 use crate::theme::Theme;
 
 /// The menu `shown` as the platform of a host in `state` shows it, sending `events` once it closed.
@@ -12,14 +12,14 @@ pub fn platform_menu<K: MenuItemKey + 'static, A: 'static>(
     shown: &MenuShown<K>,
     events: MenuEvents<K, A>,
     state: &HostState,
-) -> AskOfPlatform<A> {
+) -> ShownByPlatform<A> {
     let mut keys = Vec::new();
     let menu = PlatformMenu {
         label: shown.content.label.clone(),
         entries: platform_entries(&shown.content.items, state.abilities.menus, &mut keys),
         anchor: platform_anchor(shown.from, f32::from(Theme::for_host(state).sizes.menu_gap)),
     };
-    AskOfPlatform {
+    ShownByPlatform {
         service: ServiceRequest::ShowMenu(menu),
         close: HostRequest::CloseMenu,
         actions_once_closed: Box::new(move |result| {

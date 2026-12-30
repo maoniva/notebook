@@ -4,7 +4,7 @@ use host_contract::HostAbilities;
 use reactive_values::{Reactive, Readable, derived_for_kit};
 
 use crate::host_follower::host_follower;
-use crate::picked_version::{Version, VersionOnEachPlatform, picked_version};
+use crate::picked_version::{Version, VersionChoice, VersionOnEachPlatform};
 use crate::view_tree::{PlatformLeaf, View, column, shown_when_set_up_by};
 
 /// The platform's version of an adaptive component.
@@ -40,18 +40,17 @@ pub fn adaptive<A: 'static>(
     else {
         return drawn();
     };
+    let choice = VersionChoice {
+        wanted,
+        host_can_show,
+    };
     let picked = Reactive::new_for_kit("picked version", None);
     let shows = move |version: Version| {
         derived_for_kit("version shows", move || picked.get() == Some(version))
     };
     column((
         host_follower("version picker", move |state| {
-            let abilities = &state.abilities;
-            picked.set(Some(picked_version(
-                abilities,
-                host_can_show(abilities),
-                wanted,
-            )));
+            picked.set(Some(choice.picked_on(&state.abilities)));
         }),
         shown_when_set_up_by(shows(Version::Drawn), drawn),
         shown_when_set_up_by(shows(Version::Platform), view),

@@ -84,7 +84,7 @@ pub const MENU_VERSIONS: VersionOnEachPlatform = VersionOnEachPlatform {
 };
 
 /// What the version of a menu is picked by, whose use wants the versions `wanted`.
-pub fn menu_choice(wanted: VersionOnEachPlatform) -> VersionChoice {
+pub fn menu_version_choice(wanted: VersionOnEachPlatform) -> VersionChoice {
     VersionChoice {
         wanted,
         host_can_show: |abilities| abilities.menus.are_the_platforms(),
@@ -124,7 +124,7 @@ pub fn menu_wanting<A: 'static, K: MenuItemKey + 'static>(
     adaptive_overlay(
         drawn_menu(shown, events),
         PlatformLeaf {
-            choice: menu_choice(wanted),
+            choice: menu_version_choice(wanted),
             leaf: over_everything(move |state| {
                 shown.with(|shown| platform_menu(shown, events, state))
             }),
