@@ -170,7 +170,7 @@ fn draw_last(drawn_last: Vec<DisplayItem>) {
     TestHost::new(giver, ios_state(Size::new(390.0, 600.0))).force_frame();
 }
 
-const fn fill_down_from(top: f32) -> DisplayItem {
+const fn small_fill_at_top(top: f32) -> DisplayItem {
     DisplayItem::FillRect {
         rect: Rect::new(Point::new(0.0, top), Size::new(10.0, 10.0)),
         colour: Colour::WHITE,
@@ -182,9 +182,9 @@ const fn fill_down_from(top: f32) -> DisplayItem {
 fn a_group_that_fades_in_parts_fails_the_test() {
     let mut items = DisplayList::new();
     for item in [
-        fill_down_from(200.0),
+        small_fill_at_top(200.0),
         slot(PASTE_CONTROL),
-        fill_down_from(50.0),
+        small_fill_at_top(50.0),
     ] {
         items.push(item);
     }
@@ -195,7 +195,7 @@ fn a_group_that_fades_in_parts_fails_the_test() {
 #[test]
 #[should_panic(expected = "[MoreSurfacesThanAllowed]")]
 fn more_surfaces_than_a_frame_may_have_fail_the_test() {
-    let slot_and_fill_over_it = [slot(PASTE_CONTROL), fill_down_from(50.0)];
+    let slot_and_fill_over_it = [slot(PASTE_CONTROL), small_fill_at_top(50.0)];
 
     draw_last(
         [

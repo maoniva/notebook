@@ -358,7 +358,7 @@ fn a_fading_group_that_draws_nothing_behind_its_view_is_faded_on_one_surface() {
 }
 
 #[test]
-fn a_list_with_no_slot_makes_the_splitter_keep_nothing() {
+fn a_list_with_no_slot_makes_no_typeface_which_only_the_splitter_s_debug_text_shows() {
     let mut splitter = SurfaceSplitter::default();
 
     splitter.split(&list([ink(0.0, 0.0, 400.0, 800.0)]), AREA, Scale(1.0));

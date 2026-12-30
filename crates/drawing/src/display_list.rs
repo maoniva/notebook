@@ -196,9 +196,17 @@ impl DisplayItem {
         }
     }
 
-    /// The clip or group with `items` in place of those it holds. An item that holds none is as it was.
+    /// The clip or group with `items` in place of those it holds.
+    ///
+    /// # Panics
+    ///
+    /// In debug builds, when the item holds none. In a release build it is then as it was.
     #[must_use]
     pub fn holding(&self, items: DisplayList) -> Self {
+        debug_assert!(
+            self.held_items().is_some(),
+            "only a clip or a group holds items"
+        );
         match self {
             Self::Clip {
                 rect,

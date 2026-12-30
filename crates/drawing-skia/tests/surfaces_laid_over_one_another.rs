@@ -348,7 +348,6 @@ fn parts_joined_past_the_limit_with_drawing_between_them_give_the_picture_of_the
         fill(rect(65.0, 0.0, 10.0, 160.0), Colour::WHITE),
         part(185.0, 5.0),
         part(185.0, 145.0),
-        part(145.0, 75.0),
         part(95.0, 75.0),
     ]);
 

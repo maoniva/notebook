@@ -14,9 +14,15 @@ pub struct ListParts {
     pub units: Vec<SurfaceUnit>,
     items: Vec<ItemPart>,
     fading_around_slots: Vec<FadingAroundSlots>,
+}
+
+#[derive(Debug, Default)]
+struct ListReading {
+    units: Vec<SurfaceUnit>,
+    fading_around_slots: Vec<FadingAroundSlots>,
     slots: usize,
     fading_groups_open: usize,
-    drawn_in_a_fade_before_every_slot: usize,
+    items_drawn_in_a_fade_before_every_slot: usize,
 }
 
 /// A surface that a unit is drawn on.
@@ -58,9 +64,13 @@ struct FadingAroundSlots {
 impl ListParts {
     /// The parts of `display_list`, whose items `gathering` measures from its canvas's coordinates.
     pub fn read(display_list: &DisplayList, gathering: &mut InkGathering<'_>) -> Self {
-        let mut parts = Self::default();
-        parts.items = parts.read_items(display_list, gathering);
-        parts
+        let mut reading = ListReading::default();
+        let items = reading.read_items(display_list, gathering);
+        Self {
+            units: reading.units,
+            items,
+            fading_around_slots: reading.fading_around_slots,
+        }
     }
 
     /// Whether a group that fades is drawn on more than one surface.
@@ -84,7 +94,9 @@ impl ListParts {
     ) -> DisplayList {
         items_drawn_on(surface, display_list, &self.items, surface_of_units)
     }
+}
 
+impl ListReading {
     fn read_items(
         &mut self,
         display_list: &DisplayList,
@@ -104,7 +116,7 @@ impl ListParts {
         let holds_slot = held.is_some_and(DisplayList::holds_slot);
         if self.slots == 0 && !holds_slot {
             if self.fading_groups_open > 0 && gathering.ink_of_alone(item).is_some() {
-                self.drawn_in_a_fade_before_every_slot += 1;
+                self.items_drawn_in_a_fade_before_every_slot += 1;
             }
             return ItemPart::BeforeEverySlot;
         }
@@ -146,7 +158,7 @@ impl ListParts {
             _ => {}
         }
         let first_unit = self.units.len();
-        let drawn_before = self.drawn_in_a_fade_before_every_slot;
+        let drawn_before = self.items_drawn_in_a_fade_before_every_slot;
         self.fading_groups_open += usize::from(fades(item));
         let parts = self.read_items(items, gathering);
         canvas.restore();
@@ -155,7 +167,8 @@ impl ListParts {
             self.fading_groups_open -= 1;
             self.fading_around_slots.push(FadingAroundSlots {
                 units: units.clone(),
-                draws_before_every_slot: self.drawn_in_a_fade_before_every_slot > drawn_before,
+                draws_before_every_slot: self.items_drawn_in_a_fade_before_every_slot
+                    > drawn_before,
             });
         }
         ItemPart::Holding {

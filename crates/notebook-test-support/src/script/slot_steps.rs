@@ -88,12 +88,12 @@ pub struct LaidArea {
     /// The views, from back to front.
     pub views: Vec<LaidPlatformView>,
     /// The upper surfaces, from back to front, without what is drawn onto them.
-    pub upper_surfaces: Vec<LaidSurface>,
+    pub upper_surfaces: Vec<LaidUpperSurface>,
 }
 
 /// An upper surface as a host lays it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct LaidSurface {
+pub struct LaidUpperSurface {
     /// Where it lies in its area.
     pub rect: Rect,
     /// How many of the area's views, counted from the back, it lies over.
@@ -114,7 +114,7 @@ impl LaidArea {
         Self {
             views: split.views.clone(),
             upper_surfaces: (split.upper.iter())
-                .map(|surface| LaidSurface {
+                .map(|surface| LaidUpperSurface {
                     rect: surface.rect,
                     views_under: surface.views_under,
                 })
