@@ -1,6 +1,6 @@
 use interface_kit::{
-    CalendarDay, CalendarEvents, CalendarShown, DayPickerEvents, DayPickerShown, DialogAnswer,
-    DialogContent, DialogEvents, MenuEvents, MenuShown, View, calendar, day_picker, dialog, menu,
+    CalendarDay, DayPickerEvents, DayPickerShown, DialogAnswer, DialogContent, DialogEvents,
+    MenuEvents, MenuShown, View, day_picker, dialog, menu,
 };
 use notebook_model::NoteId;
 use reactive_values::{Derived, Reactive, Readable, derived};
@@ -10,17 +10,17 @@ use crate::note_actions::{NoteActionsItem, NoteActionsOverlay, NoteActionsShows}
 
 /// The actions of what opens over a note header's Note Actions button.
 ///
-/// They are an item of its menu chosen, the menu, the calendar or the platform's day picker closing, a day either of
-/// the two sets, and a button pressed in its dialog.
+/// They are an item of its menu chosen, the menu or the day picker closing, a day the day picker sets, and a button
+/// pressed in its dialog.
 #[derive(Debug)]
 pub struct NoteActionsEvents<A> {
     /// The action of an item of the menu chosen.
     pub chosen: fn(NoteActionsItem) -> A,
     /// The action of the menu closing, after a choice's.
     pub closed: fn() -> A,
-    /// The action of the calendar or the day picker cancelled.
+    /// The action of the day picker cancelled.
     pub cancelled: fn() -> A,
-    /// The action of the day the calendar or the day picker sets.
+    /// The action of the day the day picker sets.
     pub day_set: fn(CalendarDay) -> A,
     /// The action of a button pressed in the dialog.
     pub answered: fn(DialogAnswer) -> A,
@@ -33,6 +33,9 @@ impl<A> Clone for NoteActionsEvents<A> {
 }
 
 impl<A> Copy for NoteActionsEvents<A> {}
+
+/// The name of the overlay that holds the day picker of a note's written day.
+pub const WRITTEN_DATE_DAY_PICKER: &str = "written date day picker";
 
 #[derive(Debug)]
 struct OverlayProps<A> {
@@ -52,7 +55,6 @@ impl<A> Copy for OverlayProps<A> {}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ShowsKind {
     Menu,
-    Calendar,
     DayPicker,
     Dialog,
 }
@@ -60,8 +62,7 @@ enum ShowsKind {
 const fn kind_of(shows: &NoteActionsShows) -> ShowsKind {
     match shows {
         NoteActionsShows::Menu(_) => ShowsKind::Menu,
-        NoteActionsShows::Calendar(_) => ShowsKind::Calendar,
-        NoteActionsShows::DayPicker(_) => ShowsKind::DayPicker,
+        NoteActionsShows::DayPicker(..) => ShowsKind::DayPicker,
         NoteActionsShows::Dialog(_) => ShowsKind::Dialog,
     }
 }
@@ -88,7 +89,7 @@ fn shows_kind<A: 'static>(props: OverlayProps<A>, kind: ShowsKind) -> Derived<bo
     })
 }
 
-/// The Note Actions button of `note`'s header with its menu, its calendar, its day picker and its dialog as overlays of
+/// The Note Actions button of `note`'s header with its menu, its day picker and its dialog as overlays of
 /// it, each open while `look` holds it open on this note.
 pub fn with_note_actions<A: 'static>(
     button: View<A>,
@@ -105,14 +106,8 @@ pub fn with_note_actions<A: 'static>(
             actions_menu,
         )
         .overlay(
-            shows_kind(props, ShowsKind::Calendar),
-            "written date calendar",
-            props,
-            written_date_calendar_view,
-        )
-        .overlay(
             shows_kind(props, ShowsKind::DayPicker),
-            "written date day picker",
+            WRITTEN_DATE_DAY_PICKER,
             props,
             written_date_day_picker,
         )
@@ -141,37 +136,17 @@ fn actions_menu<A: 'static>(props: OverlayProps<A>) -> View<A> {
     )
 }
 
-fn written_date_calendar_view<A: 'static>(props: OverlayProps<A>) -> View<A> {
-    let open = open_here(props);
-    let fallback = derived("note actions calendar fallback", move || {
-        props.look.with(|look| (look.now, look.time_zone.clone()))
-    });
-    let shown = derived("note actions calendar shown", move || {
-        open.with(|open| match open {
-            Some(NoteActionsShows::Calendar(shown)) => Some(shown.as_ref().clone()),
-            _ => None,
-        })
-        .unwrap_or_else(|| fallback.with(|(now, zone)| empty_calendar(*now, zone)))
-    });
-    calendar(
-        shown,
-        CalendarEvents {
-            set: props.events.day_set,
-            cancelled: props.events.cancelled,
-        },
-    )
-}
-
 fn written_date_day_picker<A: 'static>(props: OverlayProps<A>) -> View<A> {
     let open = open_here(props);
+    let fallback = derived("note actions day picker fallback", move || {
+        props.look.with(|look| (look.now, look.time_zone.clone()))
+    });
     let shown = derived("note actions day picker shown", move || {
         open.with(|open| match open {
-            Some(NoteActionsShows::DayPicker(shown)) => shown.clone(),
-            _ => DayPickerShown {
-                label: String::new(),
-                day: CalendarDay::from_days_since_epoch(0),
-            },
+            Some(NoteActionsShows::DayPicker(shown, _)) => Some(shown.as_ref().clone()),
+            _ => None,
         })
+        .unwrap_or_else(|| fallback.with(|(now, zone)| empty_day_picker(*now, zone)))
     });
     day_picker(
         shown,
@@ -198,13 +173,13 @@ fn actions_dialog<A: 'static>(props: OverlayProps<A>) -> View<A> {
     )
 }
 
-fn empty_calendar(now: notebook_model::Time, zone: &notebook_model::TimeZone) -> CalendarShown {
+fn empty_day_picker(now: notebook_model::Time, zone: &notebook_model::TimeZone) -> DayPickerShown {
     let dates = crate::note_actions::NoteDates {
         created: now,
         modified: now,
         written: None,
     };
-    CalendarShown {
+    DayPickerShown {
         content: crate::note_actions::written_date_calendar(dates, now, zone),
         from: geometry::Rect::new(
             geometry::Point::new(0.0, 0.0),

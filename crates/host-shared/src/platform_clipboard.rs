@@ -1,5 +1,6 @@
 use std::fmt;
 
+use geometry::Size;
 use host_contract::{ClipboardContent, Haptic, ServiceFailure, ServiceRequest, ServiceResult};
 
 use crate::{PlatformKeyStore, SecretWrite};
@@ -38,6 +39,12 @@ pub trait PlatformHaptics: fmt::Debug {
     fn play(&mut self, haptic: Haptic);
 }
 
+/// The platform's own segmented controls, which a host lays where the app's frame has their slots.
+pub trait PlatformSegmentedControls: fmt::Debug {
+    /// How large the platform's segmented control is by itself with the words `segments`.
+    fn natural_size(&mut self, segments: &[&'static str]) -> Size;
+}
+
 /// The platform's services a host answers the app's service requests from, each `None` where the host has none.
 #[derive(Debug, Default)]
 pub struct PlatformServices<'services> {
@@ -45,12 +52,14 @@ pub struct PlatformServices<'services> {
     pub clipboard: Option<&'services mut (dyn PlatformClipboard + 'static)>,
     /// The key store.
     pub key_store: Option<&'services mut (dyn PlatformKeyStore + 'static)>,
+    /// The segmented controls.
+    pub segmented_controls: Option<&'services mut (dyn PlatformSegmentedControls + 'static)>,
 }
 
 /// The answer to a host service request from `services`.
 ///
 /// It is what the clipboard wrote or read, whether it holds any of the formats a check asks about, what the key store
-/// read, wrote or removed, or why not. A haptic, and a service whose part of `services` is `None`, is unavailable.
+/// read, wrote or removed, how large a segmented control is, or why not. A haptic, and a service whose part of `services` is `None`, is unavailable.
 pub fn service_result(services: PlatformServices<'_>, service: ServiceRequest) -> ServiceResult {
     let answer = match service {
         ServiceRequest::PlayHaptic(_)
@@ -61,6 +70,12 @@ pub fn service_result(services: PlatformServices<'_>, service: ServiceRequest) -
         | ServiceRequest::ShowMenu(_)
         | ServiceRequest::ShowAlert(_)
         | ServiceRequest::ShowDayPicker(_) => Err(ServiceFailure::Unavailable),
+        ServiceRequest::MeasureSegmentedControl { segments } => services
+            .segmented_controls
+            .map(|controls| {
+                ServiceResult::SegmentedControlMeasured(controls.natural_size(&segments))
+            })
+            .ok_or(ServiceFailure::Unavailable),
         ServiceRequest::WriteClipboard(_)
         | ServiceRequest::ReadClipboard { .. }
         | ServiceRequest::CheckClipboard { .. } => services

@@ -174,7 +174,8 @@ impl ScriptSpellChecker {
                 | ServiceRequest::DeleteSecret { .. }
                 | ServiceRequest::ShowMenu(_)
                 | ServiceRequest::ShowAlert(_)
-                | ServiceRequest::ShowDayPicker(_) => continue,
+                | ServiceRequest::ShowDayPicker(_)
+                | ServiceRequest::MeasureSegmentedControl { .. } => continue,
             }
             self.unanswered.push_back((*id, service.clone()));
         }
@@ -251,7 +252,8 @@ impl ScriptSpellChecker {
             | ServiceRequest::DeleteSecret { .. }
             | ServiceRequest::ShowMenu(_)
             | ServiceRequest::ShowAlert(_)
-            | ServiceRequest::ShowDayPicker(_) => {
+            | ServiceRequest::ShowDayPicker(_)
+            | ServiceRequest::MeasureSegmentedControl { .. } => {
                 unreachable!("the checker keeps no request but those about spelling")
             }
         };

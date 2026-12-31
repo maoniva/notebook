@@ -44,8 +44,7 @@ HostRequest::CloseSheet
 HostEventKind::SheetDismissed
 HostState::sheet: Option<SheetArea>
 SheetArea { size: Size, covered: Insets }     // CORNER, place(), in_app_area_coordinates(),
-                                              // from_app_area_coordinates(),
-                                              // slot_from_app_area_coordinates(), is_place_of()
+                                              // from_app_area_coordinates(), is_place_of()
 Frame::sheet: Option<SheetFrame>
 SheetFrame { size: Size, display_list: DisplayList }
 ```
@@ -60,7 +59,7 @@ SheetFrame { size: Size, display_list: DisplayList }
   `presentationControllerDidDismiss`; `WillDismiss` may be taken back. A sheet the platform closes for a reason of its
   own counts as dismissed, and so does one it could not show, for which no state comes first.
 - A host without sheets reports `NotShown` and `None`, and nothing else of it changes. What the app shows there
-  instead is the app's choice: the settings pane is a floating panel.
+  instead is the app's choice. The kit's `sheet` shows its panel (`docs/design/native-views.md`).
 
 ## Drawing
 
@@ -72,9 +71,10 @@ SheetFrame { size: Size, display_list: DisplayList }
 - **A platform view slot** lies in the display list of the area its view lies in, so each area can have a paste control,
   and the selection views' slot is in the sheet's list while a field of the sheet has the text input. In the sheet it
   is in that list's own coordinates. A frame with no sheet leaves the sheet its slots with its picture.
-- The host draws it onto a see-through layer inside the sheet, and presents that in the commit that presents the app
-  area's. So there is at most one presented frame in each commit, as without a sheet. A layer whose display list did not
-  change is not drawn again, so scrolling the notebook behind the sheet draws no sheet.
+- The host draws it onto a see-through main surface inside the sheet, with upper ones as in the app area, and presents
+  them in the commit that presents the app area's. So there is at most one presented frame in each commit, as without a
+  sheet. A sheet whose display list did not change is not drawn again, so scrolling the notebook behind the sheet draws
+  no sheet.
 - **The app draws nothing while the platform moves the sheet.** The host sends no event for such a move, and a layout
   pass that finds the sheet area as it was asks for no frame. When the size changes, as when the keyboard comes, the
   state changes and a frame is drawn.
@@ -102,6 +102,10 @@ SheetFrame { size: Size, display_list: DisplayList }
   places in the sheet area. A host that publishes them gives those whose place lies there to the sheet's view.
 
 ## The kit's side
+
+A screen uses `view.sheet(shown, props, Sheet { … })`, which picks this sheet or the kit's panel
+(`docs/design/native-views.md`, "Where the platform has no lookalike"). In this one its title and body scroll under a
+tick that closes it (`sheet/in_platform_sheet.rs`). It opens as `platform_sheet` does:
 
 `view.platform_sheet(shown, name, props, PlatformSheet { set_up, height, page_behind, close })` sets up a component in
 the sheet while `shown` is true, as `overlay_of_views` does over the app area. It is an overlay of views in every way
@@ -187,11 +191,12 @@ but these:
   tells how the scrollers move before it tells what covers the sheet (`ChildScrollViews::report_with_sheet`). The app is
   told that text input ended, the field keeps the focus, and the next tap on it asks for the keyboard again, also a tap
   beside its text, which the platform's text gestures leave to the app.
-- From back to front, `SheetView` holds the layer drawn under the platform's selection views, the text input view that
-  shows them, the sheet's scroll views, a view with the layer for what the app draws after the selection views' slot,
-  and the platform's paste control. So the sheet's list is drawn in two stretches, as the app area's is
-  (`LayerDrawing::draw_sheet`).
-- The paste control lies where the slot of `SlotArea::Sheet` says (`ScrollerHost::paste_control`). A press on it is
+- From back to front, `SheetView` holds the main surface, then what every area has (`AreaViews`): the text input view
+  that shows the platform's selection views, the sheet's scroll views, a view with the upper surfaces over the selection
+  views, and each paste control and segmented control of the platform's with a view for the surfaces over it. So the
+  sheet is drawn onto surfaces as the app area is (`LayerDrawing::draw_sheet`, `docs/design/native-views.md`,
+  "Surfaces").
+- A paste control lies where each slot of `SlotArea::Sheet` says (`ScrollerHost::views_in_place`). A press on it is
   `PlatformPasteControlPressed`, which a focused field of the kit's takes as Paste. A pan from it, either way, pastes
   nothing and scrolls nothing. Both text input views take from the platform's paste the formats the app last asked the
   clipboard for, and the sheet's starts with those of the notebook's.
@@ -247,6 +252,9 @@ but these:
   and the paste control. `s52-settings-pane-in-the-sheet.sh` checks the settings pane in it.
   `s64-line-height-dragged-in-the-sheet.sh` counts the refreshes without a frame while a finger drags the line height
   there (`docs/speed-measurements.md`, "A slider dragged in the settings pane's sheet in the simulator").
+  `s65-segmented-controls-in-the-settings.sh` checks iOS's own segmented controls in it. The settings in the kit's panel
+  instead are checked by `s66-settings-in-our-panel.sh`.
+  `s67-tab-in-the-settings.sh` checks a hardware keyboard's Tab, Shift+Tab and arrows in the sheet.
 
 ## On the test host
 

@@ -1,10 +1,10 @@
 use host_contract::{ScrollAxis, ScrollBar, ScrollerName};
 use interface_kit::{
-    Alignment, ChoiceSegment, FollowedTextWithProblem, Length, MenuRowValue, Role,
-    ScrollViewOptions, SliderAmounts, SliderEvents, Style, TextFieldEvents, TextFieldLook,
-    TextFieldShape, TextLook, View, button, choice, column, form, form_group, form_row,
-    form_row_across, menu_row, scroll_view, shown_when, slider, text, text_field,
-    text_field_following_marked, text_field_marked,
+    Alignment, FollowedTextWithProblem, FormSegment, Length, MenuRowValue, Role,
+    SEGMENTED_CONTROL_VERSIONS, ScrollViewOptions, SliderAmounts, SliderEvents, Style,
+    TextFieldEvents, TextFieldLook, TextFieldShape, TextLook, View, button, column, form,
+    form_group, form_row, form_row_across, menu_row, scroll_view, segmented_control_wanting,
+    shown_when, slider, text, text_field, text_field_following_marked, text_field_marked,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -93,12 +93,15 @@ fn nickname_row(field_width: f32) -> View<ControlsAction> {
 
 const SIZE_WORDS: [&str; 3] = ["Small", "Medium", "Large"];
 
-fn size_choice(size_chosen: Reactive<usize>) -> View<ControlsAction> {
-    let size_chosen = derived("size chosen in the choice", move || Some(size_chosen.get()));
+fn size_segmented_control(size_chosen: Reactive<usize>) -> View<ControlsAction> {
+    let size_chosen = derived("size chosen in the segmented control", move || {
+        Some(size_chosen.get())
+    });
     form_row(
         "Size",
-        choice(
-            "size choice",
+        segmented_control_wanting(
+            SEGMENTED_CONTROL_VERSIONS.with_ours_on_ios(),
+            "size segmented control",
             "Size",
             size_chosen,
             vec![
@@ -223,8 +226,8 @@ fn stored_pattern_words(pattern: Reactive<String>) -> View<ControlsAction> {
     })
 }
 
-const fn size_segment(name: &'static str, index: usize) -> ChoiceSegment<ControlsAction> {
-    ChoiceSegment {
+const fn size_segment(name: &'static str, index: usize) -> FormSegment<ControlsAction> {
+    FormSegment {
         name,
         words: SIZE_WORDS[index],
         action: ControlsAction::SizeChosen(index),
@@ -340,17 +343,30 @@ impl FormPageValues {
     }
 }
 
+fn choice_group(
+    size_chosen: Reactive<usize>,
+    colour_chosen: Reactive<usize>,
+) -> View<ControlsAction> {
+    form_group(
+        "Choice",
+        (
+            size_segmented_control(size_chosen),
+            colour_menu_row(colour_chosen),
+        ),
+    )
+}
+
 /// The form page: the kit's form of four groups. "Profile" holds a row "Name" with a text field, marked while it is
-/// empty or holds the word "Nobody", and a row "More" with a button that shows or hides the row "Nickname", with a
-/// text field, below it. "Layout" holds a row "Wide" with a button 300 wide, which goes below its label in a narrow
-/// room, and a button "Across" across the whole width. "Choice" holds a row "Size" with a choice of "Small", "Medium"
-/// and "Large", and a row "Colour" with a menu row of six colours. "Slider" holds a slider "Amount" from 0 to 100 whose
-/// default is 40, at 60 to begin with. The page scrolls where the app area is lower than it. Below the form, words
-/// read back the size chosen, as "Chosen Medium", and the colour, as "Colour Green". Below them, under
-/// the form, a group "Date" holds a row "Pattern" with a text field that follows the pattern last typed or put,
-/// "d MMMM" to begin with, marked while it is empty or holds a "Q", and the buttons "Usual Pattern" and "No Pattern",
-/// which store "d MMMM" and an empty pattern. A pattern typed is stored only while it has no problem; words below the
-/// group read back the pattern stored, as "Stored d MMMM".
+/// empty or holds the word "Nobody", and a row "More" with a button that shows or hides the row "Nickname", with a text
+/// field, below it. "Layout" holds a row "Wide" with a button 300 wide, which goes below its label in a narrow room,
+/// and a button "Across" across the whole width. "Choice" holds a row "Size" with a segmented control of "Small",
+/// "Medium" and "Large", which is the kit's own on every platform, and a row "Colour" with a menu row of six colours.
+/// "Slider" holds a slider "Amount" from 0 to 100 whose default is 40, at 60 to begin with. The page scrolls where the
+/// app area is lower than it. Below the form, words read back the size chosen, as "Chosen Medium", and the colour, as
+/// "Colour Green". Below them, under the form, a group "Date" holds a row "Pattern" with a text field that follows the
+/// pattern last typed or put, "d MMMM" to begin with, marked while it is empty or holds a "Q", and the buttons "Usual
+/// Pattern" and "No Pattern", which store "d MMMM" and an empty pattern. A pattern typed is stored only while it has no
+/// problem; words below the group read back the pattern stored, as "Stored d MMMM".
 pub fn form_page(values: FormPageValues) -> View<ControlsAction> {
     let FormPageValues {
         name,
@@ -391,10 +407,7 @@ pub fn form_page(values: FormPageValues) -> View<ControlsAction> {
                 ),
             ),
         ),
-        form_group(
-            "Choice",
-            (size_choice(size_chosen), colour_menu_row(colour_chosen)),
-        ),
+        choice_group(size_chosen, colour_chosen),
         form_group("Slider", (form_row_across(amount_slider(amount)),)),
     ));
     scroll_view(

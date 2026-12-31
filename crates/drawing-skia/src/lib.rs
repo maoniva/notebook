@@ -2,9 +2,11 @@
 //! Skia's processor target, with [`ProcessorRenderer`], for tests and for the Linux host's frames drawn again on the
 //! processor that `NOTEBOOK_PROCESSOR_FRAME` asks for. Glyphs are drawn by Skia's font machinery from the
 //! glyph ids and places the display list gives, unhinted. A platform view slot draws nothing: a host that lays views
-//! of the platform's draws the stretches of the list between its slots
-//! ([`drawing::DisplayList::split_at_slots`]) one by one, and one that lays none draws the whole list. A graphics card renderer warms up
+//! of the platform's draws the list onto the surfaces [`SurfaceSplitter`] splits it onto, and one that lays none draws
+//! the whole list. A graphics card renderer warms up
 //! (`FrameRenderer::warm_up`) by drawing a display list off the screen onto a texture made as its target is.
+//!
+//! [`SurfaceSplitter`] works out from the ink of each item which surfaces a list needs around the platform's views.
 //!
 //! With the feature `vulkan`, [`GraphicsCardRenderer`] draws with Skia's Ganesh engine on Vulkan, through `ash`, onto
 //! a swapchain of our own on a window or onto a surface off the screen, on a graphics card or on the software driver
@@ -34,6 +36,7 @@ mod not_presented;
 mod off_screen;
 mod processor;
 mod shadow_images;
+mod surfaces;
 mod typefaces;
 #[cfg(feature = "vulkan-device")]
 mod vulkan;
@@ -61,6 +64,7 @@ pub use metal::{
 ))]
 pub use off_screen::{OffScreenDrawing, OffScreenFrameTimes};
 pub use processor::{ImageNotDrawable, ProcessorRenderer};
+pub use surfaces::{SplitOntoSurfaces, SurfaceFault, SurfaceSplitter, UpperSurface};
 #[cfg(feature = "graphite-vulkan")]
 pub use vulkan::CardChoice;
 #[cfg(feature = "vulkan")]

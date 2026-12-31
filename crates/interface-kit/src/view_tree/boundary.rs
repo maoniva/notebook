@@ -5,8 +5,8 @@ use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostRequest, HostState, HostTime, InputChanges,
-    InputContentType, KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent,
-    ServiceRequest, ServiceResult, TextCommand, TextInputDocument,
+    InputContentType, KeyEvent, PointerEvent, RequestId, ScrollEvent, ServiceRequest,
+    ServiceResult, TextCommand, TextInputDocument,
 };
 
 use crate::describing::ControlDescriptions;
@@ -16,8 +16,8 @@ use crate::view_tree::leaf_context::LeafContext;
 use crate::view_tree::list::{ListParts, RowSource, RowSwipeParts, RowsParts};
 use crate::view_tree::sent::{Sent, SentMap};
 use crate::view_tree::view::{
-    Drag, OnKey, OnPointer, OnSecondaryPress, OverlayOpening, ShownWhen, View, ViewMotion,
-    ViewPressParts,
+    Drag, OnKey, OnPointer, OnSecondaryPress, OverlayOpening, PlatformLeaf, ShownWhen, View,
+    ViewMotion, ViewPressParts,
 };
 use crate::view_tree::views_seen::{FocusRequest, ViewsSeen};
 
@@ -162,10 +162,6 @@ impl<B: 'static, A: 'static> Leaf<A> for BoundaryLeaf<B, A> {
             .platform_event(event, &mut context.mapped(&self.map))
     }
 
-    fn paste_control(&self) -> Option<PlatformPasteControl> {
-        self.inner.paste_control()
-    }
-
     fn holds_own_text_input(&self) -> bool {
         self.inner.holds_own_text_input()
     }
@@ -262,6 +258,17 @@ fn keyed_parts_across<B: 'static, A: 'static>(
     }
 }
 
+fn platform_leaf_across<B: 'static, A: 'static>(
+    platform: PlatformLeaf<B>,
+    map: &SentMap<B, A>,
+) -> PlatformLeaf<A> {
+    let map = map.clone();
+    PlatformLeaf {
+        choice: platform.choice,
+        leaf: Box::new(move || Some(leaf_across((platform.leaf)()?, &map))),
+    }
+}
+
 impl<B: 'static> View<B> {
     pub(crate) fn across<A: 'static>(self, map: &SentMap<B, A>) -> View<A> {
         View {
@@ -276,6 +283,7 @@ impl<B: 'static> View<B> {
                 .map(|child| child.across(map))
                 .collect(),
             leaf: self.leaf.map(|leaf| leaf_across(leaf, map)),
+            platform_leaf: (self.platform_leaf).map(|platform| platform_leaf_across(platform, map)),
             leaf_work: self.leaf_work,
             looks: self.looks,
             press: self.press.map(|press| press_across(press, map)),
@@ -291,7 +299,7 @@ impl<B: 'static> View<B> {
             description: self.description,
             hit: self.hit,
             out_of_reach: self.out_of_reach,
-            paste_control_look: self.paste_control_look,
+            laid_in_place: self.laid_in_place,
             shown_when: self
                 .shown_when
                 .map(|shown_when| shown_when_across(shown_when, map)),
@@ -387,6 +395,7 @@ fn overlay_opening_across<B: 'static, A: 'static>(
         shown_when: shown_when_across(opening.shown_when, map),
         close: opening.close.map(|close| map.sent(close)),
         sheet: opening.sheet,
+        host_abilities: opening.host_abilities,
     }
 }
 

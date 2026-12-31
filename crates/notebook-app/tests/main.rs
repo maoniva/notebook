@@ -16,6 +16,7 @@ mod part_timing;
 mod program_words;
 mod selection;
 mod setting_defaults;
+mod settings_pane_segmented_controls;
 mod settings_pane_tick;
 mod sidebar_edges;
 mod stamping;

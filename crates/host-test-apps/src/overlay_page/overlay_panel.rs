@@ -19,6 +19,7 @@ use crate::overlay_page::{
     MenuAndDialogValues, OVERLAY_LINE_HEIGHT, OVERLAY_LINES, OVERLAY_MENU_BUTTON, OVERLAY_PANEL,
     OVERLAY_RENAME_BUTTON, OverlayAction, OverlayButton, OverlayPanelContents,
 };
+use crate::paste_look::PASTE_LOOK;
 
 const OVERLAY_LINE_NAMES: [&str; OVERLAY_LINES as usize] = [
     "overlay line 1",
@@ -38,6 +39,7 @@ const PANEL_CONTENT_WIDTH: f32 = OVERLAY_PANEL.size.width - PANEL_PADDING - PANE
 const OVERLAY_BUTTON_SIZE: Size = Size::new(80.0, 28.0);
 const OVERLAY_FIELD_WIDTH: f32 = 92.0;
 const HANDLE_SIZE: Size = Size::new(40.0, 28.0);
+const PASTE_PLACE_IN_ITS_ROW: Rect = Rect::new(Point::new(100.0, 0.0), Size::new(60.0, 28.0));
 const HANDLE_RESTS_WITHIN: f64 = 0.1;
 const MENU_IN_PANEL: MenuPlace = MenuPlace::InOverlay(OVERLAY_MENU_BUTTON);
 
@@ -133,6 +135,10 @@ fn dragged_handle(goal: Reactive<Goal>) -> View<ControlsAction> {
         .draw(fill_overlay_button);
     animation(place, |place| offset_across(*place), handle)
         .named("overlay handle animation")
+        .style(Style {
+            width: Length::Fixed(HANDLE_SIZE.width),
+            ..Style::COLUMN
+        })
         .drag(place, DragAxis::X, |release| {
             ControlsAction::Overlay(OverlayAction::HandleReleased(release))
         })
@@ -196,6 +202,22 @@ fn menu_and_dialog_buttons(menu_and_dialog: MenuAndDialogValues) -> View<Control
     })
 }
 
+fn paste_place() -> View<ControlsAction> {
+    column(())
+        .named("overlay paste place")
+        .style(Style {
+            placing: Placing::At(PASTE_PLACE_IN_ITS_ROW.origin),
+            width: Length::Fixed(PASTE_PLACE_IN_ITS_ROW.size.width),
+            height: Length::Fixed(PASTE_PLACE_IN_ITS_ROW.size.height),
+            ..Style::COLUMN
+        })
+        .platform_paste_control_over(Reactive::new("overlay paste look", Some(PASTE_LOOK)))
+}
+
+fn handle_over_paste_place(handle_goal: Reactive<Goal>) -> View<ControlsAction> {
+    column((paste_place(), dragged_handle(handle_goal)))
+}
+
 /// What the panel holds, how far its scroll view has scrolled, the goal of its handle's place, and what its menu and
 /// its dialog show and change.
 #[derive(Clone, Copy)]
@@ -215,9 +237,8 @@ pub fn views_overlay(values: OverlayViewsValues) -> View<ControlsAction> {
         menu_and_dialog,
     } = values;
     let last_row = match contents {
-        OverlayPanelContents::WithoutField | OverlayPanelContents::WithField => {
-            dragged_handle(handle_goal)
-        }
+        OverlayPanelContents::WithoutField => dragged_handle(handle_goal),
+        OverlayPanelContents::WithField => handle_over_paste_place(handle_goal),
         OverlayPanelContents::WithFieldMenuAndDialog => menu_and_dialog_buttons(menu_and_dialog),
     };
     let panel = column((

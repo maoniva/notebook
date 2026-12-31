@@ -2,7 +2,9 @@
 # The platform's selection works in a field in a platform sheet over the notebook (#1063): a double tap selects the word,
 # a drag of its handle moves the selection and neither scrolls nor closes the sheet, a handle or the space bar's floating
 # caret held past the foot of what the sheet shows scrolls the sheet's scroller and not the notebook, and Paste from the
-# platform's edit menu and from its paste control puts the clipboard's text into the field.
+# platform's edit menu and from its paste control puts the clipboard's text into the field. A tap on the control's trailing
+# 24 points, which a view of the app's own lies over, is that view's and pastes nothing (#1162). The tap is well inside
+# the control, since UIKit's control takes no tap a few points from its edge.
 # Only the app runs it, on a library made by `generate-library --text short-note.txt`, with the sheet that
 # NOTEBOOK_SCENARIO_SHEET puts over the notebook. The first tap's place is that of an iPhone 17 Pro. The later ones are
 # counted from the field's text: the paste control's middle is 290 points to the right of its first character, and the
@@ -10,7 +12,8 @@
 # is a launch of its own, and the sheet's scrolling is counted from the gesture on, without what kept the field above the
 # rising keyboard. The last line says whether every check is as expected. For looking at: selected.png, with the
 # highlight and both handles in the sheet, menu.png, with the platform's own menu, Paste in it, and the paste control
-# beside the field, and controlled.png, with no question of iOS's about pasting.
+# beside the field, and controlled.png, with no question of iOS's about pasting. In each the app's own green view lies
+# over the trailing end of the paste control (#1164).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -42,6 +45,8 @@ start menu "soft:lorem" sleep:1 placeat:5:tap sleep:1.5 shot:menu labelleft:270,
 finish menu
 start control "${word[@]}" near:0:290:0:tap sleep:1.5 dump:pasted scrolled:after shot:controlled
 finish control
+start covered "${word[@]}" near:0:308:0:tap sleep:1.5 dump:after
+finish covered
 python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
 import json, os, re, sys
 
@@ -78,10 +83,10 @@ def check(what, passed, seen):
     print(f"{'pass' if passed else 'FAIL'}: {what} ({seen})")
 
 
-for moment in ("dragged", "held", "control"):
+for moment in ("dragged", "held", "control", "covered"):
     selected = state(moment, "selected")
     check(f"a double tap selects the field's word in {moment}", selected["text"].lower() == "lorem" and selected["selection"] == [0, 5], selected)
-for moment in ("dragged", "held", "floated", "menu", "control"):
+for moment in ("dragged", "held", "floated", "menu", "control", "covered"):
     check(f"the sheet stays in {moment}", "sheet page was dismissed" not in log(moment), "")
 dragged = state("dragged", "handle-after")
 check("a handle's drag moves the selection's end", dragged["selection"][0] == 0 and 0 < dragged["selection"][1] < 5, dragged)
@@ -99,5 +104,9 @@ menu = state("menu", "pasted")
 check("Paste of the edit menu puts the clipboard's text at the caret", menu["text"].lower() == "lorempasted" and menu["selection"] == [11, 11], menu)
 control = state("control", "pasted")
 check("the paste control puts it in the selected word's place", control["text"] == "pasted" and control["selection"] == [6, 6], control)
+covered = state("covered", "after")
+check("a tap on the view over the paste control pastes nothing", covered["text"].lower() == "lorem", covered)
+presses = {moment: sum("sheet page did" in line and "FirstPressed" in line for line in log(moment)) for moment in ("control", "covered")}
+check("that tap is the view's own press, and the paste control's own tap is none", presses == {"control": 0, "covered": 1}, presses)
 print("ALL AS EXPECTED" if all(checks) else "NOT AS EXPECTED")
 PY

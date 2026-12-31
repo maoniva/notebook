@@ -1,18 +1,20 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use drawing::{DisplayList, FrameRenderer, FrameSize};
-use drawing_skia::{DrawnFrame, GraphicsCardRenderer, Image, MetalTexture, NotDrawn, TextureLike};
+use drawing::{DisplayList, FrameSize};
+use drawing_skia::{
+    DrawnFrame, GraphicsCardRenderer, Image, MetalTexture, NotDrawn, SurfaceFault, TextureLike,
+};
 use geometry::Scale;
 use host_contract::Frame;
 use host_shared::{FrameLog, FramesDrawnBy, GraphicsCardPreparation, LayerDrawingParts};
 
-mod around_selection;
+mod area_surfaces;
 mod held_row;
-mod sheet_layers;
+mod sheet_drawing;
 
-use around_selection::{LayersAroundSelection, Presented};
-pub use sheet_layers::SheetLayers;
+use area_surfaces::{AreaDrawing, Presented};
+pub use area_surfaces::{AreaSurfaces, UpperSurfaceShown};
 
 use crate::warm_up_thread::WarmUpThread;
 use objc2::rc::Retained;
@@ -51,18 +53,38 @@ pub struct FinishedFrame {
 }
 
 /// How [`LayerDrawing::draw`] drew a frame it presented.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DrawnInStretches {
-    /// How many stretches of the frame's display list were drawn, each onto a layer of its own.
-    pub stretches: usize,
-    /// How long splitting the display list into them took.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DrawnOntoSurfaces {
+    /// How many surfaces the frame's display list was drawn onto, the main one among them.
+    pub surfaces: usize,
+    /// How long splitting the display list onto them took.
     pub splitting: Duration,
     /// How long each part of drawing them took.
     pub parts: LayerDrawingParts,
+    /// What the surfaces cannot do as `docs/design/native-views.md` asks, where the frame before had no such fault.
+    pub new_faults: Vec<SurfaceFault>,
 }
 
-/// The app's frames drawn on the graphics card with Skia onto a `CAMetalLayer` that presents with Core Animation's
-/// transaction.
+impl DrawnOntoSurfaces {
+    /// In a debug build, reports the new faults to `frame_log`, or to standard error without one.
+    pub fn report_faults(&self, frame_log: Option<&FrameLog>) {
+        if !cfg!(debug_assertions) {
+            return;
+        }
+        for fault in &self.new_faults {
+            match frame_log {
+                Some(frame_log) => {
+                    frame_log.happening("surfaces break the rules", &format!("{fault:?}"));
+                }
+                None => eprintln!("surfaces break the rules: {fault:?}"),
+            }
+        }
+    }
+}
+
+/// The app's frames drawn on the graphics card with Skia onto `CAMetalLayer`s, one for each surface a frame needs.
+///
+/// They present with Core Animation's transaction.
 ///
 /// A frame drawn in a scroll view's layout pass reaches the screen with the same commit as the scroll view's move,
 /// as the iOS prototype drew (ADR 0010). Skia draws onto the texture of the layer's next drawable and hands its
@@ -70,8 +92,7 @@ pub struct DrawnInStretches {
 /// them, waits until it is scheduled and presents the drawable inside the transaction.
 pub struct LayerDrawing {
     renderer: GraphicsCardRenderer,
-    layer: Retained<CAMetalLayer>,
-    over_selection: Option<Retained<CAMetalLayer>>,
+    app_area: AreaSurfaces,
     frames_readable: bool,
     last_frame: Option<LastFrame>,
     awaiting_the_graphics_card: VecDeque<(f64, CommandBuffer)>,
@@ -166,12 +187,10 @@ impl LayerDrawing {
     /// its top left while its size changes.
     #[must_use]
     pub fn new(renderer: GraphicsCardRenderer) -> Self {
-        let layer = presenting_layer(&renderer);
-        layer.setOpaque(true);
+        let app_area = AreaSurfaces::new(&renderer, true);
         Self {
             renderer,
-            layer,
-            over_selection: None,
+            app_area,
             frames_readable: false,
             last_frame: None,
             awaiting_the_graphics_card: VecDeque::new(),
@@ -181,58 +200,47 @@ impl LayerDrawing {
         }
     }
 
-    /// Adds a second layer, see-through, onto which the stretches of each frame's display list after its slot for the
-    /// platform's selection views are drawn from now on, for a host that lays those views over the first layer and the
-    /// second over them. It shows only while a frame draws something after that slot, and is presented with the same
-    /// commit as the first.
-    pub fn add_layer_over_selection(&mut self) -> &CAMetalLayer {
-        let layer = presenting_layer(&self.renderer);
-        layer.setOpaque(false);
-        layer.setHidden(true);
-        self.over_selection.insert(layer)
-    }
-
-    /// The layer frames are drawn onto, for a view to hold.
+    /// The layer of the main surface, for a view to hold.
     #[must_use]
     pub fn layer(&self) -> &CAMetalLayer {
-        &self.layer
+        self.app_area.main()
     }
 
-    /// The layer what goes over the selection is drawn onto, once [`Self::add_layer_over_selection`] has added it.
+    /// The surfaces of the app area, whose upper ones the caller holds over the platform's views.
     #[must_use]
-    pub fn layer_over_selection(&self) -> Option<&CAMetalLayer> {
-        self.over_selection.as_deref()
+    pub const fn app_area(&self) -> &AreaSurfaces {
+        &self.app_area
     }
 
-    /// Draws `frame` onto the layer at `size` device pixels, and the stretches after its slot for the platform's
-    /// selection views onto the second layer when there is one, and presents both with the commit that follows. The
-    /// second layer is hidden, and drawn nothing, while the frame draws nothing after that slot. Gives how many
-    /// stretches it drew.
+    /// Draws `frame`, `size` device pixels large, onto the surfaces it needs around the platform's views, and presents
+    /// them all with the commit that follows. Says what it drew onto.
     ///
     /// # Errors
     ///
-    /// Returns [`NotPresented`] when the frame did not reach a layer, which keeps the last frame.
+    /// Returns [`NotPresented`] when the frame did not reach every surface it needs, which then all keep the last frame.
     pub fn draw(
         &mut self,
         frame: &Frame,
         size: FrameSize,
-    ) -> Result<DrawnInStretches, NotPresented> {
+    ) -> Result<DrawnOntoSurfaces, NotPresented> {
         let started_s = CACurrentMediaTime();
+        let area = AreaDrawing {
+            display_list: &frame.display_list,
+            size: frame.size,
+            scale: frame.scale,
+            pixels: size,
+        };
         CATransaction::begin();
         CATransaction::setDisableActions(true);
-        let layers = LayersAroundSelection {
-            under: self.layer.clone(),
-            over: self.over_selection.clone(),
-        };
-        let presented = self.draw_around_selection(&frame.display_list, frame.scale, size, &layers);
+        let presented = (self.app_area).draw(&mut self.renderer, &area, self.frames_readable);
         CATransaction::commit();
         let Presented {
             command_buffer,
-            mut under_texture,
+            mut main_texture,
             drawn,
         } = presented?;
         if self.frames_readable {
-            self.last_frame = under_texture.take_drawn_frame().map(LastFrame::Unread);
+            self.last_frame = main_texture.take_drawn_frame().map(LastFrame::Unread);
         }
         if self.awaiting_the_graphics_card.len() == FRAMES_AWAITING_THE_GRAPHICS_CARD {
             self.awaiting_the_graphics_card.pop_front();
@@ -301,7 +309,7 @@ impl LayerDrawing {
         let started = Instant::now();
         let like_the_layer = TextureLike {
             size,
-            pixel_format: self.layer.pixelFormat(),
+            pixel_format: self.app_area.main().pixelFormat(),
         };
         self.renderer
             .warm_up_like(display_list, scale, like_the_layer)
@@ -348,7 +356,7 @@ impl LayerDrawing {
         };
         let like_the_layer = TextureLike {
             size,
-            pixel_format: self.layer.pixelFormat(),
+            pixel_format: self.app_area.main().pixelFormat(),
         };
         let place_on_the_thread = self
             .warm_up_thread
@@ -371,31 +379,6 @@ impl LayerDrawing {
         self.warm_up_thread.as_ref().map_or(Some(false), |thread| {
             thread.drawn_there(view.place_on_the_thread)
         })
-    }
-
-    fn draw_onto(
-        &mut self,
-        display_list: &DisplayList,
-        scale: Scale,
-        texture: &mut MetalTexture,
-    ) -> Result<(), NotPresented> {
-        self.renderer
-            .draw_frame(display_list, scale, texture)
-            .map_err(NotPresented::NotDrawn)
-    }
-
-    fn present(&self, drawables: &[Drawable]) -> Result<CommandBuffer, NotPresented> {
-        let command_buffer = self
-            .renderer
-            .command_queue()
-            .commandBuffer()
-            .ok_or(NotPresented::NoCommandBuffer)?;
-        command_buffer.commit();
-        command_buffer.waitUntilScheduled();
-        for drawable in drawables {
-            drawable.present();
-        }
-        Ok(command_buffer)
     }
 
     /// Keeps a copy of each frame presented from now on on the graphics card, for [`Self::last_frame`], as a driven
@@ -433,6 +416,22 @@ fn adding_its_time_to<T>(part: &mut Duration, work: impl FnOnce() -> T) -> T {
     let done = work();
     *part += started.elapsed();
     done
+}
+
+fn present(
+    renderer: &GraphicsCardRenderer,
+    drawables: &[&Drawable],
+) -> Result<CommandBuffer, NotPresented> {
+    let command_buffer = renderer
+        .command_queue()
+        .commandBuffer()
+        .ok_or(NotPresented::NoCommandBuffer)?;
+    command_buffer.commit();
+    command_buffer.waitUntilScheduled();
+    for drawable in drawables {
+        drawable.present();
+    }
+    Ok(command_buffer)
 }
 
 fn next_texture(layer: &CAMetalLayer) -> Result<(Drawable, MetalTexture), NotPresented> {

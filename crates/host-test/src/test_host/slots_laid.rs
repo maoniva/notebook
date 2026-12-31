@@ -1,69 +1,147 @@
-use host_contract::{App, Frame, HostState, PasteControl, PlatformPasteControl, PlatformViewSlot};
+use std::mem::{Discriminant, discriminant};
+
+use drawing_skia::{SplitOntoSurfaces, SurfaceSplitter};
+use host_contract::{App, Frame, HostState, LaidPlatformView, PlatformView, SlotKey};
 
 use crate::TestHost;
 
-/// The platform view slots of a frame in the app area, and how many surfaces a host draws the frame onto.
+/// The platform's views at the slots of a frame, and the surfaces its drawing is split onto around them, in the app
+/// area and in the sheet.
 #[derive(Debug, Default)]
 pub struct SlotsLaid {
-    slots: Vec<PlatformViewSlot>,
-    paste_control: Option<PlatformPasteControl>,
-    surfaces_drawn: usize,
+    splitter: SurfaceSplitter,
+    in_app_area: SplitOntoSurfaces,
+    in_sheet: SplitOntoSurfaces,
+    seen_in_app_area: SlotsSeenInOrder,
+    seen_in_sheet: SlotsSeenInOrder,
+}
+
+#[derive(Debug, Default)]
+struct SlotsSeenInOrder(Vec<(Discriminant<PlatformView>, SlotKey)>);
+
+impl SlotsSeenInOrder {
+    fn follow(&mut self, views: &[LaidPlatformView]) {
+        for (place, laid) in views.iter().enumerate() {
+            assert!(
+                views[..place].iter().all(|before| before.key != laid.key),
+                "the app gave two slots of one area the same key: {laid:?}"
+            );
+            let slot = (discriminant(&laid.view), laid.key);
+            if !self.0.contains(&slot) {
+                self.0.push(slot);
+            }
+        }
+    }
+
+    fn numbered(&self, views: &[LaidPlatformView]) -> Vec<NumberedSlot> {
+        (views.iter())
+            .map(|laid| {
+                let kind = discriminant(&laid.view);
+                let before = (self.0.iter())
+                    .filter(|(seen, _)| *seen == kind)
+                    .take_while(|(_, key)| *key != laid.key)
+                    .count();
+                NumberedSlot {
+                    laid: laid.clone(),
+                    number: before + 1,
+                }
+            })
+            .collect()
+    }
+}
+
+/// A view of the platform's at its slot, with the slot's number among those of its kind its area has had.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NumberedSlot {
+    /// The view, as the last frame lays it.
+    pub laid: LaidPlatformView,
+    /// The number, from 1 in the order the slots came, by their keys, so a slot keeps it once another has gone.
+    pub number: usize,
 }
 
 impl SlotsLaid {
-    /// The slots `frame` holds in the app area, on a host in `state`, which must have the view each slot is for, in the
-    /// sheet too.
+    /// Numbers the slots of the next sheet from 1 again, as the sheet goes.
+    pub fn count_slots_in_sheet_anew(&mut self) {
+        self.seen_in_sheet = SlotsSeenInOrder::default();
+    }
+
+    /// Lays the slots `frame` holds, on a host in `state`, which must have the view each slot is for.
     ///
     /// # Panics
     ///
-    /// When the frame holds a slot for a view of the platform's the host does not lay.
-    pub fn of(frame: &Frame, state: &HostState) -> Self {
-        let split = frame.display_list.split_at_slots();
-        let in_sheet = (frame.sheet.as_ref())
-            .map(|sheet| sheet.display_list.slots())
+    /// When the frame holds a slot for a view of the platform's the host does not lay, or its surfaces break the
+    /// rules of `docs/design/native-views.md`, or two slots of one area have the same key.
+    pub fn follow(&mut self, frame: &Frame, state: &HostState) {
+        self.in_app_area = (self.splitter).split(&frame.display_list, frame.size, frame.scale);
+        self.in_sheet = (frame.sheet.as_ref())
+            .map(|sheet| (self.splitter).split(&sheet.display_list, sheet.size, frame.scale))
             .unwrap_or_default();
-        for slot in split.slots.iter().chain(&in_sheet) {
-            let has_the_view = match slot {
-                PlatformViewSlot::SelectionViews(_) => state.abilities.draws_selection,
-                PlatformViewSlot::PasteControl(_) => {
-                    state.abilities.paste_control == PasteControl::Platform
-                }
-            };
+        self.seen_in_app_area.follow(&self.in_app_area.views);
+        self.seen_in_sheet.follow(&self.in_sheet.views);
+        for split in [&self.in_app_area, &self.in_sheet] {
+            check_views(&split.views, state);
             assert!(
-                has_the_view,
-                "the app gave a slot for a view of the platform's that this host does not lay: {slot:?}"
+                split.faults.is_empty(),
+                "the app gave a frame whose surfaces break the rules of docs/design/native-views.md: {:?}",
+                split.faults
             );
         }
-        let over_selection_drawn = split
-            .around_selection_views()
-            .is_some_and(|(_, over)| !over.items().is_empty());
-        Self {
-            paste_control: frame.display_list.paste_control_slot(),
-            slots: split.slots,
-            surfaces_drawn: 1 + usize::from(over_selection_drawn),
-        }
+    }
+}
+
+fn check_views(views: &[LaidPlatformView], state: &HostState) {
+    for laid in views {
+        let has_the_view = match &laid.view {
+            PlatformView::SelectionViews => state.abilities.draws_selection,
+            PlatformView::PasteControl(_) => state.abilities.paste_control.is_the_platforms(),
+            PlatformView::SegmentedControl(_) => {
+                state.abilities.segmented_controls.are_the_platforms()
+            }
+        };
+        assert!(
+            has_the_view,
+            "the app gave a slot for a view of the platform's that this host does not lay: {laid:?}"
+        );
     }
 }
 
 impl<A: App> TestHost<A> {
-    /// The platform view slots of the last frame in the app area, from back to front, where this host lays the
-    /// platform's views: none before a frame is drawn.
+    /// The platform's views at the slots of the last frame in the app area, from back to front, where this host lays
+    /// them: none before a frame is drawn.
     #[must_use]
-    pub fn last_slots(&self) -> &[PlatformViewSlot] {
-        &self.slots_laid.slots
+    pub fn last_slots(&self) -> &[LaidPlatformView] {
+        &self.slots_laid.in_app_area.views
     }
 
-    /// How many surfaces the last frame is drawn onto, as the iOS host draws it: one under the platform's selection
-    /// views, and one over them when the frame has a slot for them and draws something after it. None before a frame
-    /// is drawn.
+    /// The platform's views at the slots of the last frame in the platform sheet, from back to front, from the sheet's
+    /// own top left corner: none for a frame that draws no sheet.
     #[must_use]
-    pub const fn last_surfaces_drawn(&self) -> usize {
-        self.slots_laid.surfaces_drawn
+    pub fn last_slots_in_sheet(&self) -> &[LaidPlatformView] {
+        &self.slots_laid.in_sheet.views
     }
 
-    /// The platform's paste control as the last frame's slot for it lays it, if it has one.
+    /// Each of [`Self::last_slots`] with its number.
     #[must_use]
-    pub const fn last_paste_control_slot(&self) -> Option<PlatformPasteControl> {
-        self.slots_laid.paste_control
+    pub fn last_numbered_slots(&self) -> Vec<NumberedSlot> {
+        (self.slots_laid.seen_in_app_area).numbered(self.last_slots())
+    }
+
+    /// Each of [`Self::last_slots_in_sheet`] with its number, counted anew for each sheet.
+    #[must_use]
+    pub fn last_numbered_slots_in_sheet(&self) -> Vec<NumberedSlot> {
+        (self.slots_laid.seen_in_sheet).numbered(self.last_slots_in_sheet())
+    }
+
+    /// The surfaces the last frame's drawing of the app area is split onto around the platform's views: the main
+    /// surface alone, with nothing on it, before a frame is drawn.
+    #[must_use]
+    pub const fn last_surfaces(&self) -> &SplitOntoSurfaces {
+        &self.slots_laid.in_app_area
+    }
+
+    /// The surfaces the last frame's drawing of the platform sheet is split onto, in the sheet's own coordinates.
+    #[must_use]
+    pub const fn last_surfaces_in_sheet(&self) -> &SplitOntoSurfaces {
+        &self.slots_laid.in_sheet
     }
 }

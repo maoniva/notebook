@@ -1,6 +1,7 @@
-use host_contract::{DaysSinceEpoch, PlatformDayPicker};
+use host_contract::{DaysSinceEpoch, EventOutcome, PlatformDayPicker};
 
 use crate::script::launch_time::{date_words, days_since_epoch};
+use crate::script::script_host::platform_menus_and_sheets::PlatformMenusAndSheetsHost;
 use crate::script::steps::{ReadStep, Step};
 use crate::script::words::Values;
 
@@ -58,12 +59,36 @@ fn day(values: &mut Values<'_>) -> Result<DaysSinceEpoch, String> {
     days_since_epoch(&date.text).map(DaysSinceEpoch)
 }
 
-/// Checks the open day picker of the platform's against the one a script expects.
+/// Takes a step about a day picker of the platform's on `host`, and keeps in `last_outcome` what the app made of a
+/// step that closes the picker.
 ///
 /// # Errors
 ///
-/// Returns how they differ.
-pub fn check_day_picker(
+/// Returns that no day picker is open for the person to use, or how the open one differs from the one expected.
+pub fn take_day_picker_step<H: PlatformMenusAndSheetsHost + ?Sized>(
+    host: &mut H,
+    step: &DayPickerStep,
+    last_outcome: &mut Option<EventOutcome>,
+) -> Result<(), String> {
+    let open = host.platform_day_picker();
+    match step {
+        DayPickerStep::ExpectOpen(expected) => check_day_picker(Some(expected), open)?,
+        DayPickerStep::ExpectNone => check_day_picker(None, open)?,
+        _ if open.is_none() => {
+            return Err(
+                "expected a day picker for the person to use, but the host shows none".to_owned(),
+            );
+        }
+        DayPickerStep::Picks(day) => host.pick_platform_day(*day)?,
+        DayPickerStep::PressesDone => {
+            *last_outcome = Some(host.press_done_in_platform_day_picker()?);
+        }
+        DayPickerStep::GivesUp => *last_outcome = Some(host.give_up_platform_day_picker()?),
+    }
+    Ok(())
+}
+
+fn check_day_picker(
     expected: Option<&PlatformDayPicker>,
     open: Option<&PlatformDayPicker>,
 ) -> Result<(), String> {

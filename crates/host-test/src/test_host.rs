@@ -26,6 +26,7 @@ mod platform_day_pickers;
 mod platform_editing;
 mod platform_menus;
 mod platform_presses;
+mod platform_segmented_controls;
 mod scrollers;
 mod selection_drags;
 mod sheet;
@@ -37,11 +38,13 @@ mod window_sizing;
 
 use held_rows::HeldRowGesture;
 use platform_alerts::PlatformAlerts;
+pub use platform_segmented_controls::PLATFORM_SEGMENTED_CONTROL_SIZE;
 pub use scrollers::PLATFORM_WHEEL_LINE;
 use selection_drags::PlatformSelectionDrag;
 pub use sheet::KeyboardOverSheet;
 use sheet::{SheetHeightAndKeyboard, check_sheet_drawn};
 use shown_in_turn::ShownInTurn;
+pub use slots_laid::NumberedSlot;
 use slots_laid::SlotsLaid;
 pub use window_sizing::WindowGrowthAsked;
 use window_sizing::{WindowSizing, check_window_chrome_opacity};
@@ -90,6 +93,7 @@ pub struct TestHost<A: App> {
     platform_menus: ShownInTurn<PlatformMenu>,
     platform_alerts: PlatformAlerts,
     platform_day_pickers: ShownInTurn<PlatformDayPicker>,
+    segmented_controls_to_measure: Vec<RequestId>,
     presses: PressesUnderShownByPlatform,
     held_row_gesture: HeldRowGesture,
     fingers_passed_on: Option<bool>,
@@ -143,6 +147,7 @@ impl<A: App> TestHost<A> {
             platform_menus: ShownInTurn::default(),
             platform_alerts: PlatformAlerts::default(),
             platform_day_pickers: ShownInTurn::default(),
+            segmented_controls_to_measure: Vec::new(),
             presses: PressesUnderShownByPlatform::default(),
             held_row_gesture: HeldRowGesture::default(),
             fingers_passed_on: None,
@@ -346,7 +351,7 @@ impl<A: App> TestHost<A> {
             self.state.area.scale
         );
         check_sheet_drawn(&frame, &self.state);
-        self.slots_laid = SlotsLaid::of(&frame, &self.state);
+        self.slots_laid.follow(&frame, &self.state);
         self.last_frame.insert(frame)
     }
 
@@ -364,6 +369,7 @@ impl<A: App> TestHost<A> {
         self.close_and_open_platform_menus();
         self.close_and_open_platform_alerts();
         self.close_and_open_platform_day_pickers();
+        self.answer_with_sizes_of_segmented_controls();
     }
 
     fn take_requests_and_thread_wakes(&mut self) {
@@ -424,6 +430,7 @@ impl<A: App> TestHost<A> {
         self.keep_platform_menu(id, service);
         self.keep_platform_alert(id, service);
         self.keep_platform_day_picker(id, service);
+        self.keep_segmented_control_to_measure(id, service);
         if matches!(
             service,
             ServiceRequest::ReadSecrets { .. }

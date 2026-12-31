@@ -24,7 +24,6 @@ outside_filter="tap:150,560"
 outside_switcher="tap:150,300"
 notes_sidebar_from_note="drag:0.05,0.4,0.2,10,450,330,450"
 info_sidebar_from_note="timeddrag:0.02,0.15,0,330,128,30,128"
-swipe_up_the_settings="drag:0.05,0.4,0.2,90,830,90,570"
 show_note_dates_in_a_copy_at "$out/note-dates-shown.sqlite"
 bash "$here/scenario.sh" keyboards "en_US@sw=QWERTY;hw=Automatic" "emoji@sw=Emoji"
 launch_past_the_keyboards_tip
@@ -44,7 +43,7 @@ film "$out/filter-while-switcher-closes" "$outside_switcher" wait:0.1 "$filter"
 steps "$outside_filter" wait:1.5 "drag:0.05,0.4,0.2,390,450,60,450" wait:1.5 "$info_sidebar_from_note" wait:1.5
 film "$out/actions-after-filter" "tap:380,96"
 steps "tap:200,560" wait:1.5 "tap:315,803" wait:2 "$swipe_up_the_settings" wait:1.5 "$swipe_up_the_settings" wait:1.5 "$swipe_up_the_settings" wait:3
-film "$out/format-after-actions" "tap:270,583"
+film "$out/format-after-actions" "tap:$date_format_button"
 xcrun simctl terminate "$SCENARIO_UDID" "$SCENARIO_BUNDLE" 2>/dev/null || true
 python3 -I - "$here" "$out" <<'PY' | tee "$out/checks.txt"
 import os, sys

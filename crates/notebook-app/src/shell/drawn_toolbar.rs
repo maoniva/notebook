@@ -1,7 +1,5 @@
-use geometry::{Rect, Scaling};
-use notebook_toolbar::{
-    MoreMenu, PasteControlComing, Toolbar, ToolbarBarValues, ToolbarComingAndGoing,
-};
+use geometry::Rect;
+use notebook_toolbar::{MoreMenu, Toolbar, ToolbarBarValues, ToolbarComingAndGoing};
 
 use super::NotebookShell;
 use super::toolbar::DrawnToolbarControl;
@@ -21,7 +19,7 @@ impl NotebookShell {
     /// Writes how the toolbar's bar looks to `values`, while it is placed or still drawn.
     pub fn stamp_toolbar_bar(&self, values: ToolbarBarValues) {
         if let Some(toolbar) = self.shown_toolbar_parts() {
-            values.stamp(toolbar, self.paste_control_coming());
+            values.stamp(toolbar, self.paste_control_takes_presses());
         }
     }
 
@@ -89,12 +87,7 @@ impl NotebookShell {
         self.toolbar.coming_and_going.look.opacity
     }
 
-    const fn paste_control_coming(&self) -> PasteControlComing {
-        let coming = &self.toolbar.coming_and_going;
-        PasteControlComing {
-            opacity: coming.look.opacity,
-            scaling: Scaling::new(coming.grows_from, coming.look.scale),
-            takes_presses: self.toolbar.placed && coming.come_wholly,
-        }
+    const fn paste_control_takes_presses(&self) -> bool {
+        self.toolbar.placed && self.toolbar.coming_and_going.come_wholly
     }
 }

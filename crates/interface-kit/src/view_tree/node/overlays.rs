@@ -23,7 +23,6 @@ pub struct NodeOverlay<A> {
     path: u64,
     opening: OverlayOpening<A>,
     mounted: Option<Box<Node<A>>>,
-    going: bool,
     opener_is_going: bool,
     described_parent: Cell<Option<ControlId>>,
 }
@@ -52,7 +51,6 @@ impl<A> NodeOverlay<A> {
             path,
             opening,
             mounted: None,
-            going: false,
             opener_is_going: false,
             described_parent: Cell::new(None),
         }
@@ -76,7 +74,11 @@ impl<A> NodeOverlay<A> {
     }
 
     pub fn open(&self) -> Option<&Node<A>> {
-        self.mounted.as_deref().filter(|_| !self.going)
+        self.mounted.as_deref().filter(|mounted| !mounted.is_going)
+    }
+
+    fn is_going(&self) -> bool {
+        self.mounted().is_some_and(|mounted| mounted.is_going)
     }
 
     pub fn mounted(&self) -> Option<&Node<A>> {
@@ -116,6 +118,9 @@ impl<A: Clone + 'static> NodeOverlay<A> {
     }
 
     pub fn follow_host(&self, around: &HostStateSeen) {
+        if let (Some(abilities), Some(state)) = (self.opening.host_abilities, around.state()) {
+            abilities.set(Some(state.abilities));
+        }
         if let Some(mounted) = self.mounted()
             && let Some(inside) = self.host_state_inside(around)
         {
@@ -127,13 +132,12 @@ impl<A: Clone + 'static> NodeOverlay<A> {
         if let Some(gone) = self.mounted.take() {
             gone.forget_layout(layouts, requests);
         }
-        self.going = false;
     }
 
     fn close(&mut self, time: HostTime) {
-        if let Some(mounted) = self.mounted.as_mut().filter(|_| !self.going) {
+        if let Some(mounted) = self.mounted.as_mut().filter(|mounted| !mounted.is_going) {
             mounted.close_leaves_and_overlays(time);
-            self.going = true;
+            mounted.is_going = true;
         }
     }
 }
@@ -165,19 +169,19 @@ impl<A: Clone + 'static> Node<A> {
             overlay.unmount(layouts, &mut self.requests_of_views_gone);
             return;
         };
-        if shown && (overlay.mounted.is_none() || overlay.going) {
+        if shown && (overlay.mounted.is_none() || overlay.is_going()) {
             overlay.unmount(layouts, &mut self.requests_of_views_gone);
             let view = set_up_in_scope_for_kit(scope, || (overlay.opening.shown_when.set_up)())
+                .with_version_picked(mounting.host_state.state())
                 .layer(LayerKind::Overlay);
             let mut mounted = Self::mount(view, mounting.frame, overlay.path);
             mounted.lies_in_sheet = mounting.host_state.lies_in_sheet();
             mounted.follow_host(&mounting.host_state);
             overlay.mounted = Some(Box::new(mounted));
-            overlay.going = false;
         } else if !shown {
             overlay.close(mounting.time);
         }
-        if overlay.going
+        if overlay.is_going()
             && overlay
                 .mounted
                 .as_ref()
@@ -208,7 +212,11 @@ impl<A: Clone + 'static> Node<A> {
         for child in &mut self.children {
             child.forget_going_overlays(layouts);
         }
-        for overlay in self.overlays.iter_mut().filter(|overlay| overlay.going) {
+        for overlay in self
+            .overlays
+            .iter_mut()
+            .filter(|overlay| overlay.is_going())
+        {
             overlay.unmount(layouts, &mut self.requests_of_views_gone);
         }
     }
@@ -477,6 +485,10 @@ impl<A: Clone + 'static> Node<A> {
     /// This overlay's group, a layer of its own drawn over everything in the area `frame` shows.
     pub fn overlay_group(&mut self, frame: &FrameDrawing) -> drawing::Group {
         let content = &mut LayerContent::new(frame.shown_area.origin);
-        self.group(frame, Point::new(0.0, 0.0), content)
+        let frame = FrameDrawing {
+            out_of_reach: frame.out_of_reach || self.is_going,
+            ..*frame
+        };
+        self.group(&frame, Point::new(0.0, 0.0), content)
     }
 }

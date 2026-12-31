@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Scaling, Size, Turn, Vector};
+use host_contract::HostAbilities;
 
 use crate::view_tree::leaf::LeafIdentity;
 
@@ -113,14 +114,38 @@ pub fn row_path(parent_path: u64, key: u64) -> u64 {
 }
 
 /// What every view's group is drawn with in one frame: the device pixels' scale, the stamp of its last change, the
-/// part of the app area that shows, which a scroll view narrows to its own rectangle for its content, and the address
-/// of the leaf whose view the slot of the platform's selection views follows, on a host that draws the selection.
+/// part of the app area that shows, which a scroll view narrows to its own rectangle for its content, the address
+/// of the leaf whose view the slot of the platform's selection views follows, on a host that draws the selection,
+/// which views of the platform's the host lays in place, and whether a view around is out of the person's reach.
 #[derive(Clone, Copy)]
 pub struct FrameDrawing {
     pub scale: f32,
     pub scale_stamp: u64,
     pub shown_area: Rect,
     pub selection_views_leaf: Option<LeafIdentity>,
+    pub views_host_lays: ViewsHostLays,
+    pub out_of_reach: bool,
+}
+
+/// Which of the platform's views a host lays in the place of a view of the app's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ViewsHostLays {
+    pub paste_control: bool,
+    pub segmented_controls: bool,
+}
+
+impl ViewsHostLays {
+    pub const NONE: Self = Self {
+        paste_control: false,
+        segmented_controls: false,
+    };
+
+    pub const fn with(abilities: &HostAbilities) -> Self {
+        Self {
+            paste_control: abilities.paste_control.is_the_platforms(),
+            segmented_controls: abilities.segmented_controls.are_the_platforms(),
+        }
+    }
 }
 
 /// What one layer's views add up to while the frame is drawn: the newest stamp they read, which is its content

@@ -5,8 +5,8 @@ use drawing::{Colour, DisplayList};
 use geometry::{Point, Scale, Size, pixels_from_whole_u32};
 use host_contract::{
     EventOutcome, HitKind, HostEvent, HostRequest, HostState, HostTime, InputChanges,
-    InputContentType, KeyEvent, PlatformPasteControl, PointerEvent, RequestId, ScrollEvent,
-    ServiceRequest, ServiceResult, SystemFontFiles, TextCommand, TextInputDocument,
+    InputContentType, KeyEvent, PointerEvent, RequestId, ScrollEvent, ServiceRequest,
+    ServiceResult, SystemFontFiles, TextCommand, TextInputDocument,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use text_layout::{Fonts, Paragraph, ParagraphLayout, ParagraphStyle, TextColours};
@@ -153,7 +153,8 @@ pub trait Leaf<A>: 'static {
     /// overlay's leaf, when the overlay is one leaf, is offered the edit menu and the paste control; every kind that no
     /// overlay settled is offered to the focused leaf of an open overlay of views that holds a text input document,
     /// then to the leaf outside the overlays that the kit lends the host's text input, or would while no overlay holds
-    /// it. The text changed in an alert of the platform's goes to the leaf that asked for the alert.
+    /// it. The text changed in an alert of the platform's goes to the leaf that asked for the alert, and a segment chosen
+    /// in a segmented control of the platform's to the leaf of the view the control lies over.
     fn platform_event(&self, event: &HostEvent, context: &mut LeafContext<'_, A>) -> EventOutcome {
         let _ = (event, context);
         EventOutcome::Ignored
@@ -296,11 +297,6 @@ pub trait Leaf<A>: 'static {
     ) -> EventOutcome {
         let _ = (id, result, context);
         EventOutcome::Ignored
-    }
-
-    /// Where the platform's paste control goes, for a leaf that places it, in the app area.
-    fn paste_control(&self) -> Option<PlatformPasteControl> {
-        None
     }
 
     /// Whether it follows the views: the kit tells it what they describe and where the keyboard's focus is, and takes

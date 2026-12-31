@@ -18,6 +18,16 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .unwrap_or(true)
     }
 
+    pub(super) fn finger_is_left_to_platform_view(&self, point: Point) -> bool {
+        !self.lies_on_a_page_that_only_scrolls(point)
+            && !self.overlays_mounted.one_leaf_is_topmost(&self.tree)
+            && !self.closes_overlay_of_views_by_a_press_at(point)
+            && self
+                .views_at(point)
+                .leaves_finger_to_platform_view_at(point)
+                .unwrap_or(false)
+    }
+
     fn topmost_answer<T>(&self, ask: impl Fn(&Node<A>) -> Option<T>) -> Option<T> {
         let mut topmost = None;
         self.tree

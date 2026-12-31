@@ -27,6 +27,7 @@ mod platform_following;
 mod platform_menus;
 mod root_view;
 mod scroller_applying;
+mod scroller_area;
 mod sheet_showing;
 mod shown_over_app;
 mod text_input_answering;
@@ -34,13 +35,14 @@ mod text_scrolling;
 mod warming_up;
 
 use super::IOS_ABILITIES;
+use super::area_views::AreaViews;
 use super::commit_ends::CommitEnds;
 use super::frame_drawing::FrameDrawing;
 use super::frame_watcher::{FrameCause, tell_frame_watcher};
 use super::held_row_lifting::HeldRowLifting;
 use super::keyboard_following::KeyboardFollowing;
-use super::paste_control::PasteControlView;
 use super::platform_services::{GeneralPasteboard, ImpactHaptics};
+use super::platform_views_in_place::SegmentedControlSizes;
 use super::system_text_checker::SystemTextChecker;
 use super::text_input_place::TextInputAnswering;
 use super::text_input_view::TextInputView;
@@ -51,7 +53,7 @@ use host_apple::{
 };
 use host_shared::{FirstUse, FrameLog, WarmUp};
 use moving_refreshes::MovingRefreshes;
-pub use notebook_pan::{is_pan_of_the_window, pan_is_across};
+pub use notebook_pan::{is_pan_of_a_scroll_view, is_pan_of_the_window, pan_is_across};
 use platform_following::SystemPreferences;
 pub use platform_following::{insets, moved_rect};
 use platform_menus::MenuShowing;
@@ -82,10 +84,8 @@ pub struct Running {
 
 pub struct ScrollViewIvars {
     running: RefCell<Running>,
-    over_selection_view: Retained<UIView>,
-    text_input_view: OnceCell<Retained<TextInputView>>,
+    area_views: AreaViews,
     text_input_answering: Cell<TextInputAnswering>,
-    paste_control: OnceCell<PasteControlView>,
     menu: MenuShowing,
     held_row_lifting: OnceCell<Retained<HeldRowLifting>>,
     shown_over_app: ShownOverApp,
@@ -211,22 +211,20 @@ impl HostScrollView {
         drawing_view.setBackgroundColor(Some(&UIColor::systemBackgroundColor()));
         let filling = UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight;
         drawing_view.setAutoresizingMask(filling);
-        let over_selection_view = UIView::initWithFrame(UIView::alloc(mtm), frame);
-        over_selection_view.setUserInteractionEnabled(false);
+        let area_views = AreaViews::new(mtm);
+        area_views.over_selection().setFrame(frame);
         let running = Running {
             waiting_app: Some(launch.app),
             host: None,
             timing: launch.timing,
-            drawing: FrameDrawing::new(drawing_view.clone(), over_selection_view.clone()),
+            drawing: FrameDrawing::new(drawing_view.clone()),
             warm_up: WarmUp::new(&launch.first_use),
         };
         let keyboard = KeyboardFollowing::install(&root);
         let this = Self::alloc(mtm).set_ivars(ScrollViewIvars {
             running: RefCell::new(running),
-            over_selection_view,
-            text_input_view: OnceCell::new(),
+            area_views,
             text_input_answering: Cell::new(TextInputAnswering::default()),
-            paste_control: OnceCell::new(),
             menu: MenuShowing::default(),
             held_row_lifting: OnceCell::new(),
             shown_over_app: ShownOverApp::default(),
@@ -251,17 +249,14 @@ impl HostScrollView {
         // SAFETY: the scroll view holds its delegate weakly, so the delegate must live as long as the scroll view
         // uses it. Here the delegate is the scroll view itself, so the two are one object and live exactly as long.
         unsafe { scroll_view.setDelegate(Some(ProtocolObject::from_ref(&*scroll_view))) };
-        let text_input_view = TextInputView::new(mtm, &scroll_view);
-        scroll_view.addSubview(&text_input_view);
-        scroll_view.addSubview(&scroll_view.ivars().over_selection_view);
         root.insertSubview_atIndex(&drawing_view, 0);
         root.insertSubview_atIndex(&scroll_view, 1);
         root.lay_out_with(&scroll_view);
         let ivars = scroll_view.ivars();
-        let _ = (ivars.paste_control).set(PasteControlView::on(&root, &text_input_view, mtm));
+        let text_input_view = TextInputView::new(mtm, &scroll_view);
+        (ivars.area_views).lay_on(&root, &scroll_view, text_input_view);
         let _ = (ivars.held_row_lifting).set(HeldRowLifting::on(&root, &scroll_view, mtm));
         scroll_view.install_wakes_for_shown_by_platform();
-        let _ = ivars.text_input_view.set(text_input_view);
         scroll_view.install_warm_up_step_wake();
         scroll_view.present_frames_held_at_commit_ends(mtm);
         scroll_view.lay_out_typing_turns_before_commit(mtm);
@@ -361,6 +356,7 @@ impl HostScrollView {
         let mut host = ScrollerHost::new(app, starting, now);
         host.use_clipboard(Box::new(GeneralPasteboard::new()));
         host.use_key_store(Box::new(SyncedKeychain));
+        host.use_segmented_controls(Box::new(SegmentedControlSizes::new(self.mtm())));
         host.use_spelling_suggester(Box::new(SystemTextChecker::default()));
         let scroll_view = Weak::new(self);
         let wake = MainThreadWake::new(self.mtm(), move || {
@@ -400,7 +396,12 @@ impl HostScrollView {
 
     /// The text input view, in the scroll view's content.
     pub fn text_input_view(&self) -> Option<&TextInputView> {
-        self.ivars().text_input_view.get().map(|view| &**view)
+        self.area_views().text_input_view()
+    }
+
+    /// The views of the app area.
+    pub fn area_views(&self) -> &AreaViews {
+        &self.ivars().area_views
     }
 
     /// Calls `call` with the host and the time now, unless the host is not started or is busy with a call from

@@ -43,7 +43,6 @@ tuple-parameters | crates/host-driving/src/macos/driven_window/input.rs: fn Driv
 tuple-parameters | crates/host-driving/src/macos/driven_window/input.rs: fn units_in | predates the check; changing it waits on its row (docs/not-yet.md, "The functions that took a tuple before the tuple check")
 tuple-parameters | crates/host-driving/src/macos/scroll_playing.rs: fn send_scroll_event | predates the check; changing it waits on its row (docs/not-yet.md, "The functions that took a tuple before the tuple check")
 tuple-parameters | crates/host-ios/src/floating_caret.rs: fn FloatingCaret::in_text_shown | predates the check; changing it waits on its row (docs/not-yet.md, "The functions that took a tuple before the tuple check")
-tuple-parameters | crates/host-ios/src/paste_control.rs: fn paste_control | predates the check; changing it waits on its row (docs/not-yet.md, "The functions that took a tuple before the tuple check")
 tuple-parameters | crates/host-macos/src/child_scroll_views.rs: fn set_child | predates the check; changing it waits on its row (docs/not-yet.md, "The functions that took a tuple before the tuple check")
 tuple-parameters | crates/host-macos/src/host_view/following.rs: fn HostContentView::grow_window | predates the check; changing it waits on its row (docs/not-yet.md, "The functions that took a tuple before the tuple check")
 tuple-parameters | crates/host-macos/src/host_view/following.rs: fn growth_within_screen | predates the check; changing it waits on its row (docs/not-yet.md, "The functions that took a tuple before the tuple check")

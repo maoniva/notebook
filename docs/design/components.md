@@ -164,10 +164,11 @@ own result. It holds exactly what its view shows.
   `component` and the rest) and their properties: its name (`.named(...)`), style, drawing and fill, hit kind,
   description (`.describe(role, label)`), press, and whether it declares a layer and of which kind, through one
   function. A view with no name is named by the kit after its builder, and a row's view after its list and its key.
-- **A property** takes a value, a handle, or a handle with a plain function of its value. **An event** takes the
-  action as a value, such as `Action::Mark(note)`, or a plain function of the event's data, such as
-  `Action::SearchEdited`. A capturing closure is written only for a derived value or a worker value, and for the
-  kit's own views in `on_key_for_kit`, which a choice uses to read its chosen index; screen crates keep to `on_key`.
+- **A property** takes a value, a handle, or a handle with a plain function of its value. **An event** takes the action
+  as a value, such as `Action::Mark(note)`, or a plain function of the event's data, such as `Action::SearchEdited`. A
+  capturing closure is written only for a derived value or a worker value, and for the kit's own views in
+  `on_key_for_kit`, which a segmented control uses to read its chosen index, and in `host_follower`; screen crates keep
+  to `on_key`.
 - **The tree is generic over the app's action type, which must be `Send`**, so no handle can travel in an action.
   The kit knows no Notebook action, and the model changes only in `apply` (ADR 0014).
 - **A component** is set up by `component(name, props, set_up)`: a plain `fn` given `Copy` props, run once in a scope
@@ -201,72 +202,73 @@ own result. It holds exactly what its view shows.
   commands and the platform's edit menu and paste control; a menu and a calendar, which leave the host's text input
   where it was, also answer `App::takes_keys_before_text_input`, so that the macOS host gives them the keys that type
   (`docs/design/host-contract.md`, "Keys"). Any other event, such as a menu bar item chosen, a drag of the platform's
-  selection handles or the keyboard's caret floating, goes past it to what is under it
-  (`docs/not-yet.md`). An overlay whose own view is not a leaf is an overlay of views (#757): while it is the topmost
-  open one, a pointer or a scroll at a point where one of its views lies goes to its views by the rules the views of the
-  tree follow, hit by place, followed for hovering, held while pressed and scrolled by its scroll views, and one
-  anywhere else goes to the topmost of the open overlays of views under it with a view at that point (#760), and to the
-  tree when none has one, but for a primary press outside one that names its closing action. Its views lie over the
-  tree's: where they lie, no row of the tree is held, no panes take a finger and a scroll no view of the
-  overlay takes is taken by nothing. Its scroll views are offered the events about the app and the host's scrollers
-  beside the tree's, and moved on and drained with them, and a finger one of them follows stays its own when it leaves
-  the overlay's views. A press on a view of it that is a drag handle starts its drag, which is followed and let go as
-  one in the tree is, while a handle of the tree under it is not looked for (#758). While it is the topmost open one,
-  Tab and Shift-Tab move the kit's focus among its described views alone, in their order and going round, a key goes
-  first to its focused view and the views around it there, so Space or Return presses a focused button of it, and what
-  none of them takes goes to the open overlays of views under it, from the topmost down (#760), and then to the tree;
-  the ring is drawn on its focused view (#781). A press on a view of it that takes the focus, such as a text field,
-  focuses it, with no ring, while a press on a button of it leaves the focus where it was. While a leaf of it that holds
-  a text input document has the focus, wherever it lies among the views, the kit lends the host that document and offers
-  it the platform's events first, and those it does not take go straight to the tree's leaf that holds a text input
-  document; a text command goes first to the overlay's focused leaf, or to the leaves inside its focused view, as in the
-  tree. A text command they do not take goes to the open overlays of views under it, from the topmost down, and then to
-  the tree (#796, #760), but for Escape where the overlay names its closing action. `platform_sheet` opens one
-  in a sheet of the platform's (`docs/design/platform-sheet.md`). `overlay_of_views`, beside `overlay`, opens one with the action that closes it, since the app owns the value that shows it (#782): Escape that
-  none of the topmost one's views takes, and a primary press at a point where none of its views lies, send that action,
-  before anything under it is offered either, so the press reaches nothing under it; one opened by `overlay` names no
-  such action, and both go on to the open overlays of views under it and then to the tree, as any other key or press
-  does. However an overlay of views closes, by those, by the app's own value or with its opener, the focus goes from its
-  view back to the control under the overlays that had the host's text input before the focus went in, such as a text
-  field of the page or the view around a leaf that held its own text input, while a view still describes it and it is
-  not disabled, or it is the main control. With one overlay over another that is still open, the focus stays in the
-  lower one (#759, #760): it goes back to the control of the lower one it came from, with a text input or without, to
-  the opener's control when it came from none there or that one is gone or disabled, to the lower one's first stop when
-  the opener is not in it or takes no keys, and to the main control when the lower one has no stop, so never to another
-  control under it. An app whose main control holds its own text input, as the notebook view does, takes typing again
-  then, though it lies under the lower one. From the main control it does not go back to what had the text input before
-  as the lower one closes. When both have closed, it goes to what had the text input before the lower one (#759), and
-  with none, to the nearest opener around them that takes keys. With none of these, it goes to the opener's control, its
-  own or that of its leaf that takes the focus, as a text field's is (#759), or the nearest described view's around the
-  opener, with the ring drawn there if it was drawn, and to the control focused at start, or the main one, when Tab does
-  not stop on that control, such as a group's. Escape held down closes one overlay alone: its repeats close no other and
-  leave the focus where it was given back. A focus that was never moved into the overlay stays where it is. An overlay
-  of views one of whose views is marked `focused_at_start`, as the kit's panel is, has the focus on that view as it
-  opens, and while it is open no key goes past the overlays to the page but Escape, where none of them closes by it, and
-  one that types text, with neither Control nor Command held and no control character for its text, while a field of an
-  overlay has the text input, which goes on to the host (#197). The ring leaves the closing overlay's views at once,
-  while they still go away; it stays on a view of an overlay that another overlay opened over, where the focus still is,
-  as on a view of the page. A menu or a calendar passes on what it does not take, such as Backspace or a paste, so the
-  views and the shell under it may act on it (`docs/not-yet.md`). A dialog is modal: of the events it is offered, it
-  hands back to the host only a key that types text, for the host's text input, and nothing under it sees any of them. A
-  view marked `describe_in` has its overlays described inside the control it names; a view that describes itself, such
-  as the info sidebar's Note Actions button since #565, has its overlays described inside its own control. While an
-  overlay takes the pointer, the views under it still follow where the pointer is for hovering. An overlay opened by a
-  view inside another, such as a panel's menu or its dialog, is mounted, laid out and drawn like one of the tree, just
-  above the overlay its opener lies in, and is described inside its opener's control there (#760). It is offered events
-  first, and Escape or a press outside it closes it alone. What a menu does not take goes to the overlay of views under
-  it, not past it to the tree: a key or a text command to its focused view, a pointer to the topmost open overlay with a
-  view at the point, and Tab, which closes the menu, moves on among that overlay's views. A menu or a dialog of one leaf
-  takes none of the kit's focus, so it stays on the button that opened it by key, and where it was when a press opened
-  it. An overlay goes with the one its opener lies in, and is not opened again while that one goes away. It sends no
-  closing action then, so the app's value is left as it was, and the overlay shows again when the lower one opens next
-  unless the app turned that value false.
-- Notebook's menus, dialogs and calendar are such overlays (#339): the notebook switcher's menu and its notebook
-  dialogs over the switcher, the note list filter menu and Delete All over the note list filter button, a row's menu and its
-  Delete dialogs over the row, and the note actions menu, the written day's calendar or day picker, and Delete Note's
-  dialog over the Note Actions button of the note's header. The shell keeps which one is open, and forgets it once its
-  opener no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view. A dialog that
-  goes so gives the notebook view its text input back, as an answered one does.
+  selection handles or the keyboard's caret floating, goes past it to what is under it (`docs/not-yet.md`). An overlay
+  whose own view is not a leaf is an overlay of views (#757): while it is the topmost open one, a pointer or a scroll at
+  a point where one of its views lies goes to its views by the rules the views of the tree follow, hit by place,
+  followed for hovering, held while pressed and scrolled by its scroll views, and one anywhere else goes to the topmost
+  of the open overlays of views under it with a view at that point (#760), and to the tree when none has one, but for a
+  primary press outside one that names its closing action. Its views lie over the tree's: where they lie, no row of the
+  tree is held, no panes take a finger and a scroll no view of the overlay takes is taken by nothing. Its scroll views
+  are offered the events about the app and the host's scrollers beside the tree's, and moved on and drained with them,
+  and a finger one of them follows stays its own when it leaves the overlay's views. A press on a view of it that is a
+  drag handle starts its drag, which is followed and let go as one in the tree is, while a handle of the tree under it
+  is not looked for (#758). While it is the topmost open one, Tab and Shift-Tab move the kit's focus among its described
+  views alone, in their order and going round, a key goes first to its focused view and the views around it there, so
+  Space or Return presses a focused button of it, and what none of them takes goes to the open overlays of views under
+  it, from the topmost down (#760), and then to the tree; the ring is drawn on its focused view (#781). A press on a
+  view of it that takes the focus, such as a text field, focuses it, with no ring, while a press on a button of it
+  leaves the focus where it was. While a leaf of it that holds a text input document has the focus, wherever it lies
+  among the views, the kit lends the host that document and offers it the platform's events first, and those it does not
+  take go straight to the tree's leaf that holds a text input document; a text command goes first to the overlay's
+  focused leaf, or to the leaves inside its focused view, as in the tree. A text command they do not take goes to the
+  open overlays of views under it, from the topmost down, and then to the tree (#796, #760), but for Escape where the
+  overlay names its closing action. `platform_sheet` opens one in a sheet of the platform's
+  (`docs/design/platform-sheet.md`), and `sheet` picks that or the panel (`docs/design/native-views.md`).
+  `overlay_of_views`, beside `overlay`, opens one with the action that closes it, since the app owns the value that
+  shows it (#782): Escape that none of the topmost one's views takes, and a primary press at a point where none of its
+  views lies, send that action, before anything under it is offered either, so the press reaches nothing under it; one
+  opened by `overlay` names no such action, and both go on to the open overlays of views under it and then to the tree,
+  as any other key or press does. However an overlay of views closes, by those, by the app's own value or with its
+  opener, the focus goes from its view back to the control under the overlays that had the host's text input before the
+  focus went in, such as a text field of the page or the view around a leaf that held its own text input, while a view
+  still describes it and it is not disabled, or it is the main control. With one overlay over another that is still
+  open, the focus stays in the lower one (#759, #760): it goes back to the control of the lower one it came from, with a
+  text input or without, to the opener's control when it came from none there or that one is gone or disabled, to the
+  lower one's first stop when the opener is not in it or takes no keys, and to the main control when the lower one has
+  no stop, so never to another control under it. An app whose main control holds its own text input, as the notebook
+  view does, takes typing again then, though it lies under the lower one. From the main control it does not go back to
+  what had the text input before as the lower one closes. When both have closed, it goes to what had the text input
+  before the lower one (#759), and with none, to the nearest opener around them that takes keys. With none of these, it
+  goes to the opener's control, its own or that of its leaf that takes the focus, as a text field's is (#759), or the
+  nearest described view's around the opener, with the ring drawn there if it was drawn, and to the control focused at
+  start, or the main one, when Tab does not stop on that control, such as a group's. Escape held down closes one overlay
+  alone: its repeats close no other and leave the focus where it was given back. A focus that was never moved into the
+  overlay stays where it is. An overlay of views one of whose views is marked `focused_at_start`, as the kit's panel is,
+  has the focus on that view as it opens, and while it is open no key goes past the overlays to the page but Escape,
+  where none of them closes by it, and one that types text, with neither Control nor Command held and no control
+  character for its text, while a field of an overlay has the text input, which goes on to the host (#197). The ring
+  leaves the closing overlay's views at once, while they still go away; it stays on a view of an overlay that another
+  overlay opened over, where the focus still is, as on a view of the page. A menu or a calendar passes on what it does
+  not take, such as Backspace or a paste, so the views and the shell under it may act on it (`docs/not-yet.md`). A
+  dialog is modal: of the events it is offered, it hands back to the host only a key that types text, for the host's
+  text input, and nothing under it sees any of them. A view marked `describe_in` has its overlays described inside the
+  control it names; a view that describes itself, such as the info sidebar's Note Actions button since #565, has its
+  overlays described inside its own control. While an overlay takes the pointer, the views under it still follow where
+  the pointer is for hovering. An overlay opened by a view inside another, such as a panel's menu or its dialog, is
+  mounted, laid out and drawn like one of the tree, just above the overlay its opener lies in, and is described inside
+  its opener's control there (#760). It is offered events first, and Escape or a press outside it closes it alone. What
+  a menu does not take goes to the overlay of views under it, not past it to the tree: a key or a text command to its
+  focused view, a pointer to the topmost open overlay with a view at the point, and Tab, which closes the menu, moves on
+  among that overlay's views. A menu or a dialog of one leaf takes none of the kit's focus, so it stays on the button
+  that opened it by key, and where it was when a press opened it. An overlay goes with the one its opener lies in, and
+  is not opened again while that one goes away. It sends no closing action then, so the app's value is left as it was,
+  and the overlay shows again when the lower one opens next unless the app turned that value false.
+- Notebook's menus, dialogs and day picker are such overlays (#339): the notebook switcher's menu and its notebook
+  dialogs over the switcher, the note list filter menu and Delete All over the note list filter button, a row's menu and
+  its Delete dialogs over the row, and the note actions menu, the written day's day picker, and Delete Note's dialog
+  over the Note Actions button of the note's header. The shell keeps which one is open, and forgets it once its opener
+  no longer shows: the notes sidebar hides, the row leaves the list, the header leaves the view. A dialog that goes so
+  gives the notebook view its text input back, as an answered one does.
 - No script switches the notebook while a row's menu is open, as #339 asked, since nothing can switch it then. A
   press anywhere outside an open menu closes the menu and reaches nothing under it, and no key or menu bar item
   switches notebooks. Another device deleting the open notebook does not switch it either, menu or not
@@ -624,22 +626,21 @@ content where there is room, and scrolls in what room there is where there is no
   where it has another kind or takes presses. `bare_paper()` makes a view's own surface bare whatever its hit kind, as a
   sidebar's is, and a leaf may answer for itself (`is_bare_paper`), as the notebook view and a dialog do.
 - As built (#328): `KitApp` holds one `KeyboardFocus`, whose main control is the root view, by its name with part 0, and
-  whose stops are the views' and leaves' descriptions in tree order. Tab from a main control that
-  is not described moves as from any control but the text area, and Tab with no stop to move to is not
-  taken. A key goes to the focus's own keys, then to the view that describes the focused control,
-  or the root while the focus is on an undescribed main control: for a described view the leaves inside it
-  that describe nothing (#575, "Leaves"), then its leaf, then its `on_key`, then, for Return or Space, its press;
-  then up through the views around it, each its leaf and then its `on_key`; then to `other_events`.
-  Since the focus's own keys come first, a focused leaf never sees Tab or Left and Right in a group of buttons, but
-  for a group of segments alone, whose own keys Left and Right are: a choice, or a bar described as a group that
-  holds a segmented control alone. Escape
-  is the exception: it goes to the views first, and gives the focus back only when none took it, so a text field cancels
-  with it and keeps the focus. A view marked `focused_at_start` has the focus when the app starts. When no such view
-  describes a control then, such as one shown only once the app's data loads, the first one described gets it
-  after the event or frame in which it is first described, if the focus is on the main control then, however it got back
-  there; a warm-up starts nothing (#536). The host's text input follows, and the leaves that follow the views are told
-  where the focus is. Escape that no view takes and that closes no overlay of views, a focused control that is gone or
-  disabled when the next key comes, and `FocusRequest::BackToStart` share one rule (`KeyboardFocus::go_back_to_start`,
+  whose stops are the views' and leaves' descriptions in tree order. Tab from a main control that is not described moves
+  as from any control but the text area, and Tab with no stop to move to is not taken. A key goes to the focus's own
+  keys, then to the view that describes the focused control, or the root while the focus is on an undescribed main
+  control: for a described view the leaves inside it that describe nothing (#575, "Leaves"), then its leaf, then its
+  `on_key`, then, for Return or Space, its press; then up through the views around it, each its leaf and then its
+  `on_key`; then to `other_events`. Since the focus's own keys come first, a focused leaf never sees Tab or Left and
+  Right in a group of buttons, but for a group of segments alone, whose own keys Left and Right are: a form's segmented
+  control, or a bar described as a group that holds a segmented control alone. Escape is the exception: it goes to the
+  views first, and gives the focus back only when none took it, so a text field cancels with it and keeps the focus. A
+  view marked `focused_at_start` has the focus when the app starts. When no such view describes a control then, such as
+  one shown only once the app's data loads, the first one described gets it after the event or frame in which it is
+  first described, if the focus is on the main control then, however it got back there; a warm-up starts nothing (#536).
+  The host's text input follows, and the leaves that follow the views are told where the focus is. Escape that no view
+  takes and that closes no overlay of views, a focused control that is gone or disabled when the next key comes, and
+  `FocusRequest::BackToStart` share one rule (`KeyboardFocus::go_back_to_start`,
   #534): the focus goes back to the view focused at start while it is described and not disabled, and to the main
   control otherwise, Escape from the main control too, so in the notebook the notebook view gets it back after Escape on
   a sidebar's control. Escape leaves whether the focus is drawn as it was, and Escape while the focus is already where
@@ -715,12 +716,13 @@ and which compares by the pointer. So:
 - `KitParts::keeps_last_frame` says from the model whether to hand the host the last frame again, as the notebook does
   while a far place is read (ADR 0013).
   A kept frame skips the focus ring's drawing, the check switch's pass and the leaves' wish for another frame.
-- On a host that draws the selection, the view of the leaf whose text input document the kit lends the host, the
-  focused leaf that holds one or else a leaf that holds its own, is followed in its parent's group by the slot of the
-  platform's selection views, at the view's laid-out place less its group numbers' offset, clipped to what of it
-  shows. Only that one leaf emits it, so any text holder can: the notebook view's leaf, or a focused text field.
-- On a host whose paste control is the platform's, the slot of the paste control that the first view in tree order
-  places, through the leaf trait's `paste_control`, ends the root's list, after every overlay.
+- On a host that draws the selection, the view of the leaf whose text input document the kit lends the host, the focused
+  leaf that holds one or else a leaf that holds its own, is followed in its parent's group by the slot of the platform's
+  selection views, at the view's laid-out place less its group numbers' offset, whole: the clips around it cut it. Only
+  that one leaf emits it, so any text holder can: the notebook view's leaf, or a focused text field.
+- On a host whose paste control is the platform's, a view that the control lies over, by
+  `View::platform_paste_control_over`, is followed in its own group by the control's slot, in the page and in an overlay
+  alike. So is the platform version of a segmented control on a host that has one.
 - An event `other_events` turns into an action is reported `Handled`, whatever applying it does
   (`docs/not-yet.md`).
 - Stamping the values draws the notebook view once a frame has moved the shell on, which keeps the last frame's
@@ -734,15 +736,16 @@ changed no value and left the focus, it tells them nothing (#560); it still take
 tells them when one moved the focus. So:
 
 - `ViewsSeen::focus`, a `FocusSeen`, tells each such leaf the control the kit's focus is on and whether the kit draws
-  its ring, every time and not only when a view moved it. A leaf asks to move the focus through
-  `Leaf::take_focus_request`. The kit takes the requests each time it tells the leaves, once before telling
-  them and once after, and once more after an event's actions are applied, when it asks for a frame. There are two kinds
-  of request. `FocusRequest::MoveTo { control, cause }` moves the focus to a control a view describes, and
-  `FocusRequest::BackToStart { cause }` moves it to the view marked focused at start, or else the main control. Of
-  several requests in one take the last usable one wins. The `FocusCause` says whether the ring shows
-  (`FocusSeen::ring_shows`): a `Key` shows it, a `Pointer` hides it and the `App` leaves it as it was. The kit moves the
-  focus, follows the host's text input to it as a move by a view does, and tells the leaves the new focus in
-  the same event.
+  its ring, every time and not only when a view moved it. `ViewsSeen::text_input_under_overlay` tells it whether the
+  field of an open dialog holds the host's text input, or it stopped under an alert of the platform's (#1169), with the
+  name of the overlay that stopped it (#1170). A leaf asks to move the focus through `Leaf::take_focus_request`. The kit
+  takes the requests each time it tells the leaves, once before telling them and once after, and once more after an
+  event's actions are applied, when it asks for a frame. There are two kinds of request. `FocusRequest::MoveTo {
+  control, cause }` moves the focus to a control a view describes, and `FocusRequest::BackToStart { cause }` moves it to
+  the view marked focused at start, or else the main control. Of several requests in one take the last usable one wins.
+  The `FocusCause` says whether the ring shows (`FocusSeen::ring_shows`): a `Key` shows it, a `Pointer` hides it and the
+  `App` leaves it as it was. The kit moves the focus, follows the host's text input to it as a move by a view does, and
+  tells the leaves the new focus in the same event.
 - As built (#533): the kit keeps a `MoveTo` whose control no view describes yet, so that a request for a field that an
   action of the same event shows, such as search's field when search opens, moves the focus once the actions are applied
   and the tree laid out, within that event. When a request starts to wait the kit asks for a frame, and it tries the
@@ -1064,22 +1067,21 @@ to give it back.
   that goes raises its layer's content number.
 - **Branches left out** (#668). The frame's walks of the tree, the two of the layout and the one that draws it, leave
   out a branch nothing changed: the view of a component or of a list's row, or any other view with views inside it but
-  the root (#675), and every view inside it. Asking each view
-  what it read is itself a walk, so each such view keeps a flat list of the reactive values and worker values its
-  branch was last worked out from, through any derived values between (`reactive_values::GatheredReads`), and a branch
-  inside it keeps its own. The list is gathered again in the frame that draws the branch after a value in it changed,
-  and in every frame that draws it while a view in it is a scroll view or is out of sight, since one coming into sight
-  reads values it had not. It is stamped from the branch's update walk, so that a value written while the branch is
-  placed or drawn gathers it again. A branch is visited when a value in its list has a newer stamp than the walk's last
-  visit; when its laid-out place or size changes; when its parent's place does, with the part of the app area that
-  shows there, the host's state and whether a view around it is out of reach; when the scale or the leaf the selection
-  views follow changes; and in the frame's later walks once an earlier one visited it. The walk that draws gives the
-  last frame's group again, with the stamps and the covered rectangle it added to its layer. Dropping any scope that
-  held values counts as a change of every list, since a value between may be gone. The frame's time is in a list only
-  while the branch's last run read it, so a branch that has come to rest is left out. Three things move without a value
-  in the list changing, so a branch that holds one is visited in every frame while it does: a list's row gliding into
-  place, a scroll view whose host's scroller is not settled, and an overlay mounted from inside it, open or going.
-  An event's walk for changed reads leaves a branch out the same way, but for one that holds a paste control.
+  the root (#675), and every view inside it. Asking each view what it read is itself a walk, so each such view keeps a
+  flat list of the reactive values and worker values its branch was last worked out from, through any derived values
+  between (`reactive_values::GatheredReads`), and a branch inside it keeps its own. The list is gathered again in the
+  frame that draws the branch after a value in it changed, and in every frame that draws it while a view in it is a
+  scroll view or is out of sight, since one coming into sight reads values it had not. It is stamped from the branch's
+  update walk, so that a value written while the branch is placed or drawn gathers it again. A branch is visited when a
+  value in its list has a newer stamp than the walk's last visit; when its laid-out place or size changes; when its
+  parent's place does, with the part of the app area that shows there, the host's state and whether a view around it is
+  out of reach; when the scale or the leaf the selection views follow changes; and in the frame's later walks once an
+  earlier one visited it. The walk that draws gives the last frame's group again, with the stamps and the covered
+  rectangle it added to its layer. Dropping any scope that held values counts as a change of every list, since a value
+  between may be gone. The frame's time is in a list only while the branch's last run read it, so a branch that has come
+  to rest is left out. Three things move without a value in the list changing, so a branch that holds one is visited in
+  every frame while it does: a list's row gliding into place, a scroll view whose host's scroller is not settled, and an
+  overlay mounted from inside it, open or going. An event's walk for changed reads leaves a branch out the same way.
 - **Plain views left out** (#675). A view that neither scrolls, lists, opens an overlay, shows views that come and go,
   has the focus at the start nor holds a leaf but the kit's words is plain, which holds from its mount on. The
   walks for scrolling, overlays, what leaves ask for and the followers of the views leave out a view that is plain with
@@ -1087,22 +1089,21 @@ to give it back.
 - **Nested layers** are each their own: the outer layer's content number and covered rectangle leave out an inner
   layer's views and group numbers, but note its size and its shown-when value, since those move the views after it. That is right only for a renderer that keeps the inner layer as its own
   image, drawn over the outer one; one that keeps the outer layer whole must draw the inner layers in it again.
-- **Slots.** A platform view slot names a view the host owns, where it goes and what clips it (#341). A view whose
-  group holds a slot gets no layer group, even when it declares one: the kit adds what its layer would have added up
-  to, its stamps and what it covers, to the layer around it, and the layers inside it stay. The
-  root is the one layer group that may hold slots. The display list refuses a slot in a layer group below
-  the top level, and in a group that is scaled, turned or faded, in debug builds; the kit's views keep it out of both,
-  as no fade or scaling lies around a text holder or the root's end.
+- **Slots.** A platform view slot names a view the host owns and the rectangle it takes (#341, #1162). It lies in the
+  group of the view it lies over, so it is moved, clipped, scaled and faded as that view is. A view whose group holds a
+  slot gets no layer group, even when it declares one: the kit adds what its layer would have added up to, its stamps
+  and what it covers, to the layer around it, and the layers inside it stay. The root is the one layer group that may
+  hold slots. The display list refuses a slot in a layer group below the top level, and in a group that is turned, in
+  debug builds.
 - The frame is one group, the root's, holding each view's group in tree order: its own drawing, then its children's.
 - An offset at rest is rounded to whole device pixels. While a far place is read, the kit hands the host the last
   frame again (ADR 0013).
 
 ## The kit's views
 
-A text leaf, buttons and rows, a scroll view (ADR 0015), a scrolled list of rows by key, a text field, a menu, a
-dialog, a calendar, a form with its choice and menu row, panes panned between, side panels, an animation and a
-platform view slot. Each is described here
-by the ticket that builds it.
+A text leaf, buttons and rows, a scroll view (ADR 0015), a scrolled list of rows by key, a text field, a menu, a dialog,
+a calendar, a form with its segmented control and menu row, panes panned between, side panels, an animation and a
+platform view slot. Each is described here by the ticket that builds it.
 
 - **The text** (#327): one line of a property's words in a `TextLook`, its paragraph style and its ink, measured by
   its layout.
@@ -1336,18 +1337,12 @@ by the ticket that builds it.
     them into a display list, for the renderer's warm-up. It shows a view it is given the name of held, and
     scrolls a bar by the name of its scroller, with no pointer and no scroll event. Its views declare no layers, send
     nothing and ask the host for nothing, and dropping it drops every value they made.
-  - **The platform's paste control over a button** (#653): `platform_paste_control_over(look)`, on a button or any
-    view, lays the platform's paste control over it, in the colours, opacity and scaling of a property's
-    `PasteControlLook`, or none for `None`. The kit gives the place: the view's, as the scroll leaves it in the same
-    frame, clipped to the nearest view around it that clips, the bar's capsule, and none while none of the view lies
-    inside that. While the bar is out of reach the control takes no press. The slot is emitted as the paste control's
-    slot below is.
-- **The paste control's slot** (#337, #341): `paste_control_slot(place)`, a leaf of no size that emits the slot of
-  the platform's paste control where a property says, on a host whose paste control is the platform's, through the
-  leaf trait's `paste_control`: the first such view in tree order that gives one, or that lies under one by
-  `platform_paste_control_over`. The slot goes at the end of the
-  root's list, over everything, and carries the toolbar's opacity, scaling and colours, since a slot sits in no group
-  that fades or scales.
+  - **The platform's paste control over a button** (#653): `platform_paste_control_over(look)`, on a button or any view,
+    lays the platform's paste control over it, in the colours of a property's `PasteControlLook`, or none for `None`.
+    The control's slot follows the view in its group, so it scrolls, is clipped, fades and scales with it, and there is
+    none while none of the view shows. While the bar is out of reach, or the overlay it lies in is going, the control
+    takes no press. A view of the app's own over the control that takes a finger keeps it, a handle of a drag among them
+    (`Node::leaves_finger_to_platform_view_at`).
 - **The menu** (#339): `menu(shown, MenuEvents { chosen, closed })` shows a menu from a property of a
   `MenuShown`: its content, where it opens from and what opened it. It is meant as an overlay: it opens once,
   when it is mounted, at the time of the event that mounted it, inside the app area, takes every pointer while it is
@@ -1360,10 +1355,11 @@ by the ticket that builds it.
   taken is refused as it is typed. It takes every press, and every key but one that types text, which it leaves for
   the host's text input to bring to its field, so a shortcut does nothing under it. It holds the host's text input
   while it has a field, and sends `answered` with the button pressed, the field's text.
-- **The calendar** (#339): `calendar(shown, CalendarEvents { set, cancelled })` shows a calendar in a panel from a
-  property of a `CalendarShown`, opened once when mounted, and sends `set(day)` or `cancelled()`.
-- **The day picker** (#1097): `day_picker(shown, DayPickerEvents { set, cancelled })` hands a `DayPickerShown`, what the
-  day is for and the day it opens on, to a host whose `day_pickers` is `Platform`, and sends the same.
+- **The day picker** (#339, #1097, #1170): `day_picker(shown, DayPickerEvents { set, cancelled })` lets a person choose
+  a day, from a property of a `DayPickerShown`, opened once when mounted, and sends `set(day)` or `cancelled()`. On iOS,
+  where the host's `day_pickers` is `Platform`, the platform's shows, which is handed what the day is for and the day it
+  opens on. Elsewhere it is the kit's calendar in a panel. `day_picker_wanting` takes the version wanted on each
+  platform (`docs/design/native-views.md`).
 
 ## The list
 
@@ -1457,13 +1453,16 @@ nothing (#1154), so the rows and headers that scroll under the buttons are seen 
 
 The `menu` view shows a column of items in a panel that floats over everything but a dialog.
 
-On a host whose menus are the platform's, the Mac's and the iPhone's, the view draws and describes nothing, and keeps the pointer from
-what lies under it: it hands its content to the host with `ShowMenu` as it is mounted, and sends `chosen` and `closed`
-when the host answers
+It is an adaptive component (`docs/design/native-views.md`): `MENU_VERSIONS` wants the platform's on every platform, so
+a host that shows menus, the Mac's and the iPhone's, shows its own. `menu_wanting` takes other versions for one use, and
+a button that opens such a menu under a resting finger says the same with `opens_menu_wanting_under_a_resting_finger`.
+The version is picked as the menu opens, and stays until it closes.
+
+The platform's draws and describes nothing, and keeps the pointer from what lies under it: it hands its content to the
+host with `ShowMenu` as it is mounted, and sends `chosen` and `closed` when the host answers
 (`docs/design/host-contract.md`, "Menus the platform shows"). It sends `CloseMenu` when it goes before the answer. So
-whoever shows a menu says the same on every host, and what follows is of the menu the kit draws. A menu from text is
-the kit's on every host: iOS opens its own over what it opens from, which would hide the word the menu is about. The
-iPhone's choices for a misspelled word are no menu of the kit's but a bar (`docs/design/spelling.md`, "The iPhone").
+whoever shows a menu says the same on every host, and what follows is of the menu the kit draws. The iPhone's choices
+for a misspelled word are no menu of the kit's but a bar (`docs/design/spelling.md`, "The iPhone").
 
 ```rust
 pub enum MenuItem<K> {
@@ -1479,7 +1478,7 @@ pub struct MenuContent<K> { pub id: ControlId, pub label: String, pub items: Vec
 pub struct MenuShown<K> { pub content: MenuContent<K>, pub from: MenuFrom, pub opened_by: MenuOpenedBy }
 pub struct MenuEvents<K, A> { pub chosen: fn(K) -> A, pub closed: fn() -> A }
 
-pub enum MenuFrom { Control(Rect), Text(Rect), Point(Point), PointOverText(Point) }
+pub enum MenuFrom { Control(Rect), Point(Point), PointOverText(Point), PointOverWord { point: Point, word: Rect } }
 pub enum MenuOpenedBy { Key, Press, Release }    // only a press still down may be let go on an item to choose it
 ```
 
@@ -1508,8 +1507,9 @@ a section, or a submenu, needs an item that a list keeps. `destructive_in_a_row`
   and never chosen, and the keys still stop on it, so that its second line can be read. A destructive item's label
   is in the destructive colour.
 - **Where it opens.** The room is the app area less 8 on every side.
-  - From a control or from text: 4 below it, its leading edge at the control's; 4 above it when it does not fit below and fits
-    above; otherwise on the side with more room, as tall as that room.
+  - From a control, or from the word of `PointOverWord`, where a platform's opens at the point: 4 below it, its leading
+    edge at the control's; 4 above it when it does not fit below and fits above; otherwise on the side with more room,
+    as tall as that room.
   - At a point, as a context menu: its top leading corner at the point; when it does not fit below the point, its
     bottom corner there.
   - A submenu: beside its item on the trailing side, lapping 4 over the parent, its first item level with the
@@ -1585,7 +1585,8 @@ pub enum TextFieldShape { Capsule, Rounded }
 - **The caret and the selection.** On a host that draws neither, the field draws a caret 2 wide in the ink, the
   height of its line, which does not blink yet (`docs/not-yet.md`), and the selection as a fill of
   `text_selection` behind the text. Composing text is underlined as the notebook view underlines it. On a host that
-  draws them (`draws_caret`, `draws_selection`), the field draws neither and answers the document's rectangles, and
+  draws them (`draws_caret`, `draws_selection`), the field draws neither and answers the document's rectangles, a
+  selection wider than its room only as wide as the room, so that no highlight or handle lies outside the field, and
   where the host runs the selection gestures the app answers `HitKind::Text` over the field's text, and
   `HitKind::SelectionHandle` inside the field near each end of its selection.
 - **The pointer**, on a host that runs no selection gestures of its own: a press puts the caret at the nearest
@@ -1613,8 +1614,12 @@ pub enum TextFieldShape { Capsule, Rounded }
 
 ## The dialog
 
-The `dialog` view asks one thing and waits for the answer. While it shows it takes every key but one that types text,
-and every press, and the rest of the app area is dimmed.
+The `dialog` view asks one thing and waits for the answer.
+
+It is an adaptive component, as the menu is: `DIALOG_VERSIONS` wants the platform's on every platform, and
+`dialog_wanting` and `dialog_checking_wanting` take other versions for one use (#1169). The version is picked as the
+dialog opens. What follows is the kit's own, and the end of this section is the platform's. While the kit's shows it
+takes every key but one that types text, and every press, and the rest of the app area is dimmed.
 
 ```rust
 pub struct DialogContent {
@@ -1668,13 +1673,13 @@ pub struct DialogEvents<A> { pub answered: fn(DialogAnswer) -> A }
   problem line as the field's `problem`, and its buttons. While one shows, the script runner and a later screen
   reader take only its parts as reachable.
 
-**On a host whose alerts are the platform's** (`HostAbilities::alerts`, ADR 0024) the view draws and describes nothing,
-and holds no text input. It hands the host its title, message, field and buttons as an alert and sends `answered` with
-what the host answers, by the same `DialogAnswer` (`docs/design/host-contract.md`, "Alerts the platform shows"). It
-checks the field's text with the same `problem` function each time the host says it changed, and shows the problem from
-the first change on. While it is open it is still modal: it takes every event the host may send. No view under it
-takes the host's text input then, and the one that had it, such as the search field, takes it again afterwards. A dialog
-with no `Cancel` button is the kit's on every host.
+**The platform's version**, on a host whose alerts are the platform's (`HostAbilities::alerts`, ADR 0024), draws and
+describes nothing, and holds no text input. It hands the host its title, message, field and buttons as an alert and
+sends `answered` with what the host answers, by the same `DialogAnswer` (`docs/design/host-contract.md`, "Alerts the
+platform shows"). It checks the field's text with the same `problem` function each time the host says it changed, and
+shows the problem from the first change on. While it is open it is still modal: it takes every event the host may send.
+No view under it takes the host's text input then, and the one that had it, such as the search field, takes it again
+afterwards. A dialog with no `Cancel` button is the kit's on every host.
 
 A wheel or a trackpad over the scrim still scrolls the notebook on a host that owns its scrollers
 (`docs/open-questions/0004-scrolling-behind-a-dialog.md`).
@@ -1766,15 +1771,15 @@ heading below:
 
 | The row's value | Its view |
 |---|---|
-| One of two to four | `choice` |
+| One of two to four | `segmented_control` |
 | One of more than four | `menu_row`, a button that opens the kit's menu |
 | An amount | `slider`, across the whole row, which holds its own name |
 | Words a person types, which can be refused | `text_field_following_marked`, the kit's text field that follows a value and has a problem, or `text_field_marked`, which keeps its own text |
 
-The choice, the menu row and the slider do not keep the value they show: the app does, handing it in as a property and
-changing it by the action they send. A text field that follows a value shows the app's too, and the app keeps an edit
-with a problem in that value, apart from what it stores. `text_field_marked` keeps its own text, which starts empty,
-and is handed only its problem.
+The segmented control, the menu row and the slider do not keep the value they show: the app does, handing it in as a
+property and changing it by the action they send. A text field that follows a value shows the app's too, and the app
+keeps an edit with a problem in that value, apart from what it stores. `text_field_marked` keeps its own text, which
+starts empty, and is handed only its problem.
 
 The form itself, as built (#753), is these functions in `form.rs`:
 
@@ -1807,8 +1812,8 @@ The `ControlsApp` page `form` shows it, and the scripts `form-wraps-a-wide-view-
 `form-tab-visits-each-row-and-a-hidden-row-takes-no-room` and `form-rows-at-a-finger-s-sizes` check it. The page holds
 one of each of the views below too, but for the form's button, which the settings pane's scripts show, and
 `form-with-one-of-each-under-a-mouse` and `form-with-one-of-each-with-a-finger` (#198) compare the whole page in a
-narrow room with a stored image: the field "Name" marked, the row "Wide" wrapped, the choice, the menu row and the
-slider. The page lies in a scroll view, so it scrolls where the app area is lower than it.
+narrow room with a stored image: the field "Name" marked, the row "Wide" wrapped, the segmented control, the menu row
+and the slider. The page lies in a scroll view, so it scrolls where the app area is lower than it.
 
 ### The form's button
 
@@ -1816,32 +1821,42 @@ slider. The page lies in a scroll view, so it scrolls where the app area is lowe
 a `bar_button` worded `label` at the form's sizes, in the host's theme, at the leading side. It sends `pressed` on the
 release of a press and on Return or Space, and while `enabled` is false it is drawn faded and described as disabled.
 
-### The choice
+### The segmented control
 
-As built (#754), `choice(name, label, chosen, segments)` in `choice.rs` is the bar's segmented control at the form's
-sizes, for two to four values, one chosen by its index. Each `ChoiceSegment` gives its view's name, its words, which
-also label it, and the action that chooses it.
+`segmented_control(name, label, chosen, segments)` in `segmented_control.rs` is an adaptive component
+(`docs/design/native-views.md`): the platform's own where the host has one and the use wants it, by default on iOS, and
+the drawn version elsewhere (#1161, #1165). `segmented_control_wanting` takes the versions a use wants. As built (#754),
+the drawn version is the bar's segmented control at the form's sizes, for two to four values, one chosen by its index.
+Each `FormSegment` gives its view's name, its words, which also label it, and the action that chooses it.
 
-- **Built on the bar's.** `bar_segmented_control` and the choice share `segmented_control` in `bar_segments.rs`: the
-  track, and the raised fill that slides to the chosen segment over `segment_slide_millis`. Each segment is a
-  `bar_button`, which sends its action as a press on it is let go over it. The choice follows the host's theme as a
-  form's rows do, and hands the control a theme whose segment sizes are the choice's: `choice_height`, 28 / 36, for the
-  control and its track, `choice_segment_width`, 72 / 84, for each segment, or the width its own words need with
-  `choice_segment_least_side_room`, 6, on each side, as "EB Garamond" does, no lead, and the words' type for the
-  segments' words. Only the segment with long words is wider (#709), so that System and EB Garamond fit beside
-  their label. The raised fill's width goes from one segment's to the next's as it slides between them.
+- **Built on the bar's.** `bar_segmented_control` and the drawn version share `sliding_segments` in `bar_segments.rs`:
+  the track, and the raised fill that slides to the chosen segment over `segment_slide_millis`. Each segment is a
+  `bar_button`, which sends its action as a press on it is let go over it. The drawn version follows the host's theme as
+  a form's rows do, and hands the control the theme of form rows, whose `segment_track` and `segment_on_fill` are
+  `form_control_track` and `form_control_fill` ("The theme") and whose segment sizes are the form's:
+  `form_control_height`, 28 / 36, for the control and its track, `form_segment_width`, 72 / 84, for each segment, or the
+  width its own words need with `form_segment_least_side_room`, 6, on each side, as "EB Garamond" does, no lead, and the
+  words' type for the segments' words. Only the segment with long words is wider (#709), so that System and EB Garamond
+  fit beside their label. The raised fill's width goes from one segment's to the next's as it slides between them.
 - **Keys.** It is one Tab stop, since it is described as a group of segments alone. While it has the focus, Left and
   Right send the action of the segment before or after the chosen one. The focus's own keys leave Left and Right to a
-  group of segments alone (`KeyboardFocus::handle_key`), and the choice takes them through `on_key_for_kit`, which
+  group of segments alone (`KeyboardFocus::handle_key`), and the control takes them through `on_key_for_kit`, which
   reads the chosen index; at an end it does not take the key that points past it, which goes on up. A press on a
   segment leaves the focus where it was, as on the bar's segmented control, and with none chosen, which `chosen` says
   as `None`, Left and Right send nothing.
-- **Described** as a `Group` labelled by the row's label and named by the choice's name, holding its segments as
+- **Described** as a `Group` labelled by the row's label and named by the control's name, holding its segments as
   `Segment`, the chosen one `On`.
+- **The platform version** (`platform_segmented_control.rs`) is a leaf that draws nothing and has the slot of the
+  platform's control. It is as large as the host last said the control is, and as the drawn version until it first did.
+  A segment chosen in the control goes to the leaf of the view with the slot's key, which sends the segment's action.
+  Its keys and descriptions are the drawn version's, but that its segments are described as of one width.
 
 The page `form` holds it in a group "Choice", a row "Size" of "Small", "Medium" and "Large", with words below the form
-that read back the value chosen. The scripts `form-choice-chosen-by-a-press`, `form-choice-chosen-by-left-and-right`
-and `form-choice-is-one-tab-stop` check it, and `form-rows-at-a-finger-s-sizes` its finger's sizes.
+that read back the value chosen. It wants the drawn version on every platform, so that the phone's test host draws one
+too, which `segmented-control-that-wants-ours-is-ours-on-the-iphone` checks. The settings' are the platform's there
+(`settings-pane-on-the-iphone-shows-the-platform-s-segmented-controls`). The scripts
+`form-segmented-control-chosen-by-a-press`, `form-segmented-control-chosen-by-left-and-right` and
+`form-segmented-control-is-one-tab-stop` check it, and `form-rows-at-a-finger-s-sizes` its finger's sizes.
 
 ### The menu row
 
@@ -1851,11 +1866,11 @@ opens the kit's menu of the values. Each `MenuRowValue` gives the key that answe
 key of the item chosen into the row's action. `values` is a property, so the words may change while the row shows; an open menu keeps the items it
 opened with.
 
-- **Its button** is a `bar_button` showing the chosen value's words, as a worded button is drawn, at the theme of a
-  form row's sizes it shares with the choice (`host_theme_at_form_row_sizes` in `form.rs`), so `choice_height`,
-  28 / 36, tall, in the host's theme.
-- **A finger that rests** on a button whose press opens a menu opens it while it is still down, on a host whose `menus`
-  are the platform's (`opens_menu_under_a_resting_finger`, #1086): after 150 ms on a button that stays where it is, the
+- **Its button** is a `bar_button` showing the chosen value's words, as a worded button is drawn, in the theme of form
+  rows it shares with the segmented control (`host_theme_of_form_rows` in `form.rs`), the host's theme at a form row's
+  sizes, so `form_control_height`, 28 / 36, tall.
+- **A finger that rests** on a button whose press opens a menu opens it while it is still down, where that menu is
+  the platform's (`opens_menu_under_a_resting_finger`, #1086): after 150 ms on a button that stays where it is, the
   note list filter button and the notebook switcher, and after 300 ms on one that scrolls with what is around it, this
   row and Note Actions, as iOS's own menu buttons do (`docs/research/ios-native-menus.md`, "How long iOS's own buttons
   wait"). The platform then follows the finger into the menu, and its lift sends nothing. A finger that moves further
@@ -1889,12 +1904,12 @@ opened with.
   as its value, and `Expanded` while its menu is open; it is one Tab stop.
 
 The page `form` holds a row "Colour" in the group "Choice", a menu row of six colours, with words below the form that
-read back the colour chosen. The scripts `form-menu-row-chosen-by-a-press` and `form-menu-row-chosen-by-keys` check
-it, `form-menu-row-in-a-scrolled-body-opens-its-menu-at-the-row`, `form-menu-row-panned-and-tapped-with-a-finger`,
+read back the colour chosen. The scripts `form-menu-row-chosen-by-a-press` and `form-menu-row-chosen-by-keys` check it,
+`form-menu-row-in-a-scrolled-body-opens-its-menu-at-the-row`, `form-menu-row-panned-and-tapped-with-a-finger`,
 `form-menu-row-tapped-after-a-flick`, `form-menu-row-on-a-host-that-owns-its-scrollers` and
 `form-menu-row-in-a-body-the-macs-scroller-moved` check it in the page scrolled, where the app area is lower than the
-form, `form-choice-is-one-tab-stop` that it is one Tab stop after the choice, and `form-rows-at-a-finger-s-sizes` its
-finger's size.
+form, `form-segmented-control-is-one-tab-stop` that it is one Tab stop after the segmented control, and
+`form-rows-at-a-finger-s-sizes` its finger's size.
 
 ### The slider
 
@@ -1906,9 +1921,11 @@ side and its value's words at the trailing side, `slider_side_room`, 10 / 12, in
   the most, the step and the default, and a slider refuses, by a panic, ones out of order. A default between two steps, as
   the line height's is, is an amount offered like any other: a drag is caught at it, and one step by a key that would
   pass it stops at it. `SliderEvents` gives the words for an amount and the action for a `SliderChange`.
-- **Its drawing.** The bar is `segment_track`, and the same outline in `slider_fill`, cut at the value's place, lies over
-  it. The words are in the ink of the theme, which reads over both, and a label too long for the room is cut with an
-  ellipsis before the value is.
+- **Its drawing.** The bar is `form_control_track`, and the same outline in `slider_fill`, cut at the value's place,
+  lies over it. In the light that is a grey a step darker than the track, since white nearly disappears on the light
+  pane (#1242). The words are in the ink of the theme, which reads over both, in the light, on the iPhone's
+  sheet and the Mac's pane, at a contrast of 10.4 or more over the track and 8.5 or more over the fill. A label too long
+  for the room is cut with an ellipsis before the value is.
 - **What it sends.** One `SliderChange` for each value a drag gives it, `settled: false`, and the last once more,
   `settled: true`, as the drag ends, let go or cancelled. A press of the mouse is where its drag begins, so its change is
   settled as it is let go. A key, a double-click and a double tap send one settled change, and what would change nothing
@@ -1920,13 +1937,13 @@ side and its value's words at the trailing side, `slider_side_room`, 10 / 12, in
   The second press of a double-click, or the second tap of a double tap, puts the slider there in one change. The first
   press of a double-click has set it where it lies, since no press can know that another follows. The rest
   of the second press does nothing, moved or let go.
-- **Keys.** It is one Tab stop. Left and Right move it a step, with Shift ten, and Home and End go to its ends. The steps
-  are the ones a drag offers, counted from the least, so a key from an amount between two goes to the next one, and only
-  Shift's ten pass the default. A key goes on past an amount whose words are the ones shown, so each press that moves it
-  changes what a person reads: Right from a line height of 15294, "1.53", goes to 15400, not to 15300. While it is dragged these keys are taken and do nothing. A press
-  leaves the focus where it was, as on the choice. Escape during a drag puts back the value from before it, settled,
-  wherever the focus is, since the kit offers Escape first to a leaf that holds the pointer and asks
-  for it (`Leaf::takes_escape_while_held`); the rest of that drag does
+- **Keys.** It is one Tab stop. Left and Right move it a step, with Shift ten, and Home and End go to its ends. The
+  steps are the ones a drag offers, counted from the least, so a key from an amount between two goes to the next one,
+  and only Shift's ten pass the default. A key goes on past an amount whose words are the ones shown, so each press that
+  moves it changes what a person reads: Right from a line height of 15294, "1.53", goes to 15400, not to 15300. While it
+  is dragged these keys are taken and do nothing. A press leaves the focus where it was, as on the segmented control.
+  Escape during a drag puts back the value from before it, settled, wherever the focus is, since the kit offers Escape
+  first to a leaf that holds the pointer and asks for it (`Leaf::takes_escape_while_held`); the rest of that drag does
   nothing.
 - **Described** as a `Slider` labelled by its label, with its value's words as its value, and `ValueSteps`, whether it can
   go a step up and a step down.
@@ -1968,7 +1985,8 @@ it.
 ## The calendar
 
 A calendar shows one month of days and lets a person choose one. It is shown with Cancel and Set in a
-panel beside the control that opened it, by the `calendar` view. The iPhone shows its platform's own in its place.
+panel beside the control that opened it, as the drawn version of the `day_picker` view. The iPhone shows its platform's
+own in its place, unless a use wants the calendar there.
 
 ```rust
 pub struct CalendarDay { pub year: i32, pub month: u8, pub day: u8 }
@@ -2007,9 +2025,10 @@ pub struct CalendarContent {
 | Home, End | The first or the last day of the week |
 | Page Up, Page Down | The same day a month before or after, or that month's last day when it has no such day |
 
-- **On a host whose day pickers are the platform's** (`HostAbilities::day_pickers`) the calendar is not shown: the opener
-  opens a `day_picker` view in its place, which draws and describes nothing and holds no text input. While it is open it is
-  modal, as a dialog the platform shows is (`docs/design/host-contract.md`, "Day pickers the platform shows").
+- **Where the platform's day picker shows** in its place, on iOS where the host has one (`HostAbilities::day_pickers`),
+  the view draws and describes nothing and holds no text input, and the kit tells a leaf under it that holds its own
+  that it stopped (`ViewsSeen::text_input_under_overlay`), so no opener asks which shows. While it is open it is modal,
+  as a dialog the platform shows is (`docs/design/host-contract.md`, "Day pickers the platform shows").
 - **The panel** holds the calendar, then 12, then Cancel and Set as a dialog's buttons. It has the menu's fill,
   hairline, shadow and corners of radius 14, with 12 between its edge and what it holds, and is 220 / 304 wide. It opens from a control and is placed as a menu is. It dims nothing. Like a menu it is offered
   every key while it shows without taking the focus, with a dialog's keys and the calendar's; a press outside it is
@@ -2219,6 +2238,9 @@ The colours of the panels and fields, with the ink and the paper those of the to
 | `secondary_ink` | the ink at 50% | the ink at 50% | A second line, a placeholder, a message, weekdays, a picture that is not pressed |
 | `destructive` | 201, 52, 37 | 255, 105, 97 | A destructive item's label, a destructive button's fill, a problem line, a swipe past its threshold |
 | `on_destructive` | 255, 255, 255 | 28, 27, 24 | The word on a destructive button |
+| `form_control_track` | 118, 118, 128 at 12% | 118, 118, 128 at 24% | The background of a form's segmented control, ours, and of a slider: that of iOS's segmented control, on every platform (#1235) |
+| `form_control_fill` | 255, 255, 255 | 235, 235, 245 at 30% | Over that track, a form's chosen segment: iOS's chosen segment, on every platform. The toolbar's headings keep `segment_track` and `segment_on_fill` |
+| `slider_fill` | 118, 118, 128 at 18% | `form_control_fill` | Over that track, a slider's filled part, on every platform (#1242) |
 | `field_fill` | 241, 240, 237 | 43, 41, 38 | A `Rounded` text field: the ink mixed into the paper at 7%, opaque, in the dark a fixed value close to that mix |
 | `text_selection` | 199, 220, 250 | 42, 70, 110 | Selected text in a field, the notebook view's own selection colour |
 | `scrim` | black at 20% | black at 20% | Behind a dialog |

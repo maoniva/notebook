@@ -50,8 +50,8 @@ impl DisplayList {
     ///
     /// # Panics
     ///
-    /// In debug builds, when the item holds a platform view slot inside a group that is scaled, turned or faded, or
-    /// inside a layer group that would not be at the top level of the list.
+    /// In debug builds, when the item holds a platform view slot inside a group that is turned, or inside a layer
+    /// group that would not be at the top level of the list.
     pub fn push(&mut self, item: DisplayItem) {
         let held = slots_held(&item);
         self.holds_slot |= held.slot;
@@ -187,6 +187,48 @@ pub enum DisplayItem {
 }
 
 impl DisplayItem {
+    /// The items a clip or a group holds, or `None` for an item that holds none.
+    #[must_use]
+    pub const fn held_items(&self) -> Option<&DisplayList> {
+        match self {
+            Self::Clip { items, .. } | Self::Group(Group { items, .. }) => Some(items),
+            _ => None,
+        }
+    }
+
+    /// The clip or group with `items` in place of those it holds.
+    ///
+    /// # Panics
+    ///
+    /// In debug builds, when the item holds none. In a release build it is then as it was.
+    #[must_use]
+    pub fn holding(&self, items: DisplayList) -> Self {
+        debug_assert!(
+            self.held_items().is_some(),
+            "only a clip or a group holds items"
+        );
+        match self {
+            Self::Clip {
+                rect,
+                corner_radius,
+                ..
+            } => Self::Clip {
+                rect: *rect,
+                corner_radius: *corner_radius,
+                items,
+            },
+            Self::Group(group) => Self::Group(Group {
+                offset: group.offset,
+                scaling: group.scaling,
+                turn: group.turn,
+                opacity: group.opacity,
+                layer: group.layer,
+                items,
+            }),
+            holds_none => holds_none.clone(),
+        }
+    }
+
     /// The item drawn `by` further right and down, with every item it holds: a group's own coordinates move with its
     /// offset, so its items stay as they are.
     #[must_use]
@@ -208,7 +250,7 @@ impl DisplayItem {
                 *items = std::mem::take(items).moved_by(by);
             }
             Self::Group(group) => group.offset = group.offset.plus(by),
-            Self::PlatformViewSlot(slot) => *slot = slot.moved_by(by),
+            Self::PlatformViewSlot(slot) => slot.rect = slot.rect.moved_by(by),
         }
         self
     }

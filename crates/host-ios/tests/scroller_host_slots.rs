@@ -5,7 +5,8 @@ use geometry::{Point, Rect, Scale, Scaling, Size};
 use host_apple::{ScrollerHost, SlotArea, SlotInArea};
 use host_contract::{
     App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
-    HostRequest, Lifecycle, PlatformPasteControl, PlatformViewSlot, SheetFrame, TextInputDocument,
+    HostRequest, LaidPlatformView, Lifecycle, PasteControlColours, PlatformView, PlatformViewSlot,
+    SheetFrame, SlotKey, TextInputDocument,
 };
 
 use crate::support::{AT_START, LATER, SHEET, set_sheet, starting_on_a_phone};
@@ -48,52 +49,59 @@ impl App for FrameGiver {
     }
 }
 
-const fn place(y: f32) -> ClippedPlace {
-    let rect = Rect::new(Point::new(20.0, y), Size::new(60.0, 30.0));
-    ClippedPlace {
-        rect,
-        clip: rect,
-        clip_corner_radius: 0.0,
+const fn slot(key: u64, view: PlatformView, y: f32) -> PlatformViewSlot {
+    PlatformViewSlot {
+        key: SlotKey(key),
+        view,
+        rect: Rect::new(Point::new(20.0, y), Size::new(60.0, 30.0)),
+        takes_presses: true,
     }
 }
 
-const fn control(y: f32) -> PlatformPasteControl {
-    PlatformPasteControl {
-        place: place(y),
+const fn selection(y: f32) -> PlatformViewSlot {
+    slot(1, PlatformView::SelectionViews, y)
+}
+
+const fn paste(y: f32) -> PlatformViewSlot {
+    let colours = PasteControlColours {
         ink: Colour::opaque(0, 0, 0),
         fill: Colour::opaque(255, 255, 255),
+    };
+    slot(2, PlatformView::PasteControl(colours), y)
+}
+
+fn laid(slot: PlatformViewSlot) -> LaidPlatformView {
+    LaidPlatformView {
+        key: slot.key,
+        view: slot.view,
+        place: ClippedPlace {
+            rect: slot.rect,
+            clips: Vec::new(),
+        },
         opacity: 255,
         scaling: Scaling::NONE,
         takes_presses: true,
     }
 }
 
-const fn selection(y: f32) -> PlatformViewSlot {
-    PlatformViewSlot::SelectionViews(place(y))
-}
-
-const fn paste(y: f32) -> PlatformViewSlot {
-    PlatformViewSlot::PasteControl(control(y))
-}
-
-const fn in_app_area(slot: PlatformViewSlot) -> SlotInArea {
+fn in_app_area(slot: PlatformViewSlot) -> SlotInArea {
     SlotInArea {
         area: SlotArea::App,
-        slot,
+        slot: laid(slot),
     }
 }
 
-const fn in_sheet(slot: PlatformViewSlot) -> SlotInArea {
+fn in_sheet(slot: PlatformViewSlot) -> SlotInArea {
     SlotInArea {
         area: SlotArea::Sheet,
-        slot,
+        slot: laid(slot),
     }
 }
 
 fn list(slots: &[PlatformViewSlot]) -> DisplayList {
     let mut list = DisplayList::new();
     for slot in slots {
-        list.push(DisplayItem::PlatformViewSlot(*slot));
+        list.push(DisplayItem::PlatformViewSlot(slot.clone()));
     }
     list
 }
@@ -144,10 +152,10 @@ fn the_slots_of_a_frame_are_given_each_with_the_area_it_lies_in() {
     );
     assert_eq!(
         (
-            host.paste_control(SlotArea::App),
-            host.paste_control(SlotArea::Sheet)
+            host.views_in_place(SlotArea::App),
+            host.views_in_place(SlotArea::Sheet)
         ),
-        (Some(control(700.0)), Some(control(60.0)))
+        (vec![laid(paste(700.0))], vec![laid(paste(60.0))])
     );
 }
 

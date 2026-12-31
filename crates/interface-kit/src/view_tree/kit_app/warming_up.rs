@@ -1,11 +1,11 @@
 use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect};
-use host_contract::{HostTime, PasteControl};
+use host_contract::HostTime;
 use reactive_values::{Readable, check_derived_values};
 
 use crate::animation::set_current_frame_time;
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::layer::FrameDrawing;
+use crate::view_tree::layer::{FrameDrawing, ViewsHostLays};
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     /// The display list of a view of the app for the host to warm its renderer up with, or `None` when `set_up` gives
@@ -36,8 +36,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             scale_stamp: self.frame.device_scale.changed_at(),
             shown_area: Rect::new(origin, area.size),
             selection_views_leaf: None,
+            views_host_lays: ViewsHostLays::NONE,
+            out_of_reach: false,
         };
-        let root_group = self.root_group_with_overlays(&frame, PasteControl::Drawn);
+        let root_group = self.root_group_with_overlays(&frame);
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::Group(root_group));
         self.tree.gather_drawn_again(&mut Vec::new());

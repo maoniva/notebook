@@ -53,7 +53,7 @@ separator, note date, slider and selection end. These are for how the code is bu
 | Three tables, and `saved_text_size` moved into one of them | "Tables" |
 | A record for the library's settings, and a notebook's values in its own record | "Records" |
 | One merge rule | "The merge rule" |
-| An overlay of several views, a panel, a form, a choice and a slider in the interface kit | "What the interface kit gains" |
+| An overlay of several views, a panel, a form, a segmented control and a slider in the interface kit | "What the interface kit gains" |
 | A screen crate for the settings pane, a field of the interface model and its actions | "The settings pane" |
 | The settings in effect as values in the root's scope | "How the settings reach the views" |
 | A typography made from the settings | "How an amount becomes pixels" |
@@ -633,9 +633,10 @@ its title.
 - A hidden row takes no room and is not described.
 - **A text field can be marked**: drawn with its hairline in the destructive colour, and described with its problem.
 
-**`choice`** (#198): the kit's segmented control at the form's sizes, for two to four values, one chosen. Left and
-Right choose, and one Tab stop holds all. Described as a group of segments, the chosen one on. For more values, as
-the note date's Format, a row opens the kit's menu.
+**`segmented_control`** (#198, `choice` until #1161): the kit's segmented control at the form's sizes, or
+the platform's own where the host has one and the kit's default wants it (`docs/design/native-views.md`), for two to four
+values, one chosen. Left and Right choose, and one Tab stop holds all. Described as a group of segments, the chosen one
+on. For more values, as the note date's Format, a row opens the kit's menu.
 
 **`slider`** (#703): a rounded bar with continuous corners, its label at the leading side and its value at the trailing
 side, filled from the leading side to its value. The words stay readable where the fill passes under them.
@@ -657,9 +658,9 @@ The stepper, the switch and the swatch of the November note are not built; the p
 ## The settings pane
 
 `notebook-settings-pane`, a screen crate under rule 27, on screen code, and rule 28, on blocking work, of
-`docs/architecture.md`: a set-up function that returns the kit's panel titled "Appearance", holding one form, and
-another that returns the same form for the iPhone's sheet. `notebook-app` sets it up in the root's scope, hands it the
-settings in effect, and applies the actions it names.
+`docs/architecture.md`: one function that returns a `Sheet` of the kit's titled "Appearance", holding one form, which
+the kit shows in its panel or in the iPhone's sheet (`docs/design/native-views.md`). `notebook-app` opens it with
+`View::sheet_wanting` from the root, hands it the settings in effect, and applies the actions it names.
 
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
   Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height
@@ -668,17 +669,17 @@ settings in effect, and applies the actions it names.
   and Divider width. #706 adds the group Note date, with Show, Opacity, Size and Space below, and #832 its row Format, below Show.
   Phase 4.3's provider keys and prompts become further pages of this panel; until then it shows Appearance alone, with
   no way to change page.
-- **Which row is which control.** Mode and Show are choices. Font is a choice of System and EB Garamond on every
-  host (#951): where the host names no font of its own, System is offered and drawn as Inter ("The
-  platform's font"). The two fit beside the label in the panel's 320, and on an iPhone 375 wide, since a choice's
-  segment is only as wide as its own words need: EB Garamond's is 97 under a mouse and 110 with a finger, and
-  System's keeps 72 and 84 (#709, `docs/design/components.md`, "The choice"). Weight is a choice, shown while
-  the chosen font has all three weights. Format is a menu row (#832) of the seven formats, each written as today's date
-  in the person's time zone, which the app hands the pane and which follows a change of the zone and, with the next
-  event or frame, of the day. An open menu keeps the items and the check mark it opened with until it closes. The menu's last
-  item is Custom ("The custom format", below).
-  Space below is a choice of 0 to 3. Every other row is a slider. Note width is not shown where the primary pointer is
-  a finger, and Margin only there. Format, Opacity, Size and Space below show only while Show is not None.
+- **Which row is which control.** Mode and Show are segmented controls. Font is one of System and EB Garamond on every
+  host (#951): where the host names no font of its own, System is offered and drawn as Inter ("The platform's font").
+  The two fit beside the label in the panel's 320, and on an iPhone 375 wide, since a segment is only as wide as its own
+  words need: EB Garamond's is 97 under a mouse and 110 with a finger, and System's keeps 72 and 84 (#709,
+  `docs/design/components.md`, "The segmented control"). Weight is one too, shown while the chosen font has all three
+  weights. Format is a menu row (#832) of the seven formats, each written as today's date in the person's time zone,
+  which the app hands the pane and which follows a change of the zone and, with the next event or frame, of the day. An
+  open menu keeps the items and the check mark it opened with until it closes. The menu's last item is Custom ("The
+  custom format", below). Space below is a segmented control of 0 to 3. Every other row is a slider. Note width is not
+  shown where the primary pointer is a finger, and Margin only there. Format, Opacity, Size and Space below show only
+  while Show is not None.
 - **The custom format** (#707, `custom_note_date_format.rs`). The row Format reads "Custom" for a stored pattern none of
   the seven has, and once Custom is chosen, which stores nothing. Below the row are then a text field, "Custom format",
   holding the pattern in use, so it starts from the format before; today's date in that pattern, in the person's time
@@ -700,9 +701,8 @@ settings in effect, and applies the actions it names.
   the opacities of the divider and the note date, and 1% for the note date's size.
 - **It shows and writes the library's values**, whatever the current notebook holds, since no interface sets a
   notebook's yet. A row follows the library's value as it changes, from a remote change too.
-- **On the iPhone it lies in a sheet of the platform's** (#973, `settings_pane_in_sheet.rs`,
-  `docs/design/platform-sheet.md`), 300 pixels tall and with that about as tall as the keyboard, so the notebook above
-  it shows each change as the person makes it.
+- **On the iPhone it lies in a sheet of the platform's** (#973, `docs/design/platform-sheet.md`), 300 pixels tall and
+  with that about as tall as the keyboard, so the notebook above it shows each change as the person makes it.
   - Over it, 10 pixels from the sheet's top and trailing edges, floats a tick, a floating control described as the
     button "Done". It has a hairline, which the controls over the sidebars' feet do without
     (`docs/design/components.md`, "A floating control"). The page scrolls over the whole sheet, so its
@@ -713,7 +713,8 @@ settings in effect, and applies the actions it names.
     the panel's title and described as a heading. It scrolls with the settings. A pull down from their top moves the
     sheet, and the title with it.
   - It draws no paper. The background is the platform's (`docs/design/platform-sheet.md`), glass from iOS 26 on, over
-    which the labels and values are in the kit's ink and the sliders, choices and the field have the kit's fills.
+    which the labels and values are in the kit's ink and the sliders, segmented controls and the field have the kit's
+    fills.
   - The tick, Escape and a drag down that finds the page at its top close it. With the keyboard up for the custom
     format's field, `UIKit` takes a first drag down to put the keyboard away, and the next closes the pane.
   - The page behind it can only be scrolled (`PageBehindSheet::OnlyScrolls`): a press there edits, selects, opens and
@@ -725,8 +726,8 @@ settings in effect, and applies the actions it names.
   - The place kept as a setting changes the layout is the caret's block only where the caret shows above the sheet. A
     caret hidden under it is out of sight, so the viewport anchor's block is kept then ("What a saved note height is
     keyed by").
-  - `notebook-app` chooses by `HostAbilities::sheets` (`settings_pane_views.rs`), so a host without sheets shows the
-    kit's panel.
+  - The kit's `sheet` picks it by the host's abilities (`docs/design/native-views.md`), so a host without sheets shows
+    the kit's panel. So does the iPhone where a script or a scenario asks for it.
 
 **In the interface model**: whether the settings pane is open, and the text in the custom format's field, none until
 Custom is chosen or a text is typed there. The actions:
@@ -1151,7 +1152,7 @@ type and the sync section under "After Phase 4" in `docs/roadmap.md`.
 | #196 | Settings sync by their reach | "Records", "The merge rule", `settings_platform`, the scene lines for a device's host, and scripts of several devices using `changed at` and the device prefix, "Where #195's and #196's criteria are checked" |
 | #720 | Overlays of several views | "An overlay of several views", the page `overlay` |
 | #197 | The kit's panel | `panel`, the page `panel` |
-| #198 | The kit's form and choice | `form`, `choice`, the marked field, the page `form` |
+| #198 | The kit's form and segmented control | `form`, `segmented_control`, the marked field, the page `form` |
 | #703 | The kit's slider | `slider` |
 | #199 | The Appearance panel, with Mode, Font size and Reset | "The settings pane", `SetAppearance`, the Mac's menu, Reset Appearance, and the script moved from #195: the library's text size changed while the current notebook holds its own draws nothing again |
 | #201 | Line height, weight, spacings, indent and note width | "How an amount becomes pixels", "What a saved note height is keyed by", the budget |

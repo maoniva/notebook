@@ -1,29 +1,25 @@
 use std::cell::RefCell;
 
-use geometry::Rect;
-use host_contract::{
-    PointerPhase, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerName, SheetArea,
-};
-use objc2::rc::{Retained, Weak};
+use host_contract::{PointerPhase, ScrollAxis, ScrollBar, Scroller, ScrollerMotion, ScrollerName};
+use objc2::rc::Retained;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
-use objc2_foundation::{NSObject, NSObjectProtocol, NSSet};
+use objc2_foundation::{NSObject, NSSet};
 use objc2_ui_kit::{
     UIColor, UIEvent, UIGestureRecognizer, UIResponder, UIScrollView,
     UIScrollViewContentInsetAdjustmentBehavior, UITouch, UIView,
 };
 
 use super::HostScrollView;
-use super::notebook_pan::{is_pan_of_the_window, pan_is_across};
-use super::platform_following::moved_rect;
+use super::notebook_pan::pan_is_across;
 use super::scroller_applying::set_content_size_keeping_offset;
+use super::scroller_area::{PanAsking, ScrollerArea};
 use crate::platform_sheet::SheetView;
-use crate::text_input_view::TextInputView;
+use crate::platform_views_in_place::HostSegmentedControl;
 use host_apple::ChildScrollView;
 
 pub struct ChildScrollViewIvars {
-    text_input_view: Weak<TextInputView>,
-    sheet: RefCell<Weak<SheetView>>,
+    area: RefCell<Option<ScrollerArea>>,
     axis: ScrollAxis,
 }
 
@@ -48,22 +44,14 @@ define_class!(
 
         #[unsafe(method(gestureRecognizerShouldBegin:))]
         fn gesture_recognizer_should_begin(&self, recognizer: &UIGestureRecognizer) -> bool {
-            let own_pan: &UIGestureRecognizer = &self.panGestureRecognizer();
-            let view: &UIView = self.as_ref();
-            let is_own = std::ptr::eq(own_pan, recognizer);
-            let across = is_own && pan_is_across(recognizer, view, self.ivars().axis);
-            let kept_by_app = self.sheet().map_or_else(
-                || {
-                    is_pan_of_the_window(recognizer) || self.text_input_view_keeps_pan(recognizer)
-                },
-                |sheet| {
-                    if is_own {
-                        !sheet.lets_scroller_pan(self.ivars().axis)
-                    } else {
-                        !sheet.lets_pan_begin(recognizer)
-                    }
-                },
-            );
+            let axis = self.ivars().axis;
+            let pan = PanAsking {
+                recognizer,
+                scroll_view: self,
+                axis,
+            };
+            let across = pan.is_the_scroll_views_own() && pan_is_across(recognizer, self, axis);
+            let kept_by_app = !self.with_area(|area| area.lets_begin(&pan)).unwrap_or(true);
             // SAFETY: `gestureRecognizerShouldBegin:` takes a gesture recognizer and returns a `BOOL`, on UIScrollView
             // as here, and is called with the argument UIKit passed.
             !across
@@ -113,40 +101,37 @@ define_class!(
 );
 
 impl HostChildScrollView {
-    fn sheet(&self) -> Option<Retained<SheetView>> {
-        self.ivars().sheet.borrow().load()
+    fn with_area<R>(&self, call: impl FnOnce(&ScrollerArea) -> R) -> Option<R> {
+        let area = self.ivars().area.borrow().clone();
+        area.as_ref().map(call)
     }
 
     fn hand_on(&self, touches: &NSSet<UITouch>, event: Option<&UIEvent>, phase: PointerPhase) {
-        if let Some(sheet) = self.sheet() {
-            sheet.pass_on(touches, event, phase);
-        } else if let Some(view) = self.ivars().text_input_view.load() {
-            match phase {
-                PointerPhase::Down => view.touches_down(touches, event),
-                PointerPhase::Move => view.touches_moved_on(touches, event),
-                PointerPhase::Up => view.touches_up(touches, event, false),
-                PointerPhase::Cancel => view.touches_up(touches, event, true),
-                PointerPhase::Enter | PointerPhase::Leave => {}
-            }
-        }
-    }
-
-    fn text_input_view_keeps_pan(&self, recognizer: &UIGestureRecognizer) -> bool {
-        (self.ivars().text_input_view.load())
-            .is_some_and(|view| view.app_keeps_pan(&self.panGestureRecognizer(), recognizer))
+        self.with_area(|area| area.pass_on(touches, event, phase));
     }
 
     fn lies_over_text_at(&self, point: CGPoint) -> bool {
-        let over_text = |view: &TextInputView| {
-            view.text_gestures_may_begin_at(view.convertPoint_fromView(point, Some(self.as_ref())))
+        self.with_area(|area| area.has_text_at(point, self))
+            .unwrap_or(false)
+    }
+
+    fn put_in(&self, area: ScrollerArea) {
+        area.hold(self);
+        *self.ivars().area.borrow_mut() = Some(area);
+    }
+
+    fn is_frontmost_of_its_axis_at(&self, touch: &UITouch) -> bool {
+        let Some(content) = self.superview() else {
+            return false;
         };
-        self.sheet().map_or_else(
-            || {
-                (self.ivars().text_input_view.load())
-                    .is_some_and(|text_input_view| over_text(&text_input_view))
-            },
-            |sheet| sheet.text_input_view().is_some_and(over_text),
-        )
+        (content.subviews().iter())
+            .filter_map(|view| view.downcast::<Self>().ok())
+            .filter(|child| {
+                child.ivars().axis == self.ivars().axis
+                    && child.pointInside_withEvent(touch.locationInView(Some(child)), None)
+            })
+            .last()
+            .is_some_and(|front| std::ptr::eq(&raw const *front, self))
     }
 
     fn pan_may_follow(&self, touch: &UITouch) -> bool {
@@ -154,24 +139,30 @@ impl HostChildScrollView {
         let within = view.pointInside_withEvent(touch.locationInView(Some(view)), None);
         let on_own_or_covering_view = touch.view().is_some_and(|touched| {
             touched.isDescendantOfView(view)
-                || (view.superview()).is_some_and(|parent| !touched.isDescendantOfView(&parent))
+                || (is_in_segmented_control(&touched) && self.is_frontmost_of_its_axis_at(touch))
+                || (self.ivars().axis == ScrollAxis::Horizontal
+                    && (view.superview())
+                        .is_some_and(|parent| !touched.isDescendantOfView(&parent)))
         });
         within && on_own_or_covering_view
     }
 }
 
-/// The scroll views of the scrollers inside the window's first scroll view, one for each child scroller the app sets: a
-/// subview of the parent, put at its region plus the parent's offset in each layout pass, so that UIKit gives the
-/// parent a pan across the child's axis. A touch on one reaches the app as a touch on the text input view does, and
-/// its pan, once it begins, cancels it. Where the app draws text over one, as the search field over the note list, the
-/// touch goes to the text input view under it, whose text gestures see only its own touches, and no pan of the child's
-/// begins there. The pan of one that scrolls sideways follows a finger that goes down on a view laid over every scroll
-/// view too, as the platform's paste control is over the toolbar's row. Each one's pan begins on a `UIControl` as on
-/// any other view.
+/// The scroll views of the scrollers inside the window's first scroll view, one for each child scroller the app sets.
 ///
-/// The scroll view of a scroller in the sheet area lies in the platform sheet's view instead, which takes its touches
-/// and says which pans may begin. A touch on text there goes to the sheet's own text input view. `UIKit` scrolls it,
-/// and drags the sheet with a finger that goes down from its top.
+/// Each is put into the area its region lies in ([`ScrollerArea`]) in each layout pass. In the app area it is a
+/// subview of the parent, put at its region plus the parent's offset, so that UIKit gives the parent a pan across the
+/// child's axis. A touch on one reaches the app as a touch on the area does, and its pan, once it begins, cancels it.
+/// Where the app draws text over one, as the search field over the note list, the touch goes to the area's text input
+/// view, whose text gestures see only its own touches, and no pan of the child's begins there.
+///
+/// Its pan lies on the view that holds the area's views of the platform's, and begins on a `UIControl` as on any
+/// other view. So it hears of a finger that goes down on a segmented control over it, and follows that one only where
+/// it is the frontmost there of the area's scrollers along its axis, those made later lying in front. The pan of one
+/// of the app area that scrolls sideways follows one on any view laid over every scroll view, as the platform's paste
+/// control is over the toolbar's row.
+///
+/// `UIKit` scrolls one in the platform sheet, and drags the sheet with a finger that goes down from its top.
 pub type ChildScrollViews = host_apple::ChildScrollViews<UiKitChild>;
 
 /// The `UIScrollView` of one child scroller, with the axis it scrolls along.
@@ -212,9 +203,9 @@ impl ChildScrollView for UiKitChild {
 pub trait UiKitChildScrollViews {
     /// Makes the scroll view of `scroller` inside `parent` if there is none, and applies the change to it.
     fn apply_scroller(&mut self, parent: &HostScrollView, scroller: Scroller, offset_moved: bool);
-    /// Puts each child scroll view over its region, at the parent's offset `parent_offset`, where the parent shows
-    /// its content, and those in the sheet area into `sheet`, the view of the platform sheet that shows.
-    fn place(&self, parent_offset: CGPoint, sheet: Option<&SheetView>);
+    /// Puts each child scroll view over its region in the area that holds it: `parent`'s, where it shows its content, or
+    /// that of `sheet`, the view of the platform sheet that shows.
+    fn place(&self, parent: &HostScrollView, sheet: Option<&SheetView>);
     /// Whether a finger is on one of them, or one of them moves.
     fn any_held_or_moving(&self) -> bool;
     /// The scroll view of each that scrolls up and down, with its height in points.
@@ -247,15 +238,12 @@ impl UiKitChildScrollViews for ChildScrollViews {
         }
     }
 
-    fn place(&self, parent_offset: CGPoint, sheet: Option<&SheetView>) {
+    fn place(&self, parent: &HostScrollView, sheet: Option<&SheetView>) {
         for (child, region) in self.with_regions() {
-            if !SheetArea::is_place_of(region.origin) {
-                move_keeping_drag(&child.view, moved_rect(region, parent_offset));
-            } else if let Some(sheet) = sheet {
-                put_in_sheet(&child.view, sheet);
-                let origin = SheetArea::from_app_area_coordinates(region.origin);
-                let in_sheet = Rect::new(origin, region.size);
-                move_keeping_drag(&child.view, moved_rect(in_sheet, CGPoint::ZERO));
+            if let Some(area) = ScrollerArea::holding(region, parent, sheet) {
+                let frame = area.frame_of(region, parent.contentOffset());
+                child.view.put_in(area);
+                move_keeping_drag(&child.view, frame);
             }
         }
     }
@@ -284,12 +272,9 @@ impl UiKitChildScrollViews for ChildScrollViews {
     }
 }
 
-fn put_in_sheet(child: &HostChildScrollView, sheet: &SheetView) {
-    let lies_there = (child.superview()).is_some_and(|parent| parent.isEqual(Some(sheet)));
-    if !lies_there {
-        *child.ivars().sheet.borrow_mut() = Weak::from(sheet);
-        sheet.hold_scroll_view(child);
-    }
+fn is_in_segmented_control(touched: &UIView) -> bool {
+    touched.downcast_ref::<HostSegmentedControl>().is_some()
+        || (touched.superview()).is_some_and(|around| is_in_segmented_control(&around))
 }
 
 fn move_keeping_drag(view: &HostChildScrollView, frame: CGRect) {
@@ -309,12 +294,8 @@ fn move_keeping_drag(view: &HostChildScrollView, frame: CGRect) {
 
 fn make_child(parent: &HostScrollView, scroller: Scroller) -> Retained<HostChildScrollView> {
     let mtm: MainThreadMarker = parent.mtm();
-    let text_input_view = parent
-        .text_input_view()
-        .map_or_else(Weak::default, Weak::from);
     let this = HostChildScrollView::alloc(mtm).set_ivars(ChildScrollViewIvars {
-        text_input_view,
-        sheet: RefCell::default(),
+        area: RefCell::new(None),
         axis: scroller.axis,
     });
     // SAFETY: `initWithFrame:` is UIScrollView's designated initialiser, and takes a rectangle.
@@ -332,14 +313,5 @@ fn make_child(parent: &HostScrollView, scroller: Scroller) -> Retained<HostChild
     // SAFETY: `UIScrollView` declares its delegate as a zeroing weak property, so it reads none once the parent, which is
     // the delegate, is gone, whichever view the child lies in and however long that view keeps it.
     unsafe { view.setDelegate(Some(delegate)) };
-    if scroller.lies_in_sheet_area() {
-        return view;
-    }
-    parent.add_child_scroll_view(&view);
-    if scroller.axis == ScrollAxis::Horizontal
-        && let Some(root) = parent.root()
-    {
-        root.addGestureRecognizer(&view.panGestureRecognizer());
-    }
     view
 }

@@ -2,9 +2,9 @@ use drawing::{DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::{HitKind, KeyEvent};
 use interface_kit::{
-    ControlId, ControlState, ControlStates, DrawContext, Length, MenuContent, MenuEvents, MenuFrom,
-    MenuItem, MenuOpenedBy, MenuShown, Placing, Property, Role, Style, TextLook, Theme, View,
-    column, menu, opens_menu, text,
+    ControlId, ControlState, ControlStates, DrawContext, Length, MENU_VERSIONS, MenuContent,
+    MenuEvents, MenuFrom, MenuItem, MenuOpenedBy, MenuShown, Placing, Property, Role, Style,
+    TextLook, Theme, VersionOnEachPlatform, View, column, menu_wanting, opens_menu, text,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -14,18 +14,25 @@ use crate::list_page::PAPER;
 /// Where the menu page's menu button lies.
 pub const MENU_BUTTON: Rect = Rect::new(Point::new(20.0, 20.0), Size::new(120.0, 28.0));
 
+/// Where the menu page's menu button lies whose menu is the kit's on an iPhone too.
+pub const OUR_MENU_BUTTON: Rect = Rect::new(Point::new(260.0, 20.0), Size::new(120.0, 28.0));
+
+const OURS_ON_IOS: VersionOnEachPlatform = MENU_VERSIONS.with_ours_on_ios();
+
 /// How far the menu page's low menu button lies above the bottom of the page, from its own bottom.
 pub const LOW_MENU_BUTTON_ABOVE_BOTTOM: f32 = 20.0;
 
 const CHOSEN_LINE: Point = Point::new(20.0, 60.0);
 
-/// Which of the menu page's menus is open: one of its two buttons', or the context menu's at a point.
+/// Which of the menu page's menus is open: one of its three buttons', or the context menu's at a point.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum MenuPlace {
     /// The menu of the button labelled "Fruit".
     Fruit,
     /// The menu of the button labelled "Low Fruit".
     LowFruit,
+    /// The menu of the button labelled "Our Fruit", which is the kit's on an iPhone too.
+    OurFruit,
     /// The menu of the button labelled "Fruit" inside an overlay, with the place of that button in the app area.
     InOverlay(Rect),
     /// The context menu at a point of the app area.
@@ -155,6 +162,7 @@ pub const FILLS_ITS_PARENT: Style = Style {
 
 #[derive(Clone, Copy)]
 struct MenuProps {
+    versions: VersionOnEachPlatform,
     values: MenuPageValues,
 }
 
@@ -173,6 +181,7 @@ fn fruit_menu(props: MenuProps) -> View<ControlsAction> {
                 MenuFrom::Control(low_menu_button(area_height.get())),
                 "Low Fruit",
             ),
+            MenuPlace::OurFruit => (MenuFrom::Control(OUR_MENU_BUTTON), "Our Fruit"),
             MenuPlace::InOverlay(button) => (MenuFrom::Control(button), "Fruit"),
             MenuPlace::Point(point) => (MenuFrom::Point(point), "Fruit"),
         };
@@ -186,7 +195,8 @@ fn fruit_menu(props: MenuProps) -> View<ControlsAction> {
             opened_by: MenuOpenedBy::key_or_press(open.by_key),
         }
     });
-    menu(
+    menu_wanting(
+        props.versions,
         shown,
         MenuEvents {
             chosen: ControlsAction::MenuChose,
@@ -209,6 +219,7 @@ fn opens(place: MenuPlace) -> fn(&Option<OpenMenu>) -> bool {
     match place {
         MenuPlace::Fruit => |open| open.is_some_and(|open| open.place == MenuPlace::Fruit),
         MenuPlace::LowFruit => |open| open.is_some_and(|open| open.place == MenuPlace::LowFruit),
+        MenuPlace::OurFruit => |open| open.is_some_and(|open| open.place == MenuPlace::OurFruit),
         MenuPlace::InOverlay(_) => |open| is_open_in_overlay(*open),
         MenuPlace::Point(_) => {
             |open| open.is_some_and(|open| matches!(open.place, MenuPlace::Point(_)))
@@ -220,6 +231,9 @@ fn expanded_while(place: MenuPlace) -> fn(&Option<OpenMenu>) -> ControlStates {
     match place {
         MenuPlace::LowFruit => |open| {
             ControlStates::NONE.with_if(ControlState::Expanded, opens(MenuPlace::LowFruit)(open))
+        },
+        MenuPlace::OurFruit => |open| {
+            ControlStates::NONE.with_if(ControlState::Expanded, opens(MenuPlace::OurFruit)(open))
         },
         MenuPlace::InOverlay(_) => |open| {
             let in_overlay = is_open_in_overlay(*open);
@@ -241,6 +255,10 @@ pub fn opening_fruit_menu(
     label: &'static str,
 ) -> View<ControlsAction> {
     let open = values.open;
+    let versions = match place {
+        MenuPlace::OurFruit => OURS_ON_IOS,
+        _ => MENU_VERSIONS,
+    };
     button
         .describe(Role::MenuButton, label)
         .describe_states_from(open, expanded_while(place))
@@ -251,7 +269,7 @@ pub fn opening_fruit_menu(
         .overlay(
             open.map(opens(place)),
             "fruit menu",
-            MenuProps { values },
+            MenuProps { versions, values },
             fruit_menu,
         )
 }
@@ -261,8 +279,9 @@ fn menu_button(
     place: MenuPlace,
     name: &'static str,
     label: &'static str,
+    rect: Rect,
 ) -> View<ControlsAction> {
-    opening_fruit_menu(page_button(name, label, MENU_BUTTON), values, place, label)
+    opening_fruit_menu(page_button(name, label, rect), values, place, label)
 }
 
 /// The action that opens the menu at `place` by `key`, when it is one that opens a menu.
@@ -285,14 +304,34 @@ fn low_place(height: f32) -> Style {
 }
 
 /// The menu page: a menu button labelled "Fruit" that opens a menu of fruit, another labelled "Low Fruit" near the
-/// bottom of the page that opens the same items, a context menu of them at a secondary press anywhere else, and a
+/// bottom of the page that opens the same items, a third labelled "Our Fruit" whose menu of them is the kit's on an
+/// iPhone whose platform shows menus too, a context menu of them at a secondary press anywhere else, and a
 /// line that says which item was chosen last. Each menu is an overlay of the view it opens from.
 pub fn menu_page(values: MenuPageValues) -> View<ControlsAction> {
     let context_place = MenuPlace::Point(Point::new(0.0, 0.0));
     column((
-        menu_button(values, MenuPlace::Fruit, "fruit button", "Fruit"),
-        menu_button(values, MenuPlace::LowFruit, "low fruit button", "Low Fruit")
-            .style_from(values.area_height, |height| low_place(*height)),
+        menu_button(
+            values,
+            MenuPlace::Fruit,
+            "fruit button",
+            "Fruit",
+            MENU_BUTTON,
+        ),
+        menu_button(
+            values,
+            MenuPlace::LowFruit,
+            "low fruit button",
+            "Low Fruit",
+            MENU_BUTTON,
+        )
+        .style_from(values.area_height, |height| low_place(*height)),
+        menu_button(
+            values,
+            MenuPlace::OurFruit,
+            "our fruit button",
+            "Our Fruit",
+            OUR_MENU_BUTTON,
+        ),
         page_line("chosen", values.chosen, CHOSEN_LINE, 200.0),
     ))
     .named("menu page")
@@ -308,7 +347,10 @@ pub fn menu_page(values: MenuPageValues) -> View<ControlsAction> {
     .overlay(
         values.open.map(opens(context_place)),
         "fruit context menu",
-        MenuProps { values },
+        MenuProps {
+            versions: MENU_VERSIONS,
+            values,
+        },
         fruit_menu,
     )
 }

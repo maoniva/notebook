@@ -1113,8 +1113,8 @@ centred in its 44, is a button of three dots labelled "Note Actions", a menu but
 menu holds Set Written Date, Clear Written Date while a written day is set, a section line, and then, disabled, the
 note's Created, Written and Edited as full dates with the year on their second lines, Written reading "None" while
 unset. Set Written Date opens the kit's calendar titled "Written Date" at the written day, or the day the note was
-created, with today on, in its panel beside the button. On a host whose `day_pickers` is `Platform`, as the iPhone's, it
-opens the platform's day picker instead (#1097, #1152), on the same day, whose Done is Set. Set applies
+created, with today on, in its panel beside the button. On the iPhone the kit's `day_picker` view shows the platform's
+instead (#1097, #1152, #1170), on the same day, whose Done is Set; the shell does not choose. Set applies
 `SetWrittenDay { note, day }` and Clear Written Date the same with no day; the app saves at once, so under the
 written order the note moves in the note list and the notebook view as soon as the save is answered. The header's
 group is one stop of the keyboard's focus, and Left and Right move into it, to its date lines and its Note Actions

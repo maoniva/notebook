@@ -62,6 +62,8 @@ impl NotebookShell {
             .focus_request_with_raise
             .keyboard_rises_as_views_settle(views);
         self.follow_kit_focus_onto_or_off_notebook_view(views);
+        self.follow_place_of_day_picker(views.text_input_under_overlay);
+        self.follow_text_input_under_sidebar_dialog(views.text_input_under_overlay);
         if keyboard_rises {
             self.raise_keyboard();
         }

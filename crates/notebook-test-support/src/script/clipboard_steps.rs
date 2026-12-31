@@ -131,7 +131,8 @@ impl ScriptClipboard {
             | ServiceRequest::LearnSpelling { .. }
             | ServiceRequest::ShowMenu(_)
             | ServiceRequest::ShowAlert(_)
-            | ServiceRequest::ShowDayPicker(_) => {
+            | ServiceRequest::ShowDayPicker(_)
+            | ServiceRequest::MeasureSegmentedControl { .. } => {
                 unreachable!("the clipboard keeps no request but the clipboard's")
             }
         };

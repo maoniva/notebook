@@ -36,8 +36,8 @@ sidebars:
   layer of the kind `Animation`, covering the bar, only while it runs (`toolbar-fade-draws-nothing-again`). With a
   mouse the fade is the kit's paced motion, and with a finger the grow and the shrink are its spring from rest, both
   below, which keep the timings of "How it comes and goes" to the 255th.
-- **The platform's paste control** lies over the Paste button's view (`View::platform_paste_control_over`), with the
-  toolbar's opacity and scaling, and colours derived from its theme and the paper, on a host whose paste control is the platform's (#341). A press on the button
+- **The platform's paste control** lies over the Paste button's view (`View::platform_paste_control_over`), in its
+  group, so it fades and scales with the toolbar, in colours derived from its theme and the paper, on a host whose paste control is the platform's (#341). A press on the button
   that the platform's control leaves scrolls the row back to its leading end.
 
 `notebook_toolbar::Toolbar`, a plain type the shell keeps, says which controls the row holds and how each stands, which
@@ -260,15 +260,14 @@ of iOS does (`docs/research/ios-edit-menu-animation.md`), with every time 0.7 as
   Hidden and shown again between two frames, as when the platform moves the selection while it shows, it is placed
   afresh and grows from nothing, as iOS grows its menu afresh at a new selection.
 - **While it grows it takes presses** where it will be whole, so that a quick tap is not lost. The platform's paste
-  control is the exception: it takes none until the toolbar is whole (`PlatformPasteControl::takes_presses`), and a
+  control is the exception: it takes none until the toolbar is whole (`PlatformViewSlot::takes_presses`), and a
   tap on it before then reaches the drawn Paste control under it. iOS's own menu was not measured taking a tap while
   it grows.
 
 Either way:
 
 - All of it comes and goes as one picture: its shadow, fill and edge, its controls, its open menu, and on a host whose
-  paste control is the platform's, that control, at the opacity and the scaling each frame names
-  (`PlatformPasteControl::opacity`, `PlatformPasteControl::scaling`). The picture is the animation view's group, with
+  paste control is the platform's, that control, whose slot lies in the same group. The picture is the animation view's group, with
   the toolbar's opacity and its scaling about a point, which scales what it holds, shadows and clips included, on the
   processor and on the graphics card alike: the renderer draws its items with the scaling added to its transform, so no
   other display item changes. The iOS host gives the platform's paste control the same scaling as its view's transform.
@@ -499,14 +498,13 @@ bar and pressable.
   host's selection views (`selection-beneath-the-toolbar-with-a-finger`, `platform-view-slots-on-the-iphone`). The fade
   goes over the selection too, so the highlight fades out under the status bar as the notes do.
 - On iOS UIKit's `UITextInteraction` draws the highlight, the handles and the caret in views it adds to the text input
-  view, inside the scroll view, which lies over the drawing view and its Metal layer. The host draws the stretches
-  after the selection views' slot onto a second Metal layer, see-through, in a view that takes no touch
-  (`LayerDrawing::add_layer_over_selection`). It lies in the scroll view's content, over the text input view and the
-  child scroll views and under the notebook's scroll bar (`docs/design/scroll-view.md`, "iOS"), and the platform's
-  paste control lies over the whole scroll view. Both layers are drawn by the one renderer and presented with the same
-  commit, so the toolbar and the notes under it never show from different frames. While a frame draws nothing after
-  that slot, the second layer is hidden and nothing is drawn onto it; otherwise a frame is two renders, the second of
-  what lies over the selection alone.
+  view, inside the scroll view, which lies over the drawing view and its Metal layer. The host draws the
+  toolbar onto an upper surface of about its own size, a see-through Metal layer (`docs/design/native-views.md`,
+  "Surfaces"), in a view that takes no touch. That view lies in the scroll view's content, over the text input view and
+  the child scroll views and under the notebook's scroll bar (`docs/design/scroll-view.md`, "iOS"). The platform's
+  paste control lies over the whole scroll view, and what the app draws over it on a surface over that. All surfaces are
+  drawn by the one renderer and presented with the same commit, so the toolbar and the notes under it never show from
+  different frames.
 
 ## What a host does about the platform's edit menu
 
@@ -526,8 +524,9 @@ bar and pressable.
   that reads the pasteboard for a paste of its own makes iOS ask "Notebook would like to paste from ..."; a paste
   the person starts from the platform's own controls (the edit menu's Paste, ⌘V handed to UIKit, a `UIPasteControl`)
   asks nothing. So `HostAbilities::paste_control` is `PasteControl::Platform` on such a host and `Drawn` elsewhere. With
-  `Platform`, the toolbar's Paste control keeps its place and its looks but draws no word, and each frame gives that
-  place in the slot of the paste control, clipped to the bar as the toolbar clips its own controls, with the toolbar's ink on
+  `Platform`, where the kit picks the platform's version (`paste_control_version_on`, `docs/design/native-views.md`),
+  the toolbar's Paste control keeps its place and its looks but draws no word, and each frame gives that place in the
+  slot of the paste control, clipped to the bar as the toolbar clips its own controls, with the toolbar's ink on
   the colour the bar shows over the paper, which its shadow leaves clear, opaque (`UIPasteControl` draws a see-through
   fill as black), while any of it lies inside the bar (no slot otherwise). The host lays the platform's paste control
   over it, showing only its part inside the clip, and a press on that control reaches the app as

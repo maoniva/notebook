@@ -130,6 +130,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     alerts: host_contract::Alerts::Platform,
     day_pickers: host_contract::DayPickers::Drawn,
     paste_control: host_contract::PasteControl::Drawn,
+    segmented_controls: host_contract::SegmentedControls::Drawn,
     covered_top: host_contract::CoveredTop::Backed,
     secrets: host_contract::Secrets::Unavailable,
     window_growth: host_contract::WindowGrowth::EitherSide,
@@ -138,6 +139,7 @@ pub const MACOS_ABILITIES: HostAbilities = HostAbilities {
     held_rows: host_contract::HeldRows::TimedByApp,
     text_look_up: host_contract::TextLookUp::Panel,
     settings_platform: "macos",
+    host_platform: host_contract::HostPlatform::Macos,
 };
 
 /// What the macOS host does itself: [`MACOS_ABILITIES`], and when `signed_for_keychain`, keeping secrets in the

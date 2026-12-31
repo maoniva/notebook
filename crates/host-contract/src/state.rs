@@ -38,7 +38,8 @@ pub struct AppArea {
     pub window_buttons: Option<Rect>,
 }
 
-/// What the host does itself, which shared code asks about instead of asking which platform it runs on.
+/// What the host does itself, which shared code asks about instead of asking which platform it runs on, and the name of
+/// that platform, for the one reader that needs it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct HostAbilities {
     /// The pointer the interface is sized for.
@@ -47,7 +48,7 @@ pub struct HostAbilities {
     pub draws_caret: bool,
     /// The host draws the selection highlight and its handles, and the caret when it draws that, in views of its own
     /// laid over the frame, so the display list leaves them out and holds a slot for them
-    /// ([`PlatformViewSlot::SelectionViews`](crate::PlatformViewSlot::SelectionViews)), after which is drawn what
+    /// ([`PlatformView::SelectionViews`](crate::PlatformView::SelectionViews)), after which is drawn what
     /// goes over them.
     pub draws_selection: bool,
     /// The platform runs the selection gestures, and moves the selection through the text input document.
@@ -70,6 +71,8 @@ pub struct HostAbilities {
     pub edit_menu: EditMenu,
     /// Whether a paste from the toolbar is the platform's own paste control, laid over the toolbar's Paste control.
     pub paste_control: PasteControl,
+    /// Whether the host can lay segmented controls of the platform's own, in place of those the app draws.
+    pub segmented_controls: SegmentedControls,
     /// What the platform shows in the band it covers at the top of the app area.
     pub covered_top: CoveredTop,
     /// Whether the host keeps secrets in a key store, and whether a shared one reaches the person's other devices.
@@ -87,6 +90,9 @@ pub struct HostAbilities {
     /// such as `macos`: at most 16 characters of `a-z0-9`, never empty, and the same on every device of the platform.
     /// Shared code stores it and compares it with stored names, and never with a name of its own.
     pub settings_platform: &'static str,
+    /// The platform the host runs the app on. Only the interface kit's one function that picks between the platform's
+    /// version of a component and the kit's own reads it. Everything else asks what the host does itself.
+    pub host_platform: HostPlatform,
 }
 
 /// What the host's checker of spelling does for the app.
@@ -144,11 +150,41 @@ pub enum PasteControl {
     /// The app draws it, and a press on it reads the clipboard through the app.
     Drawn,
     /// The host lays the platform's own paste control where the frame's slot for it
-    /// ([`PlatformViewSlot::PasteControl`](crate::PlatformViewSlot::PasteControl)) says,
+    /// ([`PlatformView::PasteControl`](crate::PlatformView::PasteControl)) says,
     /// and sends a press on it as
     /// [`HostEventKind::PlatformPasteControlPressed`](crate::HostEventKind::PlatformPasteControlPressed), since the
     /// platform asks the person before an app reads the clipboard for a paste of its own.
     Platform,
+}
+
+impl PasteControl {
+    /// Whether the host lays the platform's own.
+    #[must_use]
+    pub const fn is_the_platforms(self) -> bool {
+        matches!(self, Self::Platform)
+    }
+}
+
+/// Whether a host has a segmented control of the platform's own, which chooses one of a few values side by side.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SegmentedControls {
+    /// It has none, and the app draws every one.
+    Drawn,
+    /// The host says how large the platform's own is, asked with
+    /// [`ServiceRequest::MeasureSegmentedControl`](crate::ServiceRequest::MeasureSegmentedControl), lays one where each
+    /// slot for it ([`PlatformView::SegmentedControl`](crate::PlatformView::SegmentedControl)) says, showing what the
+    /// slot says is chosen, and sends a choice made in it as
+    /// [`HostEventKind::PlatformSegmentChosen`](crate::HostEventKind::PlatformSegmentChosen). The app may still draw one
+    /// where it wants its own.
+    Platform,
+}
+
+impl SegmentedControls {
+    /// Whether the host lays segmented controls of the platform's own.
+    #[must_use]
+    pub const fn are_the_platforms(self) -> bool {
+        matches!(self, Self::Platform)
+    }
 }
 
 /// Who shows the app's menus: those a control opens and context menus.
@@ -157,8 +193,7 @@ pub enum Menus {
     /// The app draws them.
     Drawn,
     /// The host shows them as the platform's own, each asked for with
-    /// [`ServiceRequest::ShowMenu`](crate::ServiceRequest::ShowMenu). A menu from text is never asked for: the
-    /// app draws it on every host.
+    /// [`ServiceRequest::ShowMenu`](crate::ServiceRequest::ShowMenu), but for those the app would rather draw itself.
     Platform,
     /// As [`Self::Platform`], and a menu may hold rows of buttons
     /// ([`PlatformMenuEntry::ButtonRow`](crate::PlatformMenuEntry::ButtonRow)).
@@ -203,8 +238,19 @@ pub enum Alerts {
     Drawn,
     /// The host shows them as the platform's own alerts, each asked for with
     /// [`ServiceRequest::ShowAlert`](crate::ServiceRequest::ShowAlert). A dialog with no `Cancel` button is
-    /// never asked for: the app draws it.
+    /// never asked for, nor is one the app wants as its own there: the app draws it.
     Platform,
+}
+
+/// The platform a host runs the app on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum HostPlatform {
+    /// An iPhone or an iPad.
+    Ios,
+    /// A Mac.
+    Macos,
+    /// A Linux desktop.
+    Linux,
 }
 
 /// Who shows what a person picks a day in.

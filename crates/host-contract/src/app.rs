@@ -42,6 +42,15 @@ pub trait App {
     /// What lies under a point of the app area.
     fn hit_kind(&self, point: Point) -> HitKind;
 
+    /// Whether a finger that goes down on a view of the platform's at a point of the app area is that view's, rather
+    /// than one of the app's own views' that takes it and lies over the view there. What only draws over the view, such
+    /// as a fade, leaves it the finger. A host asks only where it laid a view at a slot that takes presses, other
+    /// than the selection views. An app may answer as it likes elsewhere, and the kit's says the finger is the app's. By
+    /// default it is the platform view's.
+    fn leaves_finger_to_platform_view(&self, _point: Point) -> bool {
+        true
+    }
+
     /// Whether only paper lies under a point of the app area, beside the text or on a sidebar's own surface too, so
     /// that a host whose title bar lies over the app area may move the window by a press there. [`App::hit_kind`] says
     /// more of such a point, as a tap beside the text places the caret. By default it is bare where that answers
@@ -119,6 +128,10 @@ impl<T: App + ?Sized> App for Box<T> {
 
     fn hit_kind(&self, point: Point) -> HitKind {
         (**self).hit_kind(point)
+    }
+
+    fn leaves_finger_to_platform_view(&self, point: Point) -> bool {
+        (**self).leaves_finger_to_platform_view(point)
     }
 
     fn is_bare_paper(&self, point: Point) -> bool {
@@ -216,8 +229,10 @@ pub struct FrameRequest {
 /// The list holds a [`PlatformViewSlot`](drawing::PlatformViewSlot) where a view of the platform's goes, which only a
 /// host whose [`HostAbilities`](crate::HostAbilities) say it has that view is given: the selection views on a host
 /// that [`draws_selection`](crate::HostAbilities), and the paste control on one whose
-/// [`paste_control`](crate::HostAbilities) is [`PasteControl::Platform`](crate::PasteControl::Platform). A host
-/// draws the stretches of the list between its slots, with each slot's view laid between them.
+/// [`paste_control`](crate::HostAbilities) is [`PasteControl::Platform`](crate::PasteControl::Platform), and a segmented
+/// control on one whose [`segmented_controls`](crate::HostAbilities) is
+/// [`SegmentedControls::Platform`](crate::SegmentedControls::Platform). A host draws the list onto a main surface
+/// under those views, and onto upper surfaces what lies over one of them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
     /// The size of the app area the frame was drawn for.

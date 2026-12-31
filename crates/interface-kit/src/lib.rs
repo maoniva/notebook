@@ -19,13 +19,16 @@
 //! on one, and their [`PanesPlace`] shows the one asked for. A [`list`] shows rows of one height in a column that
 //! scrolls, sets up only the rows in view, marks one and reveals a row over an [`Eased`] scroll. A
 //! [`HeaderButtonDrawing`] is a button with a picture and no bar, as a sidebar's header holds, as a view draws it. A
-//! [`calendar`] shows a month to choose a day from, with Cancel and Set beside the control it opened from, and a
-//! [`day_picker`] hands that to a host that shows one of the platform's. A [`panel`] floats at the top right of the app
-//! area, over the views it leaves in sight, or with a finger rises as a sheet over all of it below what the platform
-//! covers at the top, and scrolls what its user lays on it. Every size, colour and timing comes from its [`Theme`],
-//! whose [`ControlSizes`] depend on the pointer. Each control says what it is and what it is called, as a
-//! [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen reader could read.
+//! [`day_picker`] lets a person choose a day, in the platform's own where it is wanted and the host shows one, and
+//! elsewhere in a calendar of one month, with Cancel and Set, beside the control it opened from. A [`panel`] floats at
+//! the top right of the app area, over the views it leaves in sight, or with a finger rises as a sheet over all of it
+//! below what the platform covers at the top, and scrolls what its user lays on it. An [`adaptive`] component picks
+//! between the platform's version of itself and the kit's own, as a [`segmented_control`] does. Every size, colour and
+//! timing comes from its [`Theme`], whose [`ControlSizes`] depend on the pointer. Each control says what it is and what
+//! it is called, as a [`ControlDescription`] with a [`Role`] and a label, which a script finds it by and a screen
+//! reader could read.
 
+mod adaptive;
 mod animation;
 mod bar_button_content;
 mod bar_coming;
@@ -38,7 +41,6 @@ mod bottom_fade;
 mod calendar;
 mod calendar_panel;
 mod centring;
-mod choice;
 mod continuous_corner;
 mod day_picker;
 mod describing;
@@ -50,6 +52,7 @@ mod floating_control;
 mod form;
 mod header_band;
 mod header_button;
+mod host_follower;
 mod keyboard_focus;
 mod keys_among_choices;
 mod kit_scroller;
@@ -58,13 +61,19 @@ mod menu_row;
 mod nearest_control;
 mod one_line;
 mod outline;
+mod over_everything;
 mod panel;
 mod panes;
+mod paste_control;
+mod picked_version;
 mod picture;
+mod platform_segmented_control;
 mod plus;
 mod room;
 mod second_press;
+mod segmented_control;
 mod selection_handles;
+mod sheet;
 mod side_panels;
 mod slider;
 mod spring_value;
@@ -73,6 +82,7 @@ mod theme;
 mod themed_words;
 mod view_tree;
 
+pub use adaptive::{PlatformVersion, adaptive};
 pub use animation::{
     Animated, CoastTimes, DragAxis, DragRelease, Goal, Motion, SettleSpring, animated,
     current_event_time,
@@ -86,17 +96,17 @@ pub use bar_segments::{BarSegment, bar_segmented_control};
 pub use bar_views::{BarScroll, bar, bar_button, bar_divider, scrolled_bar};
 pub use bottom_fade::{BottomFade, bottom_fade};
 pub use calendar::{CalendarContent, CalendarDay, CalendarWords, Weekday};
-pub use calendar_panel::{CalendarEvents, CalendarShown, calendar};
-pub use choice::{ChoiceSegment, choice};
 pub use continuous_corner::continuous_corner_path;
-pub use day_picker::{DayPickerEvents, DayPickerShown, day_picker};
+pub use day_picker::{
+    DAY_PICKER_VERSIONS, DayPickerEvents, DayPickerShown, day_picker, day_picker_wanting,
+};
 pub use describing::{
     CONTROL_STATES, ControlDescription, ControlDescriptions, ControlId, ControlState,
     ControlStates, DescribedControls, DescribesControls, PlaceInSet, Role, ValueSteps,
 };
 pub use dialog::{
-    DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent, DialogEvents, dialog,
-    dialog_checking,
+    DIALOG_VERSIONS, DialogAnswer, DialogBody, DialogButton, DialogButtonKind, DialogContent,
+    DialogEvents, dialog, dialog_checking, dialog_checking_wanting, dialog_wanting,
 };
 pub use eased::{Ease, Eased};
 pub use easing::Easing;
@@ -113,17 +123,23 @@ pub use kit_scroller::{
     FINGER_DRAG_DISTANCE, KitScroller, KitScrollerPlace, KitScrollerResponse, is_host_scroller_move,
 };
 pub use menu::{
-    MenuButton, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpenedBy, MenuShown,
-    menu,
+    MENU_VERSIONS, MenuButton, MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey,
+    MenuOpenedBy, MenuShown, menu, menu_wanting,
 };
 pub use menu_row::{MenuRowValue, menu_row};
 pub use one_line::{cut_to_width, width_of};
 pub use outline::rounded_path;
-pub use panel::{PanelContent, panel, panel_title};
+pub use panel::{PanelContent, panel};
 pub use panes::{Pane, PanePlace, PanesPlace, PanesRoom, panes, panes_place};
+pub use paste_control::{PASTE_CONTROL_VERSIONS, paste_control_version_on};
+pub use picked_version::{Version, VersionOnEachPlatform};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use room::uncovered_room;
+pub use segmented_control::{
+    FormSegment, SEGMENTED_CONTROL_VERSIONS, segmented_control, segmented_control_wanting,
+};
 pub use selection_handles::selection_handle_lies_at;
+pub use sheet::{SHEET_VERSIONS, Sheet, sheet_version_on};
 pub use side_panels::{
     OpenSidebars, SidePanelsEdgePointer, SidePanelsMoment, SidePanelsPlace, SidePanelsRoom,
     SidePanelsSizes, SidePanelsStart, SidePanelsSwipe, SidebarButtonDrawing, SidebarPlace,
@@ -142,8 +158,8 @@ pub use view_tree::{
     LeafSharedState, Length, ListLook, ListRooms, ListRow, ListRowLines, ListRowLook, ListRows,
     OverlayOfViews, PageBehindSheet, PasteControlLook, Placing, PlatformSheet, Property,
     RevealPace, RowAction, RowGlide, RowReveal, RowSwipe, ScrollViewOptions, StillViews, Store,
-    StoreParts, Style, TextLook, View, ViewsSeen, animation, animation_with, button, column,
-    component, cut_text, draw_labels_in_system_font, draw_list_row_action, leaf, list,
-    list_row_action_places, paste_control_slot, row, scroll_view, shown_when, store, text,
-    views_by_key, with_kit_fonts,
+    StoreParts, Style, TextInputUnderOverlay, TextLook, View, ViewsSeen, animation, animation_with,
+    button, column, component, cut_text, draw_labels_in_system_font, draw_list_row_action, leaf,
+    list, list_row_action_places, row, scroll_view, shown_when, store, text, views_by_key,
+    with_kit_fonts,
 };

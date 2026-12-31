@@ -4,7 +4,7 @@ use host_contract::ScrollerName;
 use crate::animation::Animated;
 use crate::view_tree::node::Node;
 use crate::view_tree::node::scrolling::NodeScroller;
-use crate::view_tree::view::Drag;
+use crate::view_tree::view::{Drag, DragStart};
 
 impl<A: Clone + 'static> Node<A> {
     /// Whether a view of the tree is a handle for a drag of `value` now.
@@ -33,6 +33,11 @@ impl<A: Clone + 'static> Node<A> {
         let lies_ready =
             (self.scroller.as_ref()).is_some_and(NodeScroller::is_at_start_of_app_scrolling);
         (!drag.start.is_pull() || lies_ready) && drag.can_be_dragged_now()
+    }
+
+    pub(super) fn is_held_from_a_press(&self) -> bool {
+        (self.motion.drag.as_ref())
+            .is_some_and(|drag| drag.start == DragStart::OnPress && drag.can_be_dragged_now())
     }
 
     pub(super) fn hands_on_a_pull(&self) -> bool {

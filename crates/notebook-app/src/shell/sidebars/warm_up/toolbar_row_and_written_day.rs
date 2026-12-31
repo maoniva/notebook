@@ -110,7 +110,7 @@ impl NotebookShell {
             modified: header.modified,
             written: header.written,
         };
-        self.sidebars.note_actions = Some(NoteActionsOverlay::calendar(&opening, dates));
+        self.sidebars.note_actions = Some(NoteActionsOverlay::day_picker(&opening, dates));
     }
 
     fn header_with_note_actions(&self) -> Option<(HeaderNote, Rect)> {

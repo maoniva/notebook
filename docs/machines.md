@@ -294,8 +294,8 @@ none of which is on an `ssh` command's `PATH`.
 - `livetree simulator` allows two iOS simulators at once and leases only its own, so two agents can each run scenarios.
   Drive one with `xcrun simctl` and `idb` inside `livetree task --requires-display`.
 - Run scenarios from Linux with `tools/run-ios-scenarios.py run --library <file> <scenario>...` (`docs/tasks.md`). It
-  waits for the Mac and its charger, builds the app there, gives each scenario a lease of its own and keeps it, goes on
-  when the connection drops, and brings the results back. Give it a script of your own for a look at one screen.
+  waits for the Mac, on battery or not, builds the app there, gives each scenario a lease of its own and keeps it, goes
+  on when the connection drops, and brings the results back. Give it a script of your own for a look at one screen.
 - `livetree simulator run` takes `--light`: without it the job waits for more memory than the Mac has free while the
   owner's apps run. Its lease ends 20 minutes after the last `livetree simulator` action, whatever `simctl` and `idb`
   do meanwhile, and stops the command: a command of your own that runs longer calls `livetree simulator keepalive`
@@ -321,5 +321,8 @@ none of which is on an `ssh` command's `PATH`.
   after those steps and `scenario.sh launch` before each launch. If keys are still missing, look for `Setting keyboard
   minimized = YES` in the simulator's log (`xcrun simctl spawn <udid> log show`) before you look at the app (29 December
   2026).
+- `chord:` with Shift or Command loses the modifier in every launch of the app but the first after the simulator's input
+  server started: Shift+Tab comes as Tab, and ⌘→ not at all, with the caret in the text too. Call
+  `hear_modifiers_again` (`tools/ios-scenarios/env.sh`) before the launch that needs one (30 December 2026).
 - Leave the simulator as you found it: uninstall what you installed, and delete your build folders, since the Mac's
   data volume is small.

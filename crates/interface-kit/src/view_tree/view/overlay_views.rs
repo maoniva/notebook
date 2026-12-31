@@ -1,12 +1,13 @@
 use std::rc::Rc;
 
 use geometry::Point;
+use host_contract::HostAbilities;
 use reactive_values::derived_for_kit;
 
 use crate::view_tree::property::Property;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::{View, component_set_up_later};
-use reactive_values::Derived;
+use reactive_values::{Derived, Reactive};
 
 /// What a view sends for a secondary press on it, given the point in the app area.
 pub type OnSecondaryPress<A> = Rc<dyn Fn(Point) -> Sent<A>>;
@@ -18,11 +19,13 @@ pub struct ShownWhen<A> {
 }
 
 /// An overlay a view opens: the component it shows while a value is true, what the kit sends to close it, which one
-/// of a single leaf names none of, and the platform sheet its views lie in, if they lie in one.
+/// of a single leaf names none of, the platform sheet its views lie in, if they lie in one, and what the kit writes the
+/// host's abilities to, if whether it shows goes by them.
 pub struct OverlayOpening<A> {
     pub shown_when: ShownWhen<A>,
     pub close: Option<Sent<A>>,
     pub sheet: Option<SheetOpening>,
+    pub host_abilities: Option<Reactive<Option<HostAbilities>>>,
 }
 
 /// What a view asks of the platform sheet that its component lies in.
@@ -91,6 +94,7 @@ impl<A> View<A> {
             shown_when: overlay_shown_when(shown, name, props, set_up),
             close: None,
             sheet: None,
+            host_abilities: None,
         });
         self
     }
@@ -115,6 +119,7 @@ impl<A> View<A> {
             shown_when: overlay_shown_when(shown, name, props, overlay.set_up),
             close: Some(Sent::Action(overlay.close)),
             sheet: None,
+            host_abilities: None,
         });
         self
     }
@@ -146,6 +151,7 @@ impl<A> View<A> {
                 height: sheet.height,
                 page_behind: sheet.page_behind,
             }),
+            host_abilities: None,
         });
         self
     }

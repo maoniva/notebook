@@ -43,7 +43,6 @@ mod appearance_checks;
 mod block_checks;
 mod clipboard_checks;
 mod control_checks;
-mod day_picker_checks;
 pub(in crate::script) mod described_checks;
 mod drawn_checks;
 mod expectation_steps;
@@ -320,7 +319,7 @@ impl ScriptRun {
             Expectation::FrameLike(name) => self.check_frame_like(name),
             Expectation::SameFrameDrawnAgain => self.check_same_frame_drawn_again(),
             Expectation::OverSelectionLike(name) => self.check_over_selection_like(name),
-            Expectation::Slots(_) | Expectation::Surfaces(_) => self.check_slots_laid(step),
+            Expectation::PlatformViews(expected) => self.check_platform_views(expected),
             Expectation::Bounce(expected) => self.check_bounce(*expected),
             Expectation::NoDrift => self.drawn_frames.check_no_drift(),
             Expectation::Caret(position) => self.check_caret(*position),

@@ -15,7 +15,7 @@ use interface_kit::{
 };
 use reactive_values::{CheckSwitch, Reactive, Readable, set_check_switch, set_time_limit_clock};
 
-use crate::support::mouse;
+use crate::support::{labels_shown, mouse};
 
 pub mod logged_app;
 
@@ -41,6 +41,7 @@ pub fn state(size: Size, scale: f32) -> HostState {
             alerts: host_contract::Alerts::Drawn,
             day_pickers: host_contract::DayPickers::Drawn,
             paste_control: PasteControl::Drawn,
+            segmented_controls: host_contract::SegmentedControls::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,
             window_growth: host_contract::WindowGrowth::EitherSide,
@@ -49,6 +50,7 @@ pub fn state(size: Size, scale: f32) -> HostState {
             held_rows: host_contract::HeldRows::TimedByApp,
             text_look_up: host_contract::TextLookUp::None,
             settings_platform: "linux",
+            host_platform: host_contract::HostPlatform::Linux,
         },
         preferences: Preferences {
             appearance: Appearance::Light,
@@ -95,7 +97,7 @@ pub struct Model {
 #[derive(Clone, Copy)]
 pub struct Values {
     pub inner_shown: Reactive<bool>,
-    pressed: Reactive<Vec<Action>>,
+    pub pressed: Reactive<Vec<Action>>,
     leaf_width: Reactive<f32>,
 }
 
@@ -163,6 +165,13 @@ pub fn started_app_on(
     });
     app.handle_event(at(0, HostEventKind::Started(host_state)));
     app
+}
+
+/// The labels of the controls `root` describes on `host` after its first frame.
+pub fn labels_shown_on(root: fn(&Values) -> View<Action>, host: HostState) -> Vec<String> {
+    let mut app = started_app_on(root, host);
+    app.draw_frame(frame_at(1));
+    labels_shown(&app)
 }
 
 pub fn pointer_at(

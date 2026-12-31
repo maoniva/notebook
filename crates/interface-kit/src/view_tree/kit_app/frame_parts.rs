@@ -1,6 +1,6 @@
 use drawing::{DisplayItem, DisplayList, Group};
 use geometry::{Point, Rect};
-use host_contract::{Frame, FrameRequest, HostTime, PasteControl, SheetFrame};
+use host_contract::{Frame, FrameRequest, HostTime, SheetFrame};
 use part_timing::{time_part, time_part_and_its_steps, time_step};
 use reactive_values::{CheckSwitch, check_derived_values, check_switch};
 
@@ -11,7 +11,7 @@ use crate::view_tree::kit_app::timed_parts::{
     FOLLOW_TEXT_INPUT, GATHER_DRAWN_AGAIN, HAND_OUT_KEPT_FRAME, KEEP_FRAME_COPY, SHOW_FOCUS,
     TELL_VIEWS_FOLLOWERS_AND_END_STALE_FOCUS_WAIT, WANT_FRAME_UNLESS_STILL,
 };
-use crate::view_tree::layer::{FrameDrawing, check_layer_keys};
+use crate::view_tree::layer::{FrameDrawing, ViewsHostLays, check_layer_keys};
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn draw_and_keep_frame(&mut self, request: FrameRequest) -> Frame {
@@ -46,12 +46,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .draws_selection
                 .then(|| self.text_input_holder())
                 .flatten(),
+            views_host_lays: ViewsHostLays::with(&abilities),
+            out_of_reach: false,
         };
         time_part(SHOW_FOCUS, || self.show_focus());
-        let root_group = self.root_group_with_overlays(&frame, abilities.paste_control);
+        let root_group = self.root_group_with_overlays(&frame);
         let mut display_list = DisplayList::new();
         display_list.push(DisplayItem::Group(root_group));
-        let sheet = self.draw_sheet(&frame, abilities.paste_control);
+        let sheet = self.draw_sheet(&frame);
         self.drawn_again.clear();
         time_part(GATHER_DRAWN_AGAIN, || {
             self.tree.gather_drawn_again(&mut self.drawn_again);
@@ -92,21 +94,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.let_go_of_release_press_on_a_view_that_lets_go();
     }
 
-    pub(super) fn root_group_with_overlays(
-        &mut self,
-        frame: &FrameDrawing,
-        paste_control: PasteControl,
-    ) -> Group {
+    pub(super) fn root_group_with_overlays(&mut self, frame: &FrameDrawing) -> Group {
         time_part(DISPLAY_LIST, || {
-            self.untimed_root_group_with_overlays(frame, paste_control)
+            self.untimed_root_group_with_overlays(frame)
         })
     }
 
-    fn untimed_root_group_with_overlays(
-        &mut self,
-        frame: &FrameDrawing,
-        paste_control: PasteControl,
-    ) -> Group {
+    fn untimed_root_group_with_overlays(&mut self, frame: &FrameDrawing) -> Group {
         let mut root_group = self.tree.root_group(frame);
         self.tree.visit_mounted_overlays_mut(&mut |overlay| {
             if !overlay.lies_in_sheet() {
@@ -115,9 +109,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     .push(DisplayItem::Group(overlay.overlay_group(frame)));
             }
         });
-        if let Some(slot) = self.tree.paste_control_slot(paste_control) {
-            root_group.items.push(DisplayItem::PlatformViewSlot(slot));
-        }
         root_group
     }
 

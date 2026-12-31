@@ -6,7 +6,7 @@ use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use crate::bar_button_content::BarButtonContent;
 use crate::bar_views::bar_button;
 use crate::describing::{ControlId, ControlState, ControlStates};
-use crate::form::host_theme_at_form_row_sizes;
+use crate::form::host_theme_of_form_rows;
 use crate::keyboard_focus::opens_menu;
 use crate::menu::{
     MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpenedBy, MenuShown, menu,
@@ -26,9 +26,9 @@ pub struct MenuRowValue<K> {
 ///
 /// The button shows the words of the value `chosen` names, and opens the menu as an overlay of itself, below where it
 /// is drawn, or above it where only there it fits. It is a [`bar_button`] at the form's sizes,
-/// [`crate::ControlSizes::choice_height`] tall and as wide as its words, in the host's theme. A mouse's press opens the
-/// menu as it goes down, and a finger's when it is let go over the button, so that a pan of a scroll view around it
-/// opens nothing. Where the platform shows the menus, a finger that rests on the button opens it too
+/// [`crate::ControlSizes::form_control_height`] tall and as wide as its words, in the host's theme. A mouse's press
+/// opens the menu as it goes down, and a finger's when it is let go over the button, so that a pan of a scroll view
+/// around it opens nothing. Where the platform shows the menus, a finger that rests on the button opens it too
 /// ([`View::opens_menu_under_a_resting_finger`]). The keys of [`opens_menu`] open it too while the button has the
 /// focus, the menu then starting with its first item highlighted. The menu's check mark is on the value chosen, and
 /// choosing an item sends the action `choose` gives for its key. It is described as a menu button labelled `label`, the
@@ -43,7 +43,7 @@ pub fn menu_row<K: MenuItemKey + 'static, A: Clone + 'static>(
     values: impl Property<Vec<MenuRowValue<K>>>,
     choose: fn(K) -> A,
 ) -> View<A> {
-    let (theme, follower) = host_theme_at_form_row_sizes("menu row theme");
+    let (theme, follower) = host_theme_of_form_rows("menu row theme");
     let chosen = derived_for_kit("menu row chosen", move || {
         chosen.read_with(|chosen| *chosen)
     });

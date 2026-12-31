@@ -1,0 +1,39 @@
+# On a host that leaves the day picker to the app, the calendar of a note's written day leaves the notebook view its text
+# input, as a menu does, so typing goes on and closes it. The platform's day picker stops the text input instead, and
+# stays open (`written-day-picked-in-the-iphones-day-picker`).
+note
+  body "Alpha"
+host ios
+app area 400 by 800
+launched at 2026-01-06 12:00:00
+
+refresh
+finger pans 200 pixels left at 300 400
+wait 1000 ms
+refresh
+expect text input requests start, changed geometry, stop, start, changed geometry
+tap menu button "Note Actions"
+wait 400 ms
+refresh
+tap menu item "Set Written Date"
+wait 400 ms
+refresh
+expect calendar "Written Date" in menu button "Note Actions" reads "January 2026"
+expect text input requests none
+tap button "Cancel"
+wait 400 ms
+refresh
+expect no calendar "Written Date"
+expect text input requests none
+
+tap menu button "Note Actions"
+wait 400 ms
+refresh
+tap menu item "Set Written Date"
+wait 400 ms
+refresh
+type "Eggs"
+wait 400 ms
+refresh
+expect no calendar "Written Date"
+expect note 1 blocks body "AlphaEggs"

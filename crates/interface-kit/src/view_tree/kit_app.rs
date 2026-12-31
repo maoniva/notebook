@@ -55,6 +55,7 @@ mod row_holds;
 mod scroller_pulls;
 mod scrolling_to_focus;
 mod sheet;
+mod slot_events;
 mod timed_parts;
 mod views_followers;
 mod warming_up;
@@ -132,8 +133,8 @@ pub struct KitParts<M, V, A> {
 ///
 /// On a host that draws the selection, the view of the leaf whose text input document the kit lends the host is
 /// followed by the slot of the platform's selection views, at the view's place. On a host whose paste control is the
-/// platform's, the slot of the paste control the first view in tree order places ends the root's list. A view whose
-/// group holds a slot gets no layer group, but for the root.
+/// platform's, a view the paste control lies over is followed by its slot, in the view's group. A view whose group holds
+/// a slot gets no layer group, but for the root.
 pub struct KitApp<M, V, A> {
     model: Option<M>,
     values: V,
@@ -267,6 +268,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 let views = self.overlays_mounted.views_at(&self.tree, scroll.position);
                 views.scroll_at(scroll, &mut self.requests)
             }
+            HostEventKind::PlatformSegmentChosen { control, .. } => {
+                self.route_segment_chosen_to_its_control(*control, event)
+            }
             HostEventKind::SheetDismissed => self.close_dismissed_sheet(),
             HostEventKind::HeldRowLifted { id, at } => self.lift_held_row(*id, *at),
             HostEventKind::LiftedRowBack => self.put_lifted_row_back(),
@@ -301,6 +305,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.follow_host_state(state);
         }
         self.follow_takers_keyboard(event);
+        if matches!(event.kind, HostEventKind::PlatformSegmentChosen { .. }) {
+            self.want_frame();
+        }
         if event.kind == HostEventKind::WokenByThread && take_in_answers() {
             self.want_frame();
         }
@@ -386,6 +393,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
 
     fn hit_kind(&self, point: Point) -> HitKind {
         self.topmost_hit_kind(point)
+    }
+
+    fn leaves_finger_to_platform_view(&self, point: Point) -> bool {
+        self.finger_is_left_to_platform_view(point)
     }
 
     fn is_bare_paper(&self, point: Point) -> bool {

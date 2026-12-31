@@ -3,9 +3,10 @@
 # slider keeps a finger that goes across and then down, the notebook behind scrolls, and a drag down from the sheet's top
 # closes it while the app draws nothing. The sheet opens again after the person dismissed it and after its own button
 # closed it.
-# Only the app runs it, on any generated library, with the sheet that NOTEBOOK_SCENARIO_SHEET puts over the notebook. The
-# places are those of an iPhone 17 Pro. Each move is a launch of its own, and the checks read what the app wrote to
-# standard error, its frame log among it. The last line says whether every check is as expected.
+# Only the app runs it, on a library long enough to scroll, such as one made by `generate-library --text note.txt`, with
+# the sheet that NOTEBOOK_SCENARIO_SHEET puts over the notebook. The places are those of an iPhone 17 Pro. Each move is a
+# launch of its own, and the checks read what the app wrote to standard error, its frame log among it. The last line says
+# whether every check is as expected.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"

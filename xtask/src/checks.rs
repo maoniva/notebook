@@ -8,6 +8,7 @@ mod glossary_names;
 mod graphite_switch;
 mod handle_escapes;
 mod heavy_libraries;
+mod host_platform_readers;
 mod kit_crates;
 mod layer_order;
 mod layer_picture;
@@ -96,6 +97,7 @@ pub const ALL: &[Check] = &[
     handle_escapes::CHECK,
     blocking_work::CHECK,
     no_settings::CHECK,
+    host_platform_readers::CHECK,
 ];
 
 /// The place a dependency from one crate on another is named by.

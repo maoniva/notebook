@@ -2,6 +2,7 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
 use host_driving::driven::PresentedImage as Image;
+use notebook_test_support::{LaidArea, LaidSlots};
 
 /// How many frames of a script are saved as they are presented. A script that presents more, such as a scroll from
 /// one end of the large library to the other, keeps only its last frames.
@@ -74,11 +75,10 @@ impl PresentedFrames {
     }
 }
 
-const LINUX_SURFACES_PER_FRAME: usize = 1;
-
-pub fn slots_laid_in(frame: &host_contract::Frame) -> notebook_test_support::LaidSlots {
-    notebook_test_support::LaidSlots {
-        slots: frame.display_list.split_at_slots().slots,
-        surfaces: LINUX_SURFACES_PER_FRAME,
+pub fn slots_laid_in(frame: &host_contract::Frame) -> LaidSlots {
+    let in_sheet = (frame.sheet.as_ref()).map_or_else(Vec::new, |sheet| sheet.display_list.slots());
+    LaidSlots {
+        in_app_area: LaidArea::on_the_main_surface_alone(frame.display_list.slots()),
+        in_sheet: LaidArea::on_the_main_surface_alone(in_sheet),
     }
 }

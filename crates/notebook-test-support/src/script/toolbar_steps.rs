@@ -1,7 +1,8 @@
-use drawing::Colour;
 use geometry::{Insets, Point, Rect, Scaling, Size};
-use host_contract::{AppArea, ClippedPlace, InputOffset, InputSelection};
+use host_contract::{AppArea, InputOffset, InputSelection};
 
+use crate::script::segmented_control_steps::PlatformSegmentChoice;
+use crate::script::slot_steps::SlotsIn;
 use crate::script::steps::{ReadStep, Step};
 use crate::script::window_steps::app_area_size;
 use crate::script::words::Values;
@@ -23,11 +24,8 @@ pub enum ToolbarStep {
     ExpectChosenHeading(Option<Rect>),
     ExpectControls(Vec<ExpectedControl>),
     ExpectEditMenusShown(usize),
-    ExpectPasteControl(Option<ClippedPlace>),
-    ExpectPasteControlColours { ink: Colour, fill: Colour },
-    ExpectPasteControlOpacity { opacity: u8, takes_presses: bool },
-    ExpectPasteControlScaling(Scaling),
-    PressPlatformPasteControl,
+    PressPlatformPasteControl(SlotsIn),
+    ChoosePlatformSegment(PlatformSegmentChoice),
 }
 
 impl ToolbarStep {
@@ -155,84 +153,19 @@ pub const TOOLBAR_STEPS: &[(&str, ReadStep)] = &[
         Ok(Step::Toolbar(ToolbarStep::ExpectChosenHeading(None)))
     }),
     ("expect toolbar controls", read_expect_controls),
-    ("expect paste control at", |values| {
-        let rect = read_rect(values)?;
-        for word in ["clipped", "to"] {
-            values.exactly(word)?;
-        }
-        let clip = read_rect(values)?;
-        values.exactly("rounded")?;
-        let clip_corner_radius = values.number("a corner radius in pixels")?;
-        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControl(Some(
-            ClippedPlace {
-                rect,
-                clip,
-                clip_corner_radius,
-            },
-        ))))
-    }),
-    ("expect paste control ink", |values| {
-        let ink = read_colour(values)?;
-        values.exactly("on")?;
-        let fill = read_colour(values)?;
-        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControlColours {
-            ink,
-            fill,
-        }))
-    }),
-    ("expect paste control opacity", |values| {
-        let opacity = values.number("an opacity from 0 to 255")?;
-        values.exactly("taking")?;
-        let takes_presses = !values.next_is("no");
-        if !takes_presses {
-            values.exactly("no")?;
-        }
-        values.exactly("presses")?;
-        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControlOpacity {
-            opacity,
-            takes_presses,
-        }))
-    }),
-    ("expect paste control scale", |values| {
-        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControlScaling(
-            read_scaling(values)?,
-        )))
-    }),
-    ("expect no paste control", |_| {
-        Ok(Step::Toolbar(ToolbarStep::ExpectPasteControl(None)))
-    }),
-    ("platform paste control pressed", |_| {
-        Ok(Step::Toolbar(ToolbarStep::PressPlatformPasteControl))
-    }),
     ("expect edit menus shown", |values| {
         let count = values.number("a count")?;
         Ok(Step::Toolbar(ToolbarStep::ExpectEditMenusShown(count)))
     }),
 ];
 
-fn read_rect(values: &mut Values) -> Result<Rect, String> {
-    let x = values.number("an x in pixels")?;
-    let y = values.number("a y in pixels")?;
-    let size: Size = app_area_size(values)?;
-    Ok(Rect::new(Point::new(x, y), size))
-}
-
-fn read_scaling(values: &mut Values) -> Result<Scaling, String> {
+/// Reads a scaling: its factor and the point it is about.
+pub fn read_scaling(values: &mut Values) -> Result<Scaling, String> {
     let factor = values.number("a scale, 1 for the whole size")?;
     values.exactly("about")?;
     let x = values.number("an x in pixels")?;
     let y = values.number("a y in pixels")?;
     Ok(Scaling::new(Point::new(x, y), factor))
-}
-
-fn read_colour(values: &mut Values) -> Result<Colour, String> {
-    let mut channel = || values.number("a channel from 0 to 255");
-    Ok(Colour {
-        red: channel()?,
-        green: channel()?,
-        blue: channel()?,
-        alpha: channel()?,
-    })
 }
 
 fn read_expect_controls(values: &mut Values) -> Result<Step, String> {
@@ -259,3 +192,20 @@ fn read_expect_controls(values: &mut Values) -> Result<Step, String> {
     }
     Ok(Step::Toolbar(ToolbarStep::ExpectControls(controls)))
 }
+
+/// Whether two scalings are one to four decimal places of their factors, and about one point unless they leave
+/// everything as it is.
+pub fn scalings_match(drawn: Scaling, expected: Scaling) -> bool {
+    (drawn.factor - expected.factor).abs() <= SCALE_WRITTEN_TO_FOUR_PLACES
+        && (drawn.about == expected.about || (drawn.is_none() && expected.is_none()))
+}
+
+/// A scaling in the words of a step.
+pub fn said_scaling(scaling: Scaling) -> String {
+    format!(
+        "a scale of {:.4} about {} {}",
+        scaling.factor, scaling.about.x, scaling.about.y
+    )
+}
+
+const SCALE_WRITTEN_TO_FOUR_PLACES: f32 = 0.000_05;

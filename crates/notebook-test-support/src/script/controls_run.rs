@@ -16,6 +16,7 @@ use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
 use stored_images::{DrawnOn, StoredImages};
 
 use crate::script::clipboard_steps::ClipboardStep;
+use crate::script::day_picker_steps::take_day_picker_step;
 use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::frame_checks::{
     check_actions_applied, check_layer_groups_covering, compare_with_stored_image,
@@ -29,6 +30,7 @@ use crate::script::run::{CountingStart, counted_step, let_the_setup_finish};
 use crate::script::scene::{HostKind, Scene};
 use crate::script::scroller_steps::check_host_owns_scrollers;
 use crate::script::sheet_steps::take_sheet_step;
+use crate::script::slot_steps::{check_platform_views, laid_by};
 use crate::script::steps::{Expectation, InputStep, Step};
 use crate::script::text_input_checks::{
     ScriptTextInputRequests, check_caret_rect_answered, check_composing_range,
@@ -123,6 +125,9 @@ impl ControlsRun {
             }
             Step::Touch(TouchStep::ExpectTextInputRequests(expected)) => {
                 self.text_input_requests.check(expected)
+            }
+            Step::DayPicker(day_picker_step) => {
+                take_day_picker_step(&mut self.host, day_picker_step, &mut self.last_outcome)
             }
             Step::Sheet(sheet_step) => take_sheet_step(&mut self.host, *sheet_step),
             Step::Scroller(scroller_step) => self.take_scroller_step(scroller_step),
@@ -237,6 +242,9 @@ impl ControlsRun {
             Expectation::Haptics(expected) => self.haptics.check(expected, self.host.state()),
             Expectation::LayerGroupsCovering(expected) => self.check_layer_groups(expected),
             Expectation::ActionsApplied(expected) => self.check_actions_applied(expected),
+            Expectation::PlatformViews(expected) => {
+                check_platform_views(self.host.app(), &laid_by(&self.host)?, expected)
+            }
             _ => Err(not_on_a_page()),
         }
     }

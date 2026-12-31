@@ -335,53 +335,73 @@ FrameRequest { time: HostTime }
 Frame        { size: Size, scale: Scale, display_list: DisplayList }
 
 DisplayItem::PlatformViewSlot(PlatformViewSlot)
-PlatformViewSlot { SelectionViews(ClippedPlace), PasteControl(PlatformPasteControl) }
-PlatformPasteControl { place: ClippedPlace, ink: Colour, fill: Colour, opacity: u8, scaling: Scaling, takes_presses: bool }
-ClippedPlace { rect: Rect, clip: Rect, clip_corner_radius: f32 }
+PlatformViewSlot { key: SlotKey, view: PlatformView, rect: Rect, takes_presses: bool }
+PlatformView {
+    SelectionViews,
+    PasteControl(PasteControlColours { ink: Colour, fill: Colour }),
+    SegmentedControl(Arc<SegmentedControlContent { label: &'static str, segments: Vec<&'static str>, chosen: Option<usize> }>),
+}
+
+DisplayList::slots() -> Vec<LaidPlatformView>
+LaidPlatformView { key: SlotKey, view: PlatformView, place: ClippedPlace, opacity: u8, scaling: Scaling, takes_presses: bool }
+ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f32 }> }
 ```
 
 - **A frame is one display list.** Where a view of the platform's goes over the app's drawing, the list holds a
-  **platform view slot**: it names the view, the host's own, where it goes and what clips it, and its place in the list
-  is its depth. What the list draws before a slot lies under the view, and what it draws after it over the view. A
-  renderer draws nothing for a slot. A host that lays views of the platform's splits the list at its slots
-  (`DisplayList::split_at_slots`) into the **stretches** between them and draws them onto surfaces with each slot's view
-  between, joining stretches that no view of its own separates (`SplitAtSlots::around_selection_views`); a host that
-  lays none draws the whole list as one stretch. The slots and these types live in `drawing`, beside the list that
-  holds them, and `host-contract` names them from there.
-- **Where a slot may sit.** A slot sits at the top level of the list, or inside groups and clips whose groups are not
-  scaled, turned or faded, since a host lays its view unscaled, unturned and unfaded, and inside no layer group but one
-  at the top level, the root's, which a renderer that keeps layers keeps per stretch. The display list refuses any
-  other place in debug builds, as an item is pushed. A slot's place is in the coordinates of what holds it, and
-  `DisplayList::slots` and the split give each slot in the coordinates of the list's top level: the app area's, or for
-  the sheet's list those of the sheet from its own corner (`docs/design/platform-sheet.md`).
-- **Only a host with the view is given its slot.** The app emits a slot only where `HostAbilities` say the host has
-  the view: the selection views where `draws_selection` is `true`, and the paste control where `paste_control` is
-  `Platform`. On the Mac and Linux a frame holds no slot, and the host draws it onto one surface. The test host fails
-  a frame that gives it a slot for a view it does not have.
+  **platform view slot**: it names the view, the host's own, and the rectangle it takes, and its place in the list is
+  its depth. What the list draws before a slot lies under the view, and what it draws after it over the view. A renderer
+  draws nothing for a slot. A host that lays views of the platform's splits the list onto the surfaces it needs around
+  them (`SurfaceSplitter` in `drawing-skia`, `docs/design/native-views.md`, "Surfaces"); a host that lays none draws the
+  whole list onto one. The slots and these types live in `drawing`, beside the list that holds them, and `host-contract`
+  names them from there.
+- **A slot is moved, clipped, scaled and faded by the groups and clips it lies in**, as what they draw is.
+  `DisplayList::slots` works out what they add up to for the host, in the coordinates of the list's top level: the app
+  area's, or for the sheet's list those of the sheet from its own corner (`docs/design/platform-sheet.md`). `place` is
+  the whole rectangle at its whole size, with the clips around it, the outermost first: one that another
+  keeps the view inside of is left out, and two with square corners are made one where they overlap. `opacity`, from 0
+  to 255, is what the fades leave, and `scaling` is the scalings made one, about a point, which moves the place and the
+  clips.
+- **A slot's key** (`SlotKey`) is the same from frame to frame and unique among the slots of a list, so a host with
+  several controls of one kind in an area follows each by it, also once one before it has scrolled out of sight and has
+  no slot. The kit makes it from the view's place in the tree, so a view that is taken down and set up again in its
+  place has the key it had. The test host fails a frame that gives two slots of a list one key.
+- **Where a slot may sit.** Anywhere but inside a group that is turned, since a host lays its view unturned, or inside a
+  layer group below the top level, the root's, which a renderer that keeps layers keeps per stretch. The display list
+  refuses both in debug builds, as an item is pushed. A fading group around the selection views' slot is drawn in
+  parts, one on each side of the slot, so where the parts overlap the one behind shows through.
+- **Only a host with the view is given its slot.** The app emits a slot only where `HostAbilities` say the host has the
+  view: the selection views where `draws_selection` is `true`, and the paste control where `paste_control` is
+  `Platform`, and a segmented control where `segmented_controls` is. On the Mac and Linux a frame holds no slot, and the
+  host draws it onto one surface. The test host fails a frame that gives it a slot for a view it does not have.
 - **The selection views' slot** comes right after the view whose leaf holds the platform's text input, the notebook
-  view's content or a focused text field, at that view's laid-out place and clipped to what of it shows. The host's
-  highlight, handles, caret and loupe lie at that depth in the list, so what is drawn after the slot, the toolbar among
-  it, lies over the selection as it lies over the app's own drawing (`docs/design/toolbar.md`). The iOS host draws the
-  list onto two surfaces, the stretches up to this slot on one Metal layer under its selection views and the rest on a
-  second layer over them; a frame with no such slot, when no leaf lends the text input and the platform shows no
-  selection views, it draws onto the layer under them alone, toolbar and all. It takes only the slot's depth: UIKit
-  places its selection views itself, from the geometry the text input reports, and the slot's place waits for a host
-  that lays them by it.
-- **The paste control's slot** ends the root's list, or the sheet's for one in a platform sheet, over everything, where
-  a host whose `paste_control` is `Platform` lays the platform's own paste control over the toolbar's Paste control. Its
-  `ClippedPlace` is the control's whole rectangle, in the area whose list holds the slot, and the rounded rectangle that
-  clips it, the toolbar's bar, so that a control scrolled partly out of the bar shows only its part inside, as the
-  toolbar's own controls do. `ink` and `fill` are the colours the app draws its own words in and behind, `fill` opaque,
-  so the platform's control follows the app's appearance rather than resolving the platform's colours itself. Since a
-  slot sits in no group that fades or scales, it carries the toolbar's own: `opacity`, from 0 to 255, is how much of the
-  toolbar under it shows as it fades, and the host shows that much of the platform's control, so that it fades with the
-  bar; `scaling` is how the toolbar is scaled about a point as it grows in or shrinks away, with a finger
-  (`docs/design/toolbar.md`), and the place and the clip are at the toolbar's whole size, and the host scales the
-  platform's control, clip and all, about that point, so that it stays on the bar. `takes_presses` is `false` until the
-  toolbar has come wholly and while it goes, when it takes no press on its own control: the host's control then takes no
-  touch, which goes where it would without the control. A press on the control comes back as
-  `HostEventKind::PlatformPasteControlPressed`. The frame holds no such slot when there is no control to lay or none of
-  it would show.
+  view's content or a focused text field, with that view's whole rectangle, clipped by the clips around it as any slot
+  is. The host's highlight, handles, caret and loupe lie at that depth in the list, so what is drawn after the slot, the
+  toolbar among it, lies over the selection as it lies over the app's own drawing (`docs/design/toolbar.md`). The iOS
+  host takes only the slot's depth: UIKit places its selection views itself, from the geometry the text input reports,
+  and the slot's place waits for a host that lays them by it.
+- **The paste control's slot** comes right after the view it lies over, in that view's group, on a host whose
+  `paste_control` is `Platform`. The toolbar's lies over its Paste button, so it scrolls with the row, is clipped to the
+  bar, and fades and scales with the toolbar, by the groups around it. `ink` and `fill` are the colours the app draws
+  its own words in and behind, `fill` opaque, so the platform's control follows the app's appearance rather than
+  resolving the platform's colours itself. The frame holds no such slot when there is no control to lay or none of it
+  would show. An area may hold several.
+- **A segmented control's slot** lies where the kit's platform version of the control does, on a host whose
+  `segmented_controls` is `Platform`. It says the control's label, for a screen reader, the words of its segments and
+  which is chosen, which the control shows whatever the person last did in it. A choice comes back as
+  `HostEventKind::PlatformSegmentChosen` with the slot's key and the segment's place, and the next frame's slot says
+  what is chosen then: the kit asks for that frame after every choice, also one it sends nothing for, as when the last
+  frame had no such control taking presses or a dialog is open over it. The app asks for the control's natural size
+  with `MeasureSegmentedControl` once the control is set up and whenever the appearance or the text size of
+  `Preferences` changes, and lays out with the last size, or at first with the drawn version's, until the answer comes.
+  A change of the mode in effect sends `SetAppearance` before the requests to measure, so a host that takes them in
+  order measures in the new appearance. A control with other words is another control and is measured anew.
+- **Whose a finger is.** `takes_presses` is `false` for a view that is coming, going or out of reach, as the paste
+  control's is until the toolbar has come wholly and while it goes: the host's view then takes no touch, which goes
+  where it would without the view. Where it is `true`, the host asks `App::leaves_finger_to_platform_view` as a finger
+  goes down on its view. The app says no where a view of its own that takes a finger lies over it; one that only draws
+  leaves the finger to the platform's view. The host asks only at a view in place, so not of the selection views, and
+  elsewhere the answer means nothing: the kit's app says the finger is the app's. A press on the paste control comes
+  back as `HostEventKind::PlatformPasteControlPressed`.
 - `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
   current time if it cannot. Animations compute their state from it.
 - `Frame::size` and `Frame::scale` repeat the `AppArea` the app drew for. A host that is in the middle of a resize
@@ -412,16 +432,16 @@ target:
   host made from its winit window, on X11 or Wayland, through Vulkan, and presents each frame when it is drawn; where
   the graphics card cannot present to the window it draws with the software driver through the same Vulkan code
   (`docs/design/drawing-on-linux.md`).
-- `drawing-skia`'s Metal target, Skia's Ganesh engine, draws on the Mac and the iPhone onto a Metal texture: the
-  texture of the next drawable of a `CAMetalLayer` that `host-apple` holds, with `framebufferOnly` off, which Skia's
-  blend modes need. The adapter holds a Metal device, a command queue and one Skia context made from them; for each
-  frame it wraps the texture as a Skia surface, draws, and hands Skia's commands to the queue. Glyphs are drawn by
-  Core Text, and a font mapped from a file, such as Apple Color Emoji, is opened from its file. Skia never sees the
-  drawable's presenting: the macOS and iOS hosts draw in their scroll view's layout pass, inside a Core Animation
-  transaction, and `host-apple` then commits a command buffer after Skia's, waits until it is scheduled and
-  presents the drawable, whose layer presents with the transaction, so the frame reaches the screen in the same
-  commit as the scroll view's move (ADR 0010, ADR 0015). The iPhone draws what goes over the selection onto a
-  second, see-through layer above the platform's selection views, presented with the same commit.
+- `drawing-skia`'s Metal target, Skia's Ganesh engine, draws on the Mac and the iPhone onto a Metal texture: the texture
+  of the next drawable of a `CAMetalLayer` that `host-apple` holds, with `framebufferOnly` off, which Skia's blend modes
+  need. The adapter holds a Metal device, a command queue and one Skia context made from them; for each frame it wraps
+  the texture as a Skia surface, draws, and hands Skia's commands to the queue. Glyphs are drawn by Core Text, and a
+  font mapped from a file, such as Apple Color Emoji, is opened from its file. Skia never sees the drawable's
+  presenting: the macOS and iOS hosts draw in their scroll view's layout pass, inside a Core Animation transaction, and
+  `host-apple` then commits a command buffer after Skia's, waits until it is scheduled and presents the drawable, whose
+  layer presents with the transaction, so the frame reaches the screen in the same commit as the scroll view's move (ADR
+  0010, ADR 0015). A frame goes onto a main surface and as many see-through upper ones as it needs over the iPhone's
+  selection views and paste controls, all presented with the same commit (`docs/design/native-views.md`, "Surfaces").
 - `drawing-skia`'s processor target, Skia's, draws onto an `Image` in memory, on the calling thread. No app draws
   with it: the test host draws this way only when a test asks for an image, and the Linux host only when
   `livetree task end-to-end` asks for each frame drawn again for its stored images.
@@ -902,6 +922,7 @@ Phase 1 needs two services, the clipboard and haptics, and Phase 3 adds the key 
 | `ShowMenu(PlatformMenu)` | `MenuClosed { chosen: Option<usize> }` | A menu of the platform's, answered when it closes. Sent only to a host whose `menus` is `Platform` or `PlatformWithButtonRows` (under "Menus the platform shows"). |
 | `ShowAlert(Box<PlatformAlert>)` | `AlertAnswered(AlertAnswer)` | An alert of the platform's, answered when it closes. Sent only to a host whose `alerts` is `Platform` (under "Alerts the platform shows"). |
 | `ShowDayPicker(PlatformDayPicker)` | `DayPicked(Option<DaysSinceEpoch>)` | A day picker of the platform's, answered when it closes. Sent only to a host whose `day_pickers` is `Platform` (under "Day pickers the platform shows"). |
+| `MeasureSegmentedControl { segments: Vec<&'static str> }` | `SegmentedControlMeasured(Size)` | How large the platform's own segmented control is by itself with these words, in the text size and appearance as they are now. Sent only to a host whose `segmented_controls` is `Platform`. |
 
 ```
 ClipboardContent        { representations: Vec<ClipboardRepresentation> }
@@ -1032,7 +1053,7 @@ HostRequest::CloseMenu(RequestId)
   `replace_range_as_own_step`. Services in the Mac's own menus reach the selection of a focused text field of the
   app's the same way, since it is the document's selection too. A choice among `AppKit`'s own items is told as nothing
   chosen. Every other host takes it as `Point`.
-- **A menu from text** is never asked for: the kit draws it on every host (`docs/design/components.md`, "The menu").
+- **A menu the app wants as the kit's** on this platform is never asked for (`docs/design/components.md`, "The menu").
 - **A host whose `menus` is `Drawn`** gets no `ShowMenu`, and the kit draws the menu.
 
 | | Linux desktop | macOS | iOS | Test host |
@@ -1083,7 +1104,7 @@ HostEventKind::LiftedRowBack
 
 ADR 0024 gives iOS and macOS their own alerts too. The app describes every dialog as data already, for the kit's dialog
 view (`docs/design/components.md`, "The dialog"). On a host whose `alerts` is `Platform`, that view hands the data over
-instead of drawing it, as the menu view does:
+instead of drawing it, as the menu view does, but for the two kinds of dialog at the end of the list below:
 
 ```
 ServiceRequest::ShowAlert(Box<PlatformAlert>)
@@ -1144,6 +1165,8 @@ HostRequest::CloseAlert(RequestId)
 - **The warm-up waits** while an alert waits or is open, as for a menu (`AppActivity::shown_by_platform_open`).
 - **A dialog with no `Cancel` button** is never asked for: the kit draws it on every host, since an alert that
   closed with no button pressed would leave it unanswered.
+- **A dialog the app wants as the kit's** on this platform is never asked for either (`docs/design/components.md`, "The
+  dialog").
 
 | | Linux desktop | macOS | iOS | Test host |
 |---|---|---|---|---|
@@ -1155,8 +1178,9 @@ HostRequest::CloseAlert(RequestId)
 ### Day pickers the platform shows
 
 On the iPhone the owner asked for a note's written day to be set in iOS's own calendar (#1097, ADR 0024). An alert holds
-no calendar, so a host has a second ability for it. On a host whose `day_pickers` is `Platform` the app opens the kit's
-`day_picker` view (`docs/design/components.md`, "The calendar"), which draws nothing and hands the host what it shows:
+no calendar, so a host has a second ability for it. On a host whose `day_pickers` is `Platform` the kit's `day_picker`
+view (`docs/design/components.md`, "The calendar") draws nothing where the app wants the platform's, as it does on iOS,
+and hands the host what it shows:
 
 ```
 ServiceRequest::ShowDayPicker(PlatformDayPicker)
@@ -1299,6 +1323,7 @@ HostEventKind::MenuBarItemChosen { action: String }
 App::hit_kind(&self, point: Point) -> HitKind       // Text, TextTakingTaps, SelectionHandle, Control,
                                                     // ControlLettingPans, Toolbar, KeepsPans or Background
 App::is_bare_paper(&self, point: Point) -> bool     // by default, whether hit_kind answers Background
+App::leaves_finger_to_platform_view(&self, point: Point) -> bool    // by default true; under "Whose a finger is"
 ```
 
 A host whose platform runs its own gestures over the text (`handles_selection_gestures`, iOS's
@@ -1365,7 +1390,8 @@ toolbar are not.
 
 ## Host abilities
 
-Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbilities`, which the host reports in
+Shared code never asks which platform it runs on (ADR 0006), but for the interface kit's one picking function, which
+reads `host_platform` (ADR 0026). Shared code reads `HostAbilities`, which the host reports in
 `HostState`. These are the abilities Phase 1 needs:
 
 | Ability | Values | Linux desktop | macOS | iOS | What shared code does with it |
@@ -1376,11 +1402,12 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `handles_selection_gestures: bool` | | `false` | `false` | `true`: tap, double tap, long press and handle drags | When `true`, the app starts no selection gesture of its own; the platform moves the selection through `set_selection` |
 | `scrolling: Scrolling` | `AppMomentum`, `HostScroller` | `AppMomentum` | `HostScroller` | `HostScroller` | As under "Scrolling" |
 | `haptics: Haptics` | `Played`, `NotPlayed` | `NotPlayed` | `Played`: `NSHapticFeedbackManager` | `Played`: `UIImpactFeedbackGenerator` and `UISelectionFeedbackGenerator` | When `Played`, the app asks for a haptic as a gesture arms and disarms, and as a list drag lifts and changes where it would land (under "Haptics") |
-| `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which a focused text field of the kit's takes as Paste, in the app area or the platform sheet, and which the app otherwise takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
-| `menus: Menus` | `Drawn`, `Platform`, `PlatformWithButtonRows` | `Drawn` | `Platform` | `PlatformWithButtonRows` | When not `Drawn`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu from text (under "Menus the platform shows") |
+| `paste_control: PasteControl` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UIPasteControl` | When `Platform`, and the kit picks the platform's version (`paste_control_version_on`, `docs/design/native-views.md`), the toolbar leaves its Paste control's word to the platform's own paste control, whose place each frame gives in the slot for it, and a press on it comes as `PlatformPasteControlPressed`, which a focused text field of the kit's takes as Paste, in the app area or the platform sheet, and which the app otherwise takes as a press on the toolbar's Paste (`docs/design/toolbar.md`). It takes what the clipboard holds in the formats the app last asked to read or check the clipboard for, and plain text |
+| `segmented_controls: SegmentedControls` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform`: a `UISegmentedControl` | When `Platform`, a form's segmented control is the platform's own where the app wants it (`docs/design/native-views.md`), laid at its slot and measured with `MeasureSegmentedControl`, and a choice in it comes as `PlatformSegmentChosen` |
+| `menus: Menus` | `Drawn`, `Platform`, `PlatformWithButtonRows` | `Drawn` | `Platform` | `PlatformWithButtonRows` | When not `Drawn`, the kit's menu view draws nothing and asks for the menu with `ShowMenu`, but for a menu its use wants drawn on that platform (under "Menus the platform shows") |
 | `held_rows: HeldRows` | `TimedByApp`, `LiftedByPlatform` | `TimedByApp` | `TimedByApp` | `LiftedByPlatform`: a `UIContextMenuInteraction` | When `LiftedByPlatform`, a list times no finger's hold itself, and opens a row's menu when the host says the row is lifted (under "Rows the platform lifts") |
-| `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Platform` | When `Platform`, the kit's dialog view draws nothing and asks for the alert with `ShowAlert`, but for a dialog with no `Cancel` button (under "Alerts the platform shows") |
-| `day_pickers: DayPickers` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform` | When `Platform`, the app asks for a note's written day with `ShowDayPicker` in place of the kit's calendar (under "Day pickers the platform shows") |
+| `alerts: Alerts` | `Drawn`, `Platform` | `Drawn` | `Platform` | `Platform` | When `Platform`, the kit's dialog asks for the alert with `ShowAlert` and draws nothing, but for a dialog with no `Cancel` button and one whose use wants the kit's version there (under "Alerts the platform shows") |
+| `day_pickers: DayPickers` | `Drawn`, `Platform` | `Drawn` | `Drawn` | `Platform` | When `Platform`, the kit's day picker asks for the platform's with `ShowDayPicker` and draws nothing, but for one whose use wants the kit's calendar on that platform, as every use does but on iOS (under "Day pickers the platform shows") |
 | `edit_menu: EditMenu` | `None`, `OnRequest(name)` | `None` | `None` | `OnRequest("Open iOS Menu")` | When `OnRequest`, the toolbar's more control offers the platform's edit menu under that name and sends `ShowEditMenu`; the host never shows that menu by itself in the app area, only beside a field in the platform sheet, and sends `EditMenuWanted` at each moment the platform would have shown it, saying whether a short tap that left the selection as it was came just before (`docs/design/toolbar.md`) |
 | `text_look_up: TextLookUp` | `None`, `Panel` | `None` | `Panel`: `showDefinitionForAttributedString:atPoint:` | `None` | When `Panel`, the context menu offers Look Up, which sends `LookUp` (`docs/design/toolbar.md`, "The context menu") |
 | `covered_top: CoveredTop` | `Backed`, `TextOnly` | `Backed` | `Backed` | `TextOnly`: the status bar draws nothing behind its text | When `TextOnly`, the app fades the notes out into the paper over the band `covered.top` reports, evenly from the paper alone at the top of the app area to none half the band's depth below it |
@@ -1390,6 +1417,7 @@ Shared code never asks which platform it runs on (ADR 0006). It reads `HostAbili
 | `window_growth: WindowGrowth` | `EitherSide`, `RightSide`, `Never` | `EitherSide` on X11, `RightSide` on Wayland, `Never` while maximised or full screen | `EitherSide`, `Never` in full screen | `Never` | Whether to ask for room with `GrowWindow` when a sidebar opens with none beside the text, and on which side; where none can come, the text column narrows instead (under "The window's least size and growing it") |
 | `spell_checker: SpellChecker` | `None`, `FindsAndSuggests`, `FindsAndReplaces` | `None` | `FindsAndReplaces`: the shared `NSSpellChecker` | `FindsAndSuggests`: a `UITextChecker`, asked in each of the person's languages | When not `None`, the app asks for the misspelled words of the blocks near the viewport and underlines them, and for the spellings to suggest for one. With `FindsAndSuggests` a finger's tap on one opens the app's menu, and the platform's keyboard replaces typed text (`docs/design/spelling.md`) |
 | `settings_platform: &'static str` | At most 16 characters of `a-z0-9`, never empty | `linux` | `macos` | `ios` | The name a setting's value is stored and sent under when it goes only to the devices of one platform, such as the font weight. It is data: shared code compares it with stored names and never with a literal, and never branches on it (`docs/design/settings.md`, "What the host contract gains") |
+| `host_platform: HostPlatform` | `Ios`, `Macos`, `Linux` | `Linux` | `Macos` | `Ios` | Which version of an adaptive component the app wants. Only the interface kit's one picking function reads it (rule 32 of `docs/architecture.md`, `docs/design/native-views.md`) |
 
 - The test host reports whatever mix a test asks for, so iOS's behaviour can be tested on Linux.
 - An ability that changes while the app runs comes in a `StateChanged`, like any other part of `HostState`.
@@ -1560,17 +1588,20 @@ code units with the platforms' way of placing inserted and marked text, and the 
   as the caret is not drawn: UIKit places the caret and raises the keyboard
   (`tools/ios-scenarios/s35-dismissed-keyboard-ends-the-selection.sh`).
 - **Hardware keys.** The text input view sees each press first. While text is composed, and for a key that types or
-  deletes with no ⌘ or ⌃ held, it hands the press to UIKit, so that autocorrection, capitals and the input methods
-  see it as they see the on-screen keyboard, and the text arrives through `insertText:` and `deleteBackward`. Every
-  other press, such as an arrow, Tab, Escape or a ⌘ shortcut, goes to the app as a `KeyEvent` first, and to UIKit
-  when the app ignores it; its release follows it to the app. The app moves the caret with its own arrow keys, and
-  tells UIKit with `Changed`. An arrow with ⇧ and no other modifier is the exception, settled by ticket #55: it goes
-  to UIKit, which extends the selection through `positionFromPosition:inDirection:offset:` and
-  `setSelectedTextRange:`, as in `UITextView`. When the app extended a selection backwards itself, UIKit set it to a
-  caret straight after the app's `selectionDidChange:`, while ⇧ was held, as the frame log shows ("selection set by
-  the platform" 10 ms after "change told to the platform"); with UIKit extending it, both directions are kept. ⌘V
-  is the other: it goes to UIKit, which sends `paste:`, so that reading the pasteboard asks the person nothing
-  (under "Settled by the iOS editor").
+  deletes with no ⌘ or ⌃ held, it hands the press to UIKit, so that autocorrection, capitals and the input methods see
+  it as they see the on-screen keyboard, and the text arrives through `insertText:` and `deleteBackward`. Every other
+  press, such as an arrow, Tab, Escape or a ⌘ shortcut, goes to the app as a `KeyEvent` first, and to UIKit when the app
+  ignores it; its release follows it to the app. The app moves the caret with its own arrow keys, and tells UIKit with
+  `Changed`. An arrow with ⇧ and no other modifier is the exception, settled by ticket #55: it goes to UIKit, which
+  extends the selection through `positionFromPosition:inDirection:offset:` and `setSelectedTextRange:`, as in
+  `UITextView`. When the app extended a selection backwards itself, UIKit set it to a caret straight after the app's
+  `selectionDidChange:`, while ⇧ was held, as the frame log shows ("selection set by the platform" 10 ms after "change
+  told to the platform"); with UIKit extending it, both directions are kept. ⌘V is the other: it goes to UIKit, which
+  sends `paste:`, so that reading the pasteboard asks the person nothing (under "Settled by the iOS editor"). While a
+  platform sheet shows with nothing of the platform's open over it, and no text input view is first responder, `UIKit`
+  hands the presses to the window (`HostWindow`), which offers the app every key, also Return, Space and letters, since
+  no text input is there to take them. So Tab and the arrows work among the sheet's controls (#1167). Without a sheet,
+  from when the host dismisses it for the app, or under a menu or an alert, the app gets none of them.
 - **The caret under a space bar drag.** The keyboard moves the selection itself while its space bar is held and
   dragged, by `closestPositionToPoint:` and `setSelectedTextRange:`, one character at a time, as for `UITextView`
   (`docs/research/ios-space-bar-caret.md`). A text input that answers `beginFloatingCursorAtPoint:`,
@@ -1606,15 +1637,15 @@ code units with the platforms' way of placing inserted and marked text, and the 
 Ticket #55 built the rest of the iOS host to this contract and ran it in the simulator, with no change to the
 contract's types but `Preferences::body_text_size` (under "`Preferences`"):
 
-- **Drawing.** The host draws every frame on the graphics card with `apple::LayerDrawing`, whose `CAMetalLayer` is a
-  sublayer of the view under the scroll view, kept as large as it, and presents inside the scroll view's commit, as
+- **Drawing.** The host draws every frame on the graphics card with `apple::LayerDrawing`, whose main `CAMetalLayer` is
+  a sublayer of the view under the scroll view, kept as large as it, and presents inside the scroll view's commit, as
   the macOS host does. The graphics card is made ready on a thread of its own from the start of `run`, while UIKit
   launches, and the scene's view draws once both are ready. The simulator's Metal device runs Skia's Ganesh as it does
   the Mac's. A frame equal to the last one presented is not drawn again, and stands for its commit's frame: a pass in
   the same commit that wants another waits for the next refresh, where laying out again at once would run thousands of
-  passes in one commit and keep the keyboard's display link from the main thread (#507). Between
-  `Lifecycle(Background)` and `Lifecycle(Foreground)` the host draws nothing: a frame the app asks for then is owed,
-  and drawn once at the first layout pass after the scene is back, as is one the graphics card gave no drawable for.
+  passes in one commit and keep the keyboard's display link from the main thread (#507). Between `Lifecycle(Background)`
+  and `Lifecycle(Foreground)` the host draws nothing: a frame the app asks for then is owed, and drawn once at the first
+  layout pass after the scene is back, as is one the graphics card gave no drawable for.
 - **The keyboard.** A hidden view in the root view reaches from the top of the root's `keyboardLayoutGuide`, with
   `usesBottomSafeArea` off, to the root's bottom. From `UIKeyboardWillChangeFrameNotification`, and from the moment the
   person starts to drag the scroll view, a `CADisplayLink` works out at each refresh where that view will be once the
@@ -1832,9 +1863,9 @@ tested on Linux:
 - `ScrollerHost`, the contract's rules for an app in a host that owns its scroller, without the scroller. Each host
   gives it its own abilities and calls it from its own layout pass. It is what the iOS host had alone in Phase 0,
   with closing added for macOS: iOS never asks to close.
-- `LayerDrawing`, the app's frames drawn on the graphics card onto a `CAMetalLayer` that presents with Core
-  Animation's transaction, so a frame drawn in a scroll view's layout pass reaches the screen with the scroll view's
-  move, built for Apple only.
+- `LayerDrawing`, the app's frames drawn on the graphics card onto a `CAMetalLayer` for each surface, which present with
+  Core Animation's transaction, so a frame drawn in a scroll view's layout pass reaches the screen with the scroll
+  view's move, built for Apple only.
 - The data folder under `~/Library/Application Support`.
 
 Each host keeps only what talks to its own kit, and what it can say about its kit without the kit: the iOS host its
@@ -1852,6 +1883,7 @@ pub trait App {
     fn text_input(&mut self) -> Option<&mut dyn TextInputDocument>;
     fn takes_keys_before_text_input(&self) -> bool { false }
     fn hit_kind(&self, point: Point) -> HitKind;
+    fn leaves_finger_to_platform_view(&self, point: Point) -> bool { true }
     fn is_bare_paper(&self, point: Point) -> bool { .. }
     fn held_row(&self) -> Option<HeldRow> { None }
     fn place_of_row(&self, row: HeldRowId) -> Option<Rect> { None }
@@ -1915,6 +1947,7 @@ pub enum HostEventKind {
     KeyboardCaretFloatEnded,
     TextInputEnded,
     PlatformPasteControlPressed,
+    PlatformSegmentChosen { control: SlotKey, segment: usize },
     SheetDismissed,
     HeldRowLifted { id: HeldRowId, at: Point }, // under "Rows the platform lifts"
     LiftedRowBack,
@@ -1943,6 +1976,7 @@ pub struct HostAbilities {
     pub day_pickers: DayPickers,                // Drawn, Platform
     pub edit_menu: EditMenu,                    // None, OnRequest(name)
     pub paste_control: PasteControl,            // Drawn, Platform
+    pub segmented_controls: SegmentedControls,  // Drawn, Platform
     pub spell_checker: SpellChecker,            // None, FindsAndSuggests, FindsAndReplaces
     pub text_look_up: TextLookUp,               // None, Panel
 }
@@ -2045,6 +2079,10 @@ against the same promises a real host keeps:
   `ShowDayPicker` asked for as open, with the day picked in it, until the test presses Done or gives it up, or the app
   sends `CloseDayPicker`. It takes every pointer and key meanwhile and does nothing with them. It panics as for alerts:
   on a `ShowDayPicker` where `day_pickers` is `Drawn`, and on text input started as one opens or while it is open.
+- **Segmented controls of the platform's:** on a state whose `segmented_controls` is `Platform`, as `ios_state`'s is, it
+  answers every `MeasureSegmentedControl` at once with the size of its stand-in, 200 by 32 whatever the words
+  (`PLATFORM_SEGMENTED_CONTROL_SIZE`), and a test chooses a segment by the key of a slot of the last frame. It panics on
+  the request where the ability is `Drawn`.
 - **Checks on the app:** every offset the document returns is on a character boundary and within the input text, a unit
   boundary lies strictly on the side asked for, a `Frame`'s size and scale match the state last sent, a service request
   id is never used twice, `Close` comes only after `CloseRequested`, a change made through the document is never

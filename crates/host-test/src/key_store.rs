@@ -36,6 +36,7 @@ impl TestKeyStore {
             PlatformServices {
                 clipboard: None,
                 key_store: Some(self),
+                segmented_controls: None,
             },
             request,
         )

@@ -1,0 +1,99 @@
+# In the iPhone's sheet each of the platform's segmented controls is one Tab stop at its place among the settings: Tab and
+# Shift+Tab go into it and out of it in the order the settings are read, and Left and Right choose in it while it has the
+# focus and stop at its ends. The app's focus ring shows around it then.
+note written 2026-12-01
+  body "Milk"
+host ios
+app area 390 by 800
+launched at 2026-12-24 09:00:00
+setting note_date_format "d.M.yy"
+
+refresh
+press keys for appearance
+refresh
+expect dialog "Appearance" is focused
+
+press key tab
+refresh
+expect focus on group "Mode" drawn
+press key right
+expect setting appearance_mode "light"
+press key right
+expect setting appearance_mode "dark"
+press key right
+expect setting appearance_mode "dark"
+press key left
+expect setting appearance_mode "light"
+press key left
+expect setting appearance_mode "system"
+press key left
+expect setting appearance_mode "system"
+press key tab
+refresh
+expect focus on group "Font" drawn
+press key tab
+refresh
+expect focus on group "Weight" drawn
+press key tab
+refresh
+expect focus on slider "Font size" drawn
+
+press key shift tab
+refresh
+expect focus on group "Weight" drawn
+press key left
+expect setting font_weight 350
+press key right
+expect setting font_weight 400
+press key right
+expect setting font_weight 400
+press key left
+refresh
+expect setting font_weight 350
+expect platform segmented control in sheet "Weight" at 170 200 200 by 32 showing "Light", "Semilight" chosen, "Regular"
+press key left
+expect setting font_weight 300
+press key left
+expect setting font_weight 300
+press key shift tab
+expect focus on group "Font"
+press key shift tab
+expect focus on group "Mode"
+press key shift tab
+expect focus on button "Done"
+press key shift tab
+expect focus on button "Reset Appearance"
+press key shift tab
+refresh
+expect focus on group "Show" drawn
+press key right
+expect setting note_date_shown "written"
+press key tab
+expect focus on menu button "Format"
+press key tab
+expect focus on text field "Custom format"
+press key tab
+expect focus on slider "Opacity"
+press key tab
+expect focus on slider "Size"
+press key tab
+refresh
+expect focus on group "Space below" drawn
+press key right
+expect setting note_date_space_below 2
+press key tab
+expect focus on button "Reset Appearance"
+press key shift tab
+refresh
+expect focus on group "Space below" drawn
+press key shift tab
+expect focus on slider "Size"
+press key shift tab
+expect focus on slider "Opacity"
+press key shift tab
+expect focus on text field "Custom format"
+press key shift tab
+expect focus on menu button "Format"
+press key shift tab
+refresh
+expect focus on group "Show" drawn

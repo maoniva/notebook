@@ -23,7 +23,7 @@ pub(super) fn draw_slider(
     let path = continuous_corner_path(bar, f32::from(theme.sizes.slider_corner_radius));
     display_list.push(DisplayItem::FillPath {
         path: path.clone(),
-        colour: theme.segment_track,
+        colour: theme.form_control_track,
     });
     let mut fill = DisplayList::new();
     fill.push(DisplayItem::FillPath {

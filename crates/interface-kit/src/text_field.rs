@@ -4,7 +4,6 @@ use geometry::{Point, Rect, Size};
 use host_contract::{
     Capitalize, HitKind, HostEvent, HostEventKind, HostState, InputChanges, InputContentType,
     InputOffset, InputRange, InputSelection, KeyConventions, KeyEvent, ReturnKey, TextCommand,
-    TextInputDocument,
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, StyledRange, TextStyle};
 
@@ -359,14 +358,11 @@ impl TextField {
 
     fn platform_selection_handle_lies_at(&self, point: Point) -> bool {
         let InputRange { start, end } = self.selection.range();
-        self.platform_runs_selection_gestures()
-            && self.focused
-            && start != end
-            && selection_handle_lies_at(
-                point,
-                Some(self.caret_rect(start)),
-                Some(self.caret_rect(end)),
-            )
+        if !self.platform_runs_selection_gestures() || !self.focused || start == end {
+            return false;
+        }
+        let [start_caret, end_caret] = self.selection_end_carets();
+        selection_handle_lies_at(point, Some(start_caret), Some(end_caret))
     }
 
     fn text_room(&self) -> Rect {

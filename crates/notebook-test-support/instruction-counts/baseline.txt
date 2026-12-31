@@ -6,7 +6,7 @@
 applying-a-remote-change | 2915688 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026
 closing-the-info-sidebar | 11165708 | the info sidebar's switches (#959) set up as one group, so that a host without a checker of spelling lays out no empty place for each, counted on the Linux machine
 closing-the-notes-sidebar | 10783429 | the fade at the notes sidebar's foot is gone (#1093), whose change of size had brought the views the opening mounted up to date, so the controls' views gather what they read again in more of the closing's frames, counted in the checks' image
-dragging-a-slider-in-the-iphones-sheet | 55171300 | the first count: three moves of the line height in the platform sheet, each laying out the notes above it (#973), counted on the Linux machine
+dragging-a-slider-in-the-iphones-sheet | 56333125 | the settings' segmented controls are the platform's on the phone's test host (#1165), so each frame the test host works out the surfaces of the sheet's list around their slots, near three quarters of the growth, and the app lays out, draws and visits the views that hold them, counted by the job
 ending-a-corrected-word | 3358098 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job
 formatting-a-selection | 561074 | whole pixels without a search (#910), a branch's reads gathered without sorting repeats (#868) and what earlier merges left unlowered, counted by the job on 26 December 2026
 going-to-a-note | 39621985 | a note taller than the window opens with one line above its first line (#1084, #1114), 174 pixels further on than with its whole top margin, so the note's first screen no longer reaches a screen past the viewport and the counted frame reads the next screen ahead and lays out its share of it, counted by the job
@@ -23,6 +23,7 @@ scrolling-the-note-list | 36907887 | the note list reaches the window's top besi
 scrolling-the-notebook-view | 49511559 | a frame leaves the plain views nothing changed out of its walks (#675), counted on the Linux machine
 scrolling-the-notebook-view-with-a-spell-checker | 49186840 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job
 searching | 36753068 | a note's row has no × (#1095), so its words get the 24 pixels it held, and a line too long for them is cut from longer texts, each laid out to find where it is cut, counted by the job
+showing-the-iphones-toolbar-over-a-selection | 2200268 | the first count: four frames of the toolbar coming up over the iPhone's selection views, 1341138 before the surfaces of a frame were worked out (#1163), counted in the checks' image
 splitting-a-block | 3441427 | a note's row has no × (#1095), so its words get the 24 pixels it held, and a line too long for them is cut from longer texts, each laid out to find where it is cut, counted by the job
 switching-notebooks | 13943440 | a note's row has no × (#1095), so its words get the 24 pixels it held, and a line too long for them is cut from longer texts, each laid out to find where it is cut, counted by the job
 typing-a-key | 3311501 | the notebook view's display list sized once a frame, not grown item by item (#937): this pull request's job

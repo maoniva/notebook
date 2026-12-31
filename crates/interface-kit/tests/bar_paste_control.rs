@@ -1,24 +1,29 @@
 use drawing::Colour;
 use geometry::{Point, Scaling, Size};
 use host_contract::{
-    App, ClippedPlace, PasteControl, PlatformPasteControl, PointerPhase, ScrollPhase,
+    App, ClippedPlace, Frame, HostAbilities, HostPlatform, LaidPlatformView, PasteControl,
+    PasteControlColours, PlatformView, PointerPhase, RoundedClip, ScrollPhase,
 };
 use interface_kit::{
-    BarScroll, PasteControlLook, Theme, View, bar_button, column, paste_control_slot, scrolled_bar,
+    BarScroll, PASTE_CONTROL_VERSIONS, PasteControlLook, Theme, Version, View, bar_button, column,
+    paste_control_version_on, scrolled_bar,
 };
-use reactive_values::{Reactive, Readable, derived};
+use reactive_values::{Readable, derived};
 
 use crate::bar_views::{TestApp, lettered, worded};
 use crate::bar_views_scrolled::{column_whose_press_hides_inner, scroll_sideways};
+use crate::support::{SOME_KEY, paste_controls};
 use crate::view_tree::{Action, Values, frame_at, pointer_at, rect, started_app_on, state};
 
 const LOOK: PasteControlLook = PasteControlLook {
-    ink: Colour::opaque(1, 2, 3),
-    fill: Colour::opaque(250, 251, 252),
-    opacity: 200,
-    scaling: Scaling::new(Point::new(130.0, 86.0), 0.5),
+    colours: PasteControlColours {
+        ink: Colour::opaque(1, 2, 3),
+        fill: Colour::opaque(250, 251, 252),
+    },
     takes_presses: true,
 };
+
+const BAR_OPACITY: u8 = 200;
 
 fn narrow_bar(values: &Values) -> View<Action> {
     let shown = values.inner_shown;
@@ -27,7 +32,7 @@ fn narrow_bar(values: &Values) -> View<Action> {
     scrolled_bar(
         Theme::LIGHT,
         Point::new(100.0, 50.0),
-        u8::MAX,
+        BAR_OPACITY,
         BarScroll {
             scroller: host_contract::ScrollerName("narrow bar"),
             width: 60.0,
@@ -54,36 +59,43 @@ fn started_with(root: fn(&Values) -> View<Action>, paste_control: PasteControl) 
 
 fn slot_after_scrolling(app: &mut TestApp, millis: u64, pixels: f32) -> Option<ClippedPlace> {
     scroll_sideways(app, millis, ScrollPhase::Wheel, pixels);
-    app.draw_frame(frame_at(millis + 1))
-        .display_list
-        .paste_control_slot()
-        .map(|control| control.place)
+    place_laid(&app.draw_frame(frame_at(millis + 1)))
 }
 
-const fn clipped_to_the_bar(left: f32) -> ClippedPlace {
+fn place_laid(frame: &Frame) -> Option<ClippedPlace> {
+    paste_controls(frame).pop().map(|laid| laid.place)
+}
+
+fn clipped_to_the_bar(left: f32) -> ClippedPlace {
     ClippedPlace {
         rect: rect(left, 55.0, 26.0, 26.0),
-        clip: rect(100.0, 50.0, 60.0, 36.0),
-        clip_corner_radius: 18.0,
+        clips: vec![RoundedClip {
+            rect: rect(100.0, 50.0, 60.0, 36.0),
+            corner_radius: 18.0,
+        }],
     }
 }
 
 #[test]
-fn the_platform_s_paste_control_lies_over_its_button_in_its_look_clipped_to_the_bar_s_capsule() {
+fn the_platform_s_paste_control_lies_over_its_button_in_its_colours_faded_with_the_bar_and_clipped_to_the_bar_s_capsule()
+ {
     let mut app = started_with(bar_in_reach, PasteControl::Platform);
 
     let frame = app.draw_frame(frame_at(0));
 
     assert_eq!(
-        frame.display_list.paste_control_slot(),
-        Some(PlatformPasteControl {
+        paste_controls(&frame),
+        [LaidPlatformView {
+            key: SOME_KEY,
+            view: PlatformView::PasteControl(PasteControlColours {
+                ink: Colour::opaque(1, 2, 3),
+                fill: Colour::opaque(250, 251, 252),
+            }),
             place: clipped_to_the_bar(133.0),
-            ink: Colour::opaque(1, 2, 3),
-            fill: Colour::opaque(250, 251, 252),
             opacity: 200,
-            scaling: Scaling::new(Point::new(130.0, 86.0), 0.5),
+            scaling: Scaling::NONE,
             takes_presses: true,
-        })
+        }]
     );
 }
 
@@ -113,7 +125,7 @@ fn a_host_that_draws_no_paste_control_of_its_own_is_given_none() {
 
     let frame = app.draw_frame(frame_at(0));
 
-    assert_eq!(frame.display_list.paste_control_slot(), None);
+    assert_eq!(paste_controls(&frame), []);
 }
 
 #[test]
@@ -127,7 +139,7 @@ fn the_paste_control_goes_when_its_look_does() {
     let frame = app.draw_frame(frame_at(20));
 
     assert!(requests.contains(&host_contract::HostRequest::Frame));
-    assert_eq!(frame.display_list.paste_control_slot(), None);
+    assert_eq!(paste_controls(&frame), []);
 }
 
 fn hidden_bar(values: &Values) -> View<Action> {
@@ -140,60 +152,36 @@ fn a_hidden_bar_s_paste_control_takes_no_press() {
 
     let frame = app.draw_frame(frame_at(0));
 
-    assert_eq!(
-        frame
-            .display_list
-            .paste_control_slot()
-            .map(|control| control.takes_presses),
-        Some(false)
-    );
+    assert!(!paste_controls(&frame)[0].takes_presses);
 }
 
-fn hidden_slot(_: &Values) -> View<Action> {
-    let control = PlatformPasteControl {
-        place: clipped_to_the_bar(133.0),
-        ink: LOOK.ink,
-        fill: LOOK.fill,
-        opacity: LOOK.opacity,
-        scaling: LOOK.scaling,
-        takes_presses: true,
-    };
-    paste_control_slot(Reactive::new("paste control", Some(control))).out_of_reach_while(true)
+fn iphone_with(paste_control: PasteControl) -> HostAbilities {
+    HostAbilities {
+        host_platform: HostPlatform::Ios,
+        paste_control,
+        ..state(Size::new(400.0, 200.0), 1.0).abilities
+    }
 }
 
 #[test]
-fn a_hidden_slot_s_paste_control_takes_no_press() {
-    let mut app = started_with(hidden_slot, PasteControl::Platform);
-
-    let frame = app.draw_frame(frame_at(0));
+fn an_iphones_paste_control_is_the_platforms_unless_a_use_wants_the_apps() {
+    let iphone = iphone_with(PasteControl::Platform);
+    let wanting_ours = PASTE_CONTROL_VERSIONS.with_ours_on_ios();
 
     assert_eq!(
-        frame
-            .display_list
-            .paste_control_slot()
-            .map(|control| control.takes_presses),
-        Some(false)
+        paste_control_version_on(PASTE_CONTROL_VERSIONS, &iphone),
+        Version::Platform
+    );
+    assert_eq!(
+        paste_control_version_on(wanting_ours, &iphone),
+        Version::Drawn
     );
 }
 
-fn bar_after_a_slot_that_places_nothing(values: &Values) -> View<Action> {
-    column((
-        paste_control_slot(Reactive::new("paste control", None)),
-        narrow_bar(values),
-    ))
-}
-
 #[test]
-fn a_slot_that_places_nothing_leaves_the_paste_control_to_the_bar_s_button() {
-    let mut app = started_with(bar_after_a_slot_that_places_nothing, PasteControl::Platform);
-
-    let frame = app.draw_frame(frame_at(0));
-
+fn a_host_with_no_paste_control_of_its_own_shows_the_apps() {
     assert_eq!(
-        frame
-            .display_list
-            .paste_control_slot()
-            .map(|control| control.place),
-        Some(clipped_to_the_bar(133.0))
+        paste_control_version_on(PASTE_CONTROL_VERSIONS, &iphone_with(PasteControl::Drawn)),
+        Version::Drawn
     );
 }

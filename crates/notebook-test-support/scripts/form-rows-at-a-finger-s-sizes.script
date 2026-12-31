@@ -1,5 +1,5 @@
-# With a finger the kit's form's rows are 48 tall with 20 at each side, and their labels in the finger's type; a choice's
-# segments are 84 wide and 36 tall, and so is a menu row's button.
+# With a finger the kit's form's rows are 48 tall with 20 at each side, and their labels in the finger's type; a
+# segmented control's segments are 84 wide and 36 tall, and so is a menu row's button.
 controls form
 host ios
 app area 600 by 800

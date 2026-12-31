@@ -1,4 +1,4 @@
-use host_contract::{App, Frame, PlatformPasteControl, PlatformViewSlot};
+use host_contract::{App, EventOutcome, Frame, HostEventKind, HostTime, LaidPlatformView, SlotKey};
 
 use super::ScrollerHost;
 
@@ -11,38 +11,43 @@ pub enum SlotArea {
     Sheet,
 }
 
-/// A platform view slot and the area it lies in.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// A view of the platform's at its slot, and the area it lies in.
+#[derive(Clone, Debug, PartialEq)]
 pub struct SlotInArea {
     /// The area, in whose view the caller places the slot's view.
     pub area: SlotArea,
-    /// The slot, with 0 0 at the area's own top left corner, also in the sheet.
-    pub slot: PlatformViewSlot,
+    /// The view as its slot lays it, with 0 0 at the area's own top left corner, also in the sheet.
+    pub slot: LaidPlatformView,
 }
 
 #[derive(Debug, Default)]
 pub(super) struct SlotsFollowing {
-    in_app_area: Vec<PlatformViewSlot>,
-    in_sheet: Vec<PlatformViewSlot>,
+    by_area: Vec<(SlotArea, Vec<LaidPlatformView>)>,
 }
 
 impl SlotsFollowing {
     pub(super) fn follow(&mut self, frame: &Frame) {
-        self.in_app_area = frame.display_list.slots();
+        self.set(SlotArea::App, frame.display_list.slots());
         if let Some(sheet) = &frame.sheet {
-            self.in_sheet = sheet.display_list.slots();
+            self.set(SlotArea::Sheet, sheet.display_list.slots());
         }
     }
 
-    pub(super) fn forget_sheet(&mut self) {
-        self.in_sheet.clear();
+    pub(super) fn forget(&mut self, area: SlotArea) {
+        self.by_area.retain(|(known, _)| *known != area);
     }
 
-    fn in_area(&self, area: SlotArea) -> &[PlatformViewSlot] {
-        match area {
-            SlotArea::App => &self.in_app_area,
-            SlotArea::Sheet => &self.in_sheet,
+    fn set(&mut self, area: SlotArea, slots: Vec<LaidPlatformView>) {
+        match self.by_area.iter_mut().find(|(known, _)| *known == area) {
+            Some((_, laid)) => *laid = slots,
+            None => self.by_area.push((area, slots)),
         }
+    }
+
+    fn in_area(&self, area: SlotArea) -> &[LaidPlatformView] {
+        (self.by_area.iter())
+            .find(|(known, _)| *known == area)
+            .map_or(&[], |(_, slots)| slots)
     }
 }
 
@@ -51,17 +56,44 @@ impl<A: App> ScrollerHost<A> {
     /// to front, then the sheet's. A frame that drew no sheet leaves the sheet its slots, as it leaves it its picture,
     /// until the app is told that the sheet is gone.
     pub fn slots(&self) -> Vec<SlotInArea> {
-        [SlotArea::App, SlotArea::Sheet]
-            .into_iter()
-            .flat_map(|area| {
-                let slots = self.slots.in_area(area).iter();
-                slots.map(move |slot| SlotInArea { area, slot: *slot })
+        (self.slots.by_area.iter())
+            .flat_map(|(area, slots)| {
+                slots.iter().map(|slot| SlotInArea {
+                    area: *area,
+                    slot: slot.clone(),
+                })
             })
             .collect()
     }
 
-    /// Where and how the slot in `area` for the platform's paste control lays it, among [`Self::slots`], or `None`.
-    pub fn paste_control(&self, area: SlotArea) -> Option<PlatformPasteControl> {
-        (self.slots.in_area(area).iter()).find_map(PlatformViewSlot::paste_control)
+    /// Whether `area` shows, which the app area always does.
+    pub const fn shows_area(&self, area: SlotArea) -> bool {
+        match area {
+            SlotArea::App => true,
+            SlotArea::Sheet => self.state().sheet.is_some(),
+        }
+    }
+
+    /// The platform's views the host lays by their slots in `area`, among [`Self::slots`], from back to front: all but the
+    /// selection views, which the platform places itself.
+    pub fn views_in_place(&self, area: SlotArea) -> Vec<LaidPlatformView> {
+        (self.slots.in_area(area).iter())
+            .filter(|laid| laid.view.is_laid_by_host())
+            .cloned()
+            .collect()
+    }
+
+    /// Tells the app that the person chose a segment, by its place from 0, in the platform's segmented control at the slot
+    /// `control`.
+    pub fn choose_platform_segment(
+        &mut self,
+        control: SlotKey,
+        segment: usize,
+        now: HostTime,
+    ) -> EventOutcome {
+        self.deliver(
+            now,
+            HostEventKind::PlatformSegmentChosen { control, segment },
+        )
     }
 }

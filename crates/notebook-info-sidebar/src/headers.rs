@@ -58,7 +58,7 @@ pub struct InfoSidebarLook {
     /// The paper it is filled with on a phone's strip, where it is a pane of its own, and nothing where it lies
     /// beside the notebook view.
     pub strip_paper: Option<Colour>,
-    /// What is open over the Note Actions button of a note's header: its menu, its calendar or a dialog.
+    /// What is open over the Note Actions button of a note's header: its menu, its day picker or a dialog.
     pub note_actions: Option<NoteActionsOverlay>,
     /// How many notes the notebook holds, among which each header is described by its note's place.
     pub note_count: usize,

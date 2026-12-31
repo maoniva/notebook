@@ -1,5 +1,6 @@
 //! Tests of `interface-kit` through its public interface.
 
+mod adaptive_components;
 mod animated_drags;
 mod animated_springs;
 mod asked_frames;
@@ -68,6 +69,7 @@ mod plain_rows;
 mod platform_alert;
 mod platform_day_picker;
 mod platform_menu;
+mod platform_segmented_controls;
 mod platform_sheet;
 mod platform_view_slots;
 mod platform_view_slots_in_sheet;
@@ -78,6 +80,8 @@ mod scrolled_views;
 mod scrolling_to_focus;
 mod scrolling_to_focus_by_cause;
 mod scrolling_to_focus_in_sheet;
+mod segmented_controls;
+mod sheet_versions;
 mod side_panels_under_test;
 mod sidebar_swipe;
 mod sidebars;

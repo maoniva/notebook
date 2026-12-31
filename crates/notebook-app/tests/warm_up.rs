@@ -1,6 +1,6 @@
 use drawing::DisplayList;
 use geometry::{Point, Scale};
-use host_contract::{Alerts, DayPickers, Frame, Menus, PointerPhase};
+use host_contract::{Alerts, DayPickers, Frame, HostAbilities, HostPlatform, Menus, PointerPhase};
 use host_test::{TestHost, ios_state, macos_desktop_state};
 use interface_kit::DescribesControls;
 use notebook_app::NotebookApp;
@@ -391,8 +391,12 @@ fn a_warm_up_asks_for_no_alert_of_the_platform_s_and_waits_until_an_open_one_clo
 #[test]
 fn a_warm_up_waits_until_an_open_day_picker_of_the_platform_s_closed() {
     let mut state = macos_desktop_state(WIDE_WINDOW);
-    state.abilities.menus = Menus::Platform;
-    state.abilities.day_pickers = DayPickers::Platform;
+    state.abilities = HostAbilities {
+        menus: Menus::Platform,
+        day_pickers: DayPickers::Platform,
+        host_platform: HostPlatform::Ios,
+        ..state.abilities
+    };
     let (mut host, _library_folder) = open_small_library_on_with(state, |app| {
         app.with_sidebars_at_first_launch(sidebars_open(false, true))
     });

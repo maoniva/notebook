@@ -1,12 +1,14 @@
-use drawing::{DisplayList, FrameRenderer};
+use drawing::{DisplayItem, DisplayList, FrameRenderer, PlatformView};
 use drawing_skia::{Image, ImageSize, ProcessorRenderer};
 use geometry::{Scale, whole_pixels_covering, whole_pixels_u16};
 use host_contract::Frame;
 
-/// Draws a frame into an image with Skia's processor target, on the calling thread alone, so the same frame gives the same pixels every time.
+/// Draws a frame into an image with Skia's processor target, on the calling thread alone, so the same frame gives the
+/// same pixels every time.
 ///
-/// It draws the display list whole, as a host with no views of its own between the stretches of its slots shows it. The image is drawn at one image pixel per pixel, whatever the frame's scale, and is as many
-/// pixels wide and tall as cover the frame's size.
+/// It draws the display list whole, as a host that lays no views of the platform's at its slots shows it. The image is
+/// drawn at one image pixel per pixel, whatever the frame's scale, and is as many pixels wide and tall as cover the
+/// frame's size.
 #[must_use]
 pub fn draw_image(frame: &Frame) -> Image {
     draw_at(frame, Scale(1.0))
@@ -23,18 +25,32 @@ pub fn draw_device_image(frame: &Frame) -> Image {
 
 /// Draws only what a frame draws after its slot for the platform's selection views into a clear image.
 ///
-/// These are the stretches a host draws onto the layer it lays over its own selection: nothing when the frame has no
-/// such slot.
+/// That is all that comes after the slot, whether or not it meets the views, so a host may draw some of it under them:
+/// nothing when the frame has no such slot.
 ///
 /// It is drawn at one image pixel per pixel.
 #[must_use]
 pub fn draw_over_selection_image(frame: &Frame) -> Image {
-    let over_selection = frame
-        .display_list
-        .split_at_slots()
-        .around_selection_views()
-        .map_or_else(DisplayList::new, |(_, over)| over);
+    let over_selection = drawn_after_selection_views(&frame.display_list).unwrap_or_default();
     draw_list_at(frame, &over_selection, Scale(1.0))
+}
+
+fn drawn_after_selection_views(list: &DisplayList) -> Option<DisplayList> {
+    let is_selection_views = |item: &DisplayItem| matches!(item, DisplayItem::PlatformViewSlot(slot) if slot.view == PlatformView::SelectionViews);
+    let mut items = list.items().iter();
+    let mut after = items.find_map(|item| {
+        if is_selection_views(item) {
+            return Some(DisplayList::new());
+        }
+        let held = drawn_after_selection_views(item.held_items()?)?;
+        let mut rest_of_item = DisplayList::new();
+        rest_of_item.push(item.holding(held));
+        Some(rest_of_item)
+    })?;
+    for item in items {
+        after.push(item.clone());
+    }
+    Some(after)
 }
 
 fn draw_at(frame: &Frame, scale: Scale) -> Image {

@@ -51,12 +51,20 @@ pub struct Theme {
     pub held_fill: Colour,
     /// The line between two groups of controls.
     pub divider: Colour,
-    /// The track behind the segments of a segmented control.
+    /// The track behind the segments of a bar's segmented control, such as the toolbar's headings. In the theme of form
+    /// rows it is [`Self::form_control_track`].
     pub segment_track: Colour,
-    /// The raised fill of the segment that is on.
+    /// The raised fill of the segment that is on in a bar's segmented control. In the theme of form rows it is
+    /// [`Self::form_control_fill`].
     pub segment_on_fill: Colour,
-    /// The fill of a slider's bar from its leading side to its value: the ink mixed into the paper further than the
-    /// segment track the rest of the bar is filled with, so that words read over both.
+    /// The see-through background of a form's segmented control and of a slider, on every platform the one iOS's
+    /// segmented control has.
+    pub form_control_track: Colour,
+    /// The fill, over that track, of a form's chosen segment: on every platform the one iOS gives a chosen segment,
+    /// see-through in the dark.
+    pub form_control_fill: Colour,
+    /// The see-through fill, over that track, of a slider's bar from its leading side to its value: in the light a grey
+    /// a step darker than the track, in the dark [`Self::form_control_fill`].
     pub slider_fill: Colour,
     /// The ring around a focused control.
     pub focus_ring: Colour,
@@ -325,12 +333,12 @@ pub struct ControlSizes {
     pub form_label_gap: u16,
     /// The room between a form group's title and its first row.
     pub form_title_gap: u16,
-    /// The height of a choice, and of its track.
-    pub choice_height: u16,
-    /// The width of each segment of a choice, but where its words need more.
-    pub choice_segment_width: u16,
-    /// The least room on each side of a choice's words in their segment: longer words make that segment wider.
-    pub choice_segment_least_side_room: u16,
+    /// The height of a control of a form's row, such as a segmented control and its track.
+    pub form_control_height: u16,
+    /// The width of each segment of a segmented control in a form's row, but where its words need more.
+    pub form_segment_width: u16,
+    /// The least room on each side of the words in such a segment: longer words make that segment wider.
+    pub form_segment_least_side_room: u16,
     /// The height of a slider's bar.
     pub slider_height: u16,
     /// The radius of the continuous corners of a slider's bar.
@@ -357,6 +365,9 @@ const fn with_alpha(colour: Colour, alpha: u8) -> Colour {
 
 const LIGHT_INK: Colour = Colour::opaque(55, 52, 44);
 const DARK_INK: Colour = Colour::opaque(224, 224, 224);
+
+const IOS_CONTROL_GREY: Colour = Colour::opaque(118, 118, 128);
+const DARK_FORM_CONTROL_FILL: Colour = with_alpha(Colour::opaque(235, 235, 245), 76);
 
 const FLOATING_CONTROL_OPACITY: u8 = 250;
 
@@ -401,7 +412,9 @@ impl Theme {
         divider: with_alpha(LIGHT_INK, 38),
         segment_track: Colour::opaque(241, 240, 237),
         segment_on_fill: Colour::opaque(255, 254, 252),
-        slider_fill: Colour::opaque(211, 209, 205),
+        form_control_track: with_alpha(IOS_CONTROL_GREY, 31),
+        form_control_fill: Colour::opaque(255, 255, 255),
+        slider_fill: with_alpha(IOS_CONTROL_GREY, 46),
         focus_ring: Colour::opaque(135, 133, 127),
         ink: LIGHT_INK,
         disabled_ink: Colour::opaque(185, 183, 179),
@@ -459,7 +472,9 @@ impl Theme {
         divider: with_alpha(DARK_INK, 38),
         segment_track: Colour::opaque(43, 41, 38),
         segment_on_fill: Colour::opaque(74, 72, 68),
-        slider_fill: Colour::opaque(79, 77, 73),
+        form_control_track: with_alpha(IOS_CONTROL_GREY, 61),
+        form_control_fill: DARK_FORM_CONTROL_FILL,
+        slider_fill: DARK_FORM_CONTROL_FILL,
         focus_ring: Colour::opaque(153, 151, 143),
         ink: DARK_INK,
         disabled_ink: Colour::opaque(101, 99, 94),

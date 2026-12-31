@@ -19,7 +19,7 @@ use crate::view_tree::panned_panes::PanesParts;
 use crate::view_tree::style::Style;
 use crate::view_tree::view::{
     Clipping, DescribedFocus, DescribedPlace, HitAnswers, Look, OnKey, OnPointer, OnSecondaryPress,
-    PasteControlLook, PressTaking, ShownWhen, View, ViewDescription, ViewMotion, ViewPressParts,
+    PlatformViewInPlace, PressTaking, ShownWhen, View, ViewDescription, ViewMotion, ViewPressParts,
     VisitTiming,
 };
 
@@ -38,8 +38,8 @@ mod leaf_requests;
 mod overlay_text_input;
 mod overlays;
 mod panned_panes;
-mod paste_control;
 mod platform_sheet;
+mod platform_view_in_place;
 mod pointer_takers;
 mod pressing;
 mod reach;
@@ -110,10 +110,11 @@ pub struct Node<A> {
     described_place: DescribedPlace,
     hit: HitAnswers,
     reach: NodeReach,
-    paste_control_look: Option<Derived<Option<PasteControlLook>>>,
+    laid_in_place: Option<Derived<Option<PlatformViewInPlace>>>,
     shown_when: Option<ShownWhen<A>>,
     overlays: Vec<NodeOverlay<A>>,
     lies_in_sheet: bool,
+    is_going: bool,
     motion: ViewMotion<A>,
     scroller: Option<NodeScroller>,
     panes: Option<PanesParts<A>>,
@@ -256,7 +257,18 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     /// Mounts `view` at `path` and every view inside it, making each one's values in the scope it was built in.
-    pub fn mount(mut view: View<A>, frame: FrameValues, path: u64) -> Self {
+    ///
+    /// A view that still has a platform leaf fails in a debug build.
+    pub fn mount(view: View<A>, frame: FrameValues, path: u64) -> Self {
+        debug_assert!(
+            view.platform_leaf.is_none(),
+            "a component such as a menu picks its version only as the one view of an overlay, once the host has started \
+             the app"
+        );
+        Self::mount_after_check(view, frame, path)
+    }
+
+    fn mount_after_check(mut view: View<A>, frame: FrameValues, path: u64) -> Self {
         let (keeps_branch, holds) = (keeps_branch(&view, path), ViewsHeld::of(&view));
         let rows = view.rows.take().map(NodeRows::new);
         let looks = Rc::new(std::mem::take(&mut view.looks));
@@ -289,10 +301,11 @@ impl<A: Clone + 'static> Node<A> {
             described_place: view.described_place,
             hit: view.hit,
             reach: NodeReach::new(view.out_of_reach),
-            paste_control_look: view.paste_control_look,
+            laid_in_place: view.laid_in_place,
             shown_when: view.shown_when,
             overlays: NodeOverlay::all_of(view.overlays, path),
             lies_in_sheet: false,
+            is_going: false,
             scroller: view.scroller.map(NodeScroller::new),
             panes: view.panes.filter(|panes| panes.finger_pan.is_some()),
             list: view.list.map(NodeList::new),
@@ -420,7 +433,7 @@ impl<A: Clone + 'static> Node<A> {
             })
             || self.reach.changed_after(stamp)
             || self
-                .paste_control_look
+                .laid_in_place
                 .is_some_and(|look| changed(look.newest_read_stamp()))
             || self
                 .scroller

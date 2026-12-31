@@ -6,7 +6,7 @@ STATUS_BAR_BOTTOM = 60
 EVERY = 3
 # Where the buttons that open menus lie on an iPhone 17 Pro, the date format's once the settings pane is at its end.
 FILTER, SWITCHER = (346, 74, 390, 118), (74, 780, 328, 825)
-ACTIONS, FORMAT = (366, 83, 394, 109), (219, 565, 382, 601)
+ACTIONS, FORMAT = (366, 83, 394, 109), (219, 608, 382, 644)
 SHEET_TOP = 540
 
 

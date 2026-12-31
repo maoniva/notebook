@@ -1,9 +1,9 @@
 use drawing::Colour;
 use geometry::Rect;
-use host_contract::{Appearance, Frame};
+use host_contract::{Appearance, Frame, SheetArea};
 use interface_kit::ControlDescription;
 
-use crate::drawn_items::{DrawnShape, SAME_PLACE_SLACK, drawn_items};
+use crate::drawn_items::{DrawnShape, SAME_PLACE_SLACK, drawn_items, drawn_items_in_sheet};
 use crate::script::described_steps::ControlName;
 use crate::script::drawn_in_steps::themes;
 use crate::script::run::described_checks::{check_focus_on, one_control, rect_words};
@@ -24,7 +24,7 @@ pub(in crate::script) fn check_focus_drawn(
         return Err(format!("{expected}, but no frame was drawn"));
     };
     let ring_colour = themes(appearance).1.focus_ring;
-    let rings = rings_in_either_appearance(frame);
+    let rings = rings_in_the_same_area_as(frame, control)?;
     match colours_of_rings_around(&rings, control).as_slice() {
         [colour] if *colour == ring_colour => return Ok(()),
         [_] => {
@@ -66,7 +66,7 @@ pub(in crate::script) fn check_focus_not_drawn(
             "expected no focus ring drawn around {name}, but no frame was drawn"
         ));
     };
-    if !colours_of_rings_around(&rings_in_either_appearance(frame), control).is_empty() {
+    if !colours_of_rings_around(&rings_in_the_same_area_as(frame, control)?, control).is_empty() {
         return Err(format!(
             "expected no focus ring drawn around {name} at {}, but the last frame drew one",
             rect_words(control)
@@ -81,9 +81,17 @@ struct DrawnRing {
     colour: Colour,
 }
 
-fn rings_in_either_appearance(frame: &Frame) -> Vec<DrawnRing> {
+fn rings_in_the_same_area_as(frame: &Frame, control: Rect) -> Result<Vec<DrawnRing>, String> {
+    let items = if SheetArea::is_place_of(control.origin) {
+        drawn_items_in_sheet(frame).ok_or_else(|| {
+            "expected to read a focus ring in the sheet, but the last frame drew no sheet"
+                .to_owned()
+        })?
+    } else {
+        drawn_items(frame)
+    };
     let ring_colours = [Appearance::Light, Appearance::Dark].map(|each| themes(each).1.focus_ring);
-    drawn_items(frame)
+    Ok(items
         .into_iter()
         .filter(|item| ring_colours.contains(&item.colour))
         .filter_map(|item| match item.shape {
@@ -94,7 +102,7 @@ fn rings_in_either_appearance(frame: &Frame) -> Vec<DrawnRing> {
             }),
             _ => None,
         })
-        .collect()
+        .collect())
 }
 
 fn colours_of_rings_around(rings: &[DrawnRing], control: Rect) -> Vec<Colour> {

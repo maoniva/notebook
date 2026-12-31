@@ -69,4 +69,13 @@ settings pane lies in it on the iPhone (#973). The prototypes both were built fr
   decided on the first figures ("Consequences", above).
 - **29 December 2026: the controls inside a sheet may be the platform's** (#1074, ADR 0026). This record keeps them the
   kit's, so as not to build the settings twice. An adaptive component builds them once, and iOS's own segmented control
-  will be the first. Nor does the kit draw every other control for good: any component may gain a platform version.
+  is the first. Nor does the kit draw every other control for good: any component may gain a platform version.
+- **30 December 2026: a use may ask for the kit's menu on one platform** (#1168, ADR 0026). A host that says it shows
+  menus is handed each one the app wants as the platform's there, which is every menu so far.
+- **30 December 2026: so may a use ask for the kit's dialog** (#1169, ADR 0026), which every use of the app's leaves as
+  the platform's.
+- **30 December 2026: so may a use ask for the kit's calendar in place of the day picker** (#1170, ADR 0026). The kit now
+  picks, by the owner's choice above: the platform's on the iPhone and the calendar on the Mac.
+- **30 December 2026: so may a use ask for the kit's panel in place of the sheet** (#1171, ADR 0026). The kit picks the
+  platform's on the iPhone and the panel on the Mac and on Linux. The app leaves it at that, and only a script or a
+  scenario asks for the panel on the iPhone.

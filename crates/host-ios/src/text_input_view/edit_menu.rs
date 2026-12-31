@@ -1,4 +1,4 @@
-use host_contract::PLAIN_TEXT_FORMAT;
+use host_contract::{PLAIN_TEXT_FORMAT, SlotKey};
 use objc2::rc::Retained;
 use objc2::runtime::{ProtocolObject, Sel};
 use objc2::{DefinedClass, MainThreadOnly, sel};
@@ -128,6 +128,20 @@ impl TextInputView {
     pub(super) fn paste_from_paste_control(&self) {
         if let Some(scroll_view) = self.ivars().scroll_view.load() {
             scroll_view.with_host(ScrollerHost::send_platform_paste_control_press);
+        }
+    }
+
+    /// Tells the app that the person chose `segment` in the platform's segmented control at the slot `control`.
+    pub fn choose_platform_segment(&self, control: SlotKey, segment: usize) {
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.with_host(|host, now| host.choose_platform_segment(control, segment, now));
+        }
+    }
+
+    /// Asks for the host's layout pass, which lays the platform's views as the app last said.
+    pub fn need_layout_of_host(&self) {
+        if let Some(scroll_view) = self.ivars().scroll_view.load() {
+            scroll_view.need_layout();
         }
     }
 }

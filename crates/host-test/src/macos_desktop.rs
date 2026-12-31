@@ -46,6 +46,7 @@ pub fn macos_desktop_state(size: Size) -> HostState {
             alerts: host_contract::Alerts::Drawn,
             day_pickers: host_contract::DayPickers::Drawn,
             paste_control: host_contract::PasteControl::Drawn,
+            segmented_controls: host_contract::SegmentedControls::Drawn,
             covered_top: host_contract::CoveredTop::Backed,
             secrets: host_contract::Secrets::Unavailable,
             window_growth: host_contract::WindowGrowth::EitherSide,
@@ -54,6 +55,7 @@ pub fn macos_desktop_state(size: Size) -> HostState {
             held_rows: host_contract::HeldRows::TimedByApp,
             text_look_up: host_contract::TextLookUp::None,
             settings_platform: "macos",
+            host_platform: host_contract::HostPlatform::Macos,
         },
         preferences: Preferences {
             appearance: Appearance::Light,

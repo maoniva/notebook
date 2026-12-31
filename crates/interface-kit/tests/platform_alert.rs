@@ -2,19 +2,21 @@ use geometry::{Point, Size};
 use host_contract::{
     AlertAnswer, AlertButton, AlertButtonKind, AlertField, AlertFieldCheck, Alerts, App,
     Capitalize, EventOutcome, HitKind, HostEvent, HostEventKind, HostRequest, HostState,
-    InputChanges, InputContentType, Key, KeyEvent, KeyState, Lifecycle, Modifiers, NamedKey,
-    PlatformAlert, PointerPhase, RequestId, ReturnKey, ServiceFailure, ServiceRequest,
-    ServiceResult, TextInputRequest,
+    InputChanges, InputContentType, InputOffset, InputRange, Key, KeyEvent, KeyState, Lifecycle,
+    Modifiers, NamedKey, PlatformAlert, PointerPhase, RequestId, ReturnKey, ServiceFailure,
+    ServiceRequest, ServiceResult, TextCommand, TextInputRequest,
 };
 use interface_kit::{
-    ControlId, DescribesControls, DialogAnswer, DialogBody, DialogButton, DialogButtonKind,
-    DialogContent, DialogEvents, KitApp, KitParts, Role, TextFieldEvents, TextFieldLook,
-    TextFieldShape, View, column, dialog_checking, text_field,
+    ControlId, DIALOG_VERSIONS, DescribesControls, DialogAnswer, DialogBody, DialogButton,
+    DialogButtonKind, DialogContent, DialogEvents, KitApp, KitParts, Role, TextFieldEvents,
+    TextFieldLook, TextFieldShape, TextInputUnderOverlay, VersionOnEachPlatform, View, column,
+    dialog_checking_wanting, dialog_wanting, leaf, text_field,
 };
 use reactive_values::{Reactive, Readable, derived, set_time_limit_clock};
 
-use crate::support::{draws_nothing, mouse_at};
+use crate::support::{able_ios_host, able_macos_host, draws_nothing, mouse_at};
 use crate::view_tree::{at, frame_at, never_kept, state, stopped_clock};
+use crate::views_follower::{ViewsFollower, forget_views_seen, last_views_seen};
 
 const CANCEL: u32 = 7;
 const CONFIRM: u32 = 9;
@@ -119,7 +121,28 @@ fn problem(taken: &String, typed: &str) -> Option<String> {
 }
 
 fn fruit_dialog(asks: Reactive<Asks>) -> View<Action> {
-    dialog_checking(
+    fruit_dialog_wanting(DIALOG_VERSIONS, asks)
+}
+
+const OURS_ON_IOS: VersionOnEachPlatform = DIALOG_VERSIONS.with_ours_on_ios();
+
+fn our_fruit_dialog_on_ios(asks: Reactive<Asks>) -> View<Action> {
+    fruit_dialog_wanting(OURS_ON_IOS, asks)
+}
+
+fn our_unchecked_fruit_dialog_on_ios(asks: Reactive<Asks>) -> View<Action> {
+    dialog_wanting(
+        OURS_ON_IOS,
+        derived("fruit dialog content", move || content(asks.get())),
+        DialogEvents {
+            answered: Action::Answered,
+        },
+    )
+}
+
+fn fruit_dialog_wanting(wanted: VersionOnEachPlatform, asks: Reactive<Asks>) -> View<Action> {
+    dialog_checking_wanting(
+        wanted,
         derived("fruit dialog content", move || content(asks.get())),
         "Pears".to_owned(),
         problem,
@@ -133,6 +156,19 @@ fn root(values: &Values) -> View<Action> {
     column(())
         .named("root")
         .overlay(values.open, "fruit dialog", values.asks, fruit_dialog)
+}
+
+fn root_over_a_views_follower(
+    values: &Values,
+    dialog: fn(Reactive<Asks>) -> View<Action>,
+) -> View<Action> {
+    column((leaf("views follower", ViewsFollower),))
+        .named("root")
+        .overlay(values.open, "fruit dialog", values.asks, dialog)
+}
+
+fn root_wanting_ours_on_ios(values: &Values) -> View<Action> {
+    root_over_a_views_follower(values, our_fruit_dialog_on_ios)
 }
 
 fn closed_from_outside(_: &Model, event: &HostEvent) -> Option<Action> {
@@ -204,6 +240,27 @@ fn started(
     root: fn(&Values) -> View<Action>,
     other_events: fn(&Model, &HostEvent) -> Option<Action>,
 ) -> FruitApp {
+    started_on(showing_alerts(), model, root, other_events)
+}
+
+fn asking_on(mut state: HostState, asks: Asks, root: fn(&Values) -> View<Action>) -> FruitApp {
+    state.area.size = Size::new(500.0, 300.0);
+    state.abilities.alerts = Alerts::Platform;
+    let model = Model {
+        asks,
+        open: true,
+        refuses: None,
+        answers: Vec::new(),
+    };
+    started_on(state, model, root, closed_from_outside)
+}
+
+fn started_on(
+    state: HostState,
+    model: Model,
+    root: fn(&Values) -> View<Action>,
+    other_events: fn(&Model, &HostEvent) -> Option<Action>,
+) -> FruitApp {
     set_time_limit_clock(stopped_clock);
     let mut app = crate::support::kit_app_offered_its_thread_s_working_time(KitParts {
         model,
@@ -221,7 +278,7 @@ fn started(
         other_events,
         keeps_last_frame: never_kept,
     });
-    app.handle_event(at(0, HostEventKind::Started(showing_alerts())));
+    app.handle_event(at(0, HostEventKind::Started(state)));
     app.draw_frame(frame_at(0));
     app
 }
@@ -536,4 +593,113 @@ fn an_alert_takes_text_input_from_the_field_under_it_and_is_closed_before_the_fi
             HostRequest::TextInput(TextInputRequest::RaiseKeyboard)
         ]
     );
+}
+
+const fn input_range(end: usize) -> InputRange {
+    InputRange {
+        start: InputOffset(0),
+        end: InputOffset(end),
+    }
+}
+
+#[test]
+fn a_dialog_wanted_as_ours_on_ios_is_drawn_there_and_its_field_takes_the_typing() {
+    let mut app = asking_on(able_ios_host(), Asks::Name, root_wanting_ours_on_ios);
+
+    assert!(shows_a_dialog(&app));
+    let requests = alert_requests(&mut app);
+    assert!(
+        matches!(
+            requests.as_slice(),
+            [
+                HostRequest::TextInput(TextInputRequest::Start { .. }),
+                HostRequest::TextInput(TextInputRequest::RaiseKeyboard),
+                ..
+            ]
+        ),
+        "text input starts and no alert is asked for: {requests:?}"
+    );
+    app.text_input()
+        .expect("the dialog's field holds text input")
+        .replace_range(input_range(6), "Plums");
+    assert_eq!(
+        app.text_input()
+            .expect("the dialog's field holds text input")
+            .text_in_range(input_range(5)),
+        "Plums"
+    );
+}
+
+#[test]
+fn a_dialog_wanted_as_ours_on_ios_is_the_platforms_on_the_mac() {
+    let mut app = asking_on(able_macos_host(), Asks::Name, root_wanting_ours_on_ios);
+
+    assert_eq!(alert_asked_for(&mut app).1.title, "Rename Fruit");
+    assert!(!shows_a_dialog(&app));
+}
+
+#[test]
+fn a_dialog_that_checks_nothing_may_be_wanted_as_ours_too() {
+    let mut app = asking_on(able_ios_host(), Asks::Deletion, |values| {
+        root_over_a_views_follower(values, our_unchecked_fruit_dialog_on_ios)
+    });
+
+    assert!(shows_a_dialog(&app));
+    assert_eq!(alert_requests(&mut app), []);
+}
+
+#[test]
+fn a_leaf_that_follows_the_views_is_told_what_becomes_of_the_text_input_under_either_dialog() {
+    let under = |asks, root: fn(&Values) -> View<Action>| {
+        forget_views_seen();
+        let mut app = asking_on(able_ios_host(), asks, root);
+        let while_open = last_views_seen().text_input_under_overlay;
+        app.handle_event(at(50, HostEventKind::WindowFocus(false)));
+        app.draw_frame(frame_at(50));
+        (while_open, last_views_seen().text_input_under_overlay)
+    };
+
+    assert_eq!(
+        under(Asks::Name, |values| {
+            root_over_a_views_follower(values, fruit_dialog)
+        }),
+        (
+            TextInputUnderOverlay::Stopped { by: "fruit dialog" },
+            TextInputUnderOverlay::LeftAsItIs
+        )
+    );
+    assert_eq!(
+        under(Asks::Name, root_wanting_ours_on_ios),
+        (
+            TextInputUnderOverlay::HeldByItsField,
+            TextInputUnderOverlay::LeftAsItIs
+        )
+    );
+    assert_eq!(
+        under(Asks::Deletion, root_wanting_ours_on_ios),
+        (
+            TextInputUnderOverlay::LeftAsItIs,
+            TextInputUnderOverlay::LeftAsItIs
+        )
+    );
+}
+
+#[test]
+fn an_alert_keeps_text_commands_the_edit_menu_and_the_paste_control_until_it_closed() {
+    let mut app = asking(Asks::Name);
+    let (id, _) = alert_asked_for(&mut app);
+    let outcomes = |app: &mut FruitApp, millis| {
+        [
+            HostEventKind::TextCommand(TextCommand::SelectAll),
+            HostEventKind::EditMenuWanted {
+                after_tap_in_place: false,
+            },
+            HostEventKind::PlatformPasteControlPressed,
+        ]
+        .map(|kind| app.handle_event(at(millis, kind)))
+    };
+
+    assert_eq!(outcomes(&mut app, 50), [EventOutcome::Handled; 3]);
+    answer(&mut app, id, Some(0), None);
+    assert_eq!(outcomes(&mut app, 110), [EventOutcome::Ignored; 3]);
 }

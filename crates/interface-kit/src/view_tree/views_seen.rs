@@ -31,6 +31,21 @@ pub enum FocusRequest {
     },
 }
 
+/// What the topmost open overlay makes of the host's text input, when it is one leaf, as a dialog is, for a leaf under it
+/// that holds its own text input.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextInputUnderOverlay {
+    /// It leaves the text input as it is, or there is no such overlay.
+    LeftAsItIs,
+    /// Its field holds the text input, which the kit started for it.
+    HeldByItsField,
+    /// No text input goes on under it, as under an alert of the platform's.
+    Stopped {
+        /// The name [`View::overlay`](crate::View::overlay) gave the overlay.
+        by: &'static str,
+    },
+}
+
 /// What a leaf that follows the views is told of the views before each frame and after each event about the host or
 /// that something took, or that changed a value or the focus.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,4 +54,6 @@ pub struct ViewsSeen {
     pub described: DescribedControls,
     /// Where the kit's keyboard focus is and whether it shows, every time, wherever it moved from.
     pub focus: FocusSeen,
+    /// What the topmost open overlay makes of the host's text input.
+    pub text_input_under_overlay: TextInputUnderOverlay,
 }
