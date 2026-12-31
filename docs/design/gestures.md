@@ -7,10 +7,12 @@ the gestures of Notebook, `docs/design/host-contract.md`, "What lies under a poi
 
 ## What is built
 
-A view declares its gestures with `View::gesture`: `Gesture::tap`, `double_tap`, `hold` and `drag`, whose `only_while`
-names a condition and `goes_first` an exception with its reason. `crates/interface-kit/src/gestures/` holds the
-recognizers and the contest, and `KitApp` runs one for each touch that goes down where a view declares a gesture. The
-page `controls gestures` of the kit's test app shows them. What the design leaves open is settled so:
+A view declares its gestures with `View::gesture`: `Gesture::tap`, `double_tap`, `hold`, `drag`, `hold_then_drag`,
+`everything`, `pinch`, and `recognized_by` for a recognizer of its own. A gesture's `only_while` names a condition and
+`goes_first` an exception with its reason, and `View::gestures_together` declares two that run together, with theirs.
+`crates/interface-kit/src/gestures/` holds the recognizers and the contest, and `KitApp` runs one for each touch that
+goes down where a view declares a gesture. The page `controls gestures` of the kit's test app shows them. What the
+design leaves open is settled so:
 
 - **A tap is soon enough** while the hold's time has not passed, and near enough while the finger has not gone the drag
   distance.
@@ -21,22 +23,39 @@ page `controls gestures` of the kit's test app shows them. What the design leave
 - **A condition** is read as the gesture would win. One that does not hold then puts the gesture out of the contest.
 - **One that goes first** wins over the others that would win at the same moment. It holds none of them up.
 - **A mouse** holds nothing, and its tap has no time limit.
+- **A hold that goes on as a drag** wins as the hold's time passes and not as the drag begins, so that what it lifts
+  shows at once and keeps the finger whichever way that goes first.
+- **A gesture follows one touch at a time.** A second finger that a drag wins while it follows the first is kept, and
+  nothing is sent of it.
+- **A pinch** is in the contest of each of its two fingers, which stay two contests. It measures how much farther apart
+  or closer they are than when the second went down. As it wins one finger it wins the other. It ends when either lifts,
+  and the finger left begins no other pinch. A finger that another gesture won is none of a pinch's.
+- **A pinch holds a scroller up** only until its finger has gone the drag distance, since a second finger may never
+  come. The pinch can still win after that, unless something else took the finger.
+- **Of two that run together**, one that wins cancels the rest and leaves the other deciding. Both win at once where
+  both claim at once.
 - **A view that goes** while its touch is undecided takes its gestures with it, and a modal overlay that opens over them
-  does the same.
+  does the same. Under the overlay a gesture that had won goes on to its end, and one that runs together with it wins no
+  more.
 - **The older routing** takes part beside it. What a view that has not moved would take is a contestant at that view's
   place: a press that the lift would act on, a rest that opens a menu, a drag, a row's swipe and the panes' pan. A press
   sent as the finger goes down, and a view that follows the pointer, take the finger there and then. A declared gesture
   that wins cancels what the older routing had begun with that finger, and nothing of another finger's. A disabled
   button keeps its press, so the view around it does not take the tap.
 - **A row's swipe and the panes' pan** win at the drag distance, so that a drag declared around them does not take the
-  finger first, and begin at 12 points as before. A finger that lifts in between leaves them the winner though neither
-  began, and a row's press still acts. That goes as they move to the contest (#1178, #1179).
-- **The gesture values** are the host's, or the kit's own where it has none (`GestureValuesInEffect`). A scroller that the
-  kit scrolls is given no move while a declared gesture may still win.
+  finger first, and begin at 12 points. The panes' pan is held back while a declared gesture may still win, so there it
+  can begin later than 12, as where the finger goes at a slant. One for two fingers holds it back only until the finger
+  has gone the drag distance. A finger that lifts in between leaves them the winner though neither began, and a row's
+  press still acts. That goes as they move to the contest (#1178, #1179).
+- **The gesture values** are the host's, or the kit's own where it has none (`GestureValuesInEffect`). A scroller that
+  the kit scrolls is given no move while a declared gesture may still win. One for two fingers keeps moves
+  from it only until the finger has gone the drag distance.
 
 A host reads `App::contest_of_finger`, which says whether a gesture of the app's may still win, has won, or leaves the
-finger to the platform, and `App::scroller_may_take_finger`, which says whether an overlay or the toolbar keeps a finger
-from a scroller. It takes a finger away with `PointerPhase::Cancel`, as before. So far only the test host asks.
+finger to the platform. A pinch leaves the finger to it once that has gone the drag distance, and can still win while
+the platform begins nothing. The host also reads `App::scroller_may_take_finger`, which says whether an overlay or the
+toolbar keeps a finger from a scroller. It takes a finger away with `PointerPhase::Cancel`, as before. So far only the
+test host asks.
 
 ## A recognizer
 
@@ -47,7 +66,8 @@ as time passes, and answers one of three:
 - **Mine**, which is its gesture claim.
 - **Not mine**, after which it hears no more of this touch.
 
-The kit supplies those below. A view may bring its own, written against the same interface, for what they cannot say.
+The kit supplies those below. A view may bring its own, written against the same interface, for what they cannot say
+("Writing a recognizer").
 
 | Recognizer | Claims when |
 |---|---|
@@ -55,12 +75,32 @@ The kit supplies those below. A view may bring its own, written against the same
 | Double tap | A second tap follows on the same view, near enough and soon enough |
 | Hold | The finger rests for the hold's time |
 | Drag, in the directions it names | The finger has gone the drag distance in one of them |
-| Hold, then drag | The hold's time has passed, and the drag follows |
-| Pinch | Two fingers move apart or together |
+| Hold, then drag | The finger rests for the hold's time. The drag follows |
+| Pinch | Two fingers have gone the drag distance apart or together |
 | Everything here | The finger goes down |
 
 - **Directions and not only an axis.** A swipe of a note row one way is the row's, and the other way moves the panes.
 - **Only while there is room.** A drag may name a condition, such as that the sheet's content is at its top.
+
+### Writing a recognizer
+
+A recognizer is a type that implements the kit's `Recognizer`. `ThereAndBack` on the kit's page
+(`crates/host-test-apps/src/gestures_page.rs`) is one: it knows a finger that goes down and comes back.
+
+1. **Keep what the touch does not say.** `answer` is given a `Touch`: what it just did, where and when it went down,
+   where it is now, and the gesture values. Anything else, such as that the finger has been somewhere, is a field of the
+   type. Each touch gets a new recognizer, so nothing has to be reset.
+2. **Answer** `StillDeciding`, `Mine` or `NotMine`. Say `NotMine` as soon as it is sure, since a scroller waits as long
+   as the recognizer decides. Say it at `TouchPhase::Lifted` at the latest, where it does not claim.
+3. **Take distances and times from `Touch::values`**, so that they are the platform's.
+4. **If time alone can decide it**, say in `asks_again_at` when it wants to be asked though the finger rests.
+5. **If it takes two fingers**, say so in `waits_for_a_second_finger`. Each finger has a recognizer, which is given the
+   other as `Touch::second_finger`. The first to claim wins both.
+6. **Declare it** with `Gesture::recognized_by(words, recognizer, sends)`: what a script calls it, what makes a new one,
+   and the action for each moment, from `Began` as it claims to `Ended` or `Cancelled`. `only_while`, `goes_first` and
+   `View::gestures_together` work on it as on the kit's.
+
+It knows nothing of the other gestures: the contest alone settles who wins.
 
 ## The contest
 
@@ -77,7 +117,7 @@ view in the tree and scrolls it all the same.
 2. A hold wins if its time passes first.
 3. Between two drags that claim at once, the innermost view's wins.
 4. The winner keeps the finger until it lifts, unless the platform takes the touch away. Every other recognizer is
-   cancelled when it wins.
+   cancelled when it wins, but for one declared to run together with it.
 5. A contest is one touch. A double tap is a second contest, in which the recognizer is told that the touch before it
    was a tap on the same view. So a single tap acts at once and never waits to see whether another follows. In the
    second contest the double tap beats that view's tap. It claims as the finger lifts, and under a mouse as the second
@@ -143,9 +183,10 @@ Only UIKit's side of the contest needs the simulator.
 
 ## What each gesture does today
 
-Recorded on the test host before any gesture moved (#1173). Each row is a gesture, what can want the same finger, and the
-script that shows who wins. The scripts lie in `crates/notebook-test-support/scripts/`. What only UIKit decides, such as
-when its own pan begins or its loupe opens, is in the simulator's scenarios, which #1248 records. A pinch does nothing yet.
+Recorded on the test host before any gesture moved (#1173). Each row is a gesture, what can want the same finger, and
+the script that shows who wins. The scripts lie in `crates/notebook-test-support/scripts/`. What only UIKit decides,
+such as when its own pan begins or its loupe opens, is in the simulator's scenarios, which #1248 records. No view of
+Notebook's takes a pinch.
 
 Two rows are **to change**: a drag from a list marker (#1041), and a lifted list item that goes sideways first (#1249).
 The rest stay as they are, but for the shared distances and the list item's hold.

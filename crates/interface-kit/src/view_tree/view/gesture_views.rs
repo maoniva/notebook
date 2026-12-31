@@ -1,4 +1,4 @@
-use crate::gestures::{DeclaredGestures, Gesture};
+use crate::gestures::{DeclaredGestures, Gesture, PairOfGestures};
 use crate::view_tree::view::View;
 
 impl<A> View<A> {
@@ -12,5 +12,31 @@ impl<A> View<A> {
             .0
             .push(gesture);
         self
+    }
+
+    /// The view taking `one` and `other`, which run together for the `reason` given: when one wins a touch the other goes
+    /// on deciding and may win it too, as a pinch and a drag do. It is the exception to one gesture's winning.
+    ///
+    /// # Panics
+    ///
+    /// On an empty reason.
+    #[must_use]
+    pub fn gestures_together(
+        self,
+        mut one: Gesture<A>,
+        mut other: Gesture<A>,
+        reason: &'static str,
+    ) -> Self {
+        assert!(
+            !reason.is_empty(),
+            "gestures that run together say why they do"
+        );
+        let declared = self
+            .gestures
+            .as_ref()
+            .map_or(0, |gestures| gestures.0.len());
+        one.pair = Some(PairOfGestures(declared));
+        other.pair = one.pair;
+        self.gesture(one).gesture(other)
     }
 }

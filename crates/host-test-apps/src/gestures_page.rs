@@ -2,8 +2,9 @@ use drawing::{DisplayItem, DisplayList};
 use geometry::{Point, Rect, Size};
 use host_contract::{ScrollAxis, ScrollBar, ScrollerName};
 use interface_kit::{
-    DragDirection, DragPhase, DrawContext, Gesture, GestureDrag, Length, OverlayOfViews, Placing,
-    Role, ScrollViewOptions, Style, TextLook, Theme, View, column, scroll_view, text,
+    DragDirection, DrawContext, Gesture, GestureDrag, GesturePhase, Length, OverlayOfViews,
+    Placing, Recognizer, RecognizerAnswer, Role, ScrollViewOptions, Style, TextLook, Theme, Touch,
+    TouchPhase, View, column, scroll_view, text,
 };
 use reactive_values::{Reactive, Readable, derived};
 
@@ -28,6 +29,10 @@ pub const GESTURE_OLDER_BUTTON: Rect = Rect::new(Point::new(220.0, 120.0), Size:
 /// Where the button that covers the gestures page lies.
 pub const GESTURE_COVER_BUTTON: Rect = Rect::new(Point::new(200.0, 20.0), Size::new(80.0, 28.0));
 
+const CHIP: Rect = Rect::new(Point::new(300.0, 20.0), Size::new(80.0, 28.0));
+const GRIP: Rect = Rect::new(Point::new(300.0, 56.0), Size::new(80.0, 28.0));
+const PHOTO: Rect = Rect::new(Point::new(270.0, 232.0), Size::new(110.0, 60.0));
+const SCRATCH: Rect = Rect::new(Point::new(20.0, 264.0), Size::new(160.0, 28.0));
 const FADE: Rect = Rect::new(Point::new(20.0, 60.0), Size::new(160.0, 20.0));
 const COVER: Rect = Rect::new(Point::new(20.0, 20.0), Size::new(160.0, 180.0));
 const WINNER_LINE: Point = Point::new(20.0, 240.0);
@@ -45,15 +50,25 @@ pub enum GestureAction {
     /// The card's hold won.
     CardHold,
     /// The card's drag won, moved on or ended.
-    CardDrag(DragPhase),
+    CardDrag(GesturePhase),
     /// The page's drag won, moved on or ended.
-    PageDrag(DragPhase),
+    PageDrag(GesturePhase),
     /// The pulled view's drag won, moved on or ended.
-    PullDrag(DragPhase),
+    PullDrag(GesturePhase),
     /// The tap of the view over the scroll view won.
     BadgeTap,
     /// The tile's tap won.
     TileTap,
+    /// The photo's pinch won, moved on or ended.
+    PhotoPinch(GesturePhase),
+    /// The photo's drag won, moved on or ended.
+    PhotoDrag(GesturePhase),
+    /// The chip was held, and its drag then moved on or ended.
+    ChipDrag(GesturePhase),
+    /// The grip was touched, and its drag then moved on or ended.
+    GripDrag(GesturePhase),
+    /// The page's own gesture won on the scratch strip, moved on or ended.
+    Scratch(GesturePhase),
     /// The button of the older routing was pressed.
     OlderPress,
     /// The button that covers the page was pressed.
@@ -75,6 +90,11 @@ impl GestureAction {
             Self::PullDrag(_) => Some("pull drag"),
             Self::BadgeTap => Some("badge tap"),
             Self::TileTap => Some("tile tap"),
+            Self::PhotoPinch(_) => Some("photo pinch"),
+            Self::PhotoDrag(_) => Some("photo drag"),
+            Self::ChipDrag(_) => Some("chip hold then drag"),
+            Self::GripDrag(_) => Some("grip everything"),
+            Self::Scratch(_) => Some("scratch there and back"),
             Self::OlderPress => Some("older button"),
             Self::CoverTap => Some("cover tap"),
             Self::Cover | Self::Uncover => None,
@@ -197,11 +217,7 @@ fn pulled_lines(scrolled: Reactive<f64>) -> View<ControlsAction> {
 }
 
 fn tapped_box(name: &'static str, place: Rect, action: GestureAction) -> View<ControlsAction> {
-    column(())
-        .named(name)
-        .style(placed(place))
-        .draw(fill_box)
-        .gesture(Gesture::tap(sent(action)))
+    box_with(name, place, Gesture::tap(sent(action)))
 }
 
 fn tile_with_an_older_button() -> View<ControlsAction> {
@@ -221,6 +237,57 @@ fn tile_with_an_older_button() -> View<ControlsAction> {
     .gesture(Gesture::tap(sent(GestureAction::TileTap)))
 }
 
+fn box_with(
+    name: &'static str,
+    place: Rect,
+    gesture: Gesture<ControlsAction>,
+) -> View<ControlsAction> {
+    filled_box(name, place).gesture(gesture)
+}
+
+fn filled_box(name: &'static str, place: Rect) -> View<ControlsAction> {
+    column(()).named(name).style(placed(place)).draw(fill_box)
+}
+
+fn photo() -> View<ControlsAction> {
+    filled_box("photo", PHOTO).gestures_together(
+        Gesture::pinch(|pinch| sent(GestureAction::PhotoPinch(pinch.phase))),
+        Gesture::drag(&[DragDirection::Right], |drag| {
+            sent(GestureAction::PhotoDrag(drag.phase))
+        }),
+        "two fingers move a photo as they resize it",
+    )
+}
+
+#[derive(Default)]
+struct ThereAndBack {
+    has_been_there: bool,
+}
+
+impl Recognizer for ThereAndBack {
+    fn answer(&mut self, touch: &Touch) -> RecognizerAnswer {
+        let down = touch.now.point.y - touch.went_down.point.y;
+        self.has_been_there |= down >= touch.values.drag_distance;
+        if touch.phase == TouchPhase::Lifted {
+            RecognizerAnswer::NotMine
+        } else if self.has_been_there && down <= 0.0 {
+            RecognizerAnswer::Mine
+        } else {
+            RecognizerAnswer::StillDeciding
+        }
+    }
+}
+
+fn scratch() -> View<ControlsAction> {
+    box_with(
+        "scratch",
+        SCRATCH,
+        Gesture::recognized_by("there and back", ThereAndBack::default, |phase, _| {
+            sent(GestureAction::Scratch(phase))
+        }),
+    )
+}
+
 fn cover(_: ()) -> View<ControlsAction> {
     column((tapped_box("cover", COVER, GestureAction::CoverTap),))
         .named("cover overlay")
@@ -228,7 +295,7 @@ fn cover(_: ()) -> View<ControlsAction> {
 }
 
 /// The gestures page: views that declare gestures beside, around and over each other and a scroller, a button of the
-/// older routing, and a line that says which gesture won last.
+/// older routing, a photo that is pinched and dragged at once, a recognizer of its own, and a line that says which gesture won last.
 pub fn gestures_page(values: GesturesPageValues) -> View<ControlsAction> {
     let GesturesPageValues {
         winner,
@@ -244,6 +311,18 @@ pub fn gestures_page(values: GesturesPageValues) -> View<ControlsAction> {
         pulled_lines(lines_scrolled),
         tapped_box("badge", GESTURE_BADGE, GestureAction::BadgeTap),
         tile_with_an_older_button(),
+        photo(),
+        box_with(
+            "chip",
+            CHIP,
+            Gesture::hold_then_drag(|drag| sent(GestureAction::ChipDrag(drag.phase))),
+        ),
+        box_with(
+            "grip",
+            GRIP,
+            Gesture::everything(|drag| sent(GestureAction::GripDrag(drag.phase))),
+        ),
+        scratch(),
         page_button("cover button", "Cover", GESTURE_COVER_BUTTON)
             .describe(Role::Button, "Cover")
             .on_release(sent(GestureAction::Cover))

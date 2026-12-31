@@ -204,7 +204,9 @@ pub enum ContestOfFinger {
     Undecided,
     /// A gesture of the app's won, and keeps the finger from the platform's until it lifts.
     Won,
-    /// No gesture of the app's that takes part in a contest wants the finger.
+    /// No gesture of the app's keeps the finger from the platform's, whose gestures wait for nothing. One that takes two
+    /// fingers may still be deciding though this one has gone the drag distance, since a second may never come. So this can
+    /// turn into [`Won`](Self::Won) while no gesture of the platform's has begun.
     LeftToThePlatform,
 }
 

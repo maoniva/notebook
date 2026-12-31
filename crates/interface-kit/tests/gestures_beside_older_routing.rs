@@ -10,8 +10,8 @@ use interface_kit::{
 use reactive_values::Reactive;
 
 use crate::bar_views::{TestApp, presses_drawn};
-use crate::support::{finger_event_of, mouse_at, showing_platform_menus};
-use crate::view_tree::{Action, Values, at, frame_at, presses, sized, started_app, started_app_on};
+use crate::support::{finger, mouse_at, showing_platform_menus, started_and_drawn};
+use crate::view_tree::{Action, Values, at, frame_at, presses, sized, started_app_on};
 
 const SIZE: Size = Size::new(200.0, 200.0);
 const HUNDRED: SliderAmounts = SliderAmounts {
@@ -26,19 +26,6 @@ const fn placed(x: f32, y: f32, width: f32, height: f32) -> Style {
         placing: Placing::At(Point::new(x, y)),
         ..sized(width, height)
     }
-}
-
-fn started(root: fn(&Values) -> View<Action>) -> TestApp {
-    let mut app = started_app(root, SIZE, 1.0);
-    app.draw_frame(frame_at(1));
-    app
-}
-
-fn finger(app: &mut TestApp, id: u64, millis: u64, phase: PointerPhase, at_point: Point) {
-    app.handle_event(at(
-        millis,
-        HostEventKind::Pointer(finger_event_of(id, phase, at_point.x, at_point.y)),
-    ));
 }
 
 fn winner(app: &TestApp) -> Option<String> {
@@ -74,7 +61,7 @@ fn slider_in_a_dragged_view(values: &Values) -> View<Action> {
 
 #[test]
 fn a_slider_keeps_its_sideways_drag_from_a_view_around_it_that_declares_one() {
-    let mut app = started(slider_in_a_dragged_view);
+    let mut app = started_and_drawn(slider_in_a_dragged_view);
 
     finger(&mut app, 1, 10, PointerPhase::Down, Point::new(100.0, 10.0));
     finger(&mut app, 1, 20, PointerPhase::Move, Point::new(130.0, 10.0));
@@ -84,6 +71,29 @@ fn a_slider_keeps_its_sideways_drag_from_a_view_around_it_that_declares_one() {
     let sent = presses_drawn(&mut app, 40);
     assert!(sent.contains(&Action::PressedInner));
     assert!(!sent.contains(&Action::PressedOuter));
+}
+
+fn slider_in_a_view_that_takes_everything(values: &Values) -> View<Action> {
+    column((
+        column((slider_sending_inner(50),))
+            .named("outer")
+            .style(sized(200.0, 40.0))
+            .gesture(Gesture::everything(|_| Action::PressedOuter)),
+        presses(values),
+    ))
+}
+
+#[test]
+fn a_view_that_takes_everything_leaves_the_slider_in_it_no_press() {
+    let mut app = started_and_drawn(slider_in_a_view_that_takes_everything);
+
+    finger(&mut app, 1, 10, PointerPhase::Down, Point::new(100.0, 10.0));
+    finger(&mut app, 1, 20, PointerPhase::Up, Point::new(100.0, 10.0));
+
+    assert_eq!(
+        presses_drawn(&mut app, 30),
+        [Action::PressedOuter, Action::PressedOuter]
+    );
 }
 
 fn tap_beside_a_slider(values: &Values) -> View<Action> {
@@ -99,7 +109,7 @@ fn tap_beside_a_slider(values: &Values) -> View<Action> {
 
 #[test]
 fn a_tap_of_one_finger_leaves_the_slider_another_finger_drags() {
-    let mut app = started(tap_beside_a_slider);
+    let mut app = started_and_drawn(tap_beside_a_slider);
 
     finger(&mut app, 1, 10, PointerPhase::Down, Point::new(20.0, 20.0));
     finger(&mut app, 2, 20, PointerPhase::Down, Point::new(100.0, 50.0));
@@ -145,7 +155,7 @@ fn scrolled_by(app: &mut TestApp, millis: u64) -> Vec<Vector> {
 
 #[test]
 fn a_tap_of_one_finger_leaves_the_page_another_finger_scrolls() {
-    let mut app = started(tap_beside_a_scroller);
+    let mut app = started_and_drawn(tap_beside_a_scroller);
 
     finger(&mut app, 1, 10, PointerPhase::Down, Point::new(20.0, 20.0));
     finger(&mut app, 2, 20, PointerPhase::Down, Point::new(20.0, 150.0));
@@ -204,7 +214,7 @@ fn dragged_view_around_a_scroller(values: &Values) -> View<Action> {
 
 #[test]
 fn a_mouse_press_on_a_scroller_goes_to_the_gesture_declared_around_it() {
-    let mut app = started(dragged_view_around_a_scroller);
+    let mut app = started_and_drawn(dragged_view_around_a_scroller);
 
     mouse_at(&mut app, 10, PointerPhase::Down, 20.0, 20.0);
     mouse_at(&mut app, 20, PointerPhase::Move, 60.0, 20.0);
@@ -227,7 +237,7 @@ fn older_button_in_a_tapped_view(values: &Values) -> View<Action> {
 
 #[test]
 fn a_button_the_finger_lifts_beside_wins_nothing() {
-    let mut app = started(older_button_in_a_tapped_view);
+    let mut app = started_and_drawn(older_button_in_a_tapped_view);
 
     finger(&mut app, 1, 10, PointerPhase::Down, Point::new(20.0, 15.0));
     finger(&mut app, 1, 20, PointerPhase::Move, Point::new(20.0, 24.0));
@@ -258,7 +268,7 @@ fn older_handle_in_a_dragged_view(values: &Values) -> View<Action> {
 
 #[test]
 fn a_handle_of_the_older_routing_keeps_its_drag_from_a_view_around_it() {
-    let mut app = started(older_handle_in_a_dragged_view);
+    let mut app = started_and_drawn(older_handle_in_a_dragged_view);
 
     finger(&mut app, 1, 10, PointerPhase::Down, Point::new(20.0, 20.0));
     finger(&mut app, 1, 20, PointerPhase::Move, Point::new(60.0, 20.0));
@@ -283,7 +293,7 @@ fn toolbar_over_a_page(values: &Values) -> View<Action> {
 
 #[test]
 fn a_finger_that_goes_up_from_the_toolbar_does_not_scroll_the_page_under_it() {
-    let mut app = started(toolbar_over_a_page);
+    let mut app = started_and_drawn(toolbar_over_a_page);
 
     finger(&mut app, 1, 10, PointerPhase::Down, Point::new(20.0, 60.0));
     finger(&mut app, 1, 20, PointerPhase::Move, Point::new(20.0, 20.0));
@@ -297,7 +307,7 @@ fn a_finger_that_goes_up_from_the_toolbar_does_not_scroll_the_page_under_it() {
 
 #[test]
 fn the_last_touch_is_that_of_the_finger_that_went_down_last() {
-    let mut app = started(older_button_in_a_tapped_view);
+    let mut app = started_and_drawn(older_button_in_a_tapped_view);
 
     finger(&mut app, 1, 10, PointerPhase::Down, Point::new(20.0, 50.0));
     finger(&mut app, 2, 20, PointerPhase::Down, Point::new(20.0, 150.0));
@@ -322,7 +332,7 @@ fn followed_view_around_a_tapped_one(values: &Values) -> View<Action> {
 
 #[test]
 fn a_mouse_that_leaves_the_window_while_pressed_is_no_longer_over_a_view_around_the_press() {
-    let mut app = started(followed_view_around_a_tapped_one);
+    let mut app = started_and_drawn(followed_view_around_a_tapped_one);
 
     mouse_at(&mut app, 10, PointerPhase::Move, 20.0, 20.0);
     mouse_at(&mut app, 20, PointerPhase::Down, 20.0, 20.0);
@@ -355,7 +365,7 @@ fn disabled_button_in_a_tapped_view(values: &Values) -> View<Action> {
 
 #[test]
 fn a_tap_on_a_disabled_button_is_not_one_on_the_view_around_it() {
-    let mut app = started(disabled_button_in_a_tapped_view);
+    let mut app = started_and_drawn(disabled_button_in_a_tapped_view);
 
     finger(&mut app, 1, 10, PointerPhase::Down, Point::new(20.0, 10.0));
     finger(&mut app, 1, 30, PointerPhase::Up, Point::new(20.0, 10.0));
@@ -376,7 +386,7 @@ fn button_that_another_disables(values: &Values) -> View<Action> {
 
 #[test]
 fn a_tap_on_a_button_disabled_while_the_finger_is_down_is_not_one_on_the_view_around_it() {
-    let mut app = started(button_that_another_disables);
+    let mut app = started_and_drawn(button_that_another_disables);
 
     finger(&mut app, 1, 10, PointerPhase::Down, Point::new(20.0, 10.0));
     finger(&mut app, 2, 20, PointerPhase::Down, Point::new(20.0, 120.0));
@@ -388,7 +398,7 @@ fn a_tap_on_a_button_disabled_while_the_finger_is_down_is_not_one_on_the_view_ar
 
 #[test]
 fn a_finger_beside_the_page_does_not_scroll_it_while_another_holds_it() {
-    let mut app = started(tap_beside_a_scroller);
+    let mut app = started_and_drawn(tap_beside_a_scroller);
 
     finger(&mut app, 1, 10, PointerPhase::Down, Point::new(20.0, 20.0));
     finger(&mut app, 2, 20, PointerPhase::Down, Point::new(20.0, 150.0));
@@ -399,7 +409,7 @@ fn a_finger_beside_the_page_does_not_scroll_it_while_another_holds_it() {
 
 #[test]
 fn a_scroller_may_take_a_finger_beside_the_toolbar_and_not_from_it() {
-    let app = started(toolbar_over_a_page);
+    let app = started_and_drawn(toolbar_over_a_page);
     let page = ScrollerName("page");
 
     assert!(!app.scroller_may_take_finger(Point::new(20.0, 60.0), page));

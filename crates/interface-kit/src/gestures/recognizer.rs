@@ -2,7 +2,7 @@ use geometry::Point;
 use host_contract::{HostTime, PointerKind, ScrollAxis};
 
 use crate::gesture_values::GestureValuesInEffect;
-use crate::second_press::PressAt;
+use crate::second_press::PointerAt;
 
 /// A way a drag goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,21 +20,44 @@ pub enum DragDirection {
 /// What a touch just did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TouchPhase {
+    /// It went down.
     WentDown,
+    /// It moved.
     Moved,
+    /// It did nothing, and time passed.
     TimePassed,
+    /// It lifted.
     Lifted,
 }
 
-/// A touch as a recognizer is given it: what it just did, where and when, where and when it went down, and whether the
-/// touch before it was a tap on the recognizer's view, near and soon enough.
+/// Another finger that is down beside a touch's own, for a recognizer that
+/// [waits for one](Recognizer::waits_for_a_second_finger).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SecondFinger {
+    /// Where the touch's own finger was as the later of the two went down.
+    pub own_was_at: Point,
+    /// Where the other was then.
+    pub was_at: Point,
+    /// Where the other is now.
+    pub now_at: Point,
+}
+
+/// A touch of one finger or the mouse, as a [`Recognizer`] is given it. Its points are in the app area.
 #[derive(Clone, Copy, Debug)]
 pub struct Touch {
+    /// What touches.
     pub kind: PointerKind,
+    /// What it just did.
     pub phase: TouchPhase,
-    pub went_down: PressAt,
-    pub now: PressAt,
+    /// When and where it went down.
+    pub went_down: PointerAt,
+    /// The time, and where it is.
+    pub now: PointerAt,
+    /// Whether the touch before it was a tap on the recognizer's view, near and soon enough.
     pub follows_a_tap: bool,
+    /// The other finger, for a recognizer that waits for one, while the same gesture may take both.
+    pub second_finger: Option<SecondFinger>,
+    /// The distances and times by which gestures are told apart.
     pub values: GestureValuesInEffect,
 }
 
@@ -43,9 +66,12 @@ impl Touch {
         self.went_down.point.distance_to(self.now.point)
     }
 
-    /// Whether it is a tap so far, or one as it lifts.
-    pub fn may_be_a_tap(&self) -> bool {
+    pub(crate) fn may_be_a_tap(&self) -> bool {
         self.has_gone() < self.values.drag_distance && !self.has_lasted_a_hold()
+    }
+
+    pub(crate) fn has_gone_the_drag_distance(&self) -> bool {
+        self.has_gone() >= self.values.drag_distance
     }
 
     fn may_hold(&self) -> bool {
@@ -60,6 +86,7 @@ impl Touch {
 /// What a recognizer makes of a touch so far.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RecognizerAnswer {
+    /// The touch may yet be its gesture.
     StillDeciding,
     /// Its gesture claim: the touch is its gesture.
     Mine,
@@ -67,9 +94,15 @@ pub enum RecognizerAnswer {
     NotMine,
 }
 
-/// What watches one touch for one gesture. It is asked as the touch goes down, moves and lifts and as time passes, until
-/// it says the touch is or is not its gesture or another wins.
+/// What watches one touch for one gesture.
+///
+/// It is asked as the touch goes down, moves and lifts and as time passes, until it says the touch is or is not its
+/// gesture or another wins. One declared to run together with the winner is asked on.
+///
+/// The kit's own gestures are recognizers, and a view brings one of its own with
+/// [`Gesture::recognized_by`](crate::Gesture::recognized_by). `docs/design/gestures.md` says how to write one.
 pub trait Recognizer {
+    /// What it makes of the touch, which just did what its phase says.
     fn answer(&mut self, touch: &Touch) -> RecognizerAnswer;
 
     /// When it wants to be asked again though the touch does nothing.
@@ -79,6 +112,13 @@ pub trait Recognizer {
         _values: &GestureValuesInEffect,
     ) -> Option<HostTime> {
         None
+    }
+
+    /// Whether its gesture takes two fingers. Each has a touch, and the recognizer of each is given the other as
+    /// [`Touch::second_finger`]. The first of them to claim its touch wins both. Until then a scroller waits for it only
+    /// while its finger has not gone the drag distance.
+    fn waits_for_a_second_finger(&self) -> bool {
+        false
     }
 }
 
@@ -136,6 +176,36 @@ impl Recognizer for HoldRecognizer {
         values: &GestureValuesInEffect,
     ) -> Option<HostTime> {
         Some(HostTime(went_down.0 + values.hold_time))
+    }
+}
+
+pub struct EverythingRecognizer;
+
+impl Recognizer for EverythingRecognizer {
+    fn answer(&mut self, _touch: &Touch) -> RecognizerAnswer {
+        RecognizerAnswer::Mine
+    }
+}
+
+pub struct PinchRecognizer;
+
+impl Recognizer for PinchRecognizer {
+    fn answer(&mut self, touch: &Touch) -> RecognizerAnswer {
+        let went_apart = touch.second_finger.map_or(0.0, |other| {
+            let before = other.own_was_at.distance_to(other.was_at);
+            (touch.now.point.distance_to(other.now_at) - before).abs()
+        });
+        if touch.phase == TouchPhase::Lifted {
+            RecognizerAnswer::NotMine
+        } else if went_apart >= touch.values.drag_distance {
+            RecognizerAnswer::Mine
+        } else {
+            RecognizerAnswer::StillDeciding
+        }
+    }
+
+    fn waits_for_a_second_finger(&self) -> bool {
+        true
     }
 }
 

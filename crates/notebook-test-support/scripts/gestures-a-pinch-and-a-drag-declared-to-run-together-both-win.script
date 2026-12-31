@@ -1,0 +1,40 @@
+# On the gestures page, the photo declares that its pinch and its drag to the right run together. One finger's drag leaves
+# the pinch undecided, and the second finger's then wins beside it. Fingers that go apart at once win both in one move. The
+# drag follows the first finger that wins it, and the pinch ends as either finger lifts. The page's own drag, which
+# declares nothing, is cancelled.
+controls gestures
+host linux desktop
+app area 400 by 300
+
+refresh
+finger down at 300 260
+expect touch undecided between "photo pinch", "photo drag", "page drag"
+second finger down at 340 260
+expect touch undecided between "photo pinch", "photo drag", "page drag"
+finger moves to 309 260
+second finger moves to 349 260
+expect touch undecided between "photo pinch", "photo drag", "page drag"
+finger moves to 310 260
+second finger moves to 360 260
+expect touch won by "photo pinch" beside "photo drag" cancelling "page drag"
+force frame
+expect actions applied "app: Gesture(PhotoDrag(Began))", "app: Gesture(PhotoPinch(Began))"
+finger moves to 305 260
+force frame
+expect actions applied "app: Gesture(PhotoDrag(Moved))", "app: Gesture(PhotoPinch(Moved))"
+second finger moves to 370 260
+second finger up at 370 260
+force frame
+expect actions applied "app: Gesture(PhotoPinch(Moved))", "app: Gesture(PhotoPinch(Ended))"
+finger moves to 320 260
+finger up at 320 260
+force frame
+expect actions applied "app: Gesture(PhotoDrag(Moved))", "app: Gesture(PhotoDrag(Ended))"
+finger down at 300 260
+second finger down at 340 260
+second finger moves to 350 260
+expect touch won by "photo pinch" beside "photo drag" cancelling "page drag"
+second finger up at 350 260
+finger up at 300 260
+force frame
+expect actions applied "app: Gesture(PhotoPinch(Began))", "app: Gesture(PhotoDrag(Began))", "app: Gesture(PhotoPinch(Ended))", "app: Gesture(PhotoDrag(Ended))"

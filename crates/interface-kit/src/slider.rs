@@ -19,7 +19,7 @@ use crate::animation::DragAxis;
 use crate::describing::{Role, ValueSteps};
 use crate::gesture_values::GestureValuesInEffect;
 use crate::kit_scroller::{PressedMove, pressed_move};
-use crate::second_press::PressAt;
+use crate::second_press::PointerAt;
 use crate::theme::Theme;
 use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf};
 
@@ -137,7 +137,7 @@ struct SliderLeaf<A> {
     double_click_interval: Cell<Duration>,
     gesture_values: Cell<GestureValues>,
     hold: Cell<Hold>,
-    last_press: Cell<Option<PressAt>>,
+    last_press: Cell<Option<PointerAt>>,
 }
 
 impl<A> SliderLeaf<A> {
@@ -168,7 +168,7 @@ impl<A> SliderLeaf<A> {
         GestureValuesInEffect::of(self.gesture_values.get(), kind).double_tap_distance
     }
 
-    fn follows_last_press(&self, press: PressAt, kind: PointerKind) -> bool {
+    fn follows_last_press(&self, press: PointerAt, kind: PointerKind) -> bool {
         let distance = self.double_tap_distance(kind);
         let interval = self.double_click_interval.get();
         let follows =
@@ -237,7 +237,7 @@ impl<A> SliderLeaf<A> {
                 pointer: pointer.pointer,
                 down_at: at,
             });
-        } else if self.follows_last_press(PressAt { time, point: at }, pointer.kind) {
+        } else if self.follows_last_press(PointerAt { time, point: at }, pointer.kind) {
             self.settle_at(self.amounts.default, context);
         } else {
             self.start_drag(pointer.pointer, 0.0);
@@ -279,7 +279,7 @@ impl<A> SliderLeaf<A> {
         let _ = self.follow(pointer, context);
         if let Hold::FingerNotYetMoved { down_at, .. } = self.hold.get()
             && self.follows_last_press(
-                PressAt {
+                PointerAt {
                     time,
                     point: down_at,
                 },

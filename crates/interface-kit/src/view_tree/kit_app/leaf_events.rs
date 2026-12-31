@@ -178,7 +178,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     action,
                     haptic,
                     held,
-                    path,
                     finger_still,
                 }),
             });
