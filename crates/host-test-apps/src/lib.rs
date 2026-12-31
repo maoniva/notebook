@@ -18,6 +18,7 @@ mod list_page;
 mod menu_page;
 mod overlay_page;
 mod panel_page;
+mod paste_look;
 mod recording_app;
 mod sheet_page;
 mod store_page;

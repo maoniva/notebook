@@ -1,16 +1,17 @@
-use drawing::{Colour, DisplayItem, DisplayList, PasteControlColours};
+use drawing::{Colour, DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::{ScrollAxis, ScrollBar, ScrollerName, SheetArea};
 use interface_kit::{
-    DrawContext, Length, PageBehindSheet, PasteControlLook, Placing, PlatformSheet, Role,
-    ScrollViewOptions, SliderAmounts, SliderChange, SliderEvents, Style, TextFieldEvents,
-    TextFieldLook, TextFieldShape, View, column, scroll_view, slider, text_field,
+    DrawContext, Length, PageBehindSheet, Placing, PlatformSheet, Role, ScrollViewOptions,
+    SliderAmounts, SliderChange, SliderEvents, Style, TextFieldEvents, TextFieldLook,
+    TextFieldShape, View, column, scroll_view, slider, text_field,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 
 use crate::controls_app::ControlsAction;
 use crate::list_page::{ListPageRow, rows_list};
 use crate::menu_page::{FILLS_ITS_PARENT, fill_paper, page_button, page_line};
+use crate::paste_look::PASTE_LOOK;
 
 /// Where the sheet page's Open Sheet button lies.
 pub const OPEN_SHEET_BUTTON: Rect = Rect::new(Point::new(20.0, 66.0), Size::new(120.0, 28.0));
@@ -173,13 +174,6 @@ fn word_field(name: &'static str, label: &'static str, origin: Point) -> View<Co
 }
 
 fn paste_place() -> View<ControlsAction> {
-    let look = PasteControlLook {
-        colours: PasteControlColours {
-            ink: Colour::WHITE,
-            fill: Colour::opaque(0, 90, 200),
-        },
-        takes_presses: true,
-    };
     column(())
         .named("sheet paste place")
         .style(Style {
@@ -187,7 +181,7 @@ fn paste_place() -> View<ControlsAction> {
             height: Length::Fixed(SHEET_PASTE_PLACE.size.height),
             ..Style::COLUMN
         })
-        .platform_paste_control_over(Reactive::new("sheet paste look", Some(look)))
+        .platform_paste_control_over(Reactive::new("sheet paste look", Some(PASTE_LOOK)))
 }
 
 fn fill_place_over_paste(context: &DrawContext, display_list: &mut DisplayList) {

@@ -1,10 +1,10 @@
-use drawing::{Colour, DisplayItem, DisplayList, PasteControlColours};
+use drawing::{DisplayItem, DisplayList};
 use geometry::{Insets, Point, Rect, Size};
 use host_contract::{HitKind, HostTime, PointerEvent, ScrollAxis, ScrollBar, ScrollerName};
 use interface_kit::{
-    Alignment, DragAxis, DrawContext, Goal, Length, PasteControlLook, Placing, Role,
-    ScrollViewOptions, Style, TextFieldEvents, TextFieldLook, TextFieldShape, Theme, View,
-    animated, animation, column, row, scroll_view, text, text_field,
+    Alignment, DragAxis, DrawContext, Goal, Length, Placing, Role, ScrollViewOptions, Style,
+    TextFieldEvents, TextFieldLook, TextFieldShape, Theme, View, animated, animation, column, row,
+    scroll_view, text, text_field,
 };
 use reactive_values::Reactive;
 
@@ -19,6 +19,7 @@ use crate::overlay_page::{
     MenuAndDialogValues, OVERLAY_LINE_HEIGHT, OVERLAY_LINES, OVERLAY_MENU_BUTTON, OVERLAY_PANEL,
     OVERLAY_RENAME_BUTTON, OverlayAction, OverlayButton, OverlayPanelContents,
 };
+use crate::paste_look::PASTE_LOOK;
 
 const OVERLAY_LINE_NAMES: [&str; OVERLAY_LINES as usize] = [
     "overlay line 1",
@@ -202,13 +203,6 @@ fn menu_and_dialog_buttons(menu_and_dialog: MenuAndDialogValues) -> View<Control
 }
 
 fn paste_place() -> View<ControlsAction> {
-    let look = PasteControlLook {
-        colours: PasteControlColours {
-            ink: Colour::WHITE,
-            fill: Colour::opaque(0, 90, 200),
-        },
-        takes_presses: true,
-    };
     column(())
         .named("overlay paste place")
         .style(Style {
@@ -217,7 +211,7 @@ fn paste_place() -> View<ControlsAction> {
             height: Length::Fixed(PASTE_PLACE_IN_ITS_ROW.size.height),
             ..Style::COLUMN
         })
-        .platform_paste_control_over(Reactive::new("overlay paste look", Some(look)))
+        .platform_paste_control_over(Reactive::new("overlay paste look", Some(PASTE_LOOK)))
 }
 
 fn handle_over_paste_place(handle_goal: Reactive<Goal>) -> View<ControlsAction> {
