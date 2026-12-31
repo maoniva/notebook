@@ -9,6 +9,7 @@ use super::edge_scrolling::HandleDrag;
 use super::floating::FloatingCaretState;
 use super::tap_watch::TapWatch;
 use super::undo_manager::AppUndoManager;
+use crate::key_presses::KeysAppTook;
 use crate::line_tokenizer::LineTokenizer;
 use crate::platform_sheet::SheetView;
 use crate::scroll_view::HostScrollView;
@@ -38,7 +39,7 @@ pub struct TextInputIvars {
     pub(super) app_touches: RefCell<Vec<AppTouch>>,
     pub(super) toolbar_touches: RefCell<Vec<usize>>,
     pub(super) watched_touches: RefCell<Vec<WatchedTouch>>,
-    pub(super) app_keys: RefCell<Vec<isize>>,
+    pub(super) app_keys: KeysAppTook,
     pub(super) edit_menu: OnceCell<Retained<UIEditMenuInteraction>>,
     pub(super) tap_watch: OnceCell<Retained<TapWatch>>,
     pub(super) handle_drag: HandleDrag,

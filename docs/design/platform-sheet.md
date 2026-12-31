@@ -254,6 +254,7 @@ but these:
   there (`docs/speed-measurements.md`, "A slider dragged in the settings pane's sheet in the simulator").
   `s65-segmented-controls-in-the-settings.sh` checks iOS's own segmented controls in it. The settings in the kit's panel
   instead are checked by `s66-settings-in-our-panel.sh`.
+  `s67-tab-in-the-settings.sh` checks a hardware keyboard's Tab, Shift+Tab and arrows in the sheet.
 
 ## On the test host
 

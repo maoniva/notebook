@@ -321,5 +321,8 @@ none of which is on an `ssh` command's `PATH`.
   after those steps and `scenario.sh launch` before each launch. If keys are still missing, look for `Setting keyboard
   minimized = YES` in the simulator's log (`xcrun simctl spawn <udid> log show`) before you look at the app (29 December
   2026).
+- `chord:` with Shift or Command loses the modifier in every launch of the app but the first after the simulator's input
+  server started: Shift+Tab comes as Tab, and ⌘→ not at all, with the caret in the text too. Call
+  `hear_modifiers_again` (`tools/ios-scenarios/env.sh`) before the launch that needs one (30 December 2026).
 - Leave the simulator as you found it: uninstall what you installed, and delete your build folders, since the Mac's
   data volume is small.

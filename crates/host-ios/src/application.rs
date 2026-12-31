@@ -10,12 +10,13 @@ use objc2_core_foundation::CGRect;
 use objc2_foundation::{NSDictionary, NSObject, NSObjectProtocol, NSString};
 use objc2_ui_kit::{
     UIApplication, UIApplicationDelegate, UIApplicationLaunchOptionsKey, UIResponder, UIScene,
-    UISceneConnectionOptions, UISceneDelegate, UISceneSession, UIView, UIViewController, UIWindow,
+    UISceneConnectionOptions, UISceneDelegate, UISceneSession, UIView, UIViewController,
     UIWindowScene, UIWindowSceneDelegate,
 };
 
 use super::IosOptions;
 use super::frame_drawing::note_unavailable;
+use super::host_window::HostWindow;
 use super::scene_watcher::{keep_watcher, root_in_place_of_app, tell_app_shown};
 use super::scroll_view::{HostScrollView, Launch, Timing};
 use host_shared::FrameLog;
@@ -80,7 +81,7 @@ define_class!(
 
 #[derive(Default)]
 struct SceneIvars {
-    window: OnceCell<Retained<UIWindow>>,
+    window: OnceCell<Retained<HostWindow>>,
     scroll_view: OnceCell<Retained<HostScrollView>>,
 }
 
@@ -139,9 +140,10 @@ impl SceneDelegate {
         let Some(waiting) = WAITING_LAUNCH.with(RefCell::take) else {
             return;
         };
-        let window = UIWindow::initWithWindowScene(UIWindow::alloc(mtm), window_scene);
+        let window = HostWindow::new(mtm, window_scene);
         let (root, scroll_view) = scene_root(mtm, window.bounds(), waiting.launch);
         if let Some(scroll_view) = &scroll_view {
+            window.give_keys_to(scroll_view);
             match waiting.renderer_preparation.finish() {
                 Ok(renderer) => {
                     scroll_view.use_renderer(renderer);

@@ -190,8 +190,10 @@ the area. Drawing that lies over a platform view needs an **upper surface**, in 
 
 A native control is one stop in the kit's Tab order, at its place in the tree, and hands the focus back at its ends. It
 keeps the VoiceOver behaviour the platform gives it. As built (#1165), Left and Right choose in it as in ours, and the
-kit describes it, for scripts and the focus, as it does ours. Our own controls have none yet (#1104), which is separate
-work.
+kit describes it, for scripts and the focus, as it does ours. The focus shows as the kit's ring around it, drawn under
+the control on the main surface, since the ring lies outside it. `UIKit` drew no focus of its own in the iPhone's
+simulator (#1167). VoiceOver hears the row's words as the control's label. Our own controls have none yet (#1104), which
+is separate work.
 
 ## Testing
 
