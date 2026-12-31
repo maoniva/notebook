@@ -1,6 +1,6 @@
-# On the iPhone a drag up or down that starts on a row of the note list scrolls the list, also when it leans to the right:
-# it opens no note, deletes none and pans no strip. A finger the platform's scrolling takes from a row ends the row's
-# hold, so no menu opens, and a swipe that goes further up or down than sideways moves no row.
+# On the iPhone a drag up or down that starts on a row of the note list scrolls the list, opens no note and pans no strip.
+# A finger the platform's scrolling takes from a row ends the row's hold, so no menu opens. A finger that goes further
+# down than to the right swipes no row and deletes no note, however far to the right it goes later.
 
 note
   body "Note 1"
@@ -50,7 +50,8 @@ finger moves to 100 308
 finger cancelled at 100 308
 wait 1000 ms
 refresh
-expect no menu "Note Actions"
+expect no menu "Note 6"
+expect list row 6 at 12 262, 376 by 64
 expect strip offset 400
 expect caret at note 13 block 1 offset 7
 
@@ -59,6 +60,7 @@ finger down at 200 300
 finger moves to 210 315
 finger moves to 330 330
 refresh
+expect list row 6 at 12 262, 376 by 64
 expect no text "Delete Note"
 expect strip offset 400
 finger up at 330 330

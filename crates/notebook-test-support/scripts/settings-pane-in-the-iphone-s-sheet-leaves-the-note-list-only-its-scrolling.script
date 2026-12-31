@@ -58,7 +58,7 @@ wait 1000 ms
 refresh
 expect scroller region "note list" 0 0 400 800
 expect note count 12
-expect no menu "Note Actions"
+expect no menu "Note 4"
 expect dialog "Appearance" is focused
 
 finger pans 300 pixels left at 200 150
@@ -67,6 +67,18 @@ refresh
 expect scroller region "note list" 0 0 400 800
 expect strip offset 400
 expect caret at note 12 block 1 offset 7
+expect dialog "Appearance" is focused
+finger down at 100 150
+finger moves to 112 150
+finger moves to 220 150
+refresh
+expect no text "Delete Note"
+expect list row 4 at 12 142, 376 by 64
+finger up at 220 150
+wait 1000 ms
+refresh
+expect strip offset 400
+expect note count 12
 expect dialog "Appearance" is focused
 
 finger pans 300 pixels left at 340 80 in sheet

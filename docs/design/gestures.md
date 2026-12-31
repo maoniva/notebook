@@ -120,10 +120,15 @@ The rest stay as they are, but for the shared distances and the list item's hold
 | Gesture | Can meet | Who wins | Script |
 |---|---|---|---|
 | The panes' sideways drag | Scrolling the notebook view | The way the finger went first, decided once at 12 | `a-finger-that-went-up-or-down-first-never-pans-the-strip` |
-| The panes' sideways drag | The notebook view still scrolling, a drag from the toolbar | They do, and the panes stay | `strip-refuses-a-pan-where-something-else-owns-the-finger` |
+| The panes' sideways drag | The notebook view still scrolling, a drag from the toolbar, the keyboard floating the caret | They do, and the panes stay | `strip-refuses-a-pan-where-something-else-owns-the-finger` |
 | The panes' sideways drag | A second finger | The first finger | `a-second-finger-during-a-pan-of-the-strip-leaves-it-to-the-first` |
+| The panes settling | A touch | The touch holds them, and they settle on once it lifts | `strip-held-by-a-touch-and-moved-by-a-pan-no-scroller-takes` |
+| The text easing down as the keyboard goes | A touch | The touch holds it, and it eases on once it lifts | `text-stays-under-the-finger-that-stops-its-easing` |
+| Scrolling the notebook view | A pull past its end, which makes a note | The pull, let go 140 or more past the end | `pull-past-end-makes-note` |
+| Scrolling the notebook view | A pull past its end that goes back before it is let go | Scrolling, and no note is made | `pull-back-disarms` |
 | A tap on text, the platform's | A short sideways flick (#988) | The flick: it changes pane and places no caret | `a-short-flick-over-the-text-changes-pane-and-one-cancelled-part-way-does-not` |
 | A drag of the selection, the platform's | The panes, scrolling | The selection, from when the platform says it drags, also after the panes moved | `a-selection-drag-reported-after-the-finger-moved-sideways-moves-no-pane` |
+| A drag of the caret, the platform's | The panes (#1008) | The panes in a quick flick, the caret in a slow drag. When UIKit begins its drag is #1248's to record | `a-quick-drag-from-the-caret-pans-the-strip-and-a-slow-one-is-the-platform-s` |
 | A selection handle | The panes, scrolling, a checkbox under it | The handle | `a-touch-on-a-selection-handle-moves-no-pane-and-scrolls-nothing` |
 | A tap on the paper beside a note | Scrolling | Scrolling, and the selection stays | `tap-beside-notes-removes-the-selection` |
 | A tap on the paper beside a note | The panes | The panes | `a-pan-of-the-strip-from-the-paper-places-no-caret` |
@@ -181,7 +186,7 @@ The rest stay as they are, but for the shared distances and the list item's hold
 |---|---|---|---|
 | The sheet's drag down | Scrolling what it holds | Scrolling, until the content is at its top | `platform-sheet-scrolls-and-closes-by-a-drag-down-from-its-top` |
 | A slider's sideways drag | Scrolling, the sheet's drag | The slider, also once the finger turns down | `platform-sheet-scrolls-and-closes-by-a-drag-down-from-its-top` |
-| A drag up or down from a slider | The slider's drag | Scrolling, also once the finger turns sideways | `slider-passes-a-finger-s-upward-drag-to-the-scroll-view` |
+| A drag up or down from a slider | The slider's drag | Scrolling, also once the finger turns sideways | `slider-passes-a-finger-s-upward-drag-to-the-scroll-view`, on a page of the kit's where the app makes the scrolling |
 | A slider's double tap | Two single taps, by time | The double tap within the platform's time | `slider-put-at-its-default-by-a-double-tap` |
 | A slider's double tap | Two single taps, by distance | The double tap up to 45 apart, where it was 40 before #1175 | `slider-put-at-its-default-by-taps-as-far-apart-as-ios-lets-a-double-tap-be` |
 | A slider's double tap | Its sideways drag | The drag, if the second touch goes sideways | `slider-dragged-by-the-second-touch-of-a-double-tap` |
@@ -210,13 +215,16 @@ The rest stay as they are, but for the shared distances and the list item's hold
 |---|---|---|---|
 | A click on text | A drag that selects | The drag | `drag-selects` |
 | A double click on text | Two clicks, a drag that selects | The double click if near and soon enough, and a drag after it selects by words | `double-click-selects-word` |
-| A click on a list marker | A drag of its list item | The drag, past 4 | `click-on-list-marker` |
-| A click on a checkbox | A drag of its list item | The drag, past 4, and nothing is checked | `a-mouse-dragged-from-a-checkbox-moves-its-item-and-checks-nothing` |
+| A triple click on text | A double click, a drag that selects | The triple click if near and soon enough, and a drag after it selects by blocks | `triple-click-selects-block` |
+| A Shift-click on text | A click, a double click | The Shift-click, which extends the selection each time | `shift-click-extends` |
+| A click on a list marker | A drag of its list item | The drag, from 4 | `click-on-list-marker` |
+| A click on a checkbox | A drag of its list item | The drag, from 4, and nothing is checked | `a-mouse-dragged-from-a-checkbox-moves-its-item-and-checks-nothing` |
 | A click on a note date | A double click, a drag that selects | They do, and a single click does nothing | `note-date-dragged-and-double-clicked-is-selected-and-copied` |
 | A drag that selects | The other button | The drag | `a-right-click-during-a-selection-drag-leaves-the-drag-to-the-primary-button` |
 | A drag of a sidebar's edge | The other button | The drag | `a-right-click-during-a-sidebar-edge-drag-leaves-the-drag-to-the-primary-button` |
 | A press on a note row | The other button | The press | `a-right-click-during-a-row-press-reaches-nothing` |
 | A press on a toolbar control | Leaving it before the release | Nothing is pressed | `toolbar-press-and-cancel` |
+| A press on a slider | Its drag | Both: the press sets it and the drag follows, also off the bar | `slider-set-by-a-press-and-a-drag` |
 | A slider's double click | Its drag | The double click, at the second press | `slider-put-at-its-default-by-a-double-click` |
 | A press on a menu button | A drag onto an item | The item the button is let go over | `menu-chooses-an-item-by-a-drag-from-its-button` |
 | A sideways swipe of two fingers | Scrolling the notebook view | The way the gesture went first | `sidebars-follow-a-sideways-swipe` |

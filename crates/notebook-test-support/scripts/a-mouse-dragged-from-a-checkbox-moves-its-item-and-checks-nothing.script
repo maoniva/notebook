@@ -15,6 +15,9 @@ move pointer to 142 264
 release at 142 264
 expect note 1 blocks checkbox checked "Eggs", checkbox checked "Milk"
 press at 140 264
+move pointer to 140 268
+refresh
+expect lifted item drawn at 128 256
 move pointer to 140 310
 refresh
 expect lifted item drawn at 128 298

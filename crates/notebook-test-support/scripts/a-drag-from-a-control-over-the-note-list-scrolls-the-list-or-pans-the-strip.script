@@ -51,3 +51,13 @@ wait 1000 ms
 refresh
 expect strip offset 400
 expect no text field "Search"
+
+# The search field lets go of the finger too.
+tap button "Search"
+wait 1000 ms
+refresh
+expect text field "Search" at 16 740, 310 by 46
+expect scroller "note list" at 142 of 1042
+finger pans 100 pixels down at 60 763
+refresh
+expect scroller "note list" at 42 of 1042

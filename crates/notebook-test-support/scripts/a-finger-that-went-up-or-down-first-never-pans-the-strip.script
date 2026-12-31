@@ -1,13 +1,22 @@
-# On the iPhone the way a finger goes is decided once, as it has gone 12: one that went further up or down than sideways
-# never pans the strip of sidebars, however far sideways it goes later, and the next finger may again.
+# On the iPhone a drag up or down scrolls the notebook view and leaves the strip of sidebars, and a sideways one pans the
+# strip and scrolls nothing. The way a finger goes is decided once, as it has gone 12: one that went further up or down
+# than sideways never pans the strip, however far sideways it goes later, and the next finger may again.
 
 note
-  body "The only note."
+  body "The first note."
+note
+  body "The second note."
 host ios
 app area 400 by 800
 launched at 2026-11-22 09:00:00
 
 refresh
+expect viewport offset 801
+finger pans 100 pixels down at 100 600
+refresh
+expect viewport offset 701
+expect strip offset 0
+
 finger down at 100 600
 finger moves to 105 612
 finger moves to 300 612
@@ -17,7 +26,9 @@ expect strip offset 0
 finger down at 100 600
 finger moves to 112 605
 finger moves to 200 700
+refresh
 expect strip offset 88
+expect viewport offset 701
 finger cancelled at 200 700
 wait 1000 ms
 refresh

@@ -26,7 +26,9 @@ refresh
 expect menu "Journal" holds menu item "Journal" on, menu item "Work", group "Button Row"
 expect menu item "Journal" reads "2 notes"
 expect menu item "Work" reads "1 note"
-tap at 200 300
+expect list row 2 at 12 124, 376 by 64
+tap at 200 156
+wait 1000 ms
 refresh
 expect no menu "Journal"
 expect strip offset 400
