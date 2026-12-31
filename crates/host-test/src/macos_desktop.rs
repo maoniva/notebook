@@ -67,6 +67,7 @@ pub fn macos_desktop_state(size: Size) -> HostState {
             replaces_misspelled_words: false,
             capitalizes_sentences: false,
         },
+        gesture_values: host_contract::GestureValues::LEFT_TO_THE_KIT,
         sheet: None,
     }
 }

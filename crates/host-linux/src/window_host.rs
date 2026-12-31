@@ -121,6 +121,7 @@ impl<A: App> WindowHost<A> {
             area: app_area(surface),
             abilities,
             preferences: fallback_preferences(Appearance::Light),
+            gesture_values: host_contract::GestureValues::LEFT_TO_THE_KIT,
             sheet: None,
         };
         let mut host = Self {

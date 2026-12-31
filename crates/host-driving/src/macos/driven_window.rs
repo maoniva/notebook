@@ -447,6 +447,7 @@ fn start_host<A: App>(
                 ..HOST_ABILITIES
             },
             preferences: fallback_preferences(taking.appearance),
+            gesture_values: host_contract::GestureValues::LEFT_TO_THE_KIT,
             window_focused: false,
         },
         time,

@@ -79,6 +79,7 @@ fn starts_the_app_with_the_linux_desktop_state_for_the_surface() {
                 replaces_misspelled_words: false,
                 capitalizes_sentences: false,
             },
+            gesture_values: host_contract::GestureValues::LEFT_TO_THE_KIT,
             sheet: None,
         })]
     );

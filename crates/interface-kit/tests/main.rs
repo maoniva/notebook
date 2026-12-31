@@ -33,6 +33,7 @@ mod focus_rings;
 mod focused_with_window;
 mod followed_focus_requests;
 mod followed_text_field;
+mod gesture_values;
 mod held_leaf_keys;
 mod keyboard_focus;
 mod keys_nothing_takes;

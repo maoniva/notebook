@@ -51,6 +51,7 @@ fn note_behind_the_sheet() -> Host {
             },
             abilities: IOS_ABILITIES,
             preferences: fallback_preferences(Appearance::Light),
+            gesture_values: host_ios::IOS_GESTURE_VALUES,
             window_focused: false,
         },
         AT_START,

@@ -4,7 +4,6 @@ use geometry::Point;
 use host_contract::HostTime;
 
 pub const CLICK_DISTANCE: f32 = 4.0;
-pub const DOUBLE_TAP_DISTANCE: f32 = 40.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PressAt {

@@ -23,7 +23,7 @@ pub enum DrivenPlace {
 /// scene and steps without running it.
 ///
 /// A scene says that this window does not run its script with another platform's host, a page of controls, several
-/// devices, reduced motion, a time zone or `test host only`. A script passed over for a step only the test host takes,
+/// devices, reduced motion, a time zone, a gesture value or `test host only`. A script passed over for a step only the test host takes,
 /// or because no host a script can name has the window's abilities any more, is [`DrivenPlace::SceneDoesNotSay`].
 ///
 /// A step that the window refuses only as the script runs, as some do on macOS, is not seen.

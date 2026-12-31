@@ -57,6 +57,15 @@ pub fn ios_state(size: Size) -> HostState {
             replaces_misspelled_words: false,
             capitalizes_sentences: true,
         },
+        gesture_values: host_contract::GestureValues {
+            finger: host_contract::PointerGestureValues {
+                drag_distance: Some(10.0),
+                hold_time: Some(Duration::from_millis(500)),
+                hold_movement: Some(10.0),
+                double_tap_distance: Some(45.0),
+            },
+            mouse: host_contract::PointerGestureValues::LEFT_TO_THE_KIT,
+        },
         sheet: None,
     }
 }

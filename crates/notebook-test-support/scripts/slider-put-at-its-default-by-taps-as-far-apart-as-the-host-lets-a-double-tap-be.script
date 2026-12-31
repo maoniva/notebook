@@ -1,0 +1,26 @@
+# The host says how far apart two taps of a double tap may be. Here that is 20 pixels, so a second tap 24 from the first
+# leaves a slider as it is, and one 18 from it puts the slider at its default.
+controls form
+host ios
+gesture value finger double tap distance 20
+app area 240 by 700
+
+refresh
+finger down at 60 612
+finger up at 60 612
+wait 100 ms
+finger down at 84 612
+finger up at 84 612
+force frame
+expect slider "Amount" reads "60%"
+expect no actions applied
+
+wait 600 ms
+finger down at 60 612
+finger up at 60 612
+wait 100 ms
+finger down at 78 612
+finger up at 78 612
+force frame
+expect slider "Amount" reads "40%"
+expect actions applied "app: AmountSet(SliderChange { value: 40, settled: true })"

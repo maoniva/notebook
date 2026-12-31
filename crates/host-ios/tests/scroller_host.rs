@@ -51,6 +51,7 @@ fn asking(
             view: PHONE,
             abilities: IOS_ABILITIES,
             preferences: fallback_preferences(),
+            gesture_values: host_ios::IOS_GESTURE_VALUES,
             window_focused: false,
         },
         AT_START,
@@ -138,6 +139,7 @@ fn starts_the_app_with_the_ios_state_for_the_view() {
                 replaces_misspelled_words: false,
                 capitalizes_sentences: false,
             },
+            gesture_values: host_ios::IOS_GESTURE_VALUES,
             sheet: None,
         })]
     );
@@ -160,6 +162,7 @@ fn a_frame_is_drawn_into_the_view_s_device_pixels() {
             },
             abilities: IOS_ABILITIES,
             preferences: fallback_preferences(),
+            gesture_values: host_ios::IOS_GESTURE_VALUES,
             window_focused: false,
         },
         AT_START,
@@ -519,6 +522,7 @@ fn driven_asking(
             view: PHONE,
             abilities: IOS_ABILITIES,
             preferences: fallback_preferences(),
+            gesture_values: host_ios::IOS_GESTURE_VALUES,
             window_focused: false,
         },
         AT_START,

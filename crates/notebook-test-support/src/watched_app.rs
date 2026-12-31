@@ -202,6 +202,12 @@ pub fn why_a_driven_window_does_not_run(
                 .to_owned(),
         );
     }
+    if state.gesture_values != host_contract::GestureValues::LEFT_TO_THE_KIT {
+        return Some(
+            "the script's scene names a gesture value, which this host's platform does not give"
+                .to_owned(),
+        );
+    }
     test_host_step
         .map(|step| format!("the script's step \"{step}\" is one only the test host can take"))
 }

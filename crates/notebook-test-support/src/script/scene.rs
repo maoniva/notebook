@@ -13,6 +13,7 @@ use crate::script::written_library::{
 
 mod device_places;
 mod devices;
+mod gesture_value_lines;
 mod hosts;
 mod launch_conditions;
 mod library;
@@ -22,6 +23,7 @@ pub(in crate::script) mod system_font_stand_in;
 
 use device_places::{DevicePlace, check_device_places};
 use devices::read_devices;
+use gesture_value_lines::GestureValueLine;
 use hosts::read_hosts;
 pub use hosts::{HostKind, scripts_name_a_host_with};
 use launch_conditions::LaunchCondition;
@@ -61,6 +63,8 @@ pub struct Scene {
     pub settings_on_ios: SettingsOnIos,
     /// The time zone the host's preferences give, UTC unless the scene names another.
     pub time_zone: TimeZoneOffsets,
+    /// The gesture values the host reports in place of its platform's.
+    pub gesture_values: Vec<GestureValueLine>,
     /// Whether every host runs the script, or only the test host, as the scene line `test host only` says.
     pub where_it_runs: WhereItRuns,
     /// Where a script of `instruction-counts` starts counting: at the launch, as the scene line
@@ -81,12 +85,16 @@ pub enum WhereItRuns {
 
 impl Scene {
     /// The state `host` reports at the start of the script: its app area at the scene's size and scale, and its
-    /// preferences with less motion when the scene asks for it and in the scene's time zone.
+    /// preferences with less motion when the scene asks for it and in the scene's time zone, with the scene's gesture
+    /// values in place of the platform's.
     pub fn host_state(&self, host: HostKind) -> HostState {
         let mut state = host.state(self.app_area);
         state.area.scale = self.scale;
         state.preferences.reduce_motion = self.reduced_motion;
         state.preferences.time_zone = self.time_zone.clone();
+        for line in &self.gesture_values {
+            line.put_in(&mut state.gesture_values);
+        }
         state
     }
 }
@@ -148,6 +156,7 @@ enum SceneWord {
     ScriptedSyncEngine,
     ReducedMotion,
     SettingsInOurPanel,
+    GestureValue,
     TestHostOnly,
     InstructionsCountedFromLaunch,
     Setting,
@@ -185,6 +194,7 @@ const SCENE_LINES: &[(&str, SceneWord)] = &[
     ("reduced motion", SceneWord::ReducedMotion),
     ("settings in our panel", SceneWord::SettingsInOurPanel),
     ("time zone", SceneWord::Launch(LaunchCondition::TimeZone)),
+    ("gesture value", SceneWord::GestureValue),
     ("test host only", SceneWord::TestHostOnly),
     (
         "instructions counted from launch",
@@ -219,6 +229,7 @@ pub struct SceneLines {
     reduced_motion: Option<()>,
     settings_in_our_panel: Option<()>,
     time_zone: Option<TimeZoneOffsets>,
+    gesture_values: Vec<GestureValueLine>,
     test_host_only: Option<()>,
     instructions_counted_from_launch: Option<()>,
     settings: Vec<SettingLine>,
@@ -262,6 +273,7 @@ impl SceneLines {
             SceneWord::Launch(condition) => {
                 self.read_launch_condition(condition, &mut values)?;
             }
+            SceneWord::GestureValue => self.read_gesture_value(&mut values)?,
             SceneWord::Setting => self.read_setting(line, None, &mut values)?,
             SceneWord::Devices => {
                 set_once(&mut self.devices, read_devices(&mut values)?, "its devices")?;
@@ -384,6 +396,7 @@ impl SceneLines {
             reduced_motion: self.reduced_motion.is_some(),
             settings_on_ios: settings_on_ios(self.settings_in_our_panel),
             time_zone: self.time_zone.unwrap_or_else(TimeZoneOffsets::utc),
+            gesture_values: self.gesture_values,
             where_it_runs: where_it_runs(self.test_host_only),
             counting_start: counting_start(self.instructions_counted_from_launch),
         })

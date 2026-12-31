@@ -4,8 +4,9 @@ use std::time::Duration;
 use drawing::DisplayList;
 use geometry::{Point, Size};
 use host_contract::{
-    EventOutcome, Haptic, HitKind, HostState, HostTime, Key, KeyEvent, KeyState, ModifierKey,
-    Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind, PointerPhase,
+    EventOutcome, GestureValues, Haptic, HitKind, HostState, HostTime, Key, KeyEvent, KeyState,
+    ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent, PointerId, PointerKind,
+    PointerPhase,
 };
 use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 
@@ -16,8 +17,9 @@ pub use amounts::SliderAmounts;
 
 use crate::animation::DragAxis;
 use crate::describing::{Role, ValueSteps};
+use crate::gesture_values::GestureValuesInEffect;
 use crate::kit_scroller::{PressedMove, pressed_move};
-use crate::second_press::{CLICK_DISTANCE, DOUBLE_TAP_DISTANCE, PressAt};
+use crate::second_press::PressAt;
 use crate::theme::Theme;
 use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, View, leaf};
 
@@ -96,6 +98,7 @@ pub fn slider<A: 'static>(
         theme: Reactive::new_for_kit("slider theme", Theme::LIGHT),
         width: Cell::new(0.0),
         double_click_interval: Cell::new(Duration::ZERO),
+        gesture_values: Cell::new(GestureValues::LEFT_TO_THE_KIT),
         hold: Cell::new(Hold::Nothing),
         last_press: Cell::new(None),
     };
@@ -132,6 +135,7 @@ struct SliderLeaf<A> {
     theme: Reactive<Theme>,
     width: Cell<f32>,
     double_click_interval: Cell<Duration>,
+    gesture_values: Cell<GestureValues>,
     hold: Cell<Hold>,
     last_press: Cell<Option<PressAt>>,
 }
@@ -160,7 +164,12 @@ impl<A> SliderLeaf<A> {
         to
     }
 
-    fn follows_last_press(&self, press: PressAt, distance: f32) -> bool {
+    fn double_tap_distance(&self, kind: PointerKind) -> f32 {
+        GestureValuesInEffect::of(self.gesture_values.get(), kind).double_tap_distance
+    }
+
+    fn follows_last_press(&self, press: PressAt, kind: PointerKind) -> bool {
+        let distance = self.double_tap_distance(kind);
         let interval = self.double_click_interval.get();
         let follows =
             (self.last_press.get()).is_some_and(|last| press.follows(last, interval, distance));
@@ -228,7 +237,7 @@ impl<A> SliderLeaf<A> {
                 pointer: pointer.pointer,
                 down_at: at,
             });
-        } else if self.follows_last_press(PressAt { time, point: at }, CLICK_DISTANCE) {
+        } else if self.follows_last_press(PressAt { time, point: at }, pointer.kind) {
             self.settle_at(self.amounts.default, context);
         } else {
             self.start_drag(pointer.pointer, 0.0);
@@ -255,9 +264,9 @@ impl<A> SliderLeaf<A> {
                 }
             }
             Hold::Drag(_) => {
+                let distance = self.double_tap_distance(pointer.kind);
                 self.last_press.set(
-                    (self.last_press.get())
-                        .filter(|last| last.is_near(pointer.position, CLICK_DISTANCE)),
+                    (self.last_press.get()).filter(|last| last.is_near(pointer.position, distance)),
                 );
                 self.drag_to(pointer.position.x, context);
             }
@@ -274,7 +283,7 @@ impl<A> SliderLeaf<A> {
                     time,
                     point: down_at,
                 },
-                DOUBLE_TAP_DISTANCE,
+                pointer.kind,
             )
         {
             self.settle_at(self.amounts.default, context);
@@ -391,6 +400,7 @@ impl<A: 'static> Leaf<A> for SliderLeaf<A> {
         self.theme.set(Theme::for_host(state));
         self.double_click_interval
             .set(state.preferences.double_click_interval);
+        self.gesture_values.set(state.gesture_values);
     }
 
     fn hit_kind(&self, _: Point) -> Option<HitKind> {
