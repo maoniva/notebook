@@ -1,0 +1,29 @@
+# The settings pane's sliders and our own segmented controls have the colours of iOS's segmented control, read from
+# pictures of the simulator: the track and, over it, the chosen segment and a slider's filled part. They change with Mode
+# while the pane is open.
+note
+  body "Milk"
+host linux desktop
+app area 700 by 600
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for appearance
+wait 400 ms
+refresh
+expect drawn in 456 90 216 by 1 rounded rect #7676801f 456 88 216 by 28 radius 14, rounded rect #ffffffff 458 90 68 by 24 radius 12
+expect drawn in 384 198 288 by 1 filled path #7676801f 384 196 288 by 28, filled path #ffffffff 384 196 91.64 by 28
+
+click segment "Dark" in group "Mode"
+refresh
+wait 220 ms
+refresh
+expect drawn in 456 90 216 by 1 rounded rect #7676803d 456 88 216 by 28 radius 14, rounded rect #ebebf54c 602 90 68 by 24 radius 12
+expect drawn in 384 198 288 by 1 filled path #7676803d 384 196 288 by 28, filled path #ebebf54c 384 196 91.64 by 28
+
+click segment "Light" in group "Mode"
+refresh
+wait 220 ms
+refresh
+expect drawn in 456 90 216 by 1 rounded rect #7676801f 456 88 216 by 28 radius 14, rounded rect #ffffffff 530 90 68 by 24 radius 12
+expect drawn in 384 198 288 by 1 filled path #7676801f 384 196 288 by 28, filled path #ffffffff 384 196 91.64 by 28

@@ -51,13 +51,18 @@ pub struct Theme {
     pub held_fill: Colour,
     /// The line between two groups of controls.
     pub divider: Colour,
-    /// The track behind the segments of a segmented control.
+    /// The track behind the segments of a bar's segmented control, such as the toolbar's headings. In the theme of form
+    /// rows it is [`Self::form_control_track`].
     pub segment_track: Colour,
-    /// The raised fill of the segment that is on.
+    /// The raised fill of the segment that is on in a bar's segmented control. In the theme of form rows it is
+    /// [`Self::form_control_fill`].
     pub segment_on_fill: Colour,
-    /// The fill of a slider's bar from its leading side to its value: the ink mixed into the paper further than the
-    /// segment track the rest of the bar is filled with, so that words read over both.
-    pub slider_fill: Colour,
+    /// The see-through background of a form's segmented control and of a slider, on every platform the one iOS's
+    /// segmented control has.
+    pub form_control_track: Colour,
+    /// The fill, over that track, of a form's chosen segment and of a slider's bar from its leading side to its value:
+    /// on every platform the one iOS gives a chosen segment, see-through in the dark.
+    pub form_control_fill: Colour,
     /// The ring around a focused control.
     pub focus_ring: Colour,
     /// A label's glyphs and lines, and a picture's.
@@ -358,6 +363,8 @@ const fn with_alpha(colour: Colour, alpha: u8) -> Colour {
 const LIGHT_INK: Colour = Colour::opaque(55, 52, 44);
 const DARK_INK: Colour = Colour::opaque(224, 224, 224);
 
+const IOS_CONTROL_GREY: Colour = Colour::opaque(118, 118, 128);
+
 const FLOATING_CONTROL_OPACITY: u8 = 250;
 
 const LIGHT_ROW_FILL: Colour = Colour {
@@ -401,7 +408,8 @@ impl Theme {
         divider: with_alpha(LIGHT_INK, 38),
         segment_track: Colour::opaque(241, 240, 237),
         segment_on_fill: Colour::opaque(255, 254, 252),
-        slider_fill: Colour::opaque(211, 209, 205),
+        form_control_track: with_alpha(IOS_CONTROL_GREY, 31),
+        form_control_fill: Colour::opaque(255, 255, 255),
         focus_ring: Colour::opaque(135, 133, 127),
         ink: LIGHT_INK,
         disabled_ink: Colour::opaque(185, 183, 179),
@@ -459,7 +467,8 @@ impl Theme {
         divider: with_alpha(DARK_INK, 38),
         segment_track: Colour::opaque(43, 41, 38),
         segment_on_fill: Colour::opaque(74, 72, 68),
-        slider_fill: Colour::opaque(79, 77, 73),
+        form_control_track: with_alpha(IOS_CONTROL_GREY, 61),
+        form_control_fill: with_alpha(Colour::opaque(235, 235, 245), 76),
         focus_ring: Colour::opaque(153, 151, 143),
         ink: DARK_INK,
         disabled_ink: Colour::opaque(101, 99, 94),

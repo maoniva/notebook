@@ -7,7 +7,7 @@ app area 600 by 800
 refresh
 expect no slot
 expect group "Size" holds segment "Small", segment "Medium" on, segment "Large"
-expect drawn in 435 332 60 by 32 rounded rect segment track 328 330 252 by 36 radius 18, rounded rect paper 414 332 80 by 32 radius 16
+expect drawn in 435 332 60 by 32 rounded rect form control track 328 330 252 by 36 radius 18, rounded rect form control fill 414 332 80 by 32 radius 16
 finger down at 538 348
 finger up at 538 348
 refresh

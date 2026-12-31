@@ -35,23 +35,24 @@ pub fn host_theme<A>(name: &'static str) -> (Reactive<Theme>, View<A>) {
     (theme, follower)
 }
 
-pub fn host_theme_at_form_row_sizes<A>(name: &'static str) -> (Derived<Theme>, View<A>) {
+pub fn host_theme_of_form_rows<A>(name: &'static str) -> (Derived<Theme>, View<A>) {
     let (theme, follower) = host_theme(name);
-    let at_form_row_sizes = derived_for_kit("theme at a form row's sizes", move || {
-        theme.with(theme_at_form_row_sizes)
-    });
-    (at_form_row_sizes, follower)
+    let of_form_rows =
+        derived_for_kit("theme of form rows", move || theme.with(theme_of_form_rows));
+    (of_form_rows, follower)
 }
 
-const fn theme_at_form_row_sizes(theme: &Theme) -> Theme {
-    let mut at_form_row_sizes = *theme;
-    let sizes = &mut at_form_row_sizes.sizes;
+const fn theme_of_form_rows(theme: &Theme) -> Theme {
+    let mut of_form_rows = *theme;
+    of_form_rows.segment_track = theme.form_control_track;
+    of_form_rows.segment_on_fill = theme.form_control_fill;
+    let sizes = &mut of_form_rows.sizes;
     sizes.control_size = theme.sizes.form_control_height;
     sizes.segment_track_height = theme.sizes.form_control_height;
     sizes.segment_width = theme.sizes.form_segment_width;
     sizes.segment_lead = 0;
     sizes.segment_label = theme.sizes.words;
-    at_form_row_sizes
+    of_form_rows
 }
 
 fn side_room(theme: &Theme) -> f32 {
@@ -169,7 +170,7 @@ pub fn form_button<A: Clone + 'static>(
     enabled: impl Property<bool> + Copy,
     pressed: A,
 ) -> View<A> {
-    let (theme, follower) = host_theme_at_form_row_sizes("form button theme");
+    let (theme, follower) = host_theme_of_form_rows("form button theme");
     let content = derived_for_kit("form button content", move || {
         theme.with(|theme| with_kit_fonts(|fonts| BarButtonContent::worded(fonts, label, theme)))
     });

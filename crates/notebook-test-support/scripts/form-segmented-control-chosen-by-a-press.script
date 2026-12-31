@@ -15,7 +15,7 @@ expect segment "Small" is plain
 expect segment "Medium" is on
 expect segment "Large" is plain
 expect text "Chosen Medium" is plain
-expect drawn in 368 275 216 by 1 rounded rect segment track 368 262 216 by 28 radius 14, rounded rect paper 442 264 68 by 24 radius 12, text ink 387.74 271.42 32.01 by 9.75 "Inter Regular" opsz 14 wght 500 size 13 baseline 281, text ink 452.14 271.23 47.87 by 9.92 "Inter Regular" opsz 14 wght 500 size 13 baseline 281, text ink 531.14 271.54 33.37 by 12.26 "Inter Regular" opsz 14 wght 500 size 13 baseline 281 and no others
+expect drawn in 368 275 216 by 1 rounded rect form control track 368 262 216 by 28 radius 14, rounded rect form control fill 442 264 68 by 24 radius 12, text ink 387.74 271.42 32.01 by 9.75 "Inter Regular" opsz 14 wght 500 size 13 baseline 281, text ink 452.14 271.23 47.87 by 9.92 "Inter Regular" opsz 14 wght 500 size 13 baseline 281, text ink 531.14 271.54 33.37 by 12.26 "Inter Regular" opsz 14 wght 500 size 13 baseline 281 and no others
 
 click segment "Large"
 refresh
@@ -24,7 +24,7 @@ expect segment "Large" is on
 expect text "Chosen Large" is plain
 wait 220 ms
 refresh
-expect drawn in 368 275 216 by 1 rounded rect segment track 368 262 216 by 28 radius 14, rounded rect paper 514 264 68 by 24 radius 12, text ink 387.74 271.42 32.01 by 9.75 "Inter Regular" opsz 14 wght 500 size 13 baseline 281, text ink 452.14 271.23 47.87 by 9.92 "Inter Regular" opsz 14 wght 500 size 13 baseline 281, text ink 531.14 271.54 33.37 by 12.26 "Inter Regular" opsz 14 wght 500 size 13 baseline 281 and no others
+expect drawn in 368 275 216 by 1 rounded rect form control track 368 262 216 by 28 radius 14, rounded rect form control fill 514 264 68 by 24 radius 12, text ink 387.74 271.42 32.01 by 9.75 "Inter Regular" opsz 14 wght 500 size 13 baseline 281, text ink 452.14 271.23 47.87 by 9.92 "Inter Regular" opsz 14 wght 500 size 13 baseline 281, text ink 531.14 271.54 33.37 by 12.26 "Inter Regular" opsz 14 wght 500 size 13 baseline 281 and no others
 
 click segment "Small"
 refresh

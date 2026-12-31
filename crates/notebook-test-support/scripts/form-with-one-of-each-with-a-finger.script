@@ -10,7 +10,7 @@ expect text field "Name" has problem "A name is needed."
 expect drawn in 155 68 1 by 1 stroke destructive 155 50 200 by 36 width 1
 expect text "Wide" in group "Layout" at 20 197, 42 by 22
 expect button "Wide" at 20 240, 300 by 28
-expect drawn in 103 384 252 by 1 rounded rect segment track 103 366 252 by 36 radius 18, rounded rect paper 189 368 80 by 32 radius 16
+expect drawn in 103 384 252 by 1 rounded rect form control track 103 366 252 by 36 radius 18, rounded rect form control fill 189 368 80 by 32 radius 16
 expect menu button "Colour" at 291 414, 64 by 36
 expect menu button "Colour" reads "Green"
 expect frame like form-with-one-of-each-with-a-finger

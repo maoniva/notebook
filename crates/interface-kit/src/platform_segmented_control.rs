@@ -12,7 +12,7 @@ use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use crate::describing::{
     ControlDescription, ControlDescriptions, ControlId, ControlState, ControlStates, Role,
 };
-use crate::form::host_theme_at_form_row_sizes;
+use crate::form::host_theme_of_form_rows;
 use crate::segmented_control::{FormSegment, actions_of, one_tab_stop, segment_widths, words_of};
 use crate::view_tree::{DrawContext, Leaf, LeafContext, Property, Style, View, column, leaf};
 
@@ -118,7 +118,7 @@ pub fn platform_segmented_control<A: Clone + 'static>(
     chosen: impl Property<Option<usize>> + Copy,
     segments: Vec<FormSegment<A>>,
 ) -> View<A> {
-    let (theme, follower) = host_theme_at_form_row_sizes("platform segmented control theme");
+    let (theme, follower) = host_theme_of_form_rows("platform segmented control theme");
     let widths = segment_widths(theme, words_of(&segments));
     let drawn = derived_for_kit("drawn segmented control size", move || {
         let height = theme.with(|theme| f32::from(theme.sizes.control_size));
