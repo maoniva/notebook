@@ -6,13 +6,14 @@ pub enum ControlsPage {
     /// n". A press or Return on a row marks it and reveals it, and a finger's swipe to the right past its threshold
     /// writes "Swipe pressed" into its second line.
     List,
-    /// A menu button labelled "Fruit" at the app area's top left, [`crate::MENU_BUTTON`], whose menu, labelled
-    /// "Fruit" too, has items with a check mark, a second line, sections, a disabled item, a submenu "Berries" and a
+    /// A menu button labelled "Fruit" at the app area's top left, [`crate::MENU_BUTTON`], whose menu, labelled "Fruit"
+    /// too, has items with a check mark, a second line, sections, a disabled item, a submenu "Berries" and a
     /// destructive item. A press on the button, or Down, Return or Space, opens it; a second menu button, "Low Fruit",
     /// as large and as far left, [`crate::LOW_MENU_BUTTON_ABOVE_BOTTOM`] above the bottom of the app area, opens the
     /// same items in a menu labelled "Low Fruit"; a third, "Our Fruit", as large, at [`crate::OUR_MENU_BUTTON`], opens
-    /// them in a menu labelled "Our Fruit", which is the kit's on an iPhone whose platform shows menus too; a secondary press anywhere else opens them at the pointer. A line of
-    /// text says "Nothing Chosen", or "Chose" and the item chosen last.
+    /// them in a menu labelled "Our Fruit", which is the kit's on an iPhone whose platform shows menus too; a secondary
+    /// press anywhere else opens them at the pointer. A line of text says "Nothing Chosen", or "Chose" and the item
+    /// chosen last.
     Menu,
     /// A rounded text field labelled "Name" at [`crate::FIELD_ORIGIN`], [`crate::FIELD_WIDTH`] wide, with the
     /// placeholder "Untitled" and the keyboard's focus, whose text input document is the app's. A line of text says
@@ -29,8 +30,8 @@ pub enum ControlsPage {
     /// A button labelled "Choose Day" at the app area's top left, [`crate::CALENDAR_BUTTON`], whose press, Return or
     /// Space opens a calendar's panel labelled "Day" below it, with 10 November 2026 chosen and 22 November 2026 as
     /// today, its words in English and its weeks from Sunday, or the platform's day picker on an iPhone whose platform
-    /// has one. Another, "Our Choose Day" at [`crate::OUR_CALENDAR_BUTTON`], opens the calendar there too. A line beside
-    /// the first says "Day" and the day set last.
+    /// has one. Another, "Our Choose Day" at [`crate::OUR_CALENDAR_BUTTON`], opens the calendar there too. A line
+    /// beside the first says "Day" and the day set last.
     Calendar,
     /// The kit's views: two buttons, "First" and "Second", 100 by 28 at 20 20 and 128 20,
     /// named `first button` and `second button` and described as buttons, which Tab moves the keyboard's focus
@@ -96,9 +97,9 @@ pub enum ControlsPage {
     /// "Pressed" and the overlay's button pressed last, or "Nothing", "Over" and the overlay's button the mouse is
     /// over, or "Nothing", and "Scrolled" and how far the scroll view has scrolled. A button labelled "Open With Field"
     /// at [`crate::OPEN_WITH_FIELD_BUTTON`], named `open with field button`, opens the same panel with a rounded text
-    /// field labelled "Word", named `overlay field`, beside its Close button, and under the handle a view named `overlay
-    /// paste place`, which the platform's paste control lies over on a host that lays one, and a line says "Typed" and
-    /// the field's text, or how the field was last finished. A button labelled "Open With Menu" at
+    /// field labelled "Word", named `overlay field`, beside its Close button, and under the handle a view named
+    /// `overlay paste place`, which the platform's paste control lies over on a host that lays one, and a line says
+    /// "Typed" and the field's text, or how the field was last finished. A button labelled "Open With Menu" at
     /// [`crate::OPEN_WITH_MENU_BUTTON`], named `open with menu button`, opens the same panel with that field and, in
     /// place of the handle, at [`crate::OVERLAY_MENU_BUTTON`] and [`crate::OVERLAY_RENAME_BUTTON`], the menu page's
     /// menu button "Fruit", named `overlay menu button`, and the dialog page's button "Rename…", named `overlay rename
@@ -121,11 +122,11 @@ pub enum ControlsPage {
     /// rounded text field "Word" at [`crate::SHEET_FIELD_ORIGIN`], [`crate::SHEET_FIELD_WIDTH`] wide, named `sheet
     /// field`, beside it a view 80 by 36, named `sheet paste place`, which the platform's paste control lies over on a
     /// host that lays one, and over that one's trailing 24 points a view named `sheet place over paste`, whose press
-    /// counts as one of "First", and scrolls them, [`crate::SHEET_CONTENT_HEIGHT`] tall, down to the words "The End", named `sheet end
-    /// words`. Words beside the button that opens it say how many times "First" was pressed and the slider's amount, as
-    /// "First 0, Amount 60". A text field of the page's own, labelled "Page Word", as wide and named `sheet page
-    /// field`, lies at [`crate::SHEET_PAGE_FIELD_ORIGIN`]. From [`crate::SHEET_PAGE_LIST_TOP`] down, a list labelled
-    /// "Rows" of the list page's rows spans the app area.
+    /// counts as one of "First", and scrolls them, [`crate::SHEET_CONTENT_HEIGHT`] tall, down to the words "The End",
+    /// named `sheet end words`. Words beside the button that opens it say how many times "First" was pressed and the
+    /// slider's amount, as "First 0, Amount 60". A text field of the page's own, labelled "Page Word", as wide and
+    /// named `sheet page field`, lies at [`crate::SHEET_PAGE_FIELD_ORIGIN`]. From [`crate::SHEET_PAGE_LIST_TOP`] down,
+    /// a list labelled "Rows" of the list page's rows spans the app area.
     Sheet,
 }
 

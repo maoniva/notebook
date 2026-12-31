@@ -4,7 +4,8 @@ use geometry::{Point, Rect, Scaling, Size, Vector};
 
 use crate::{Colour, DisplayItem, DisplayList, Group};
 
-/// Where a view of the platform's goes in a display list, which a host lays between what the list draws before it and after it.
+/// Where a view of the platform's goes in a display list, which a host lays between what the list draws before it and
+/// after it.
 ///
 /// What the list draws before the slot lies under the view, and what it draws after it over the view. The view is
 /// moved, clipped, scaled and faded by the groups and clips the slot lies in, as what they draw is:
@@ -286,8 +287,8 @@ fn faded_twice(outer: u8, inner: u8) -> u8 {
 }
 
 impl DisplayList {
-    /// The platform's views at the slots in the list, from back to front, each with what the groups and clips around its
-    /// slot add up to, in the coordinates of the list's top level.
+    /// The platform's views at the slots in the list, from back to front, each with what the groups and clips around
+    /// its slot add up to, in the coordinates of the list's top level.
     #[must_use]
     pub fn slots(&self) -> Vec<LaidPlatformView> {
         let mut laid = Vec::new();

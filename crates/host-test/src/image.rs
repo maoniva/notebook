@@ -3,10 +3,12 @@ use drawing_skia::{Image, ImageSize, ProcessorRenderer};
 use geometry::{Scale, whole_pixels_covering, whole_pixels_u16};
 use host_contract::Frame;
 
-/// Draws a frame into an image with Skia's processor target, on the calling thread alone, so the same frame gives the same pixels every time.
+/// Draws a frame into an image with Skia's processor target, on the calling thread alone, so the same frame gives the
+/// same pixels every time.
 ///
-/// It draws the display list whole, as a host that lays no views of the platform's at its slots shows it. The image is drawn at one image pixel per pixel, whatever the frame's scale, and is as many
-/// pixels wide and tall as cover the frame's size.
+/// It draws the display list whole, as a host that lays no views of the platform's at its slots shows it. The image is
+/// drawn at one image pixel per pixel, whatever the frame's scale, and is as many pixels wide and tall as cover the
+/// frame's size.
 #[must_use]
 pub fn draw_image(frame: &Frame) -> Image {
     draw_at(frame, Scale(1.0))
