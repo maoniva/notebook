@@ -66,6 +66,7 @@ fn hosting<A: App>(app: A) -> ScrollerHost<A> {
                 replaces_misspelled_words: false,
                 capitalizes_sentences: false,
             },
+            gesture_values: host_ios::IOS_GESTURE_VALUES,
             window_focused: false,
         },
         AT_START,

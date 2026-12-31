@@ -115,14 +115,14 @@ pub use sheet_fingers::SheetFingers;
 pub use sheet_presence::{SheetPresence, SheetStep};
 pub use spring_move::{Refresh, SpringMove};
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 pub use text_input_place::{TextInputAnswering, TextInputHandover, TextInputPlace, ViewOffset};
 pub use typing_turn::TypingTurn;
 pub use views_by_slot::ViewsBySlot;
 
 use host_contract::{
-    App, EditMenu, Haptics, HostAbilities, KeyConventions, PointerKind, Scrolling, Sheets,
-    SpellChecker,
+    App, EditMenu, GestureValues, Haptics, HostAbilities, KeyConventions, PointerGestureValues,
+    PointerKind, Scrolling, Sheets, SpellChecker,
 };
 
 /// What the iOS host does itself: the platform draws the caret and the selection and runs the selection gestures,
@@ -150,6 +150,20 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     text_look_up: host_contract::TextLookUp::None,
     settings_platform: "ios",
     host_platform: host_contract::HostPlatform::Ios,
+};
+
+/// The distances and times by which iOS tells a finger's gestures apart.
+///
+/// The drag's and the double tap's are measured (`docs/research/ios-native-views-and-gestures.md`), and the hold's are the
+/// documented defaults of `UILongPressGestureRecognizer`.
+pub const IOS_GESTURE_VALUES: GestureValues = GestureValues {
+    finger: PointerGestureValues {
+        drag_distance: Some(10.0),
+        hold_time: Some(Duration::from_millis(500)),
+        hold_movement: Some(10.0),
+        double_tap_distance: Some(45.0),
+    },
+    mouse: PointerGestureValues::LEFT_TO_THE_KIT,
 };
 
 /// How [`run`] starts the app.

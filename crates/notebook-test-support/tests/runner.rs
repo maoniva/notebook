@@ -565,6 +565,29 @@ fn a_scene_asks_for_reduced_motion_once() {
 }
 
 #[test]
+fn a_scene_names_each_gesture_value_of_a_pointer_once() {
+    let text = format!(
+        "{SCENE}gesture value finger hold time 400 ms\ngesture value mouse hold time 300 ms\n\
+         gesture value finger hold movement 6\ngesture value finger hold time 600 ms\nrefresh\n"
+    );
+
+    assert_eq!(
+        failure_of("gesture-value-twice", &text),
+        "8: the scene names this gesture value already"
+    );
+}
+
+#[test]
+fn a_scene_names_no_gesture_distance_below_0() {
+    let text = format!("{SCENE}gesture value finger drag distance -1\nrefresh\n");
+
+    assert_eq!(
+        failure_of("gesture-distance-below-0", &text),
+        "5: a gesture's distance is 0 or more, and -1 is not"
+    );
+}
+
+#[test]
 fn a_scene_asks_for_the_settings_in_our_panel_once() {
     let text = format!("{SCENE}settings in our panel\nsettings in our panel\nrefresh\n");
 

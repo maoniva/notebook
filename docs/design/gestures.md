@@ -1,9 +1,9 @@
 # Gestures: one contest for every touch
 
 How a view says which gestures it takes and how one of them wins (ADR 0027). Settled with the owner on #1074, for the
-spec #1159. **Nothing here is built**: `docs/design/host-contract.md`, "What lies under a point", and
-`docs/design/components.md`, "Events and the focus", say what the code does now. `docs/architecture.md` defines the
-words.
+spec #1159. **Only the gesture values are built** ("Gesture values"): `docs/design/host-contract.md`, "What lies under a
+point", and `docs/design/components.md`, "Events and the focus", say what the code does now. `docs/architecture.md`
+defines the words.
 
 ## A recognizer
 
@@ -87,6 +87,10 @@ The host provides them, since they are part of how a platform feels. The kit has
 | Hold's time, and how far the finger may move | 0.5 seconds and 10 points, the defaults of `UILongPressGestureRecognizer` |
 | Double tap's time | `Preferences::double_click_interval`, which the host gives already and which stays where it is |
 | Double tap's distance | 45 points, as measured: iOS takes two taps that far apart, and not 50 |
+
+`HostState::gesture_values` holds them for a finger and for a mouse (`docs/design/host-contract.md`, "`GestureValues`"),
+and the kit's `GestureValuesInEffect` puts its own in for each that the host lacks. A slider's double tap takes them
+already. The other gestures take them as each moves to the contest.
 
 A view that needs another value says why. The distances of 6, 8, 10 and 12 points that the code has for a finger become
 the one, and the hold on a list item goes from 0.4 seconds to the platform's.

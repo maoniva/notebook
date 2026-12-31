@@ -38,6 +38,13 @@ wait 100 ms
 click at 298 287
 expect caret at note 1 block 2 offset 22
 
+# So is one 3 pixels across and 3 down from the first, 4.2 away in a straight line.
+wait 600 ms
+click at 195 284
+wait 100 ms
+click at 198 287
+expect caret at note 1 block 2 offset 8
+
 # Double clicking on "milk" and dragging right to "loaf" selects whole words up to the end of "loaf".
 wait 600 ms
 click at 198 287

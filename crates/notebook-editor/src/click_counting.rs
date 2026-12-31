@@ -3,7 +3,7 @@ use std::time::Duration;
 use geometry::Point;
 use host_contract::HostTime;
 
-/// How far, in pixels across or down, a press may be from the one before and still count as a further click of it.
+/// How far, in pixels in a straight line, a press may be from the one before and still count as a further click of it.
 pub const CLICK_DISTANCE: f32 = 4.0;
 
 /// What a drag that begins with a press selects by: a single click selects by character, a double click by word
@@ -38,8 +38,7 @@ impl ClickCounting {
     ) -> SelectingBy {
         let follows_last = self.last_press.filter(|(last_time, last_point, _)| {
             time.0.saturating_sub(last_time.0) <= double_click_interval
-                && (point.x - last_point.x).abs() <= CLICK_DISTANCE
-                && (point.y - last_point.y).abs() <= CLICK_DISTANCE
+                && last_point.distance_to(point) <= CLICK_DISTANCE
         });
         let selecting_by = match follows_last.map(|(_, _, selecting_by)| selecting_by) {
             None => SelectingBy::Character,

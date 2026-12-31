@@ -1,0 +1,25 @@
+# iOS takes two taps 45 points apart for a double tap, and not two 50 apart. Without a gesture value of its own, a scene
+# with the iPhone's host has that one, so 44 apart puts a slider at its default and 46 apart leaves it as it is.
+controls form
+host ios
+app area 240 by 700
+
+refresh
+finger down at 60 612
+finger up at 60 612
+wait 100 ms
+finger down at 106 612
+finger up at 106 612
+force frame
+expect slider "Amount" reads "60%"
+expect no actions applied
+
+wait 600 ms
+finger down at 60 612
+finger up at 60 612
+wait 100 ms
+finger down at 104 612
+finger up at 104 612
+force frame
+expect slider "Amount" reads "40%"
+expect actions applied "app: AmountSet(SliderChange { value: 40, settled: true })"

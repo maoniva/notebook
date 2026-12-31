@@ -83,6 +83,7 @@ HostState
   area:        AppArea
   abilities:   HostAbilities
   preferences: Preferences
+  gesture_values: GestureValues     // the distances and times that tell gestures apart
   sheet:       Option<SheetArea>    // while a platform sheet shows (docs/design/platform-sheet.md)
 ```
 
@@ -138,6 +139,22 @@ reports 17 whatever the Dynamic Type setting, which is a row too.
   and reading Dynamic Type later changes only where the iOS host gets the number. A text size the library holds
   wins over it, and a program or a script that names a default text size (`NotebookApp::with_default_text_size`)
   wins over it too, so scripts keep the size their literals were worked out at.
+
+### `GestureValues`: the distances and times that tell gestures apart
+
+One `PointerGestureValues` for a `finger` and one for a `mouse`, which a pen shares. Each value is `None` where the
+platform has none, and then the kit's own counts (`GestureValuesInEffect` in `interface-kit`).
+
+| Field | What it is | iOS, a finger | The kit's own, a finger | The kit's own, a mouse |
+|---|---|---|---|---|
+| `drag_distance: Option<f32>` | How far the pointer goes before it drags | 10 | 10 | 4 |
+| `hold_time: Option<Duration>` | How long it rests before it holds | 0.5 s | 0.5 s | 0.5 s |
+| `hold_movement: Option<f32>` | How far it may move and still hold | 10 | 10 | 4 |
+| `double_tap_distance: Option<f32>` | How far apart, in a straight line, two taps of a double tap may be | 45 | 45 | 4 |
+
+Linux and macOS give none, and iOS none for a mouse. The double tap's time is `Preferences::double_click_interval`.
+Where iOS's come from, and which gestures take them, is in `docs/design/gestures.md`, "Gesture values". The test host
+gives its platform's, or those a script's `gesture value` lines name.
 
 ### `HostAbilities`
 
@@ -1957,7 +1974,7 @@ pub enum HostEventKind {
 }
 pub enum EventOutcome { Handled, Ignored }
 
-pub struct HostState { pub area: AppArea, pub abilities: HostAbilities, pub preferences: Preferences, pub sheet: Option<SheetArea> }
+pub struct HostState { pub area: AppArea, pub abilities: HostAbilities, pub preferences: Preferences, pub gesture_values: GestureValues, pub sheet: Option<SheetArea> }
 pub struct SheetArea { pub size: Size, pub covered: Insets }   // CORNER, place(), in_app_area_coordinates(), is_place_of()
 pub struct AppArea { pub size: Size, pub scale: Scale, pub covered: Insets, pub keyboard: Option<Rect> }
 pub struct HostAbilities {
@@ -1989,6 +2006,13 @@ pub struct Preferences {
     pub time_zone: TimeZoneOffsets,             // first_offset_seconds, changes: Arc<[TimeZoneOffsetChange]>
     pub replaces_misspelled_words: bool,
     pub capitalizes_sentences: bool,
+}
+pub struct GestureValues { pub finger: PointerGestureValues, pub mouse: PointerGestureValues }   // LEFT_TO_THE_KIT, of()
+pub struct PointerGestureValues {               // LEFT_TO_THE_KIT
+    pub drag_distance: Option<f32>,
+    pub hold_time: Option<Duration>,
+    pub hold_movement: Option<f32>,
+    pub double_tap_distance: Option<f32>,
 }
 
 pub struct WindowPlace { pub size: Size, pub position: Option<ScreenPosition>, pub maximised: bool }

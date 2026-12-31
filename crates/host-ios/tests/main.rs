@@ -4,6 +4,7 @@ mod caret_tap;
 mod day_in_zone;
 mod edge_scrolling;
 mod floating_caret;
+mod gesture_values;
 mod keyboard_tops;
 mod layout_pass_work;
 mod menu_shape;

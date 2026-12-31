@@ -50,6 +50,7 @@ fn asking(
             view: SMALL_WINDOW,
             abilities: MACOS_ABILITIES,
             preferences: preferences(),
+            gesture_values: host_contract::GestureValues::LEFT_TO_THE_KIT,
             window_focused: false,
         },
         AT_START,

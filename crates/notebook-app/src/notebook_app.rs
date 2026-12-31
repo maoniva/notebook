@@ -199,7 +199,7 @@ fn apply(shell: SharedShell, action: AppNews) -> SharedShell {
 
 fn app_events(shell: &SharedShell, event: &HostEvent) -> Option<AppNews> {
     if is_taken_by_the_app(event) {
-        return Some(AppNews::Event(event.clone()));
+        return Some(AppNews::Event(Box::new(event.clone())));
     }
     shell
         .borrow()

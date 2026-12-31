@@ -7,6 +7,7 @@ mod app;
 mod clipboard_content;
 mod emoji_font;
 mod event;
+mod gesture_values;
 mod held_row;
 mod input;
 mod menu_bar;
@@ -33,6 +34,7 @@ pub use drawing::{
 };
 pub use emoji_font::{EmojiFont, EmojiFontSizing};
 pub use event::{HostEvent, HostEventKind, HostTime, Lifecycle, ScrollerMotion};
+pub use gesture_values::{GestureValues, PointerGestureValues};
 pub use held_row::{HeldRow, HeldRowId};
 pub use input::{
     Key, KeyEvent, KeyState, ModifierKey, Modifiers, NamedKey, PointerButton, PointerEvent,

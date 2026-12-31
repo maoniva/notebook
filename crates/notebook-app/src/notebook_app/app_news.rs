@@ -11,7 +11,7 @@ use crate::shell::{ContextMenuItem, ControlUsedByKey};
 
 #[derive(Clone, Debug)]
 pub(super) enum AppNews {
-    Event(HostEvent),
+    Event(Box<HostEvent>),
     ActionOffTheNotebookView(NamedAction),
     NotesSidebarButtonPressed(NotesSidebarButton),
     SidebarButtonPressed(Sidebar),
