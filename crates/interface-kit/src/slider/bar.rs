@@ -23,12 +23,12 @@ pub(super) fn draw_slider(
     let path = continuous_corner_path(bar, f32::from(theme.sizes.slider_corner_radius));
     display_list.push(DisplayItem::FillPath {
         path: path.clone(),
-        colour: theme.segment_track,
+        colour: theme.form_control_track,
     });
     let mut fill = DisplayList::new();
     fill.push(DisplayItem::FillPath {
         path,
-        colour: theme.slider_fill,
+        colour: theme.form_control_fill,
     });
     display_list.push(DisplayItem::Clip {
         rect: Rect::new(bar.origin, Size::new(shown.filled, size.height)),

@@ -1919,9 +1919,9 @@ side and its value's words at the trailing side, `slider_side_room`, 10 / 12, in
   the most, the step and the default, and a slider refuses, by a panic, ones out of order. A default between two steps, as
   the line height's is, is an amount offered like any other: a drag is caught at it, and one step by a key that would
   pass it stops at it. `SliderEvents` gives the words for an amount and the action for a `SliderChange`.
-- **Its drawing.** The bar is `segment_track`, and the same outline in `slider_fill`, cut at the value's place, lies over
-  it. The words are in the ink of the theme, which reads over both, and a label too long for the room is cut with an
-  ellipsis before the value is.
+- **Its drawing.** The bar is `form_control_track`, and the same outline in `form_control_fill`, cut at the value's
+  place, lies over it. The words are in the ink of the theme, which reads over both, and a label too long for the room
+  is cut with an ellipsis before the value is.
 - **What it sends.** One `SliderChange` for each value a drag gives it, `settled: false`, and the last once more,
   `settled: true`, as the drag ends, let go or cancelled. A press of the mouse is where its drag begins, so its change is
   settled as it is let go. A key, a double-click and a double tap send one settled change, and what would change nothing
@@ -2234,6 +2234,8 @@ The colours of the panels and fields, with the ink and the paper those of the to
 | `secondary_ink` | the ink at 50% | the ink at 50% | A second line, a placeholder, a message, weekdays, a picture that is not pressed |
 | `destructive` | 201, 52, 37 | 255, 105, 97 | A destructive item's label, a destructive button's fill, a problem line, a swipe past its threshold |
 | `on_destructive` | 255, 255, 255 | 28, 27, 24 | The word on a destructive button |
+| `form_control_track` | 118, 118, 128 at 12% | 118, 118, 128 at 24% | The background of a form's segmented control, ours, and of a slider: that of iOS's segmented control, on every platform (#1235) |
+| `form_control_fill` | 255, 255, 255 | 235, 235, 245 at 30% | Over that track, a form's chosen segment and a slider's filled part: iOS's chosen segment, on every platform. The toolbar's headings keep `segment_track` and `segment_on_fill` |
 | `field_fill` | 241, 240, 237 | 43, 41, 38 | A `Rounded` text field: the ink mixed into the paper at 7%, opaque, in the dark a fixed value close to that mix |
 | `text_selection` | 199, 220, 250 | 42, 70, 110 | Selected text in a field, the notebook view's own selection colour |
 | `scrim` | black at 20% | black at 20% | Behind a dialog |

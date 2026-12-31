@@ -7,7 +7,7 @@ use crate::adaptive::{PlatformVersion, adaptive};
 use crate::bar_segments::sliding_segments;
 use crate::bar_views::bar_button;
 use crate::describing::Role;
-use crate::form::host_theme_at_form_row_sizes;
+use crate::form::host_theme_of_form_rows;
 use crate::picked_version::{Version, VersionOnEachPlatform};
 use crate::platform_segmented_control::platform_segmented_control;
 use crate::theme::Theme;
@@ -116,7 +116,7 @@ fn drawn_segmented_control<A: Clone + 'static>(
     chosen: impl Property<Option<usize>> + Copy,
     segments: Vec<FormSegment<A>>,
 ) -> View<A> {
-    let (theme, follower) = host_theme_at_form_row_sizes("segmented control theme");
+    let (theme, follower) = host_theme_of_form_rows("segmented control theme");
     let widths = segment_widths(theme, words_of(&segments));
     let actions = actions_of(&segments);
     let control = sliding_segments(theme, chosen, 0_u32, widths, move |chosen| {

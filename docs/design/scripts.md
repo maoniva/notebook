@@ -418,8 +418,8 @@ these, written in `expect drawn in` as shown:
 A colour is written by its name in the notebook's theme or the kit's, for the appearance the app draws in now, which
 is what it last asked the host for, or the platform's own where it asked for that (`paper`, `ink`, `checked ink`, `highlight`, `separator`, `selection`, `found word`, `misspelled word`, `row edge`, `row fill`, `floating control
 fill`, which is a finger's, `row shadow`,
-`menu highlight fill`, `on fill`, `held fill`, `divider`, `segment track`, `segment on fill`, `slider fill`, `focus ring`, `disabled
-ink`, `label highlight`, `marked row fill`, `list row outline`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field
+`menu highlight fill`, `on fill`, `held fill`, `divider`, `segment track`, `segment on fill`, `form control track`, `form
+control fill`, `focus ring`, `disabled ink`, `label highlight`, `marked row fill`, `list row outline`, `secondary ink`, `panel fill`, `destructive`, `on destructive`, `field
 fill`, `text selection`, `scrim`, `panel shadow`; a failure writes the first of these that has the colour), and as
 `#rrggbbaa` otherwise, as a faded item's is. A glyph run's font is its full name from the font's `name` table, such as
 `"Inter Italic"`, followed by each variation axis the run sets, by its tag, at its value in the axis's units to a tenth,

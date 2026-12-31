@@ -6,7 +6,7 @@ use reactive_values::{Derived, Reactive, Readable, derived_for_kit};
 use crate::bar_button_content::BarButtonContent;
 use crate::bar_views::bar_button;
 use crate::describing::{ControlId, ControlState, ControlStates};
-use crate::form::host_theme_at_form_row_sizes;
+use crate::form::host_theme_of_form_rows;
 use crate::keyboard_focus::opens_menu;
 use crate::menu::{
     MenuContent, MenuEvents, MenuFrom, MenuItem, MenuItemKey, MenuOpenedBy, MenuShown, menu,
@@ -43,7 +43,7 @@ pub fn menu_row<K: MenuItemKey + 'static, A: Clone + 'static>(
     values: impl Property<Vec<MenuRowValue<K>>>,
     choose: fn(K) -> A,
 ) -> View<A> {
-    let (theme, follower) = host_theme_at_form_row_sizes("menu row theme");
+    let (theme, follower) = host_theme_of_form_rows("menu row theme");
     let chosen = derived_for_kit("menu row chosen", move || {
         chosen.read_with(|chosen| *chosen)
     });
