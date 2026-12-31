@@ -524,9 +524,9 @@ bar and pressable.
   that reads the pasteboard for a paste of its own makes iOS ask "Notebook would like to paste from ..."; a paste
   the person starts from the platform's own controls (the edit menu's Paste, ⌘V handed to UIKit, a `UIPasteControl`)
   asks nothing. So `HostAbilities::paste_control` is `PasteControl::Platform` on such a host and `Drawn` elsewhere. With
-  `Platform`, where the kit picks the platform's version (`paste_control_version_on`,
-  `docs/design/native-views.md`), the toolbar's Paste control keeps its place and its looks but draws no word, and each frame gives that
-  place in the slot of the paste control, clipped to the bar as the toolbar clips its own controls, with the toolbar's ink on
+  `Platform`, where the kit picks the platform's version (`paste_control_version_on`, `docs/design/native-views.md`),
+  the toolbar's Paste control keeps its place and its looks but draws no word, and each frame gives that place in the
+  slot of the paste control, clipped to the bar as the toolbar clips its own controls, with the toolbar's ink on
   the colour the bar shows over the paper, which its shadow leaves clear, opaque (`UIPasteControl` draws a see-through
   fill as black), while any of it lies inside the bar (no slot otherwise). The host lays the platform's paste control
   over it, showing only its part inside the clip, and a press on that control reaches the app as

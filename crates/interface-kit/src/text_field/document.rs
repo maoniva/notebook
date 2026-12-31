@@ -37,19 +37,20 @@ impl TextField {
         )
     }
 
-    pub(super) fn selection_ends_inside_the_text_room(&self) -> [Rect; 2] {
+    pub(super) fn selection_end_carets(&self) -> [Rect; 2] {
         let selected = self.line_rect_inside_the_text_room(self.selection.range());
-        let width = f32::from(self.theme.sizes.text_field_caret_width);
-        let end_at = |x: f32| {
-            Rect::new(
-                Point::new(x - width / 2.0, selected.origin.y),
-                Size::new(width, selected.size.height),
-            )
-        };
         [
-            end_at(selected.origin.x),
-            end_at(selected.origin.x + selected.size.width),
+            self.caret_at_x(selected.origin.x),
+            self.caret_at_x(selected.origin.x + selected.size.width),
         ]
+    }
+
+    pub(super) fn caret_at_x(&self, x: f32) -> Rect {
+        let width = f32::from(self.theme.sizes.text_field_caret_width);
+        Rect::new(
+            Point::new(x - width / 2.0, self.text_origin().y),
+            Size::new(width, f32::from(self.theme.sizes.text_field.line_height)),
+        )
     }
 }
 
@@ -101,11 +102,7 @@ impl TextInputDocument for TextField {
     }
 
     fn caret_rect(&self, offset: InputOffset) -> Rect {
-        let width = f32::from(self.theme.sizes.text_field_caret_width);
-        let mut rect = self.line_rect(offset, offset);
-        rect.size.width = width;
-        rect.origin.x -= width / 2.0;
-        rect
+        self.caret_at_x(self.x_at(offset))
     }
 
     fn offset_at_point(&self, point: Point) -> InputOffset {

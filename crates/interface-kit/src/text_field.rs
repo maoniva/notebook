@@ -361,7 +361,7 @@ impl TextField {
         if !self.platform_runs_selection_gestures() || !self.focused || start == end {
             return false;
         }
-        let [start_caret, end_caret] = self.selection_ends_inside_the_text_room();
+        let [start_caret, end_caret] = self.selection_end_carets();
         selection_handle_lies_at(point, Some(start_caret), Some(end_caret))
     }
 

@@ -52,7 +52,7 @@ show_note_dates_in_a_copy_at() {
 }
 
 # In the settings' sheet on an iPhone 17 Pro: a drag that brings its end nearer, and the date format's button once three
-# of them brought the end. film_frames.py has that button's rectangle.
+# of them brought the end. It must lie inside FORMAT of film_frames.py, that button's rectangle.
 swipe_up_the_settings="drag:0.05,0.4,0.2,90,830,90,570"
 date_format_button="270,626"
 

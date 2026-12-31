@@ -36,7 +36,7 @@ read_as() {
 tick="tap:366,573"
 end="$swipe_up_the_settings sleep:1.5"
 to_the_end="$end $end $end"
-custom="tap:270,633 sleep:1.5 everylabel:menu shot:menu label:Custom sleep:2 tap:250,680 sleep:2 soft:d sleep:1"
+custom="tap:$date_format_button sleep:1.5 everylabel:menu shot:menu label:Custom sleep:2 tap:250,680 sleep:2 soft:d sleep:1"
 drag_while_typing="timeddrag:0.1,0.3,0,300,430,300,700 sleep:1.5"
 drag_from_the_top="timeddrag:0.1,0.3,0,200,600,200,860 sleep:1.5"
 drag_up="timeddrag:0.1,0.3,0,200,430,200,130 sleep:1.5"

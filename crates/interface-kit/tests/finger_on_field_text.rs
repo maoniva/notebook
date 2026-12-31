@@ -133,7 +133,11 @@ fn a_selection_wider_than_its_field_is_shown_to_the_platform_as_wide_as_the_fiel
     assert_eq!(shown(&mut app, 0, 33), [(10.0, 86.0)]);
     assert_eq!(shown(&mut app, 0, 3), [(10.0, 0.0)]);
     assert_eq!(
-        app.hit_kind(Point::new(4.0, 10.0)),
-        HitKind::SelectionHandle
+        [4.0, 38.5, 39.5].map(|x| app.hit_kind(Point::new(x, 14.0))),
+        [
+            HitKind::SelectionHandle,
+            HitKind::SelectionHandle,
+            HitKind::Text
+        ]
     );
 }

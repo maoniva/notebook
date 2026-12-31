@@ -2,10 +2,11 @@
 # iOS's Paste and our Copy beside it fade and grow as one as the toolbar comes and goes (#1164, #1172). The screen is
 # filmed while a double tap on the word "first" brings the toolbar, and while a tap on the paper takes it away. In
 # every frame the ink of Paste is as strong, beside its strength at rest, as Copy's is, and as far from Copy as Copy
-# is from Cut. A film fails in which Paste is missing at rest, or is a frame late: with SCENARIO_PASTE_LATE_BY=1 the
-# check reads it late. Only the app runs it, on a library made by `generate-library --text short-note.txt`, in the
-# simulator of an iPhone 17 Pro, whose places the taps and the measuring go by. It needs `ffmpeg`. The last line says
-# whether every check is as expected. The films are for looking at.
+# is from Cut. A film fails in which Paste is missing at rest, or is a frame late: with SCENARIO_PASTE_MISSING=1 the
+# check reads the film as if Paste were not there, and with SCENARIO_PASTE_LATE_BY=1 as if it were late. Only the app
+# runs it, on a library made by `generate-library --text short-note.txt`, in the simulator of an iPhone 17 Pro, whose
+# places the taps and the measuring go by. It needs `ffmpeg`. The last line says whether every check is as expected.
+# The films are for looking at.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -20,10 +21,10 @@ for turn in first second third; do
   film "$out/$turn-goes" "tap:300,420"
 done
 xcrun simctl terminate "$SCENARIO_UDID" "$SCENARIO_BUNDLE" 2>/dev/null || true
-python3 -I - "$out" "${SCENARIO_PASTE_LATE_BY:-0}" <<'PY' | tee "$out/checks.txt"
+python3 -I - "$out" "${SCENARIO_PASTE_LATE_BY:-0}" "${SCENARIO_PASTE_MISSING:-0}" <<'PY' | tee "$out/checks.txt"
 import os, subprocess, sys
 
-out, late_by = sys.argv[1], int(sys.argv[2])
+out, late_by, paste_is_missing = sys.argv[1], int(sys.argv[2]), sys.argv[3] == "1"
 PIXELS_TO_A_POINT = 3
 LEFT, TOP, WIDTH, HEIGHT = 0, 298, 402, 40
 LABELS = 3
@@ -56,6 +57,8 @@ def labels(strip):
         if across - groups[-1][-1] > GAP_BETWEEN_LABELS:
             groups.append([])
         groups[-1].append(across)
+    if paste_is_missing:
+        del groups[LABELS - 1 : LABELS]
     if len(groups) < LABELS:
         return None
     return [(max(strengths[group[0]:group[-1] + 1]), (group[0] + group[-1]) / 2 / PIXELS_TO_A_POINT) for group in groups[:LABELS]]
