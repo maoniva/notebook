@@ -751,7 +751,8 @@ moved sideways, and so are the rectangles the text input document gives the plat
   - while a row of the note list is being swiped;
   - while the model holds the platform's selection drag, the keyboard's caret float or a dragged list item, so
     where a selection owns the drag. A platform's selection drag that starts once the finger is down takes the finger
-    from the strip, which goes back to the pane it showed if the finger had moved it (#947);
+    from the strip, which goes back to the pane it showed if the finger had moved it (#947). A list item that lifts once
+    the finger is down does not yet: a finger that then goes sideways first pans the strip (#1249);
   - while a menu, a dialog or the calendar of the kit shows;
   - where the finger went down on a view's press that took it, which sends its action as the touch goes
     down (#567). New Note, the note list filter button and the info sidebar's buttons send

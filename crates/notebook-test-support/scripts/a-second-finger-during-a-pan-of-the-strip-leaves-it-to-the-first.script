@@ -1,0 +1,26 @@
+# On the iPhone a second finger that goes down while the first pans the strip of sidebars moves nothing: the strip follows
+# the first finger alone, and settles as that one lifts.
+
+note
+  body "The only note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger down at 100 300
+finger moves to 112 300
+finger moves to 200 300
+expect strip offset 88
+second finger down at 300 500
+second finger moves to 200 500
+expect strip offset 88
+finger moves to 220 300
+expect strip offset 108
+second finger up at 200 500
+expect strip offset 108
+wait 100 ms
+finger up at 220 300
+wait 1000 ms
+refresh
+expect strip offset 0

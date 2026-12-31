@@ -1,0 +1,37 @@
+# On the iPhone a finger's drag that starts on a choice of the spelling bar chooses nothing. Sideways it is the bar's row's,
+# and up or down it is no one's: the notebook stays still under it, and so does the strip of sidebars.
+
+note
+  body "The first note."
+note
+  body "Did you recieve it?"
+host ios that finds misspelled words
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+window gains focus
+refresh
+refresh
+tap at 115 377
+wait 400 ms
+refresh
+wait 300 ms
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+expect hit kind at 57 325 toolbar
+expect viewport offset 845
+finger pans 100 pixels down at 57 325
+refresh
+expect viewport offset 845
+finger pans 100 pixels right at 57 325
+refresh
+expect viewport offset 845
+expect strip offset 0
+finger down at 57 325
+finger moves to 69 325
+finger moves to 200 325
+expect strip offset 0
+finger cancelled at 200 325
+refresh
+expect menu "recieve" holds menu item "receive", menu item "relieve", menu item "Ignore"
+expect note 2 blocks body "Did you recieve it?"

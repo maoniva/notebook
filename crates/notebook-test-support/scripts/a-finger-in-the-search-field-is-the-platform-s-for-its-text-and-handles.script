@@ -1,0 +1,99 @@
+# On the iPhone the search field's text is the platform's to tap and select in, as the notebook's is (#1010). The app leaves
+# it a tap, and a finger that takes hold of a selection handle in the field, which pans no strip, scrolls neither the note
+# list nor the notebook and leaves the field's selection to the platform. The notebook lies scrolled to its middle.
+
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+expect viewport offset 9612
+finger pans 3000 pixels down at 200 400
+refresh
+expect viewport offset 6612
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect scroller "note list" at 0 of 1042
+
+tap button "Search"
+wait 300 ms
+refresh
+refresh
+type "note pro"
+refresh
+wait 1000 ms
+refresh
+expect text field "Search" at 16 740, 310 by 46
+
+# The field leaves the platform a tap on its text.
+expect hit kind at 60 763 text
+tap at 60 763
+refresh
+expect field selection 8 to 8
+expect focus on text field "Search"
+
+# With "note" selected, a finger on its end's handle moves nothing of the app's, whichever way it goes.
+platform selects 0 to 4
+refresh
+expect caret rect at 0 answered at 45 752 2 by 22
+expect hit kind at 48 763 selection-handle
+finger down at 48 763
+finger moves to 60 763
+finger moves to 160 763
+expect strip offset 400
+finger up at 160 763
+finger pans 100 pixels up at 48 763
+expect ignored
+refresh
+expect strip offset 400
+expect field selection 0 to 4
+expect text field "Search" reads "note pro"
+
+# From the text beside the handles, a sideways drag pans the strip and leaves the selection.
+expect hit kind at 200 763 text
+finger down at 200 763
+finger moves to 188 763
+finger moves to 150 763
+expect strip offset 362
+finger cancelled at 150 763
+wait 1000 ms
+refresh
+expect strip offset 400
+
+# The clear button beside the text is the app's, and so is Close Search.
+tap button "Clear"
+refresh
+expect text field "Search" reads ""
+tap button "Close Search"
+wait 1000 ms
+refresh
+expect no text field "Search"
+expect strip offset 400

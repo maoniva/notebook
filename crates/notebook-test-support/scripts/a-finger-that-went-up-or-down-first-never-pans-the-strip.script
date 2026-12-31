@@ -1,0 +1,24 @@
+# On the iPhone the way a finger goes is decided once, as it has gone 12: one that went further up or down than sideways
+# never pans the strip of sidebars, however far sideways it goes later, and the next finger may again.
+
+note
+  body "The only note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger down at 100 600
+finger moves to 105 612
+finger moves to 300 612
+expect strip offset 0
+finger up at 300 612
+expect strip offset 0
+finger down at 100 600
+finger moves to 112 605
+finger moves to 200 700
+expect strip offset 88
+finger cancelled at 200 700
+wait 1000 ms
+refresh
+expect strip offset 0

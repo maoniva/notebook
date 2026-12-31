@@ -1,0 +1,44 @@
+# On the iPhone a note list row that a finger has begun to swipe opens no menu, however long the finger then rests. Once a
+# finger held still has opened the row's menu, that finger swipes the row no more and deletes nothing.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+note
+  body "The second note."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect list row 1 at 12 54, 376 by 64
+finger down at 200 86
+finger moves to 212 86
+finger moves to 240 86
+wait 600 ms
+refresh
+expect no menu "Lunch with Sam on March 14 at noon."
+expect list row 1 at 40 54, 360 by 64
+finger up at 240 86
+wait 1000 ms
+refresh
+expect list row 1 at 12 54, 376 by 64
+
+finger down at 200 86
+wait 500 ms
+refresh
+expect menu "Lunch with Sam on March 14 at noon." holds menu item "Duplicate", menu item "Delete" destructive
+finger moves to 212 86
+finger moves to 320 86
+refresh
+expect list row 1 at 12 54, 376 by 64
+expect strip offset 400
+finger up at 320 86
+refresh
+expect note count 2
+expect no dialog "Delete “Lunch with Sam on March 14 at noon.”?"
+press key escape
+wait 1000 ms
+refresh

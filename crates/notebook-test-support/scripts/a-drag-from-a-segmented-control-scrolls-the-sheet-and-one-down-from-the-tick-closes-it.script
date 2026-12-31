@@ -1,0 +1,28 @@
+# On the iPhone a drag up or down from one of the platform's segmented controls in the settings pane scrolls the pane in its
+# sheet, and chooses nothing. The platform's control has a tap and a sideways drag, which the host leaves to it. A drag
+# down from the tick, with the pane at its top, closes the sheet as one from beside it does, and from lower down it
+# scrolls the pane back and leaves the sheet open.
+
+note
+  body "Milk"
+host ios
+app area 390 by 800
+launched at 2026-12-24 09:00:00
+
+refresh
+press keys for appearance
+refresh
+expect finger at 270 120 in sheet left to platform view
+expect hit kind at 270 120 in sheet control-letting-pans
+finger pans 50 pixels up at 270 120 in sheet
+refresh
+expect platform segmented control in sheet "Mode" at 170 54 200 by 32 showing "System" chosen, "Light", "Dark"
+
+expect hit kind at 361 29 in sheet control
+finger pans 50 pixels down at 361 29 in sheet
+refresh
+expect sheet 390 by 300
+expect platform segmented control in sheet "Mode" at 170 104 200 by 32 showing "System" chosen, "Light", "Dark"
+finger pans 60 pixels down at 361 29 in sheet
+refresh
+expect no sheet

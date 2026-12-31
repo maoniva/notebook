@@ -1,0 +1,23 @@
+# With a mouse, a press on a checkbox that is let go in place checks it, and one that moves 4 pixels or more drags its list
+# item, which checks nothing.
+
+note
+  checkbox unchecked "Eggs"
+  checkbox checked "Milk"
+host linux desktop, macos desktop
+app area 800 by 600
+launched at 2026-11-19 09:00:00
+
+refresh
+expect block tops 252 286
+press at 140 264
+move pointer to 142 264
+release at 142 264
+expect note 1 blocks checkbox checked "Eggs", checkbox checked "Milk"
+press at 140 264
+move pointer to 140 310
+refresh
+expect lifted item drawn at 128 298
+release at 140 310
+expect note 1 blocks checkbox checked "Milk", checkbox checked "Eggs"
+repeat until no frame, wait 100 ms, refresh
