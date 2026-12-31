@@ -24,6 +24,34 @@ impl TextField {
             Size::new((self.x_at(end) - left).max(0.0), line_height),
         )
     }
+
+    fn line_rect_inside_the_text_room(&self, range: InputRange) -> Rect {
+        let line = self.line_rect(range.start, range.end);
+        let room = self.text_room();
+        let inside = |x: f32| x.clamp(room.origin.x, room.origin.x + room.size.width);
+        let left = inside(line.origin.x);
+        let right = inside(line.origin.x + line.size.width);
+        Rect::new(
+            Point::new(left, line.origin.y),
+            Size::new(right - left, line.size.height),
+        )
+    }
+
+    pub(super) fn selection_end_carets(&self) -> [Rect; 2] {
+        let selected = self.line_rect_inside_the_text_room(self.selection.range());
+        [
+            self.caret_at_x(selected.origin.x),
+            self.caret_at_x(selected.origin.x + selected.size.width),
+        ]
+    }
+
+    pub(super) fn caret_at_x(&self, x: f32) -> Rect {
+        let width = f32::from(self.theme.sizes.text_field_caret_width);
+        Rect::new(
+            Point::new(x - width / 2.0, self.text_origin().y),
+            Size::new(width, f32::from(self.theme.sizes.text_field.line_height)),
+        )
+    }
 }
 
 impl TextInputDocument for TextField {
@@ -48,7 +76,7 @@ impl TextInputDocument for TextField {
     fn line_rects(&self, range: InputRange) -> Vec<RangeRect> {
         vec![RangeRect {
             range,
-            rect: self.line_rect(range.start, range.end),
+            rect: self.line_rect_inside_the_text_room(range),
         }]
     }
 
@@ -74,11 +102,7 @@ impl TextInputDocument for TextField {
     }
 
     fn caret_rect(&self, offset: InputOffset) -> Rect {
-        let width = f32::from(self.theme.sizes.text_field_caret_width);
-        let mut rect = self.line_rect(offset, offset);
-        rect.size.width = width;
-        rect.origin.x -= width / 2.0;
-        rect
+        self.caret_at_x(self.x_at(offset))
     }
 
     fn offset_at_point(&self, point: Point) -> InputOffset {

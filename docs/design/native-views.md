@@ -1,7 +1,8 @@
 # Native views and ours behind one component
 
 How a component shows the platform's version of itself where there is one and ours elsewhere (ADR 0026), and how the
-platform's views lie among our drawing. Settled with the owner on #1074, for the spec #1158. **Built so far**:
+platform's views lie among our drawing. Settled with the owner on #1074, and built by the spec #1158, whose closing
+checks are on #1172. **What each ticket built**:
 
 - Picking a version, and `segmented_control` over its drawn version (#1161).
 - The platform version of `segmented_control` (#1165), which is iOS's own in the iPhone's settings (#1166).
@@ -56,16 +57,20 @@ menus, and `menu_wanting` takes another. The dialog's is `DIALOG_VERSIONS`, the 
 ours shows then: a dialog with no `Cancel` is ours on every host. The day picker's is `DAY_PICKER_VERSIONS`, the
 platform's on iOS and our calendar elsewhere, and `day_picker_wanting` takes another (#1170).
 
+The paste control is one button of the toolbar's, and the app's own is that button with its word. So the toolbar asks
+the kit which version shows, `paste_control_version_on` with the default `PASTE_CONTROL_VERSIONS`, and lays the
+platform's over a button without a word where that shows (#1172). `s68-toolbar-comes-and-goes.sh` films that it fades
+and grows as one with Copy beside it.
+
 ### Where the platform has no lookalike
 
 Two adaptive components pick between things of different shapes, and the screens stop choosing:
 
 - **The sheet**: the platform's sheet, or the kit's panel. `View::sheet` picks by `SHEET_VERSIONS` and the host's
-  `sheets` ability, and `sheet_wanting` takes other versions (#1171). A screen gives one `Sheet`: its content, its height
-  in the platform's sheet, what the page behind can do there, and the action that closes it. The kit puts the title and
-  Done where each version has them. What an app does because its sheet is the platform's
-  goes by the version picked, which `sheet_version_on` gives. The room the platform's sheet takes is
-  `HostState::sheet`'s to say.
+  `sheets` ability, and `sheet_wanting` takes other versions (#1171). A screen gives one `Sheet`: its content, its
+  height in the platform's sheet, what the page behind can do there, and the action that closes it. The kit puts the
+  title and Done where each version has them. What an app does because its sheet is the platform's goes by the version
+  picked, which `sheet_version_on` gives. The room the platform's sheet takes is `HostState::sheet`'s to say.
 - **The day picker**: the platform's, or the kit's calendar beside the note. Opting out on iOS shows
   the calendar beside the note, since the kit has no calendar in a dialog (#1152). Both take the same `DayPickerShown`
   and `DayPickerEvents` (#1170).
@@ -146,9 +151,9 @@ answers, and its frame would have the drawn version's sizes. In our panel on the
 log's "app area drawn" has iOS's sizes from the first frame that lays the controls, which `s66` checks (#1171). The
 appearance is the one the app shows in: the app puts the mode the person chose in the state its views follow.
 
-On the narrowest iPhone, 375 wide, iOS's Font control fits beside its label. It is 206 by 32, as the frame log's
-"sheet drawn" said in the simulator of an iPhone 17 Pro, and in the test host's layout at that width it would
-start at 149, where the label ends at 56. This is worked out: no simulator of that width was run.
+On the narrowest iPhone, 375 wide, iOS's controls fit beside their labels. In the simulator of an iPhone SE (3rd
+generation) on iOS 26.5, Font starts at 151 where its label ends at 61, and Weight, the widest, starts at 127 where its
+label ends at 79 (#1172).
 
 ## Surfaces
 
@@ -214,7 +219,7 @@ In the iPhone's simulator, with `docs/research/ios-native-views-and-gestures.md`
   area's root view has the pans of the area's scrollers, in the sheet and in the app area (#1171).
   `s66-settings-in-our-panel.sh` checks it with the settings in our panel.
 
-## The order it is built in
+## The order it was built in
 
 After #940:
 

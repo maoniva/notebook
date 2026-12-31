@@ -1,10 +1,13 @@
 use drawing::Colour;
 use geometry::{Point, Scaling, Size};
 use host_contract::{
-    App, ClippedPlace, Frame, LaidPlatformView, PasteControl, PasteControlColours, PlatformView,
-    PointerPhase, RoundedClip, ScrollPhase,
+    App, ClippedPlace, Frame, HostAbilities, HostPlatform, LaidPlatformView, PasteControl,
+    PasteControlColours, PlatformView, PointerPhase, RoundedClip, ScrollPhase,
 };
-use interface_kit::{BarScroll, PasteControlLook, Theme, View, bar_button, column, scrolled_bar};
+use interface_kit::{
+    BarScroll, PASTE_CONTROL_VERSIONS, PasteControlLook, Theme, Version, View, bar_button, column,
+    paste_control_version_on, scrolled_bar,
+};
 use reactive_values::{Readable, derived};
 
 use crate::bar_views::{TestApp, lettered, worded};
@@ -150,4 +153,35 @@ fn a_hidden_bar_s_paste_control_takes_no_press() {
     let frame = app.draw_frame(frame_at(0));
 
     assert!(!paste_controls(&frame)[0].takes_presses);
+}
+
+fn iphone_with(paste_control: PasteControl) -> HostAbilities {
+    HostAbilities {
+        host_platform: HostPlatform::Ios,
+        paste_control,
+        ..state(Size::new(400.0, 200.0), 1.0).abilities
+    }
+}
+
+#[test]
+fn an_iphones_paste_control_is_the_platforms_unless_a_use_wants_the_apps() {
+    let iphone = iphone_with(PasteControl::Platform);
+    let wanting_ours = PASTE_CONTROL_VERSIONS.with_ours_on_ios();
+
+    assert_eq!(
+        paste_control_version_on(PASTE_CONTROL_VERSIONS, &iphone),
+        Version::Platform
+    );
+    assert_eq!(
+        paste_control_version_on(wanting_ours, &iphone),
+        Version::Drawn
+    );
+}
+
+#[test]
+fn a_host_with_no_paste_control_of_its_own_shows_the_apps() {
+    assert_eq!(
+        paste_control_version_on(PASTE_CONTROL_VERSIONS, &iphone_with(PasteControl::Drawn)),
+        Version::Drawn
+    );
 }

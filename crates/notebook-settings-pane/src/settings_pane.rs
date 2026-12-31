@@ -66,8 +66,8 @@ pub struct SettingsPaneProps {
 
 /// The settings pane: a sheet titled "Appearance", holding the page of theme settings.
 ///
-/// Its user opens it with [`interface_kit::View::sheet`] or [`interface_kit::View::sheet_wanting`], and turns each [`SettingsPaneAction`] into an action of its own.
-/// Behind the platform's sheet the page can only be scrolled.
+/// Its user opens it with [`interface_kit::View::sheet`] or [`interface_kit::View::sheet_wanting`], and turns each
+/// [`SettingsPaneAction`] into an action of its own. Behind the platform's sheet the page can only be scrolled.
 #[must_use]
 pub fn settings_pane<A: Clone + From<SettingsPaneAction> + 'static>() -> Sheet<SettingsPaneProps, A>
 {

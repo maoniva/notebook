@@ -1,5 +1,7 @@
-use host_contract::{EditMenu, HostAbilities, PasteControl, PointerKind};
-use interface_kit::{BarButtonContent, Letters, Theme};
+use host_contract::{EditMenu, HostAbilities, PointerKind};
+use interface_kit::{
+    BarButtonContent, Letters, PASTE_CONTROL_VERSIONS, Theme, Version, paste_control_version_on,
+};
 use notebook_editor::{NamedAction, action_named};
 use notebook_model::Kind;
 use text_layout::Fonts;
@@ -30,22 +32,23 @@ pub fn controls_for(abilities: HostAbilities) -> Vec<BarControl> {
         PointerKind::Finger => FINGER_CONTROLS,
         PointerKind::Mouse | PointerKind::Pen => MOUSE_CONTROLS,
     };
+    let paste_control = paste_control_version_on(PASTE_CONTROL_VERSIONS, &abilities);
     all.iter()
         .filter(|control| {
             control.group != ControlGroup::More || abilities.edit_menu != EditMenu::None
         })
         .map(|control| BarControl {
             listed: *control,
-            press: press_of(control, abilities.paste_control),
+            press: press_of(control, paste_control),
         })
         .collect()
 }
 
-fn press_of(control: &ToolbarControl, paste_control: PasteControl) -> Press {
+fn press_of(control: &ToolbarControl, paste_control: Version) -> Press {
     match control.name {
         "list" => Press::List,
         "more" => Press::More,
-        "paste" if paste_control == PasteControl::Platform => Press::PlatformPaste,
+        "paste" if paste_control == Version::Platform => Press::PlatformPaste,
         name => Press::Run(
             action_named(name)
                 .unwrap_or_else(|| {

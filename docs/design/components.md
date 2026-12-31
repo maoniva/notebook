@@ -1585,7 +1585,8 @@ pub enum TextFieldShape { Capsule, Rounded }
 - **The caret and the selection.** On a host that draws neither, the field draws a caret 2 wide in the ink, the
   height of its line, which does not blink yet (`docs/not-yet.md`), and the selection as a fill of
   `text_selection` behind the text. Composing text is underlined as the notebook view underlines it. On a host that
-  draws them (`draws_caret`, `draws_selection`), the field draws neither and answers the document's rectangles, and
+  draws them (`draws_caret`, `draws_selection`), the field draws neither and answers the document's rectangles, a
+  selection wider than its room only as wide as the room, so that no highlight or handle lies outside the field, and
   where the host runs the selection gestures the app answers `HitKind::Text` over the field's text, and
   `HitKind::SelectionHandle` inside the field near each end of its selection.
 - **The pointer**, on a host that runs no selection gestures of its own: a press puts the caret at the nearest

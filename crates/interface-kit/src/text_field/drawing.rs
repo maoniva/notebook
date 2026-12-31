@@ -89,13 +89,8 @@ impl TextField {
         }
         let range = self.selection.range();
         if self.focused && !draws_caret && range.start == range.end {
-            let width = f32::from(theme.sizes.text_field_caret_width);
-            let x = self.x_at(self.selection.head);
             display_list.push(DisplayItem::FillRect {
-                rect: Rect::new(
-                    Point::new(x - width / 2.0, origin.y),
-                    Size::new(width, f32::from(theme.sizes.text_field.line_height)),
-                ),
+                rect: self.caret_at_x(self.x_at(self.selection.head)),
                 colour: theme.ink,
             });
         }

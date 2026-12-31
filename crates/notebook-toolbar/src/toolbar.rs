@@ -94,8 +94,8 @@ impl Toolbar {
     /// The toolbar for a host with `abilities`, sized for its primary pointer, its labels laid out with `fonts`, at
     /// the app area's top left corner until it is placed, scrolled to its leading end. It holds the controls of
     /// [`FINGER_CONTROLS`] or [`MOUSE_CONTROLS`], leaving out the more control when the host has no edit menu, since
-    /// its menu would be empty, and leaving the Paste control's word to the platform when its paste control is the
-    /// platform's.
+    /// its menu would be empty, and leaving the Paste control's word to the platform where the kit picks the platform's
+    /// version ([`interface_kit::paste_control_version_on`]).
     ///
     /// # Panics
     ///

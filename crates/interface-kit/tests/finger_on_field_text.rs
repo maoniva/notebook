@@ -1,6 +1,7 @@
 use geometry::{Point, Size};
 use host_contract::{
-    App, EventOutcome, HitKind, HostEventKind, InputOffset, InputSelection, PointerPhase,
+    App, EventOutcome, HitKind, HostEventKind, InputOffset, InputRange, InputSelection,
+    PointerPhase,
 };
 
 use crate::support::finger_event_of;
@@ -32,15 +33,20 @@ fn selection(app: &mut FieldsApp) -> (InputOffset, InputOffset) {
 }
 
 fn with_pear_selected() -> FieldsApp {
+    with_selected("fig pear", START_OF_PEAR, END_OF_PEAR)
+}
+
+fn with_selected(text: &str, start: InputOffset, end: InputOffset) -> FieldsApp {
     let mut app = started_where_the_platform_runs_selection_gestures();
     finger(&mut app, 10, PointerPhase::Down, 30.0, 14.0);
     finger(&mut app, 20, PointerPhase::Up, 30.0, 14.0);
-    type_into_focused(&mut app, "fig pear");
+    type_into_focused(&mut app, text);
+    app.draw_frame(frame_at(25));
     app.text_input()
         .expect("the first field has the focus")
         .set_selection(InputSelection {
-            anchor: START_OF_PEAR,
-            head: END_OF_PEAR,
+            anchor: start,
+            head: end,
         });
     app.draw_frame(frame_at(30));
     app
@@ -101,6 +107,37 @@ fn the_ends_of_a_fields_selection_are_the_platforms_handles() {
             HitKind::Text,
             HitKind::Text,
             HitKind::Control,
+        ]
+    );
+}
+
+#[test]
+fn a_selection_wider_than_its_field_is_shown_to_the_platform_as_wide_as_the_fields_room() {
+    let mut app = with_selected(
+        "fig pear plum quince apple cherry",
+        InputOffset(0),
+        InputOffset(33),
+    );
+    let shown = |app: &mut FieldsApp, start: usize, end: usize| {
+        app.text_input()
+            .expect("the first field has the focus")
+            .line_rects(InputRange {
+                start: InputOffset(start),
+                end: InputOffset(end),
+            })
+            .iter()
+            .map(|line| (line.rect.origin.x, line.rect.size.width))
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(shown(&mut app, 0, 33), [(10.0, 86.0)]);
+    assert_eq!(shown(&mut app, 0, 3), [(10.0, 0.0)]);
+    assert_eq!(
+        [4.0, 38.5, 39.5].map(|x| app.hit_kind(Point::new(x, 14.0))),
+        [
+            HitKind::SelectionHandle,
+            HitKind::SelectionHandle,
+            HitKind::Text
         ]
     );
 }

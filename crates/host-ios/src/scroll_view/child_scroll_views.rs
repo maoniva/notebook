@@ -150,16 +150,17 @@ impl HostChildScrollView {
 
 /// The scroll views of the scrollers inside the window's first scroll view, one for each child scroller the app sets.
 ///
-/// Each is put into the area its region lies in ([`ScrollerArea`]) in each layout pass. In the app area it is a subview of
-/// the parent, put at its region plus the parent's offset, so that UIKit gives the parent a pan across the child's axis.
-/// A touch on one reaches the app as a touch on the area does, and its pan, once it begins, cancels it. Where the app draws
-/// text over one, as the search field over the note list, the touch goes to the area's text input view, whose text gestures
-/// see only its own touches, and no pan of the child's begins there.
+/// Each is put into the area its region lies in ([`ScrollerArea`]) in each layout pass. In the app area it is a
+/// subview of the parent, put at its region plus the parent's offset, so that UIKit gives the parent a pan across the
+/// child's axis. A touch on one reaches the app as a touch on the area does, and its pan, once it begins, cancels it.
+/// Where the app draws text over one, as the search field over the note list, the touch goes to the area's text input
+/// view, whose text gestures see only its own touches, and no pan of the child's begins there.
 ///
-/// Its pan lies on the view that holds the area's views of the platform's, and begins on a `UIControl` as on any other
-/// view. So it hears of a finger that goes down on a segmented control over it, and follows that one only where it is the
-/// frontmost there of the area's scrollers along its axis, those made later lying in front. The pan of one of the app area that scrolls
-/// sideways follows one on any view laid over every scroll view, as the platform's paste control is over the toolbar's row.
+/// Its pan lies on the view that holds the area's views of the platform's, and begins on a `UIControl` as on any
+/// other view. So it hears of a finger that goes down on a segmented control over it, and follows that one only where
+/// it is the frontmost there of the area's scrollers along its axis, those made later lying in front. The pan of one
+/// of the app area that scrolls sideways follows one on any view laid over every scroll view, as the platform's paste
+/// control is over the toolbar's row.
 ///
 /// `UIKit` scrolls one in the platform sheet, and drags the sheet with a finger that goes down from its top.
 pub type ChildScrollViews = host_apple::ChildScrollViews<UiKitChild>;
