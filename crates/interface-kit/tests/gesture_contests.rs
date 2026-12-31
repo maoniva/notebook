@@ -3,8 +3,8 @@ use host_contract::{
     App, HitKind, HostEventKind, PointerPhase, ScrollAxis, ScrollBar, ScrollerName,
 };
 use interface_kit::{
-    DragDirection, Gesture, Placing, ScrollViewOptions, Style, View, column, leaf, scroll_view,
-    shown_when,
+    DragDirection, DragPhase, Gesture, Placing, ScrollViewOptions, Style, View, column, leaf,
+    scroll_view, shown_when,
 };
 
 use crate::bar_views::{TestApp, presses_drawn};
@@ -146,6 +146,47 @@ fn a_tap_under_a_modal_overlay_that_opened_while_the_finger_was_down_sends_nothi
     finger(&mut app, 1, 50, PointerPhase::Up, Point::new(20.0, 20.0));
 
     assert_eq!(presses_drawn(&mut app, 60), [Action::HideInner]);
+}
+
+fn dragged_view_a_modal_overlay_comes_over(values: &Values) -> View<Action> {
+    column((
+        column(()).style(sized(100.0, 40.0)).gesture(Gesture::drag(
+            &[DragDirection::Right],
+            |drag| match drag.phase {
+                DragPhase::Ended => Action::PressedOuter,
+                _ => Action::PressedInner,
+            },
+        )),
+        tapped("opener", placed(0.0, 100.0, 100.0, 40.0), Action::HideInner),
+        presses(values),
+    ))
+    .overlay(
+        values.inner_shown.map(|shown| !*shown),
+        "modal overlay",
+        (),
+        |()| leaf("modal", ModalLeaf),
+    )
+}
+
+#[test]
+fn a_drag_that_won_is_told_that_it_ended_though_a_modal_overlay_opened_meanwhile() {
+    let mut app = started(dragged_view_a_modal_overlay_comes_over);
+
+    finger(&mut app, 1, 10, PointerPhase::Down, Point::new(20.0, 20.0));
+    finger(&mut app, 1, 20, PointerPhase::Move, Point::new(40.0, 20.0));
+    finger(&mut app, 2, 30, PointerPhase::Down, Point::new(20.0, 120.0));
+    finger(&mut app, 2, 40, PointerPhase::Up, Point::new(20.0, 120.0));
+    app.draw_frame(frame_at(50));
+    finger(&mut app, 1, 60, PointerPhase::Up, Point::new(40.0, 20.0));
+
+    assert_eq!(
+        presses_drawn(&mut app, 70),
+        [
+            Action::PressedInner,
+            Action::HideInner,
+            Action::PressedOuter
+        ]
+    );
 }
 
 fn two_held_views(values: &Values) -> View<Action> {

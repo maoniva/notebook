@@ -125,6 +125,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let time = pointer.done_at(event.time);
         let lifts = pointer.phase != PointerPhase::Cancel && ends_press(pointer);
         if pointer.phase == PointerPhase::Cancel {
+            self.drop_gestures_of_views_gone(place);
             self.contests.under_way[place].take_away();
             self.send_what_the_winner_sends(place, DragPhase::Cancelled);
         } else {
@@ -194,13 +195,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn drop_gestures_of_views_gone(&mut self, place: usize) {
         let overlays = self.overlays_mounted.open_overlays_of_views(&self.tree);
-        let is_covered = self.a_modal_overlay_is_open();
         let is_there = |view| {
-            !is_covered
-                && (self.tree.holds_path_in_reach(view)
-                    || (overlays.iter()).any(|overlay| overlay.holds_path_in_reach(view)))
+            self.tree.holds_path_in_reach(view)
+                || (overlays.iter()).any(|overlay| overlay.holds_path_in_reach(view))
         };
         self.contests.under_way[place].drop_views_gone(is_there);
+        if self.a_modal_overlay_is_open() && self.contests.under_way[place].is_undecided() {
+            self.contests.under_way[place].take_away();
+        }
     }
 
     fn let_go_of_scrollers(&self, scrollers: &[u64], pointer: &PointerEvent, time: HostTime) {
