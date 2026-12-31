@@ -51,9 +51,11 @@ pub struct Theme {
     pub held_fill: Colour,
     /// The line between two groups of controls.
     pub divider: Colour,
-    /// The track behind the segments of a segmented control.
+    /// The track behind the segments of a bar's segmented control, such as the toolbar's headings. In the theme of form
+    /// rows it is [`Self::form_control_track`].
     pub segment_track: Colour,
-    /// The raised fill of the segment that is on.
+    /// The raised fill of the segment that is on in a bar's segmented control. In the theme of form rows it is
+    /// [`Self::form_control_fill`].
     pub segment_on_fill: Colour,
     /// The see-through background of a form's segmented control and of a slider, on every platform the one iOS's
     /// segmented control has.

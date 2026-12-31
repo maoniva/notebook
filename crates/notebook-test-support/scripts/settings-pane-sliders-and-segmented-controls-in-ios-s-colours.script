@@ -3,7 +3,6 @@
 # while the pane is open.
 note
   body "Milk"
-test host only
 host linux desktop
 app area 700 by 600
 launched at 2026-12-24 09:00:00
