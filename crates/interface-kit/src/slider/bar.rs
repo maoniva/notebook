@@ -28,7 +28,7 @@ pub(super) fn draw_slider(
     let mut fill = DisplayList::new();
     fill.push(DisplayItem::FillPath {
         path,
-        colour: theme.form_control_fill,
+        colour: theme.slider_fill,
     });
     display_list.push(DisplayItem::Clip {
         rect: Rect::new(bar.origin, Size::new(shown.filled, size.height)),
