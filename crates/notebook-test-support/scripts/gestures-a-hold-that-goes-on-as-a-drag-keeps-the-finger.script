@@ -1,0 +1,22 @@
+# On the gestures page, a finger that rests on the chip for half a second has its drag, which it keeps whichever way it goes
+# first. One that goes sideways before that drags the page.
+controls gestures
+host linux desktop
+app area 400 by 300
+
+refresh
+finger down at 340 30
+wait 499 ms
+expect touch undecided between "chip hold then drag", "page drag"
+wait 1 ms
+expect touch won by "chip hold then drag" cancelling "page drag"
+finger moves to 300 30
+finger up at 300 30
+refresh
+expect actions applied "app: Gesture(ChipDrag(Began))", "app: Gesture(ChipDrag(Moved))", "app: Gesture(ChipDrag(Ended))"
+finger down at 340 30
+finger moves to 330 30
+expect touch won by "page drag" cancelling "chip hold then drag"
+finger up at 330 30
+refresh
+expect actions applied "app: Gesture(PageDrag(Began))", "app: Gesture(PageDrag(Ended))"

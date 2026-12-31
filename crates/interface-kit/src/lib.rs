@@ -118,7 +118,10 @@ pub use form::{
     FormWordsKind, form, form_button, form_group, form_lines, form_row, form_row_across, form_words,
 };
 pub use gesture_values::GestureValuesInEffect;
-pub use gestures::{DragDirection, DragPhase, Gesture, GestureDrag, TouchOutcome};
+pub use gestures::{
+    DragDirection, Gesture, GestureDrag, GesturePhase, GesturePinch, Recognizer, RecognizerAnswer,
+    SecondFinger, Touch, TouchOutcome, TouchPhase,
+};
 pub use header_band::header_band;
 pub use header_button::{HeaderButtonDrawing, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, opens_menu, presses_button};
@@ -139,6 +142,7 @@ pub use paste_control::{PASTE_CONTROL_VERSIONS, paste_control_version_on};
 pub use picked_version::{Version, VersionOnEachPlatform};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use room::uncovered_room;
+pub use second_press::PressAt;
 pub use segmented_control::{
     FormSegment, SEGMENTED_CONTROL_VERSIONS, segmented_control, segmented_control_wanting,
 };

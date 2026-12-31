@@ -1,0 +1,25 @@
+# On the gestures page, the grip takes a finger or a mouse as it goes down, before the page's drag can, and keeps it until it
+# lifts or the platform takes it. A second finger on it moves nothing.
+controls gestures
+host linux desktop
+app area 400 by 300
+
+refresh
+finger down at 340 70
+expect touch won by "grip everything" cancelling "page drag"
+second finger down at 350 70
+second finger moves to 300 70
+second finger up at 300 70
+finger moves to 341 70
+finger up at 341 70
+force frame
+expect actions applied "app: Gesture(GripDrag(Began))", "app: Gesture(GripDrag(Moved))", "app: Gesture(GripDrag(Ended))"
+finger down at 340 70
+finger cancelled at 340 70
+force frame
+expect actions applied "app: Gesture(GripDrag(Began))", "app: Gesture(GripDrag(Cancelled))"
+press at 340 70
+expect touch won by "grip everything"
+release at 340 70
+force frame
+expect actions applied "app: Gesture(GripDrag(Began))", "app: Gesture(GripDrag(Ended))"

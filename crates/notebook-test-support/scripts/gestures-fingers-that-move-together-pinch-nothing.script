@@ -1,0 +1,26 @@
+# On the gestures page, two fingers on the photo that keep their distance drag it and pinch nothing, and the drag follows
+# one of them. Two that come together pinch it, and drag nothing where neither goes to the right.
+controls gestures
+host linux desktop
+app area 400 by 300
+
+refresh
+finger down at 300 260
+second finger down at 340 260
+finger moves to 305 260
+second finger moves to 345 260
+finger moves to 312 260
+second finger moves to 352 260
+expect touch won by "photo drag" cancelling "page drag" leaving "photo pinch"
+second finger up at 352 260
+finger up at 312 260
+refresh
+expect actions applied "app: Gesture(PhotoDrag(Began))", "app: Gesture(PhotoDrag(Ended))"
+finger down at 300 260
+second finger down at 340 260
+second finger moves to 330 260
+expect touch won by "photo pinch" cancelling "page drag"
+second finger up at 330 260
+finger up at 300 260
+refresh
+expect actions applied "app: Gesture(PhotoPinch(Began))", "app: Gesture(PhotoPinch(Ended))"

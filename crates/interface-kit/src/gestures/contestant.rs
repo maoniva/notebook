@@ -7,7 +7,8 @@ use crate::gestures::recognizer::{
     DoubleTapRecognizer, DragRecognizer, HoldRecognizer, Recognizer, RecognizerAnswer,
     TapRecognizer, Touch, TouchPhase,
 };
-use crate::gestures::{Gesture, GestureKind};
+use crate::gestures::{Gesture, GestureKind, GesturePhase, PairOfGestures};
+use crate::view_tree::Sent;
 
 /// A gesture of a view that still takes its touches by the kit's older routing.
 pub enum OlderGesture {
@@ -22,12 +23,14 @@ pub enum OlderGesture {
     Drag(&'static str, Box<dyn Fn(&PointerEvent) -> bool>),
 }
 
-/// What the older routing would do at the moment a contest is asked of: the view whose press would keep a finger that
-/// lifted, which acts on it unless it is disabled, whether a leaf holds the finger, and the view whose menu a rest that is over would open.
+/// What the older routing would do with a touch at the moment its contest is asked.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct OlderRouting {
+    /// The view whose press the finger lifts over. It acts on the press unless it is disabled.
     pub press_kept_by: Option<u64>,
+    /// Whether a leaf holds the finger.
     pub a_leaf_holds_it: bool,
+    /// The view whose menu opens, since the finger has rested on it long enough.
     pub rest_is_over_on: Option<u64>,
 }
 
@@ -85,7 +88,7 @@ impl<A> Contestant<A> {
             GestureKind::Tap(_) => Box::new(TapRecognizer),
             GestureKind::DoubleTap(_) => Box::new(DoubleTapRecognizer),
             GestureKind::Hold(_) => Box::new(HoldRecognizer),
-            GestureKind::Drag { directions, .. } => Box::new(DragRecognizer { directions }),
+            GestureKind::Following(following) => (following.recognizer)(),
         };
         Self {
             view,
@@ -124,6 +127,44 @@ impl<A> Contestant<A> {
             if matches!(gesture.kind, GestureKind::Tap(_)))
     }
 
+    /// Whether it follows its touch until that lifts.
+    pub fn is_following(&self) -> bool {
+        matches!(&self.kind, ContestantKind::Declared(gesture, _)
+            if matches!(gesture.kind, GestureKind::Following(_)))
+    }
+
+    pub fn is_of(&self, gesture: &Rc<Gesture<A>>) -> bool {
+        matches!(&self.kind, ContestantKind::Declared(own, _) if Rc::ptr_eq(own, gesture))
+    }
+
+    pub fn shares_its_gesture_with(&self, other: &Self) -> bool {
+        matches!(&other.kind, ContestantKind::Declared(gesture, _) if self.is_of(gesture))
+    }
+
+    /// Its gesture, when that takes two fingers.
+    pub fn gesture_of_two_fingers(&self) -> Option<&Rc<Gesture<A>>> {
+        match &self.kind {
+            ContestantKind::Declared(gesture, recognizer)
+                if recognizer.waits_for_a_second_finger() =>
+            {
+                Some(gesture)
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether its view declares that its gesture and `other`'s run together.
+    pub fn runs_together_with(&self, other: &Self) -> bool {
+        self.view == other.view && self.pair().is_some() && self.pair() == other.pair()
+    }
+
+    fn pair(&self) -> Option<PairOfGestures> {
+        match &self.kind {
+            ContestantKind::Declared(gesture, _) => gesture.pair,
+            ContestantKind::Scroller(_) | ContestantKind::Older(_) => None,
+        }
+    }
+
     pub fn goes_first(&self) -> bool {
         matches!(&self.kind, ContestantKind::Declared(gesture, _) if gesture.goes_first)
     }
@@ -158,6 +199,22 @@ impl<A> Contestant<A> {
             },
             ContestantKind::Scroller(recognizer) => recognizer.answer(touch),
             ContestantKind::Older(gesture) => gesture.answer(self.view, touch.phase, event, older),
+        }
+    }
+
+    /// What its gesture sends of `touch` at the moment `phase`: a tap, a double tap and a hold only as they win.
+    pub fn sends(&self, phase: GesturePhase, touch: &Touch) -> Option<Sent<A>>
+    where
+        A: Clone,
+    {
+        let ContestantKind::Declared(gesture, _) = &self.kind else {
+            return None;
+        };
+        match &gesture.kind {
+            GestureKind::Tap(sent) | GestureKind::DoubleTap(sent) | GestureKind::Hold(sent) => {
+                (phase == GesturePhase::Began).then(|| sent.clone())
+            }
+            GestureKind::Following(following) => Some((following.sends)(phase, touch)),
         }
     }
 

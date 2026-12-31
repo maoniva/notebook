@@ -1,0 +1,26 @@
+# On the gestures page, the scratch strip has a recognizer that the page wrote and the kit does not know: a finger that goes
+# ten pixels down and comes back. It takes part as the kit's do: it wins over the page's drag once it claims, and loses to it
+# when the finger goes sideways first.
+controls gestures
+host linux desktop
+app area 400 by 300
+
+refresh
+finger down at 60 270
+finger moves to 60 285
+expect touch undecided between "scratch there and back"
+finger moves to 60 270
+expect touch won by "scratch there and back"
+finger up at 60 270
+refresh
+expect actions applied "app: Gesture(Scratch(Began))", "app: Gesture(Scratch(Ended))"
+finger down at 60 270
+finger moves to 80 270
+expect touch won by "page drag" cancelling "scratch there and back"
+finger up at 80 270
+finger down at 60 270
+finger moves to 60 285
+finger up at 60 285
+expect touch won by none
+refresh
+expect actions applied "app: Gesture(PageDrag(Began))", "app: Gesture(PageDrag(Ended))"

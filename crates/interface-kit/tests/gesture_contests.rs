@@ -3,7 +3,7 @@ use host_contract::{
     App, HitKind, HostEventKind, PointerPhase, ScrollAxis, ScrollBar, ScrollerName,
 };
 use interface_kit::{
-    DragDirection, DragPhase, Gesture, Placing, ScrollViewOptions, Style, View, column, leaf,
+    DragDirection, Gesture, GesturePhase, Placing, ScrollViewOptions, Style, View, column, leaf,
     scroll_view, shown_when,
 };
 
@@ -20,13 +20,13 @@ const fn placed(x: f32, y: f32, width: f32, height: f32) -> Style {
     }
 }
 
-fn started(root: fn(&Values) -> View<Action>) -> TestApp {
+pub fn started(root: fn(&Values) -> View<Action>) -> TestApp {
     let mut app = started_app(root, SIZE, 1.0);
     app.draw_frame(frame_at(1));
     app
 }
 
-fn finger(app: &mut TestApp, id: u64, millis: u64, phase: PointerPhase, at_point: Point) {
+pub fn finger(app: &mut TestApp, id: u64, millis: u64, phase: PointerPhase, at_point: Point) {
     app.handle_event(at(
         millis,
         HostEventKind::Pointer(finger_event_of(id, phase, at_point.x, at_point.y)),
@@ -153,7 +153,7 @@ fn dragged_view_a_modal_overlay_comes_over(values: &Values) -> View<Action> {
         column(()).style(sized(100.0, 40.0)).gesture(Gesture::drag(
             &[DragDirection::Right],
             |drag| match drag.phase {
-                DragPhase::Ended => Action::PressedOuter,
+                GesturePhase::Ended => Action::PressedOuter,
                 _ => Action::PressedInner,
             },
         )),

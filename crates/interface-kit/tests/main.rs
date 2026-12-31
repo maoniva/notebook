@@ -96,6 +96,7 @@ mod styled_views;
 mod support;
 mod text_field_edges;
 mod text_field_views;
+mod two_finger_gestures;
 mod view_tree;
 mod view_tree_keys;
 mod views_by_key;

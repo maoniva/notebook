@@ -28,20 +28,18 @@ impl HeldPress {
 }
 
 /// A press that sends its action when let go over its view: the pointer holding it, the path of the view it went down on,
-/// which keeps it, and the view it holds, none once that view is disabled.
+/// which keeps it and by which its place is found when the pointer moves, and the view it holds, none once that view is disabled.
 pub struct ReleasePress<A> {
     pub(super) pointer: PointerId,
     pub(super) kept_by: u64,
     pub(super) view: Option<HeldView<A>>,
 }
 
-/// The view a release press holds: what it sends when let go over it, the view's held value, and the view's path, by
-/// which its place is found when the pointer moves.
+/// The view a release press holds: what it sends when let go over it, and the view's held value.
 pub struct HeldView<A> {
     pub(super) action: Sent<A>,
     pub(super) haptic: Option<Haptic>,
     pub(super) held: Reactive<bool>,
-    pub(super) path: u64,
     pub(super) finger_still: Option<FingerHeldStill>,
 }
 
@@ -111,7 +109,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         else {
             return false;
         };
-        let over = (press.view.as_ref()).is_some_and(|view| self.is_over_held_view(view, pointer));
+        let over = press.view.is_some() && self.is_over_pressed_view(press, pointer);
         match pointer.phase {
             PointerPhase::Enter | PointerPhase::Move => {
                 press.show_held(over);
@@ -157,16 +155,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         pointer: PointerId,
         event: &HostEvent,
     ) -> Option<RestOnAView> {
-        let view = (self.release_press.as_ref())
-            .filter(|press| press.holds(pointer))?
-            .view
-            .as_ref()
-            .filter(|view| view.held.is_live())?;
+        let press = (self.release_press.as_ref()).filter(|press| press.holds(pointer))?;
+        let view = (press.view.as_ref()).filter(|view| view.held.is_live())?;
         let finger = view
             .finger_still
             .filter(|_| !self.resting_finger_leaves_by(event))?;
         Some(RestOnAView {
-            view: view.path,
+            view: press.kept_by,
             is_over_at: finger.opens_menu_at,
         })
     }
@@ -196,19 +191,19 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let HostEventKind::Pointer(pointer) = &event.kind else {
             return false;
         };
-        let Some(view) = (self.release_press.as_ref())
+        let Some((press, view)) = (self.release_press.as_ref())
             .filter(|press| press.holds(pointer.pointer))
-            .and_then(|press| press.view.as_ref())
+            .and_then(|press| Some((press, press.view.as_ref()?)))
         else {
             return false;
         };
-        let over = self.is_over_held_view(view, pointer);
+        let over = self.is_over_pressed_view(press, pointer);
         pointer.phase == PointerPhase::Cancel
             || (view.finger_if_over_view_and_still_at(pointer.position, over)).is_none()
     }
 
-    fn is_over_held_view(&self, view: &HeldView<A>, pointer: &PointerEvent) -> bool {
-        self.press_of_path_is_over(view.path, pointer.position, pointer.kind)
+    fn is_over_pressed_view(&self, press: &ReleasePress<A>, pointer: &PointerEvent) -> bool {
+        self.press_of_path_is_over(press.kept_by, pointer.position, pointer.kind)
             .unwrap_or(false)
     }
 
@@ -220,8 +215,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     pub(super) fn let_go_of_release_press_on_a_view_that_lets_go(&mut self) {
         let lets_go = (self.release_press.as_ref())
-            .and_then(|press| press.view.as_ref())
-            .is_some_and(|view| self.view_of_path_lets_go(view.path));
+            .is_some_and(|press| press.view.is_some() && self.view_of_path_lets_go(press.kept_by));
         if lets_go && let Some(press) = &mut self.release_press {
             press.show_held(false);
             press.view = None;

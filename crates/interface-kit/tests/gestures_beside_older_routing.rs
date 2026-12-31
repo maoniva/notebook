@@ -86,6 +86,29 @@ fn a_slider_keeps_its_sideways_drag_from_a_view_around_it_that_declares_one() {
     assert!(!sent.contains(&Action::PressedOuter));
 }
 
+fn slider_in_a_view_that_takes_everything(values: &Values) -> View<Action> {
+    column((
+        column((slider_sending_inner(50),))
+            .named("outer")
+            .style(sized(200.0, 40.0))
+            .gesture(Gesture::everything(|_| Action::PressedOuter)),
+        presses(values),
+    ))
+}
+
+#[test]
+fn a_view_that_takes_everything_leaves_the_slider_in_it_no_press() {
+    let mut app = started(slider_in_a_view_that_takes_everything);
+
+    finger(&mut app, 1, 10, PointerPhase::Down, Point::new(100.0, 10.0));
+    finger(&mut app, 1, 20, PointerPhase::Up, Point::new(100.0, 10.0));
+
+    assert_eq!(
+        presses_drawn(&mut app, 30),
+        [Action::PressedOuter, Action::PressedOuter]
+    );
+}
+
 fn tap_beside_a_slider(values: &Values) -> View<Action> {
     column((
         column(())
