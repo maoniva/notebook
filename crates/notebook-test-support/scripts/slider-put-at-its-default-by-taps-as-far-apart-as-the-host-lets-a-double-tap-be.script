@@ -15,6 +15,17 @@ force frame
 expect slider "Amount" reads "60%"
 expect no actions applied
 
+# Taps 16 across and 16 down from each other are 22.6 apart in a straight line.
+wait 600 ms
+finger down at 70 604
+finger up at 70 604
+wait 100 ms
+finger down at 86 620
+finger up at 86 620
+force frame
+expect slider "Amount" reads "60%"
+expect no actions applied
+
 wait 600 ms
 finger down at 60 612
 finger up at 60 612

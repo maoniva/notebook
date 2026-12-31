@@ -41,7 +41,7 @@ pub struct PointerGestureValues {
     pub hold_time: Option<Duration>,
     /// How far the pointer may move from where it went down and still hold.
     pub hold_movement: Option<f32>,
-    /// How far apart two taps may be and still be a double tap.
+    /// How far apart, in a straight line, two taps may be and still be a double tap.
     pub double_tap_distance: Option<f32>,
 }
 

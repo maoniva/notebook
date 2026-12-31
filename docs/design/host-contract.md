@@ -150,7 +150,7 @@ platform has none, and then the kit's own counts (`GestureValuesInEffect` in `in
 | `drag_distance: Option<f32>` | How far the pointer goes before it drags | 10 | 10 | 4 |
 | `hold_time: Option<Duration>` | How long it rests before it holds | 0.5 s | 0.5 s | 0.5 s |
 | `hold_movement: Option<f32>` | How far it may move and still hold | 10 | 10 | 4 |
-| `double_tap_distance: Option<f32>` | How far apart two taps of a double tap may be | 45 | 45 | 4 |
+| `double_tap_distance: Option<f32>` | How far apart, in a straight line, two taps of a double tap may be | 45 | 45 | 4 |
 
 Linux and macOS give none, and iOS none for a mouse. The double tap's time is `Preferences::double_click_interval`.
 Where iOS's come from, and which gestures take them, is in `docs/design/gestures.md`, "Gesture values". The test host

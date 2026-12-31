@@ -18,6 +18,6 @@ impl PressAt {
     }
 
     pub fn is_near(self, point: Point, distance: f32) -> bool {
-        (point.x - self.point.x).abs() <= distance && (point.y - self.point.y).abs() <= distance
+        self.point.distance_to(point) <= distance
     }
 }
