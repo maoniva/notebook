@@ -1,0 +1,19 @@
+# With a finger, a slider goes to its default as the second of two taps lifts. A second touch that drags sideways in place
+# of lifting is a drag, which moves the slider from where it was.
+
+controls form
+host ios
+app area 240 by 700
+
+refresh
+finger down at 60 612
+finger up at 60 612
+wait 100 ms
+finger down at 60 612
+finger moves to 72 612
+finger moves to 80 612
+force frame
+expect slider "Amount" reads "70%"
+finger up at 80 612
+force frame
+expect slider "Amount" reads "70%"

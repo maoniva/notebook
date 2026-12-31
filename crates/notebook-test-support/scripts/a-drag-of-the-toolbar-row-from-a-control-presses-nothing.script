@@ -1,0 +1,23 @@
+# On the iPhone a sideways drag that starts on a control of the toolbar scrolls the toolbar's row and presses nothing. A tap
+# there presses the control.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+platform selects 0 to 5
+platform asks for edit menu
+refresh
+expect control for bold at 148 305, 38 by 38
+expect scroller "toolbar row" at 0 of 817
+finger pans 60 pixels left at 167 324
+refresh
+expect scroller "toolbar row" at 60 of 817
+expect note 1 blocks body "Lunch with Sam on March 14 at noon."
+expect control for bold at 88 305, 38 by 38
+tap at 107 324
+expect note 1 blocks body "Lunch with Sam on March 14 at noon." bold 0 to 5
+refresh

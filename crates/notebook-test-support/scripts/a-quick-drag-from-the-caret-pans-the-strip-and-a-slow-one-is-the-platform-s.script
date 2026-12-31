@@ -1,0 +1,42 @@
+# On the iPhone the caret is no selection handle (#1008): a quick sideways flick that starts on it changes pane, as one
+# anywhere else on the text does, and moves no caret. In a slow drag the platform says it drags the selection before the
+# finger has gone 12, and from then on the finger moves the caret and no pane.
+
+note
+  body "Lunch with Sam on March 14 at noon."
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+platform selects 5 to 5
+expect caret rect at 5 answered at 72 346 2 by 26
+expect hit kind at 73 359 text
+finger down at 73 359
+wait 16 ms
+finger moves to 93 359
+wait 16 ms
+finger moves to 173 359
+expect strip offset 80
+finger up at 173 359
+wait 1000 ms
+refresh
+expect strip offset 400
+expect caret at note 1 block 1 offset 5
+finger pans 300 pixels left at 350 500
+wait 1000 ms
+refresh
+expect strip offset 0
+
+finger down at 73 359
+wait 200 ms
+finger moves to 81 359
+platform starts dragging the selection
+platform selects 6 to 6
+finger moves to 133 359
+platform selects 12 to 12
+expect strip offset 0
+finger up at 133 359
+platform stops dragging the selection
+expect strip offset 0
+expect caret at note 1 block 1 offset 12

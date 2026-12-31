@@ -1,0 +1,19 @@
+# On the iPhone a misspelled word takes a tap for its spellings and leaves a drag up or down that starts on it to the
+# platform's scrolling, which opens nothing.
+
+note
+  body "The first note."
+note
+  body "Did you recieve it?"
+host ios that finds misspelled words
+app area 390 by 844
+launched at 2026-12-25 09:00:00
+
+refresh
+refresh
+expect hit kind at 115 377 text-taking-taps
+finger pans 100 pixels down at 115 377
+refresh
+expect viewport offset 745
+expect no menu "recieve"
+expect hit kind at 115 477 text-taking-taps
