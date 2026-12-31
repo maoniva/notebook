@@ -115,8 +115,6 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    /// The views inside this one from the topmost down to the first that declares a gesture at `point`, since what lies
-    /// behind that one takes no part in a touch there.
     pub(super) fn children_down_to_a_gesture_at(
         &self,
         point: Point,

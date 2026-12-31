@@ -36,7 +36,7 @@ const LINES: usize = 20;
 const LINE_HEIGHT: f32 = 20.0;
 
 /// A gesture that the gestures page's views declare, or its buttons' presses, by who won.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GestureAction {
     /// The card's tap won.
     CardTap,
@@ -83,7 +83,7 @@ impl GestureAction {
 }
 
 /// What the gestures page keeps: which gesture won last, and whether the page is covered.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GesturesPageModel {
     winner: Option<&'static str>,
     covered: bool,

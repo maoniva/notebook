@@ -55,9 +55,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .min()
     }
 
-    /// Lets time pass for the touches that are down, up to `event`: to when a touch did what the event tells of it, and
-    /// to the event's time for the others.
-    pub(super) fn let_time_pass_in_contests(&mut self, event: &HostEvent) {
+    pub(super) fn let_time_pass_for_fingers(&mut self, event: &HostEvent) {
+        self.take_finger_held(event.time);
+        self.let_time_pass_in_contests(event);
+    }
+
+    fn let_time_pass_in_contests(&mut self, event: &HostEvent) {
         for place in 0..self.contests.under_way.len() {
             let contest = &self.contests.under_way[place];
             let last = *contest.last_event();
@@ -68,8 +71,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    /// Begins the contest of the touch that `event` puts down, where a view declares a gesture that takes part, and says
-    /// whether it did.
     pub(super) fn begin_contest(&mut self, event: &HostEvent) -> bool {
         let Some(pointer) = pointer_of(event).filter(|pointer| {
             pointer.phase == PointerPhase::Down && pointer.button == Some(PointerButton::Primary)
@@ -102,8 +103,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         true
     }
 
-    /// Whether the press `event` that began a contest is the contest's alone, as a mouse's is: all it does beside is move
-    /// the focus.
     pub(super) fn contest_keeps_from_its_down(&mut self, event: &HostEvent) -> bool {
         let Some(mouse) = pointer_of(event).filter(|pointer| pointer.kind == PointerKind::Mouse)
         else {
@@ -113,8 +112,6 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         true
     }
 
-    /// Gives `event` to the contest of its touch, and says whether the touch is the contest's alone, so that nothing of
-    /// the older routing hears of it: once a declared gesture won, and for a mouse throughout.
     pub(super) fn contest_keeps(&mut self, event: &HostEvent) -> bool {
         let Some(pointer) = pointer_of(event).filter(|pointer| pointer.phase != PointerPhase::Down)
         else {
@@ -151,15 +148,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         keeps
     }
 
-    /// Whether a declared gesture may still win the touch of `event`.
     pub(super) fn is_in_an_undecided_contest(&self, event: &HostEvent) -> bool {
         pointer_of(event).is_some_and(|pointer| {
             self.contest_standing_of(pointer.pointer) == ContestOfFinger::Undecided
         })
     }
 
-    /// Ends the contests of touches that a gesture of the older routing took: a view's press that acts as it goes down,
-    /// a drag, the panes' pan or a row's swipe.
     pub(super) fn end_contests_the_older_routing_won(&mut self) {
         for place in 0..self.contests.under_way.len() {
             let contest = &self.contests.under_way[place];

@@ -151,7 +151,6 @@ impl<A> Gesture<A> {
 }
 
 impl<B: 'static> Gesture<B> {
-    /// The gesture, what it sends mapped into `A` at a boundary.
     pub(crate) fn across<A: 'static>(self, map: &SentMap<B, A>) -> Gesture<A> {
         let kind = match self.kind {
             GestureKind::Tap(sent) => GestureKind::Tap(map.sent(sent)),

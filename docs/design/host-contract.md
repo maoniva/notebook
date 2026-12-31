@@ -1324,6 +1324,7 @@ App::hit_kind(&self, point: Point) -> HitKind       // Text, TextTakingTaps, Sel
                                                     // ControlLettingPans, Toolbar, KeepsPans or Background
 App::is_bare_paper(&self, point: Point) -> bool     // by default, whether hit_kind answers Background
 App::leaves_finger_to_platform_view(&self, point: Point) -> bool    // by default true; under "Whose a finger is"
+App::contest_of_finger(&self, finger: PointerId) -> ContestOfFinger    // by default LeftToThePlatform; docs/design/gestures.md
 ```
 
 A host whose platform runs its own gestures over the text (`handles_selection_gestures`, iOS's

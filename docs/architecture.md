@@ -100,10 +100,10 @@ These are words for how the code is built. They are defined here and kept out of
   area, and an **upper surface** lies over a platform view (`docs/design/native-views.md`). It is no layer, which is a
   part of the display list.
 - **Recognizer**: what watches a touch for one gesture and answers "still deciding", "mine" or "not mine"
-  (`docs/design/gestures.md`). No code follows this word or the next three, to gesture values, yet.
+  (`docs/design/gestures.md`).
 - **Gesture claim**: a recognizer's "mine". It is no generation run's claim, which the glossary has.
 - **Gesture contest**: how one recognizer wins among those a finger may be for (ADR 0027).
-- **Gesture values**: the distances and times by which gestures are told apart, which a host provides.
+- **Gesture values**: the distances and times by which gestures are told apart. The kit has its own, which a host is to provide (#1175).
 - **Style**: how a view asks to be laid out, in the kit's own type.
 - **Shell**: `NotebookShell` in `notebook-app`, what is left of the app from before the kit's app: the state and the
   code the notebook view's leaf and the app's views share, behind one shared cell. It shrinks as the views

@@ -618,6 +618,9 @@ content where there is room, and scrolls in what room there is where there is no
   overlay's leaf takes each pointer, key, text command and scroll before any view, and one it takes
   lets go of what held the pointer under it. The topmost open overlay of several views is offered them first too, by the
   rules the views of the tree follow, and what it does not take goes on under it ("Views and components", #720).
+- Where a view declares gestures (`View::gesture`, #1174), a touch is settled by the contest of
+  `docs/design/gestures.md` instead, beside the routing above for the views that declare none. What lies behind a view
+  that declares one takes no part, whichever way it takes its touches.
 - The focus follows the rules of "The keyboard's focus", with the focus order read
   from the tree. The kit draws the focus ring.
 - `App::hit_kind` is answered by hit testing the tree, each view saying what kind it is, with the background as the

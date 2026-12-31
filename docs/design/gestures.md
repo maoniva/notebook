@@ -1,9 +1,34 @@
 # Gestures: one contest for every touch
 
 How a view says which gestures it takes and how one of them wins (ADR 0027). Settled with the owner on #1074, for the
-spec #1159. **Nothing here is built**: `docs/design/host-contract.md`, "What lies under a point", and
-`docs/design/components.md`, "Events and the focus", say what the code does now. `docs/architecture.md` defines the
-words.
+spec #1159. **The contest is built and Notebook does not use it yet** (#1174). "What is built" says how far it goes. For
+the gestures of Notebook, `docs/design/host-contract.md`, "What lies under a point", and `docs/design/components.md`,
+"Events and the focus", say what the code does now. `docs/architecture.md` defines the words.
+
+## What is built
+
+A view declares its gestures with `View::gesture`: `Gesture::tap`, `double_tap`, `hold` and `drag`, whose `only_while`
+names a condition and `goes_first` an exception with its reason. `crates/interface-kit/src/gestures/` holds the
+recognizers and the contest, and `KitApp` runs one for each touch that goes down where a view declares a gesture. The
+page `controls gestures` of the kit's test app shows them. What the design leaves open is settled so:
+
+- **A tap is soon enough** while the hold's time has not passed, and near enough while the finger has not gone the drag
+  distance.
+- **A double tap** follows the tap before it by the time between their going down. The two need only a view in common
+  whose gestures took part in both. A third tap begins anew.
+- **A drag's direction** is the one the finger has gone farthest in once it has gone the drag distance that way. It is
+  decided once.
+- **A condition** is read as the gesture would win. One that does not hold then puts the gesture out of the contest.
+- **One that goes first** wins over the others that would win at the same moment. It holds none of them up.
+- **A mouse** holds nothing, and its tap has no time limit.
+- **A view that goes** while its touch is undecided takes its gestures with it, and a modal overlay that opens over them
+  does the same.
+- **The older routing** takes part beside it. A press of a view that has not moved is a contestant at its view's place,
+  which wins as the finger lifts. A press sent as the finger goes down, a drag, a row's swipe or the panes' pan ends the
+  contest when it takes the finger, and a declared gesture that wins cancels whatever the older routing had begun there.
+
+A host reads `App::contest_of_finger`, which says whether a gesture of the app's may still win, has won, or leaves the
+finger to the platform. It takes a finger away with `PointerPhase::Cancel`, as before. So far only the test host asks.
 
 ## A recognizer
 
@@ -99,7 +124,9 @@ is.
 
 ## Testing
 
-The test host has stand-ins for the platform's gestures, and a script can expect who won a touch and who was cancelled.
+The test host has stand-ins for the platform's gestures: a scroller's pan, which waits for the app's contest, and a hold
+and a sideways drag, which do not. A script can expect who won a touch and who was cancelled, which are all that were
+still in the contest as the winning moment came (`docs/design/scripts.md`, `expect touch won by`).
 Only UIKit's side of the contest needs the simulator.
 
 ## How the gestures move

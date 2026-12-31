@@ -302,8 +302,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         self.take_written_text_input();
         self.requests.wakes_asked.follow_wake(event);
-        self.take_finger_held(event.time);
-        self.let_time_pass_in_contests(event);
+        self.let_time_pass_for_fingers(event);
         self.open_menu_under_a_resting_finger(event);
         self.follow_window_focus(event);
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
