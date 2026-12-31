@@ -4,7 +4,6 @@ use geometry::{Point, Rect, Size};
 use host_contract::{
     Capitalize, HitKind, HostEvent, HostEventKind, HostState, InputChanges, InputContentType,
     InputOffset, InputRange, InputSelection, KeyConventions, KeyEvent, ReturnKey, TextCommand,
-    TextInputDocument,
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, StyledRange, TextStyle};
 
