@@ -295,3 +295,17 @@ impl<A> interface_kit::Leaf<A> for ModalLeaf {
         true
     }
 }
+
+/// How far each group of `items` is moved from where it lies, the outer ones first, those in clips too.
+pub fn gather_group_offsets(items: &DisplayList, offsets: &mut Vec<geometry::Vector>) {
+    for item in items.items() {
+        match item {
+            DisplayItem::Group(group) => {
+                offsets.push(group.offset);
+                gather_group_offsets(&group.items, offsets);
+            }
+            DisplayItem::Clip { items, .. } => gather_group_offsets(items, offsets),
+            _ => {}
+        }
+    }
+}

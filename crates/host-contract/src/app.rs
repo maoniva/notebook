@@ -2,8 +2,8 @@ use drawing::DisplayList;
 use geometry::{Point, Rect, Scale, Size};
 
 use crate::{
-    HeldRow, HeldRowId, HostEvent, HostRequest, HostTime, PointerId, SheetFrame, TextInputDocument,
-    ThreadWaker, WindowPlace,
+    HeldRow, HeldRowId, HostEvent, HostRequest, HostTime, PointerId, ScrollerName, SheetFrame,
+    TextInputDocument, ThreadWaker, WindowPlace,
 };
 
 /// The app's side of the contract, which a host runs.
@@ -87,6 +87,13 @@ pub trait App {
         ContestOfFinger::LeftToThePlatform
     }
 
+    /// Whether the scroller named `scroller` may take a finger that goes down at a point of its region. It may not where
+    /// an overlay or the toolbar of the app's lies over it and keeps the finger, though it may take one from an overlay
+    /// or a toolbar it is part of itself (`docs/design/gestures.md`, "The contest"). By default it may.
+    fn scroller_may_take_finger(&self, _point: Point, _scroller: ScrollerName) -> bool {
+        true
+    }
+
     /// Moves every request the app queued since the last drain onto the end of `requests`, oldest first.
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
 
@@ -151,6 +158,10 @@ impl<T: App + ?Sized> App for Box<T> {
 
     fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
         (**self).place_of_row(row)
+    }
+
+    fn scroller_may_take_finger(&self, point: Point, scroller: ScrollerName) -> bool {
+        (**self).scroller_may_take_finger(point, scroller)
     }
 
     fn contest_of_finger(&self, finger: PointerId) -> ContestOfFinger {

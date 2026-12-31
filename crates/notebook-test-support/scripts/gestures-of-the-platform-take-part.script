@@ -1,7 +1,8 @@
 # On the gestures page, on a host with scrollers and gestures of its own, stand-ins for the platform's gestures take part
 # in each touch. The scroller's pan waits until none of the app's gestures can win, and then moves the lines and takes
 # the finger from the app. A hold and a sideways drag of the platform's wait for nothing: the first to begin wins, and
-# the app's win only if they claim first.
+# the app's win only if they claim first. On the cover, which takes only a tap, the platform's sideways drag wins, and the
+# scroller under the cover takes no part.
 controls gestures
 host ios
 app area 400 by 300
@@ -10,6 +11,7 @@ refresh
 platform takes part with scrolls
 platform takes part with a hold in 20 100 160 by 120
 platform takes part with sideways drags in 200 100 160 by 120
+platform takes part with sideways drags in 20 20 160 by 60
 finger down at 60 200
 expect touch undecided between "pull drag", "page drag", "platform scroll of lines", "platform hold"
 finger moves to 60 170
@@ -35,6 +37,25 @@ finger down at 240 180
 finger moves to 240 200
 expect touch won by none
 finger up at 240 200
+finger down at 240 180
+expect touch undecided between "tile tap", "page drag", "platform sideways drag"
+finger moves to 280 180
+expect touch won by "page drag" cancelling "tile tap", "platform sideways drag"
+finger up at 280 180
 finger down at 60 200
 finger cancelled at 60 200
 expect touch won by none cancelling "pull drag", "page drag"
+finger down at 210 30
+finger up at 210 30
+refresh
+finger down at 60 180
+expect touch undecided between "cover tap", "platform hold"
+finger moves to 60 140
+expect touch won by none
+finger up at 60 140
+expect scroller lines at 40 of 400
+finger down at 60 40
+expect touch undecided between "cover tap", "platform sideways drag"
+finger moves to 100 40
+expect touch won by "platform sideways drag"
+finger up at 100 40

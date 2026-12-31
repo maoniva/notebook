@@ -75,6 +75,7 @@ impl KitScroller {
         match pointer.phase {
             PointerPhase::Down => {
                 self.finger = self.in_region(pointer.position).then_some(FingerDrag {
+                    pointer: pointer.pointer,
                     pressed_at: at,
                     offset_before: self.offset,
                     dragging: false,
@@ -92,6 +93,13 @@ impl KitScroller {
                     self.let_go(time);
                 }
                 dragged
+            }
+            PointerPhase::Cancel
+                if self
+                    .finger
+                    .is_some_and(|finger| finger.pointer != pointer.pointer) =>
+            {
+                false
             }
             PointerPhase::Cancel => {
                 let dragged = self.finger.take().is_some_and(|finger| finger.dragging);

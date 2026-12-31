@@ -1,11 +1,11 @@
 use geometry::{Point, Rect};
 use host_contract::{
     App, ContestOfFinger, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind,
-    HostEvent, HostEventKind, HostRequest, HostTime, PointerId, TextInputDocument,
+    HostEvent, HostEventKind, HostRequest, HostTime, PointerId, ScrollerName, TextInputDocument,
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
-    RevealPace, RowReveal, SliderChange, TouchOutcome, View,
+    RevealPace, RowReveal, SliderChange, View,
 };
 use reactive_values::{Derived, Reactive, Readable, derived};
 use std::collections::BTreeMap;
@@ -21,6 +21,7 @@ use crate::gestures_page::{GestureAction, GesturesPageModel, GesturesPageValues,
 use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
 use crate::menu_page::{MenuPageValues, OpenMenu, chosen_words, menu_page};
 mod applying_overlay_pages;
+mod touches;
 
 use crate::overlay_page::{
     MenuAndDialogValues, OverlayAction, OverlayPageModel, OverlayPageValues, overlay_page,
@@ -433,14 +434,6 @@ impl ControlsApp {
     }
 }
 
-impl ControlsApp {
-    /// How the contest of the last touch stands or ended, as [`KitApp::last_touch`] says.
-    #[must_use]
-    pub fn last_touch(&self) -> Option<TouchOutcome> {
-        self.kit.last_touch()
-    }
-}
-
 impl App for ControlsApp {
     fn handle_event(&mut self, event: HostEvent) -> EventOutcome {
         self.kit.handle_event(event)
@@ -480,6 +473,10 @@ impl App for ControlsApp {
 
     fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
         self.kit.place_of_row(row)
+    }
+
+    fn scroller_may_take_finger(&self, point: Point, scroller: ScrollerName) -> bool {
+        self.kit.scroller_may_take_finger(point, scroller)
     }
 
     fn contest_of_finger(&self, finger: PointerId) -> ContestOfFinger {

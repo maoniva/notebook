@@ -15,7 +15,7 @@ const HELD_FOR: Duration = Duration::from_millis(500);
 /// `docs/design/gestures.md` says, "The platform's gestures".
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum PlatformGesture {
-    /// The pan of each scroller under the finger, along its axis, from 10 points on. It waits until no gesture of the
+    /// The pan of each scroller under the finger that [`App::scroller_may_take_finger`] leaves it to, along its axis, from 10 points on. It waits until no gesture of the
     /// app's may still win.
     ScrollerPans,
     /// A hold of half a second in a region, as text selection's or the lift of a held row, which waits for nothing.
@@ -71,8 +71,8 @@ pub(super) struct PlatformGestures {
 }
 
 impl<A: App> TestHost<A> {
-    /// Has a stand-in for a gesture of the platform's take part in every finger's touch from here on. Without one, each
-    /// finger's events go to the app as they are sent.
+    /// Has a stand-in for a gesture of the platform's take part in each touch of a finger from here on, but for one that goes
+    /// down while another finger is down. Without one, each finger's events go to the app as they are sent.
     pub fn let_platform_gesture_take_part(&mut self, gesture: PlatformGesture) {
         self.platform_gestures.taking_part.push(gesture);
     }
@@ -160,6 +160,7 @@ impl<A: App> TestHost<A> {
                 PlatformGesture::ScrollerPans => waiting.extend(
                     (self.scrollers.iter().rev())
                         .filter(|scroller| scroller.region.contains(at))
+                        .filter(|scroller| self.app.scroller_may_take_finger(at, scroller.name))
                         .map(|scroller| GestureOfTouch::ScrollerPan(scroller.name, scroller.axis)),
                 ),
                 PlatformGesture::HoldIn(region) if region.contains(at) => {

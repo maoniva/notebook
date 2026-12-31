@@ -26,6 +26,12 @@ impl<A> PointerFollowing<A> {
     }
 }
 
+impl<A> PointerFollowing<A> {
+    pub fn is_pressed_by(&self, pointer: PointerId) -> bool {
+        (self.pressed.as_ref()).is_some_and(|(pressed, _)| *pressed == pointer)
+    }
+}
+
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn send_any_pointer(&mut self, event: &HostEvent) {
         if let (HostEventKind::Pointer(pointer), Some(every_event)) =

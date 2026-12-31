@@ -1,6 +1,6 @@
 # On the gestures page, a button whose press goes by the kit's older routing lies in a tile that declares a tap, on the
 # page that declares a drag. A tap on the button is the button's alone, and one beside it the tile's. A drag that starts
-# on the button is the page's, and lets go of the button.
+# on the button is the page's, and lets go of the button. One that lifts off the button, up from it, presses nothing.
 controls gestures
 host linux desktop
 app area 400 by 300
@@ -27,3 +27,9 @@ expect actions applied "app: Gesture(PageDrag(Began))", "app: Gesture(PageDrag(M
 click button "Older"
 refresh
 expect actions applied "app: Gesture(OlderPress)"
+finger down at 240 125
+finger moves to 240 105
+finger up at 240 105
+expect touch won by none
+force frame
+expect no actions applied

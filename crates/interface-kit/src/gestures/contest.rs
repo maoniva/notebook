@@ -1,13 +1,10 @@
-use std::rc::Rc;
 use std::time::Duration;
 
-use host_contract::{HostTime, PointerEvent, PointerId, ScrollAxis};
+use host_contract::{HostTime, PointerEvent, PointerId};
 
-use crate::gestures::recognizer::{
-    DoubleTapRecognizer, DragRecognizer, GestureValues, HoldRecognizer, OlderPressRecognizer,
-    Recognizer, RecognizerAnswer, TapRecognizer, Touch, TouchPhase,
-};
-use crate::gestures::{DragPhase, Gesture, GestureDrag, GestureKind};
+use crate::gestures::contestant::{Contestant, ContestantKind, OlderRouting};
+use crate::gestures::recognizer::{GestureValues, RecognizerAnswer, Touch, TouchPhase};
+use crate::gestures::{DragPhase, GestureDrag, GestureKind};
 use crate::second_press::PressAt;
 use crate::view_tree::Sent;
 
@@ -17,7 +14,8 @@ use crate::view_tree::Sent;
 pub struct TouchOutcome {
     /// The gesture that won.
     pub winner: Option<String>,
-    /// Those that were still in the contest as the moment came in which another won or the platform took the touch away.
+    /// Those that were still in the contest as the moment came in which another won or the touch was taken from them all,
+    /// by the platform or by a modal overlay that opened, and those whose view went before that.
     pub cancelled: Vec<String>,
     /// Those that are still deciding.
     pub deciding: Vec<String>,
@@ -30,101 +28,19 @@ pub struct LastTap {
     views: Vec<u64>,
 }
 
-/// Whose gesture a contestant is.
-pub enum ContestantKind<A> {
-    /// One a view declares.
-    Declared(Rc<Gesture<A>>),
-    /// The drag of a scroller the kit scrolls itself.
-    Scroller,
-    /// A press of a view that still takes its touches by the kit's older routing.
-    OlderPress,
-}
-
-/// A recognizer in a contest, with the view it is of.
-pub struct Contestant<A> {
-    view: u64,
-    view_name: String,
-    kind: ContestantKind<A>,
-    recognizer: Box<dyn Recognizer>,
-}
-
-impl<A> Contestant<A> {
-    pub fn declared(view: u64, view_name: String, gesture: &Rc<Gesture<A>>) -> Self {
-        let recognizer: Box<dyn Recognizer> = match &gesture.kind {
-            GestureKind::Tap(_) => Box::new(TapRecognizer),
-            GestureKind::DoubleTap(_) => Box::new(DoubleTapRecognizer),
-            GestureKind::Hold(_) => Box::new(HoldRecognizer),
-            GestureKind::Drag { directions, .. } => Box::new(DragRecognizer { directions }),
-        };
-        Self {
-            view,
-            view_name,
-            kind: ContestantKind::Declared(Rc::clone(gesture)),
-            recognizer,
-        }
-    }
-
-    pub fn scroller(view: u64, view_name: String, axis: ScrollAxis) -> Self {
-        Self {
-            view,
-            view_name,
-            kind: ContestantKind::Scroller,
-            recognizer: Box::new(DragRecognizer::along(axis)),
-        }
-    }
-
-    pub fn older_press(view: u64, view_name: String) -> Self {
-        Self {
-            view,
-            view_name,
-            kind: ContestantKind::OlderPress,
-            recognizer: Box::new(OlderPressRecognizer),
-        }
-    }
-
-    pub const fn is_declared(&self) -> bool {
-        matches!(self.kind, ContestantKind::Declared(_))
-    }
-
-    const fn is_scroller(&self) -> bool {
-        matches!(self.kind, ContestantKind::Scroller)
-    }
-
-    fn goes_first(&self) -> bool {
-        matches!(&self.kind, ContestantKind::Declared(gesture) if gesture.goes_first)
-    }
-
-    fn may_win_now(&self) -> bool {
-        match &self.kind {
-            ContestantKind::Declared(gesture) => {
-                gesture.only_while.as_ref().is_none_or(|holds| holds())
-            }
-            ContestantKind::Scroller | ContestantKind::OlderPress => true,
-        }
-    }
-
-    fn answer(&mut self, touch: &Touch) -> RecognizerAnswer {
-        match self.recognizer.answer(touch) {
-            RecognizerAnswer::Mine if !self.may_win_now() => RecognizerAnswer::NotMine,
-            answer => answer,
-        }
-    }
-
-    fn name(&self) -> String {
-        let gesture = match &self.kind {
-            ContestantKind::Declared(gesture) => gesture.kind.words(),
-            ContestantKind::Scroller => "scroll",
-            ContestantKind::OlderPress => "press",
-        };
-        format!("{} {gesture}", self.view_name)
-    }
-}
-
 enum Standing<A> {
     Undecided,
     WonBy(Contestant<A>),
     WonByTheOlderRouting,
     TakenAway,
+}
+
+/// What a touch just did: its phase, the last event the app was told of it, and when it did it.
+#[derive(Clone, Copy, Debug)]
+pub struct TouchMoment {
+    pub phase: TouchPhase,
+    pub event: PointerEvent,
+    pub time: HostTime,
 }
 
 /// What asking a contest's recognizers came to: whether a declared gesture won just now, and the scrollers that are out
@@ -141,6 +57,7 @@ pub struct Contest<A> {
     last_event: PointerEvent,
     last_tap: Option<LastTap>,
     views: Vec<u64>,
+    is_a_tap_so_far: bool,
     deciding: Vec<Contestant<A>>,
     cancelled: Vec<String>,
     standing: Standing<A>,
@@ -169,6 +86,7 @@ impl<A: Clone> Contest<A> {
             last_tap: last_tap
                 .filter(|tap| went_down.follows(tap.went_down, double_click_interval, distance)),
             views,
+            is_a_tap_so_far: true,
             deciding: contestants,
             cancelled: Vec::new(),
             standing: Standing::Undecided,
@@ -204,22 +122,32 @@ impl<A: Clone> Contest<A> {
         let values = GestureValues::of(self.last_event.kind);
         self.deciding
             .iter()
-            .filter_map(|one| one.recognizer.asks_again_at(self.went_down.time, &values))
+            .filter_map(|one| one.asks_again_at(self.went_down.time, &values))
             .min()
     }
 
-    /// Asks every recognizer still deciding what it makes of the touch, which just did `phase` with `event` at `time`.
-    /// Of those that claim it at once, one that goes first wins, and the innermost otherwise.
-    pub fn ask(&mut self, phase: TouchPhase, event: &PointerEvent, time: HostTime) -> Asked {
-        self.last_event = *event;
+    /// The views of the scrollers still in the contest.
+    pub fn scrollers(&self) -> Vec<u64> {
+        scrollers_among(&self.deciding)
+    }
+
+    /// Asks every recognizer still deciding what it makes of the touch at `moment`, of which the older routing would make
+    /// what `older` says. Of those that claim it at once, one that goes first wins, and the innermost otherwise.
+    pub fn ask(&mut self, moment: TouchMoment, older: OlderRouting) -> Asked {
+        self.last_event = moment.event;
+        let touch = self.touch(moment);
+        self.is_a_tap_so_far &= touch.may_be_a_tap();
         let mut asked = Asked::default();
         if !self.is_undecided() {
             return asked;
         }
         let mut answered: Vec<(RecognizerAnswer, Contestant<A>)> = Vec::new();
         for mut contestant in std::mem::take(&mut self.deciding) {
-            let touch = self.touch_for(&contestant, phase, time);
-            answered.push((contestant.answer(&touch), contestant));
+            let touch = Touch {
+                follows_a_tap: self.follows_a_tap_on(contestant.view),
+                ..touch
+            };
+            answered.push((contestant.answer(&touch, &moment.event, older), contestant));
         }
         if let Some(winner) = place_of_winner(&answered) {
             let (_, winner) = answered.remove(winner);
@@ -239,19 +167,23 @@ impl<A: Clone> Contest<A> {
         asked
     }
 
-    fn touch_for(&self, contestant: &Contestant<A>, phase: TouchPhase, time: HostTime) -> Touch {
+    const fn touch(&self, moment: TouchMoment) -> Touch {
+        let TouchMoment { phase, event, time } = moment;
         Touch {
-            kind: self.last_event.kind,
+            kind: event.kind,
             phase,
             went_down: self.went_down,
             now: PressAt {
                 time,
-                point: self.last_event.position,
+                point: event.position,
             },
-            follows_a_tap: (self.last_tap.as_ref())
-                .is_some_and(|tap| tap.views.contains(&contestant.view)),
-            values: GestureValues::of(self.last_event.kind),
+            follows_a_tap: false,
+            values: GestureValues::of(event.kind),
         }
+    }
+
+    fn follows_a_tap_on(&self, view: u64) -> bool {
+        (self.last_tap.as_ref()).is_some_and(|tap| tap.views.contains(&view))
     }
 
     fn cancel_the_rest(&mut self) {
@@ -286,7 +218,7 @@ impl<A: Clone> Contest<A> {
     pub fn sent_by_winner(&self, phase: DragPhase) -> Option<Sent<A>> {
         let Standing::WonBy(Contestant {
             view,
-            kind: ContestantKind::Declared(gesture),
+            kind: ContestantKind::Declared(gesture, _),
             ..
         }) = &self.standing
         else {
@@ -307,29 +239,15 @@ impl<A: Clone> Contest<A> {
         }
     }
 
-    /// The tap this touch was as it lifted at `time`, for a double tap to follow: one that won as a tap, or that
-    /// nothing took. A double tap is none, so that a third tap begins anew.
-    pub fn as_a_tap(&self, time: HostTime) -> Option<LastTap> {
+    /// The tap this touch was once it lifted, for a double tap to follow: one that won as a tap, or that nothing took
+    /// and that never went off or lasted. A double tap is none, so that a third tap begins anew.
+    pub fn as_a_tap(&self) -> Option<LastTap> {
         let is_a_tap_s = match &self.standing {
             Standing::Undecided => true,
-            Standing::WonBy(winner) => {
-                matches!(&winner.kind, ContestantKind::Declared(gesture)
-                    if matches!(gesture.kind, GestureKind::Tap(_)))
-            }
+            Standing::WonBy(winner) => winner.is_a_declared_tap(),
             Standing::WonByTheOlderRouting | Standing::TakenAway => false,
         };
-        let touch = Touch {
-            kind: self.last_event.kind,
-            phase: TouchPhase::Lifted,
-            went_down: self.went_down,
-            now: PressAt {
-                time,
-                point: self.last_event.position,
-            },
-            follows_a_tap: false,
-            values: GestureValues::of(self.last_event.kind),
-        };
-        (is_a_tap_s && touch.may_be_a_tap()).then(|| LastTap {
+        (is_a_tap_s && self.is_a_tap_so_far).then(|| LastTap {
             went_down: self.went_down,
             views: self.views.clone(),
         })

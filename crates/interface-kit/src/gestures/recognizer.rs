@@ -208,12 +208,3 @@ impl Recognizer for DragRecognizer {
         }
     }
 }
-
-/// A press of a view that still takes its touches by the kit's older routing, which acts as the touch lifts.
-pub struct OlderPressRecognizer;
-
-impl Recognizer for OlderPressRecognizer {
-    fn answer(&mut self, touch: &Touch) -> RecognizerAnswer {
-        mine_as_it_lifts(touch.phase)
-    }
-}

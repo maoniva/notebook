@@ -5,9 +5,11 @@ use geometry::Point;
 use crate::view_tree::{Property, Sent, SentMap};
 
 mod contest;
+mod contestant;
 mod recognizer;
 
-pub use contest::{Asked, Contest, Contestant, LastTap, TouchOutcome};
+pub use contest::{Asked, Contest, LastTap, TouchMoment, TouchOutcome};
+pub use contestant::{Contestant, OlderGesture, OlderRouting};
 pub use recognizer::{DragDirection, TouchPhase};
 
 /// What the finger or the mouse that won a drag did.

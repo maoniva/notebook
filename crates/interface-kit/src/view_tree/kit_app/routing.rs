@@ -76,11 +76,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             };
         }
         self.send_any_pointer(event);
-        if self.begin_contest(event) && self.contest_keeps_from_its_down(event) {
+        let contested = self.begin_contest(event);
+        if contested && self.contest_keeps_from_its_down(event) {
             return EventOutcome::Handled;
         }
         self.offer_finger_down_to_panes(event);
-        let taken_by_scroller = !kept_by_leaf && self.offer_to_scrollers(event);
+        let taken_by_scroller = !kept_by_leaf && !contested && self.offer_to_scrollers(event);
         if taken_by_scroller {
             self.follow_pull_of_a_scroller(event);
         }
@@ -107,10 +108,20 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn cancel_what_the_pointer_began(&mut self, pointer: &PointerEvent, time: HostTime) {
-        let cancel = cancelled(pointer);
-        let _ = self.route_pointer(&cancel, time);
+        self.cancel_touch_and_no_other(pointer, time);
         self.cancel_leaf_hold(time);
         self.pointer_with_taken_press = None;
+    }
+
+    pub(super) fn cancel_touch_and_no_other(&mut self, pointer: &PointerEvent, time: HostTime) {
+        let cancel = cancelled(pointer);
+        let _ = self.route_pointer(&cancel, time);
+        if (self.leaf_hold.as_ref()).is_some_and(|hold| hold.holds(pointer.pointer)) {
+            self.cancel_leaf_hold(time);
+        }
+        self.pointer_with_taken_press = self
+            .pointer_with_taken_press
+            .filter(|pressed| *pressed != pointer.pointer);
         let cancel_event = HostEvent {
             time,
             kind: HostEventKind::Pointer(cancel),

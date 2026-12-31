@@ -23,12 +23,16 @@ page `controls gestures` of the kit's test app shows them. What the design leave
 - **A mouse** holds nothing, and its tap has no time limit.
 - **A view that goes** while its touch is undecided takes its gestures with it, and a modal overlay that opens over them
   does the same.
-- **The older routing** takes part beside it. A press of a view that has not moved is a contestant at its view's place,
-  which wins as the finger lifts. A press sent as the finger goes down, a drag, a row's swipe or the panes' pan ends the
-  contest when it takes the finger, and a declared gesture that wins cancels whatever the older routing had begun there.
+- **The older routing** takes part beside it. What a view that has not moved would take is a contestant at that view's
+  place: a press that the lift would act on, a rest that opens a menu, a drag, a row's swipe and the panes' pan. A press
+  sent as the finger goes down, and a view that follows the pointer, take the finger there and then. A declared gesture
+  that wins cancels what the older routing had begun with that finger, and nothing of another finger's.
+- **The gesture values** are the kit's own (`GestureValues`) until the host's are there. #1175 brings them, and #1176
+  has the contest read them from `GestureValuesInEffect`.
 
 A host reads `App::contest_of_finger`, which says whether a gesture of the app's may still win, has won, or leaves the
-finger to the platform. It takes a finger away with `PointerPhase::Cancel`, as before. So far only the test host asks.
+finger to the platform, and `App::scroller_may_take_finger`, which says whether an overlay or the toolbar keeps a finger
+from a scroller. It takes a finger away with `PointerPhase::Cancel`, as before. So far only the test host asks.
 
 ## A recognizer
 
@@ -104,7 +108,8 @@ without the contest, and holds that waited for it did not begin until the finger
 
 ## Gesture values
 
-The host provides them, since they are part of how a platform feels. The kit has a value for each that a platform lacks.
+The host is to provide them, since they are part of how a platform feels (#1175). The kit has a value for each that a
+platform lacks.
 
 | Value | iOS |
 |---|---|

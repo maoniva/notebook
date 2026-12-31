@@ -1,17 +1,22 @@
+use geometry::Point;
 use host_contract::{
-    ContestOfFinger, HostEvent, HostEventKind, HostTime, PointerButton, PointerEvent, PointerId,
-    PointerKind, PointerPhase,
+    ContestOfFinger, HitKind, HostEvent, HostEventKind, HostTime, PointerButton, PointerEvent,
+    PointerId, PointerKind, PointerPhase, ScrollerName,
 };
 
-use crate::gestures::{Asked, Contest, Contestant, DragPhase, LastTap, TouchOutcome, TouchPhase};
+use crate::gestures::{
+    Asked, Contest, Contestant, DragPhase, LastTap, OlderRouting, TouchMoment, TouchOutcome,
+    TouchPhase,
+};
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::routing::{cancelled, ends_press};
 
-/// The contests of the touches that are down, one for each, the tap before, which a double tap follows, and how the
-/// last touch that ended came out.
+/// The contests of the touches that are down, one for each, the tap before, which a double tap follows, which pointer went
+/// down last, and how the contest of its touch ended.
 pub struct TouchContests<A> {
     under_way: Vec<Contest<A>>,
     last_tap: Option<LastTap>,
+    went_down_last: Option<PointerId>,
     last_ended: Option<TouchOutcome>,
 }
 
@@ -19,6 +24,7 @@ impl<A> TouchContests<A> {
     pub const NONE: Self = Self {
         under_way: Vec::new(),
         last_tap: None,
+        went_down_last: None,
         last_ended: None,
     };
 }
@@ -35,7 +41,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     /// where it went down.
     #[must_use]
     pub fn last_touch(&self) -> Option<TouchOutcome> {
-        (self.contests.under_way.last())
+        let last = self.contests.went_down_last?;
+        (self.contests.under_way.iter())
+            .find(|contest| contest.is_of(last))
             .map(Contest::outcome)
             .or_else(|| self.contests.last_ended.clone())
     }
@@ -56,19 +64,34 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn let_time_pass_for_fingers(&mut self, event: &HostEvent) {
-        self.take_finger_held(event.time);
-        self.let_time_pass_in_contests(event);
-    }
-
-    fn let_time_pass_in_contests(&mut self, event: &HostEvent) {
         for place in 0..self.contests.under_way.len() {
             let contest = &self.contests.under_way[place];
             let last = *contest.last_event();
-            let time = pointer_of(event)
-                .filter(|pointer| contest.is_of(pointer.pointer))
-                .map_or(event.time, |pointer| pointer.done_at(event.time));
-            self.ask_contest(place, TouchPhase::TimePassed, &last, time);
+            let moment = TouchMoment {
+                phase: TouchPhase::TimePassed,
+                event: last,
+                time: pointer_of(event)
+                    .filter(|pointer| contest.is_of(pointer.pointer))
+                    .map_or(event.time, |pointer| pointer.done_at(event.time)),
+            };
+            let rest = (self.rest_on_a_row(last.pointer, event))
+                .or_else(|| self.rest_on_a_menu_button(last.pointer, event))
+                .filter(|rest| rest.is_over_at <= event.time);
+            if let Some(rest) = rest {
+                let over = TouchMoment {
+                    time: rest.is_over_at.min(moment.time),
+                    ..moment
+                };
+                let older = OlderRouting {
+                    rest_is_over_on: Some(rest.view),
+                    ..OlderRouting::default()
+                };
+                self.ask_contest(place, over, older);
+            }
+            self.ask_contest(place, moment, OlderRouting::default());
         }
+        self.take_finger_held(event.time);
+        self.open_menu_under_a_resting_finger(event);
     }
 
     pub(super) fn begin_contest(&mut self, event: &HostEvent) -> bool {
@@ -81,6 +104,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             .under_way
             .retain(|contest| !contest.is_of(pointer.pointer));
         self.contests.last_ended = None;
+        self.contests.went_down_last = Some(pointer.pointer);
         let last_tap = self.contests.last_tap.take();
         let contestants =
             (self.views_at(pointer.position)).contestants_at(pointer.position, pointer.kind);
@@ -99,7 +123,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             double_click_interval,
         ));
         let place = self.contests.under_way.len() - 1;
-        self.ask_contest(place, TouchPhase::WentDown, pointer, time);
+        let went_down = TouchMoment {
+            phase: TouchPhase::WentDown,
+            event: *pointer,
+            time,
+        };
+        self.ask_contest(place, went_down, OlderRouting::default());
+        self.offer_down_to_contesting_scrollers(place, event);
         true
     }
 
@@ -113,7 +143,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn contest_keeps(&mut self, event: &HostEvent) -> bool {
-        let Some(pointer) = pointer_of(event).filter(|pointer| pointer.phase != PointerPhase::Down)
+        let Some(pointer) = pointer_of(event)
+            .filter(|pointer| !matches!(pointer.phase, PointerPhase::Down | PointerPhase::Leave))
         else {
             return false;
         };
@@ -122,7 +153,11 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         else {
             return false;
         };
-        let time = pointer.done_at(event.time);
+        let moved = TouchMoment {
+            phase: TouchPhase::Moved,
+            event: *pointer,
+            time: pointer.done_at(event.time),
+        };
         let lifts = pointer.phase != PointerPhase::Cancel && ends_press(pointer);
         if pointer.phase == PointerPhase::Cancel {
             self.drop_gestures_of_views_gone(place);
@@ -130,21 +165,27 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.send_what_the_winner_sends(place, DragPhase::Cancelled);
         } else {
             let was_won = self.contests.under_way[place].is_won_by_a_declared_gesture();
-            self.ask_contest(place, TouchPhase::Moved, pointer, time);
+            self.ask_contest(place, moved, OlderRouting::default());
             if was_won && !lifts {
                 self.send_what_the_winner_sends(place, DragPhase::Moved);
             }
         }
         if lifts {
-            self.ask_contest(place, TouchPhase::Lifted, pointer, time);
+            let lifted = TouchMoment {
+                phase: TouchPhase::Lifted,
+                ..moved
+            };
+            self.ask_contest(place, lifted, self.older_routing_at_the_lift(pointer));
             self.send_what_the_winner_sends(place, DragPhase::Ended);
         }
         let keeps = self.contests.under_way[place].is_won_by_a_declared_gesture()
-            || pointer.kind == PointerKind::Mouse;
+            || pointer.kind == PointerKind::Mouse && pointer.phase != PointerPhase::Cancel;
         if ends_press(pointer) {
             let contest = self.contests.under_way.remove(place);
-            self.contests.last_tap = contest.as_a_tap(time).filter(|_| lifts);
-            self.contests.last_ended = Some(contest.outcome());
+            self.contests.last_tap = contest.as_a_tap().filter(|_| lifts);
+            if self.contests.went_down_last == Some(pointer.pointer) {
+                self.contests.last_ended = Some(contest.outcome());
+            }
         }
         keeps
     }
@@ -156,36 +197,55 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn end_contests_the_older_routing_won(&mut self) {
-        for place in 0..self.contests.under_way.len() {
-            let contest = &self.contests.under_way[place];
-            if contest.is_undecided() && self.older_routing_took(contest.last_event().pointer) {
-                self.contests.under_way[place].lose_to_the_older_routing();
-            }
+        let taken: Vec<PointerId> = (self.contests.under_way.iter())
+            .map(|contest| contest.last_event().pointer)
+            .filter(|pointer| self.older_routing_took(*pointer))
+            .collect();
+        for pointer in taken {
+            self.end_contest_the_older_routing_won(pointer);
         }
+    }
+
+    pub(super) fn end_contest_the_older_routing_won(&mut self, pointer: PointerId) {
+        if let Some(contest) = (self.contests.under_way.iter_mut())
+            .find(|contest| contest.is_of(pointer) && contest.is_undecided())
+        {
+            contest.lose_to_the_older_routing();
+        }
+    }
+
+    fn older_routing_at_the_lift(&self, pointer: &PointerEvent) -> OlderRouting {
+        OlderRouting {
+            pressed_by_the_lift: (self.view_a_lift_presses(pointer))
+                .or_else(|| self.row_view_a_lift_presses(pointer)),
+            a_leaf_holds_it: (self.leaf_hold.as_ref())
+                .is_some_and(|hold| hold.holds(pointer.pointer)),
+            rest_is_over_on: None,
+        }
+    }
+
+    fn offer_down_to_contesting_scrollers(&self, place: usize, down: &HostEvent) {
+        self.offer_to_scrollers_of_paths(&self.contests.under_way[place].scrollers(), down);
     }
 
     fn older_routing_took(&self, pointer: PointerId) -> bool {
         self.held_press.is_some_and(|press| press.holds(pointer))
+            || self.following.is_pressed_by(pointer)
             || (self.dragging.as_ref()).is_some_and(|dragging| dragging.is_held_by(pointer))
             || (self.touched_panes.as_ref()).is_some_and(|panes| panes.place.pans_with(pointer))
             || (self.a_finger_swipes_a_row()
                 && self.row_hold.is_some_and(|hold| hold.holds(pointer)))
     }
 
-    fn ask_contest(
-        &mut self,
-        place: usize,
-        phase: TouchPhase,
-        pointer: &PointerEvent,
-        time: HostTime,
-    ) {
+    fn ask_contest(&mut self, place: usize, moment: TouchMoment, older: OlderRouting) {
+        let (pointer, time) = (&moment.event, moment.time);
         self.drop_gestures_of_views_gone(place);
         let Asked {
             declared_gesture_won,
             scrollers_out,
-        } = self.contests.under_way[place].ask(phase, pointer, time);
+        } = self.contests.under_way[place].ask(moment, older);
         if declared_gesture_won {
-            self.cancel_what_the_pointer_began(pointer, time);
+            self.cancel_touch_and_no_other(pointer, time);
             self.let_panes_go_of_unpanned_touch(pointer.pointer);
             self.send_what_the_winner_sends(place, DragPhase::Began);
         } else {
@@ -210,12 +270,33 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             time,
             kind: HostEventKind::Pointer(cancelled(pointer)),
         };
+        self.offer_to_scrollers_of_paths(scrollers, &cancel);
+    }
+
+    fn offer_to_scrollers_of_paths(&self, scrollers: &[u64], event: &HostEvent) {
         for scroller in scrollers {
-            self.tree.offer_to_scroller_of_path(*scroller, &cancel);
+            self.tree.offer_to_scroller_of_path(*scroller, event);
             for overlay in self.open_overlays_of_views() {
-                overlay.offer_to_scroller_of_path(*scroller, &cancel);
+                overlay.offer_to_scroller_of_path(*scroller, event);
             }
         }
+    }
+
+    pub(super) fn topmost_views_leave_finger_to_scroller(
+        &self,
+        point: Point,
+        scroller: ScrollerName,
+    ) -> bool {
+        if self.overlays_mounted.one_leaf_is_topmost(&self.tree) {
+            return false;
+        }
+        let topmost = self.views_at(point);
+        topmost
+            .scroller_takes_part_at(point, scroller)
+            .unwrap_or_else(|| {
+                std::ptr::eq(topmost, &raw const self.tree)
+                    && self.topmost_hit_kind(point) != HitKind::Toolbar
+            })
     }
 
     fn send_what_the_winner_sends(&mut self, place: usize, phase: DragPhase) {

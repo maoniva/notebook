@@ -1,6 +1,7 @@
 # On the gestures page, an overlay covers the card and the lines. A finger on it is for the overlay's own tap: neither
 # the card, the page nor the scroller under it takes part. Without the overlay the card's gestures do, also under a view
-# that only draws over the card's foot.
+# that only draws over the card's foot. The drags on the overlay scrolled nothing: once it is gone, the lines are still at
+# their top, where a drag down is that of the view around them.
 controls gestures
 host linux desktop
 app area 400 by 300
@@ -26,3 +27,10 @@ finger up at 60 180
 expect touch won by "cover tap"
 refresh
 expect actions applied "app: Gesture(CoverTap)"
+click at 390 290
+refresh
+finger down at 60 120
+finger moves to 60 140
+expect touch won by "pull drag" cancelling "lines scroll", "page drag"
+finger up at 60 140
+refresh

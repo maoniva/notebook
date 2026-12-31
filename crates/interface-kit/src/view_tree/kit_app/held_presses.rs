@@ -44,6 +44,13 @@ pub struct HeldView<A> {
     pub(super) finger_still: Option<FingerHeldStill>,
 }
 
+/// A finger's rest on a view, whose menu opens when it is over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RestOnAView {
+    pub view: u64,
+    pub is_over_at: HostTime,
+}
+
 /// A finger held still since it went down, on a list's row or a menu's button, whose menu opens under it: where it went
 /// down, and when the menu opens.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -135,6 +142,33 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let Some(view) = (self.release_press.as_mut()).and_then(|press| press.view.as_mut()) {
             view.finger_still = view.finger_if_over_view_and_still_at(position, over);
         }
+    }
+
+    pub(super) fn view_a_lift_presses(&self, pointer: &PointerEvent) -> Option<u64> {
+        let view = (self.release_press.as_ref())
+            .filter(|press| press.holds(pointer.pointer))?
+            .view
+            .as_ref()?;
+        (view.held.is_live() && self.is_over_held_view(view, pointer)).then_some(view.path)
+    }
+
+    pub(super) fn rest_on_a_menu_button(
+        &self,
+        pointer: PointerId,
+        event: &HostEvent,
+    ) -> Option<RestOnAView> {
+        let view = (self.release_press.as_ref())
+            .filter(|press| press.holds(pointer))?
+            .view
+            .as_ref()
+            .filter(|view| view.held.is_live())?;
+        let finger = view
+            .finger_still
+            .filter(|_| !self.resting_finger_leaves_by(event))?;
+        Some(RestOnAView {
+            view: view.path,
+            is_over_at: finger.opens_menu_at,
+        })
     }
 
     pub(super) fn finger_resting_on_a_menu_button(&self) -> Option<FingerHeldStill> {

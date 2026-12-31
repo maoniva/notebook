@@ -1,9 +1,11 @@
 use std::rc::Rc;
 
+use geometry::Point;
 use host_contract::ScrollAxis;
 use reactive_values::derived_for_kit;
 
 use crate::animation::{Animated, DragAxis, DragRelease, Glide, Motion};
+use crate::kit_scroller::{PressedMove, pressed_move};
 use crate::view_tree::layer::{GroupNumbers, LayerKind, MovingGroupNumbers};
 use crate::view_tree::property::Property;
 use crate::view_tree::sent::Sent;
@@ -27,6 +29,12 @@ impl DragStart {
     /// Whether the drag is a pull of a scroll view from its start.
     pub const fn is_pull(self) -> bool {
         matches!(self, Self::OncePulledFromStart)
+    }
+
+    /// Whether a drag along `axis` that waits for the pointer holds its value once that went from `from` to `to`.
+    pub fn takes_move(self, axis: DragAxis, from: Point, to: Point) -> bool {
+        let (along, _) = axis.along_and_across(from, to);
+        pressed_move(axis, from, to) == PressedMove::Along && !(self.is_pull() && along < 0.0)
     }
 }
 

@@ -27,7 +27,7 @@ impl<A: Clone + 'static> Node<A> {
             .or_else(|| (self.motion.drag.as_ref()).filter(|drag| self.lets_a_pointer_begin(drag)))
     }
 
-    fn lets_a_pointer_begin(&self, drag: &Drag<A>) -> bool {
+    pub(super) fn lets_a_pointer_begin(&self, drag: &Drag<A>) -> bool {
         let lies_ready =
             (self.scroller.as_ref()).is_some_and(NodeScroller::is_at_start_of_app_scrolling);
         (!drag.start.is_pull() || lies_ready) && drag.can_be_dragged_now()

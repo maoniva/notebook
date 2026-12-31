@@ -316,3 +316,26 @@ fn a_gesture_behind_a_boundary_sends_its_parent_s_action() {
         [Action::PressedInner, Action::PressedOuter]
     );
 }
+
+fn tapped_and_double_tapped(values: &Values) -> View<Action> {
+    column((
+        tapped("card", sized(100.0, 100.0), Action::PressedInner)
+            .gesture(Gesture::double_tap(Action::PressedOuter)),
+        presses(values),
+    ))
+}
+
+#[test]
+fn a_finger_that_went_off_and_came_back_is_no_first_tap_of_a_double_tap() {
+    let mut app = started(tapped_and_double_tapped);
+    let card = Point::new(50.0, 50.0);
+
+    finger(&mut app, 1, 10, PointerPhase::Down, card);
+    finger(&mut app, 1, 40, PointerPhase::Move, Point::new(50.0, 20.0));
+    finger(&mut app, 1, 80, PointerPhase::Move, card);
+    finger(&mut app, 1, 100, PointerPhase::Up, card);
+    finger(&mut app, 1, 200, PointerPhase::Down, card);
+    finger(&mut app, 1, 210, PointerPhase::Up, card);
+
+    assert_eq!(presses_drawn(&mut app, 220), [Action::PressedInner]);
+}
