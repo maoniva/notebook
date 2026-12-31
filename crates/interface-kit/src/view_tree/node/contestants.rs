@@ -14,8 +14,12 @@ impl<A: Clone + 'static> Node<A> {
     ///
     /// They are those of the topmost view there that takes a touch and of the views around it, then the scrollers whose
     /// region holds the point and that are not around it, unless the toolbar lies there. A mouse's press goes to the
-    /// gestures that the topmost view that takes one declares, and a scroller takes none.
+    /// gestures that the topmost view that takes one declares, and a scroller takes none. There are none at all
+    /// where no view declares a gesture.
     pub fn contestants_at(&self, point: Point, kind: PointerKind) -> Vec<Contestant<A>> {
+        if !self.declares_a_gesture_at(point) {
+            return Vec::new();
+        }
         let mut from_topmost = Vec::new();
         self.gather_topmost_taker_and_around(point, kind, &mut from_topmost);
         if kind == PointerKind::Mouse {
@@ -77,7 +81,7 @@ impl<A: Clone + 'static> Node<A> {
 
     fn takes_a_touch_itself(&self, kind: PointerKind) -> bool {
         let is_finger = kind != PointerKind::Mouse;
-        !self.gestures.is_empty()
+        self.gestures.is_some()
             || self.press.is_some()
             || self.on_pointer.is_some()
             || self.has_a_leaf_that_takes_presses()
@@ -156,9 +160,8 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn declared_contestants(&self) -> Vec<Contestant<A>> {
-        let (double_taps, others): (Vec<_>, Vec<_>) = self
-            .gestures
-            .iter()
+        let (double_taps, others): (Vec<_>, Vec<_>) = (self.gestures.iter())
+            .flat_map(|declared| declared.0.iter())
             .partition(|gesture| gesture.is_double_tap());
         double_taps
             .into_iter()
@@ -191,26 +194,12 @@ impl<A: Clone + 'static> Node<A> {
         }
     }
 
-    pub(super) fn children_down_to_a_gesture_at(
-        &self,
-        point: Point,
-    ) -> impl Iterator<Item = &Self> {
-        let mut lies_behind = false;
-        self.children.iter().rev().take_while(move |child| {
-            let is_reached = !lies_behind;
-            lies_behind = lies_behind || child.declares_a_gesture_at(point);
-            is_reached
-        })
-    }
-
     fn declares_a_gesture_at(&self, point: Point) -> bool {
-        !self.reach.is_out_of_reach()
+        self.holds.perhaps.gestures
             && self.rect.contains(point)
-            && (!self.gestures.is_empty()
-                || self
-                    .children
-                    .iter()
-                    .any(|child| child.declares_a_gesture_at(point)))
+            && (self.gestures.is_some()
+                || (self.children.iter()).any(|child| child.declares_a_gesture_at(point)))
+            && !self.reach.is_out_of_reach()
     }
 
     /// Whether the view at `path` is in this view's subtree and within reach.

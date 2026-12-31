@@ -48,6 +48,30 @@ pub struct Gesture<A> {
     pub(crate) only_while: Option<Rc<dyn Fn() -> bool>>,
 }
 
+/// The gestures a view declares, in order, which a view that declares some keeps beside itself, since most declare none.
+pub struct DeclaredGestures<A>(pub Vec<Gesture<A>>);
+
+impl<A> DeclaredGestures<A> {
+    /// The gestures, each to be shared with the contests it takes part in.
+    pub fn shared(self) -> SharedGestures<A> {
+        SharedGestures(self.0.into_iter().map(Rc::new).collect())
+    }
+}
+
+/// The gestures a mounted view declares, in order.
+pub struct SharedGestures<A>(pub Vec<Rc<Gesture<A>>>);
+
+impl<B: 'static> DeclaredGestures<B> {
+    /// The gestures, what they send mapped into `A` at a boundary.
+    pub fn across<A: 'static>(self, map: &SentMap<B, A>) -> DeclaredGestures<A> {
+        DeclaredGestures(
+            (self.0.into_iter())
+                .map(|gesture| gesture.across(map))
+                .collect(),
+        )
+    }
+}
+
 /// Which gesture it is, with what it sends.
 pub enum GestureKind<A> {
     Tap(Sent<A>),

@@ -19,12 +19,10 @@ impl<A: Clone + 'static> Node<A> {
     /// The drag of the topmost view under `point` that is a handle for one a pointer can begin now: the children from
     /// the last, then this view.
     pub fn drag_at(&self, point: Point) -> Option<&Drag<A>> {
-        if self.reach.is_out_of_reach() || !self.rect.contains(point) {
-            return None;
-        }
-        self.children_down_to_a_gesture_at(point)
-            .find_map(|child| child.drag_at(point))
-            .or_else(|| (self.motion.drag.as_ref()).filter(|drag| self.lets_a_pointer_begin(drag)))
+        self.search_topmost_at(point, &|view: &Self| {
+            (view.motion.drag.as_ref()).filter(|drag| view.lets_a_pointer_begin(drag))
+        })
+        .found()
     }
 
     pub(super) fn lets_a_pointer_begin(&self, drag: &Drag<A>) -> bool {

@@ -3,24 +3,19 @@ use std::rc::Rc;
 use geometry::Point;
 
 use crate::view_tree::node::Node;
+use crate::view_tree::node::pointer_takers::PointerTakers;
 use crate::view_tree::view::OnPointer;
 
 impl<A: Clone + 'static> Node<A> {
     /// What the view following the pointer that a press at `point` goes to sends: the topmost view under it that takes
     /// the pointer there, if it follows the pointer.
     pub fn follower_at(&self, point: Point) -> Option<OnPointer<A>> {
-        if self.reach.is_out_of_reach() || !self.rect.contains(point) {
+        if self.reach.is_out_of_reach() {
             return None;
         }
-        if let Some(topmost) = self
-            .children
-            .iter()
-            .rev()
-            .find(|child| child.takes_pointer_at(point))
-        {
-            return topmost.follower_at(point);
-        }
-        self.on_pointer.clone()
+        self.topmost_taker_at(point, PointerTakers::WithPointerLeaves)?
+            .on_pointer
+            .clone()
     }
 
     /// Adds every view following the pointer whose rectangle holds `point`, by its path, in tree order.

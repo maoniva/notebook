@@ -12,7 +12,7 @@ use taffy::{NodeId, TaffyTree};
 
 use crate::animation::AnimatedState;
 use crate::describing::moved_from_place;
-use crate::gestures::Gesture;
+use crate::gestures::SharedGestures;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{MovingGroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, FrameValues, Leaf};
@@ -54,6 +54,7 @@ pub use scrolling_to_focus::ScrollOutcome;
 mod scrolling;
 pub use scrolling::{NodeScroller, reaches_every_scroll_view};
 mod still_looks;
+mod topmost_search;
 mod views_followers;
 mod views_held;
 
@@ -105,7 +106,7 @@ pub struct Node<A> {
     layering: NodeLayering,
     press: Option<ViewPressParts<A>>,
     press_taking: PressTaking,
-    gestures: Vec<Rc<Gesture<A>>>,
+    gestures: Option<Box<SharedGestures<A>>>,
     on_key: Option<OnKey<A>>,
     on_pointer: Option<OnPointer<A>>,
     on_secondary_press: Option<OnSecondaryPress<A>>,
@@ -294,7 +295,7 @@ impl<A: Clone + 'static> Node<A> {
             layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),
             press: view.press,
             press_taking: view.press_taking,
-            gestures: view.gestures.into_iter().map(Rc::new).collect(),
+            gestures: view.gestures.map(|declared| Box::new(declared.shared())),
             on_key: view.on_key,
             on_pointer: view.on_pointer,
             on_secondary_press: view.on_secondary_press,

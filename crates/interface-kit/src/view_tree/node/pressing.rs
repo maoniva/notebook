@@ -4,6 +4,7 @@ use reactive_values::Reactive;
 
 use crate::nearest_control::nearest_control;
 use crate::view_tree::node::Node;
+use crate::view_tree::node::topmost_search::TopmostAt;
 use crate::view_tree::sent::Sent;
 use crate::view_tree::view::{FingerPresses, MenuUnderAFinger, PressSends};
 
@@ -27,17 +28,22 @@ impl<A: Clone + 'static> Node<A> {
     /// The press of the topmost view under `point` that takes one, or for a finger on a view that gives its presses to
     /// the nearest view inside, of that view.
     pub fn press_at(&self, point: Point, kind: PointerKind) -> Option<ViewPress<'_, A>> {
+        self.search_press_at(point, kind).found()
+    }
+
+    fn search_press_at(&self, point: Point, kind: PointerKind) -> TopmostAt<ViewPress<'_, A>> {
         if self.reach.is_out_of_reach() || !self.rect.contains(point) {
-            return None;
+            return TopmostAt::Nothing;
         }
         if self.gives_a_finger_s_presses_to_the_nearest_view(kind)
             && let Some(nearest) = self.nearest_view_taking_presses(point)
         {
-            return nearest.own_press(kind);
+            return (nearest.own_press(kind)).map_or(TopmostAt::Nothing, TopmostAt::Found);
         }
-        self.children_down_to_a_gesture_at(point)
-            .find_map(|child| child.press_at(point, kind))
-            .or_else(|| self.own_press(kind))
+        self.search_inside_and_own(
+            |child| child.search_press_at(point, kind),
+            || self.own_press(kind),
+        )
     }
 
     /// Whether a pointer of `kind` at `point` is over the view at `path` as its press counts it, or `None` when that

@@ -6,6 +6,7 @@ use host_contract::{EventOutcome, TextCommand};
 use crate::describing::ControlId;
 use crate::view_tree::leaf::{Leaf, holds_text_input};
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
+use crate::view_tree::node::pointer_takers::PointerTakers;
 use crate::view_tree::node::{HostStateSeen, Node};
 
 type OfferToLeaf<'take, A> = dyn FnMut(&Rc<dyn Leaf<A>>, Point) -> bool + 'take;
@@ -119,40 +120,28 @@ impl<A: Clone + 'static> Node<A> {
 
     /// The leaf of the topmost view under `point` that takes the pointer there, and its place in the app area.
     pub fn leaf_at(&self, point: Point) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        self.leaf_of_topmost_taker_at(point, Self::takes_pointer_at)
+        self.leaf_of_topmost_taker_at(point, PointerTakers::WithPointerLeaves)
     }
 
     /// The leaf of the topmost view under `point` that takes the pointer there, passing over the views that follow
     /// the pointer, as a mouse's move without a press does, and its place in the app area.
     pub fn leaf_hovered_at(&self, point: Point) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        self.leaf_of_topmost_taker_at(point, Self::takes_hover_at)
+        self.leaf_of_topmost_taker_at(point, PointerTakers::PassingFollowers)
     }
 
     /// The leaf of the topmost view under `point` that takes the pointer there, passing over the views that pass
     /// secondary presses, and its place in the app area.
     pub fn leaf_pressed_secondarily_at(&self, point: Point) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        self.leaf_of_topmost_taker_at(point, Self::takes_secondary_press_at)
+        self.leaf_of_topmost_taker_at(point, PointerTakers::PassingSecondaryPresses)
     }
 
     fn leaf_of_topmost_taker_at(
         &self,
         point: Point,
-        takes_at: fn(&Self, Point) -> bool,
+        takers: PointerTakers,
     ) -> Option<(Rc<dyn Leaf<A>>, Point)> {
-        if !self.rect.contains(point) {
-            return None;
-        }
-        if let Some(topmost) = self
-            .children
-            .iter()
-            .rev()
-            .find(|child| takes_at(child, point))
-        {
-            return topmost.leaf_of_topmost_taker_at(point, takes_at);
-        }
-        self.leaf
-            .as_ref()
-            .map(|leaf| (Rc::clone(leaf), self.drawn_place))
+        let taker = self.topmost_taker_at(point, takers)?;
+        (taker.leaf.as_ref()).map(|leaf| (Rc::clone(leaf), taker.drawn_place))
     }
 
     /// Gives every leaf the host's state, once the host has started the app.
@@ -170,7 +159,7 @@ impl<A: Clone + 'static> Node<A> {
 
     /// Whether a view of this overlay is marked to have the focus as it opens, or may yet be mounted so marked.
     pub const fn may_be_focused_at_start(&self) -> bool {
-        self.holds.views_perhaps_focused_at_start
+        self.holds.perhaps.focused_at_start
     }
 
     /// The control that has the keyboard's focus when the app starts, or when this overlay opens: the first that a
