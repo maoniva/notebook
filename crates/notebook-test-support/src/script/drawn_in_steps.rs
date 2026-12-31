@@ -76,6 +76,7 @@ const COLOUR_NAMES_IN_THE_ORDER_A_FAILURE_PREFERS: &[(&str, ThemeColour)] = &[
     ("segment on fill", |_, kit| kit.segment_on_fill),
     ("form control track", |_, kit| kit.form_control_track),
     ("form control fill", |_, kit| kit.form_control_fill),
+    ("slider fill", |_, kit| kit.slider_fill),
     ("focus ring", |_, kit| kit.focus_ring),
     ("disabled ink", |_, kit| kit.disabled_ink),
     ("label highlight", |_, kit| kit.label_highlight),
