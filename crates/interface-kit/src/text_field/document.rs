@@ -24,6 +24,32 @@ impl TextField {
             Size::new((self.x_at(end) - left).max(0.0), line_height),
         )
     }
+
+    fn line_rect_inside_the_text_room(&self, range: InputRange) -> Rect {
+        let line = self.line_rect(range.start, range.end);
+        let room = self.text_room();
+        let inside = |x: f32| x.clamp(room.origin.x, room.origin.x + room.size.width);
+        let left = inside(line.origin.x);
+        let right = inside(line.origin.x + line.size.width);
+        Rect::new(
+            Point::new(left, line.origin.y),
+            Size::new(right - left, line.size.height),
+        )
+    }
+
+    pub(super) fn selection_ends_inside_the_text_room(&self) -> [Rect; 2] {
+        let selected = self.line_rect_inside_the_text_room(self.selection.range());
+        let end_at = |x: f32| {
+            Rect::new(
+                Point::new(x, selected.origin.y),
+                Size::new(0.0, selected.size.height),
+            )
+        };
+        [
+            end_at(selected.origin.x),
+            end_at(selected.origin.x + selected.size.width),
+        ]
+    }
 }
 
 impl TextInputDocument for TextField {
@@ -48,7 +74,7 @@ impl TextInputDocument for TextField {
     fn line_rects(&self, range: InputRange) -> Vec<RangeRect> {
         vec![RangeRect {
             range,
-            rect: self.line_rect(range.start, range.end),
+            rect: self.line_rect_inside_the_text_room(range),
         }]
     }
 

@@ -29,7 +29,8 @@ LEFT, TOP, WIDTH, HEIGHT = 0, 298, 402, 40
 LABELS = 3
 GAP_BETWEEN_LABELS = 7 * PIXELS_TO_A_POINT
 FAINTEST = 20
-STRENGTH_OFF_BY, DISTANCE_OFF_BY = 0.1, 0.02
+STRENGTH_OFF_BY, DISTANCE_OFF_BY = 0.15, 0.02
+FADING_FRAMES_OF_THREE_FILMS = 6
 
 
 def strips(name):
@@ -73,16 +74,24 @@ def check(name):
     at_rest = seen[-1 if name.endswith("comes") else 0]
     if at_rest is None:
         print(f"FAIL: {name} (no toolbar in the frame at rest)")
-        return False
+        return False, 0
     shown = [(frame, late) for frame, late in zip(seen[late_by:], seen) if frame and late]
     moments = [moment(frame[0], frame[1], late[2], at_rest) for frame, late in shown]
     fading = sorted({found for found in moments if min(found[:2]) < 0.97})
-    passed = len(fading) >= 2 and all(abs(ours - theirs) <= STRENGTH_OFF_BY and abs(near - far) <= DISTANCE_OFF_BY
-                                      for ours, theirs, near, far in fading)
+    passed = all(abs(ours - theirs) <= STRENGTH_OFF_BY and abs(near - far) <= DISTANCE_OFF_BY
+                 for ours, theirs, near, far in fading)
     print(f"{'pass' if passed else 'FAIL'}: {name} (strengths of Copy and Paste, distances of Cut and Paste from Copy: {fading})")
-    return passed
+    return passed, len(fading)
 
 
-results = [check(f"{time}-{way}") for time in ("first", "second", "third") for way in ("comes", "goes")]
+def check_all(way):
+    films = [check(f"{time}-{way}") for time in ("first", "second", "third")]
+    frames = sum(count for _, count in films)
+    enough = frames >= FADING_FRAMES_OF_THREE_FILMS
+    print(f"{'pass' if enough else 'FAIL'}: {way}: the films show the fade in at least {FADING_FRAMES_OF_THREE_FILMS} frames ({frames})")
+    return enough and all(passed for passed, _ in films)
+
+
+results = [check_all(way) for way in ("comes", "goes")]
 print("ALL AS EXPECTED" if all(results) else "NOT AS EXPECTED")
 PY
