@@ -1,0 +1,29 @@
+# On the gestures page, a button whose press goes by the kit's older routing lies in a tile that declares a tap, on the
+# page that declares a drag. A tap on the button is the button's alone, and one beside it the tile's. A drag that starts
+# on the button is the page's, and lets go of the button.
+controls gestures
+host linux desktop
+app area 400 by 300
+
+refresh
+finger down at 240 130
+refresh
+expect touch undecided between "older button press", "tile tap", "page drag"
+finger up at 240 130
+refresh
+expect touch won by "older button press" cancelling "tile tap", "page drag"
+expect actions applied "app: Gesture(OlderPress)"
+finger down at 240 180
+finger up at 240 180
+refresh
+expect actions applied "app: Gesture(TileTap)"
+finger down at 240 130
+finger moves to 252 130
+expect touch won by "page drag" cancelling "older button press", "tile tap"
+finger moves to 240 130
+finger up at 240 130
+refresh
+expect actions applied "app: Gesture(PageDrag(Began))", "app: Gesture(PageDrag(Moved))", "app: Gesture(PageDrag(Ended))"
+click button "Older"
+refresh
+expect actions applied "app: Gesture(OlderPress)"

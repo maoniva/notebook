@@ -12,6 +12,7 @@ use taffy::{NodeId, TaffyTree};
 
 use crate::animation::AnimatedState;
 use crate::describing::moved_from_place;
+use crate::gestures::Gesture;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{MovingGroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, FrameValues, Leaf};
@@ -23,6 +24,7 @@ use crate::view_tree::view::{
     VisitTiming,
 };
 
+mod contestants;
 mod described_controls;
 mod drag_handles;
 mod focus_and_keys;
@@ -103,6 +105,7 @@ pub struct Node<A> {
     layering: NodeLayering,
     press: Option<ViewPressParts<A>>,
     press_taking: PressTaking,
+    gestures: Vec<Rc<Gesture<A>>>,
     on_key: Option<OnKey<A>>,
     on_pointer: Option<OnPointer<A>>,
     on_secondary_press: Option<OnSecondaryPress<A>>,
@@ -294,6 +297,7 @@ impl<A: Clone + 'static> Node<A> {
             layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),
             press: view.press,
             press_taking: view.press_taking,
+            gestures: view.gestures.into_iter().map(Rc::new).collect(),
             on_key: view.on_key,
             on_pointer: view.on_pointer,
             on_secondary_press: view.on_secondary_press,

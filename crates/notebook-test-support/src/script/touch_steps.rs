@@ -7,6 +7,9 @@ use host_contract::{
     PointerPhase, TextInputRequest,
 };
 
+use crate::script::contest_steps::{
+    ContestStep, read_contest_outcome, read_platform_gesture, read_undecided_contest,
+};
 use crate::script::steps::{DIRECTIONS, ReadStep, Step};
 use crate::script::words::{Values, point};
 
@@ -27,6 +30,7 @@ pub enum TouchStep {
     ExpectHitKind(Point, HitKind),
     ExpectBarePaper(Point, bool),
     ExpectTextInputRequests(Vec<String>),
+    Contest(ContestStep),
 }
 
 /// Which of two fingers a step moves: each has a pointer of its own.
@@ -109,6 +113,9 @@ pub const TOUCH_STEPS: &[(&str, ReadStep)] = &[
             false,
         )))
     }),
+    ("expect touch won by", read_contest_outcome),
+    ("expect touch undecided between", read_undecided_contest),
+    ("platform takes part with", read_platform_gesture),
     (
         "expect text input requests",
         read_expect_text_input_requests,

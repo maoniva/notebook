@@ -1,0 +1,24 @@
+# On the gestures page, a finger that rests on the card for half a second is the card's hold, and moving on then drags
+# nothing. One that lifts just before is a tap, though the app is told of the lift late, after the hold's time.
+controls gestures
+host linux desktop
+app area 400 by 300
+
+refresh
+finger down at 100 40
+finger moves to 104 40
+wait 499 ms
+expect touch undecided between "card tap", "card hold", "card drag", "page drag"
+wait 1 ms
+expect touch won by "card hold" cancelling "card tap", "card drag", "page drag"
+finger moves to 160 40
+finger up at 160 40
+refresh
+expect actions applied "app: Gesture(CardHold)"
+wait 1000 ms
+finger down at 100 40
+wait 499 ms
+finger up at 100 40 told 1 ms late
+refresh
+expect touch won by "card tap" cancelling "card hold", "card drag", "page drag"
+expect actions applied "app: Gesture(CardTap)"

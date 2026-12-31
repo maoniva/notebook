@@ -67,6 +67,11 @@ impl NodeScroller {
         self.pull.get()
     }
 
+    /// Whether the kit scrolls it itself, on a host with no scrollers.
+    pub fn is_scrolled_by_the_app(&self) -> bool {
+        self.kit_scroller.borrow().is_scrolled_by_the_app()
+    }
+
     pub fn is_at_start_of_app_scrolling(&self) -> bool {
         self.kit_scroller.borrow().is_at_start_of_app_scrolling()
     }
@@ -252,7 +257,7 @@ impl<A: Clone + 'static> Node<A> {
         taken
     }
 
-    fn offer_to_own_scroller(
+    pub(super) fn offer_to_own_scroller(
         &self,
         scroller: &NodeScroller,
         event: &HostEvent,

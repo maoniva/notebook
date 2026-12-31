@@ -34,6 +34,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 .map(|finger| finger.opens_menu_at),
             self.finger_resting_on_a_menu_button()
                 .map(|finger| finger.opens_menu_at),
+            self.contests_ask_again_at(),
         ]
         .into_iter()
         .flatten()

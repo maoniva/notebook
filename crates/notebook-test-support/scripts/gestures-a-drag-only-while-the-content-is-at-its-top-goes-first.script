@@ -1,0 +1,25 @@
+# On the gestures page, a drag down on the lines is the drag of the view around them, declared to go first, only while
+# the lines are at their top, and scrolls them back otherwise. A drag up always scrolls them.
+controls gestures
+host linux desktop
+app area 400 by 300
+
+refresh
+finger down at 60 120
+finger moves to 60 150
+expect touch won by "pull drag" cancelling "lines scroll", "page drag"
+finger up at 60 150
+refresh
+expect actions applied "app: Gesture(PullDrag(Began))", "app: Gesture(PullDrag(Ended))"
+finger down at 60 200
+finger moves to 60 170
+expect touch won by "lines scroll" cancelling "pull drag", "page drag"
+wait 200 ms
+finger up at 60 170
+finger down at 60 120
+finger moves to 60 140
+expect touch won by "lines scroll" cancelling "pull drag", "page drag"
+wait 200 ms
+finger up at 60 140
+refresh
+expect no actions applied

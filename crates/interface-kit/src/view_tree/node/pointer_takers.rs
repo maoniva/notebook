@@ -65,6 +65,7 @@ impl<A: Clone + 'static> Node<A> {
     fn takes_presses_itself(&self) -> bool {
         self.press.is_some()
             || self.on_pointer.is_some()
+            || !self.gestures.is_empty()
             || self.leaf.as_ref().is_some_and(|leaf| leaf.takes_focus())
     }
 

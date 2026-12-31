@@ -1,0 +1,40 @@
+# On the gestures page, on a host with scrollers and gestures of its own, stand-ins for the platform's gestures take part
+# in each touch. The scroller's pan waits until none of the app's gestures can win, and then moves the lines and takes
+# the finger from the app. A hold and a sideways drag of the platform's wait for nothing: the first to begin wins, and
+# the app's win only if they claim first.
+controls gestures
+host ios
+app area 400 by 300
+
+refresh
+platform takes part with scrolls
+platform takes part with a hold in 20 100 160 by 120
+platform takes part with sideways drags in 200 100 160 by 120
+finger down at 60 200
+expect touch undecided between "pull drag", "page drag", "platform scroll of lines", "platform hold"
+finger moves to 60 170
+expect touch won by "platform scroll of lines" cancelling "platform hold"
+expect scroller lines at 30 of 400
+finger moves to 60 160
+finger up at 60 160
+expect scroller lines at 40 of 400
+finger down at 60 200
+finger moves to 100 200
+expect touch won by "page drag" cancelling "pull drag", "platform scroll of lines", "platform hold"
+finger up at 100 200
+finger down at 60 200
+wait 499 ms
+expect touch undecided between "pull drag", "page drag", "platform scroll of lines", "platform hold"
+wait 1 ms
+expect touch won by "platform hold" cancelling "pull drag", "page drag", "platform scroll of lines"
+finger moves to 100 200
+finger up at 100 200
+refresh
+expect actions applied "app: Gesture(PageDrag(Began))", "app: Gesture(PageDrag(Ended))"
+finger down at 240 180
+finger moves to 240 200
+expect touch won by none
+finger up at 240 200
+finger down at 60 200
+finger cancelled at 60 200
+expect touch won by none cancelling "pull drag", "page drag"

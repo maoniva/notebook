@@ -114,6 +114,18 @@ pub enum ControlsPage {
     /// opens it, words say "Pressed" and the panel's button pressed last, or "Nothing". From
     /// [`crate::PANEL_PAGE_LIST_TOP`] down, a list labelled "Rows" of the list page's rows spans the app area.
     Panel,
+    /// The contest between gestures (`docs/design/gestures.md`). The page, named `page`, declares a drag to the left and
+    /// the right. On it lie a view named `card` at [`crate::GESTURE_CARD`], which declares a tap, a double tap, a hold
+    /// and a drag to the right, under a view named `fade` that only draws; a view named `pull` at
+    /// [`crate::GESTURE_PULL`], which declares a drag down that goes first, only while the scroll view inside it, named
+    /// `lines`, is at its top; beside that in the tree, and over the scroll view, a view named `badge` at
+    /// [`crate::GESTURE_BADGE`], which declares a tap; a view named `tile` at [`crate::GESTURE_TILE`], which declares a
+    /// tap, and in it a button labelled "Older", named `older button`, at [`crate::GESTURE_OLDER_BUTTON`], whose press
+    /// goes by the kit's older routing; and a button labelled "Cover", named `cover button`, at
+    /// [`crate::GESTURE_COVER_BUTTON`], whose press covers the card and the lines with an overlay of views, whose
+    /// panel, named `cover`, declares a tap. A line says which gesture won last, as "Won by card tap", or "Won by
+    /// Nothing".
+    Gestures,
     /// A button labelled "Open Sheet" at [`crate::OPEN_SHEET_BUTTON`], named `open sheet button`, whose press opens a
     /// sheet of the platform's, on a host that shows them, [`crate::SHEET_HEIGHT`] tall. The sheet holds a button
     /// "First" at [`crate::SHEET_FIRST_BUTTON`], named `first button`, a button "Close" at
@@ -149,6 +161,7 @@ impl ControlsPage {
             "overlay" => Some(Self::Overlay),
             "panel" => Some(Self::Panel),
             "sheet" => Some(Self::Sheet),
+            "gestures" => Some(Self::Gestures),
             _ => None,
         }
     }

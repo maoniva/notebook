@@ -22,9 +22,7 @@ impl<A: Clone + 'static> Node<A> {
         if self.reach.is_out_of_reach() || !self.rect.contains(point) {
             return None;
         }
-        self.children
-            .iter()
-            .rev()
+        self.children_down_to_a_gesture_at(point)
             .find_map(|child| child.drag_at(point))
             .or_else(|| (self.motion.drag.as_ref()).filter(|drag| self.lets_a_pointer_begin(drag)))
     }

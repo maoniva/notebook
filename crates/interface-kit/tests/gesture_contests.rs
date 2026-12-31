@@ -1,0 +1,266 @@
+use geometry::{Point, Size};
+use host_contract::{
+    App, EventOutcome, HitKind, HostEventKind, PointerPhase, ScrollAxis, ScrollBar, ScrollerName,
+};
+use interface_kit::{
+    DragDirection, Gesture, Placing, ScrollViewOptions, Style, View, column, leaf, scroll_view,
+    shown_when,
+};
+
+use crate::bar_views::{TestApp, presses_drawn};
+use crate::support::{ModalLeaf, finger_event_of};
+use crate::view_tree::{Action, Values, at, frame_at, presses, sized, started_app};
+
+const SIZE: Size = Size::new(200.0, 200.0);
+
+fn placed(x: f32, y: f32, width: f32, height: f32) -> Style {
+    Style {
+        placing: Placing::At(Point::new(x, y)),
+        ..sized(width, height)
+    }
+}
+
+fn started(root: fn(&Values) -> View<Action>) -> TestApp {
+    let mut app = started_app(root, SIZE, 1.0);
+    app.draw_frame(frame_at(1));
+    app
+}
+
+fn finger(
+    app: &mut TestApp,
+    id: u64,
+    millis: u64,
+    phase: PointerPhase,
+    x: f32,
+    y: f32,
+) -> EventOutcome {
+    app.handle_event(at(
+        millis,
+        HostEventKind::Pointer(finger_event_of(id, phase, x, y)),
+    ))
+}
+
+fn deciding(app: &TestApp) -> Vec<String> {
+    app.last_touch().unwrap_or_default().deciding
+}
+
+fn winner(app: &TestApp) -> Option<String> {
+    app.last_touch()?.winner
+}
+
+fn tapped(name: &'static str, style: Style, action: Action) -> View<Action> {
+    column(())
+        .named(name)
+        .style(style)
+        .gesture(Gesture::tap(action))
+}
+
+fn scrolled(name: &'static str) -> View<Action> {
+    scroll_view(
+        ScrollViewOptions {
+            scroller: ScrollerName(name),
+            axis: ScrollAxis::Vertical,
+            scroll_bar: ScrollBar::Hidden,
+            line_length: 10.0,
+        },
+        column(()).style(sized(200.0, 900.0)),
+    )
+    .named(name)
+    .style(placed(0.0, 0.0, 200.0, 200.0))
+}
+
+fn toolbar_over_a_scroller(_: &Values) -> View<Action> {
+    column((
+        scrolled("page"),
+        tapped(
+            "floating",
+            placed(0.0, 0.0, 200.0, 40.0),
+            Action::PressedInner,
+        ),
+        column((tapped("bold", sized(40.0, 40.0), Action::PressedInner),))
+            .hit_kind(HitKind::Toolbar)
+            .hit_kind_throughout(HitKind::Toolbar)
+            .style(placed(0.0, 40.0, 200.0, 40.0)),
+    ))
+}
+
+#[test]
+fn the_toolbar_keeps_a_finger_from_the_scroller_under_it_and_another_view_does_not() {
+    let mut app = started(toolbar_over_a_scroller);
+
+    finger(&mut app, 1, 10, PointerPhase::Down, 20.0, 20.0);
+    assert_eq!(deciding(&app), ["floating tap", "page scroll"]);
+    finger(&mut app, 1, 20, PointerPhase::Cancel, 20.0, 20.0);
+
+    finger(&mut app, 1, 30, PointerPhase::Down, 20.0, 60.0);
+    assert_eq!(deciding(&app), ["bold tap"]);
+}
+
+fn held_view_that_goes(values: &Values) -> View<Action> {
+    column((
+        shown_when(values.inner_shown, "held", (), |()| {
+            column(())
+                .named("held")
+                .style(sized(100.0, 40.0))
+                .gesture(Gesture::hold(Action::PressedInner))
+        }),
+        tapped("hider", placed(0.0, 100.0, 100.0, 40.0), Action::HideInner),
+        presses(values),
+    ))
+}
+
+#[test]
+fn a_hold_on_a_view_that_goes_while_the_finger_rests_sends_nothing() {
+    let mut app = started(held_view_that_goes);
+
+    finger(&mut app, 1, 10, PointerPhase::Down, 20.0, 20.0);
+    finger(&mut app, 2, 20, PointerPhase::Down, 20.0, 120.0);
+    finger(&mut app, 2, 30, PointerPhase::Up, 20.0, 120.0);
+    assert_eq!(presses_drawn(&mut app, 40), [Action::HideInner]);
+    app.handle_event(at(510, HostEventKind::Wake));
+
+    assert_eq!(presses_drawn(&mut app, 520), [Action::HideInner]);
+}
+
+fn view_a_modal_overlay_comes_over(values: &Values) -> View<Action> {
+    column((
+        tapped("card", sized(100.0, 40.0), Action::PressedInner),
+        tapped("opener", placed(0.0, 100.0, 100.0, 40.0), Action::HideInner),
+        presses(values),
+    ))
+    .overlay(
+        values.inner_shown.map(|shown| !*shown),
+        "modal overlay",
+        (),
+        |()| leaf("modal", ModalLeaf),
+    )
+}
+
+#[test]
+fn a_tap_under_a_modal_overlay_that_opened_while_the_finger_was_down_sends_nothing() {
+    let mut app = started(view_a_modal_overlay_comes_over);
+
+    finger(&mut app, 1, 10, PointerPhase::Down, 20.0, 20.0);
+    finger(&mut app, 2, 20, PointerPhase::Down, 20.0, 120.0);
+    finger(&mut app, 2, 30, PointerPhase::Up, 20.0, 120.0);
+    app.draw_frame(frame_at(40));
+    finger(&mut app, 1, 50, PointerPhase::Up, 20.0, 20.0);
+
+    assert_eq!(presses_drawn(&mut app, 60), [Action::HideInner]);
+}
+
+fn two_held_views(values: &Values) -> View<Action> {
+    column((
+        column(())
+            .named("upper")
+            .style(sized(100.0, 40.0))
+            .gesture(Gesture::hold(Action::PressedInner)),
+        column(())
+            .named("lower")
+            .style(sized(100.0, 40.0))
+            .gesture(Gesture::hold(Action::PressedOuter)),
+        presses(values),
+    ))
+}
+
+#[test]
+fn two_fingers_are_two_contests_each_with_its_own_time() {
+    let mut app = started(two_held_views);
+
+    finger(&mut app, 1, 10, PointerPhase::Down, 20.0, 20.0);
+    finger(&mut app, 2, 200, PointerPhase::Down, 20.0, 60.0);
+    app.handle_event(at(510, HostEventKind::Wake));
+    assert_eq!(presses_drawn(&mut app, 520), [Action::PressedInner]);
+    app.handle_event(at(700, HostEventKind::Wake));
+
+    assert_eq!(
+        presses_drawn(&mut app, 710),
+        [Action::PressedInner, Action::PressedOuter]
+    );
+}
+
+fn drag_inside_a_press_that_acts_as_it_goes_down(values: &Values) -> View<Action> {
+    column((
+        column((column(())
+            .named("dragged")
+            .style(sized(40.0, 40.0))
+            .gesture(Gesture::drag(&[DragDirection::Right], |_| {
+                Action::PressedInner
+            })),))
+        .on_press(Action::PressedOuter)
+        .style(sized(100.0, 40.0)),
+        presses(values),
+    ))
+}
+
+#[test]
+fn a_press_of_the_older_routing_that_acts_as_it_goes_down_takes_the_finger() {
+    let mut app = started(drag_inside_a_press_that_acts_as_it_goes_down);
+
+    finger(&mut app, 1, 10, PointerPhase::Down, 20.0, 20.0);
+    assert_eq!(winner(&app).as_deref(), Some("older routing"));
+    finger(&mut app, 1, 20, PointerPhase::Move, 60.0, 20.0);
+
+    assert_eq!(presses_drawn(&mut app, 30), [Action::PressedOuter]);
+}
+
+fn tapped_view_in_front_of_an_older_button(values: &Values) -> View<Action> {
+    column((
+        column(())
+            .on_release(Action::PressedOuter)
+            .style(placed(0.0, 0.0, 100.0, 40.0)),
+        column(())
+            .style(placed(0.0, 0.0, 100.0, 40.0))
+            .gesture(Gesture::drag(&[DragDirection::Right], |_| {
+                Action::PressedInner
+            })),
+        presses(values),
+    ))
+}
+
+#[test]
+fn a_button_of_the_older_routing_behind_a_view_with_a_gesture_is_not_pressed() {
+    let mut app = started(tapped_view_in_front_of_an_older_button);
+
+    finger(&mut app, 1, 10, PointerPhase::Down, 20.0, 20.0);
+    finger(&mut app, 1, 20, PointerPhase::Up, 20.0, 20.0);
+
+    assert_eq!(presses_drawn(&mut app, 30), []);
+}
+
+#[derive(Clone, Debug)]
+enum StepperAction {
+    Next,
+    Dragged,
+}
+
+fn gestures_behind_a_boundary(values: &Values) -> View<Action> {
+    let stepper: View<StepperAction> = column(())
+        .style(sized(100.0, 40.0))
+        .gesture(Gesture::tap(StepperAction::Next))
+        .gesture(Gesture::drag(&[DragDirection::Right], |_| {
+            StepperAction::Dragged
+        }));
+    column((
+        stepper.map_actions(|action| match action {
+            StepperAction::Next => Action::PressedInner,
+            StepperAction::Dragged => Action::PressedOuter,
+        }),
+        presses(values),
+    ))
+}
+
+#[test]
+fn a_gesture_behind_a_boundary_sends_its_parent_s_action() {
+    let mut app = started(gestures_behind_a_boundary);
+
+    finger(&mut app, 1, 10, PointerPhase::Down, 20.0, 20.0);
+    finger(&mut app, 1, 20, PointerPhase::Up, 20.0, 20.0);
+    finger(&mut app, 1, 1000, PointerPhase::Down, 20.0, 20.0);
+    finger(&mut app, 1, 1010, PointerPhase::Move, 60.0, 20.0);
+
+    assert_eq!(
+        presses_drawn(&mut app, 1020),
+        [Action::PressedInner, Action::PressedOuter]
+    );
+}

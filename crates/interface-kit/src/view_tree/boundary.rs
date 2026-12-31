@@ -288,6 +288,9 @@ impl<B: 'static> View<B> {
             looks: self.looks,
             press: self.press.map(|press| press_across(press, map)),
             press_taking: self.press_taking,
+            gestures: (self.gestures.into_iter())
+                .map(|gesture| gesture.across(map))
+                .collect(),
             on_key: self.on_key.map(|on_key| on_key_across(on_key, map)),
             on_pointer: self
                 .on_pointer

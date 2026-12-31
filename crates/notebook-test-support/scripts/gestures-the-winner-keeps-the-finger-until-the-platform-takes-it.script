@@ -1,0 +1,21 @@
+# On the gestures page, the drag that won is told when the platform takes the finger away. A finger the platform takes
+# before any gesture won acts on nothing, and a tap after it is a first tap.
+controls gestures
+host linux desktop
+app area 400 by 300
+
+refresh
+finger down at 100 40
+finger moves to 140 40
+finger cancelled at 140 40
+refresh
+expect touch won by "card drag" cancelling "card tap", "card hold", "page drag"
+expect actions applied "app: Gesture(CardDrag(Began))", "app: Gesture(CardDrag(Cancelled))"
+finger down at 100 40
+finger cancelled at 100 40
+expect touch won by none cancelling "card tap", "card hold", "card drag", "page drag"
+finger down at 100 40
+finger up at 100 40
+refresh
+expect touch won by "card tap" cancelling "card hold", "card drag", "page drag"
+expect actions applied "app: Gesture(CardTap)"

@@ -24,6 +24,7 @@ mod menu_bar;
 mod platform_alerts;
 mod platform_day_pickers;
 mod platform_editing;
+mod platform_gestures;
 mod platform_menus;
 mod platform_presses;
 mod platform_segmented_controls;
@@ -38,6 +39,8 @@ mod window_sizing;
 
 use held_rows::HeldRowGesture;
 use platform_alerts::PlatformAlerts;
+use platform_gestures::PlatformGestures;
+pub use platform_gestures::{PlatformGesture, PlatformGesturesOfTouch};
 pub use platform_segmented_controls::PLATFORM_SEGMENTED_CONTROL_SIZE;
 pub use scrollers::PLATFORM_WHEEL_LINE;
 use selection_drags::PlatformSelectionDrag;
@@ -96,6 +99,7 @@ pub struct TestHost<A: App> {
     segmented_controls_to_measure: Vec<RequestId>,
     presses: PressesUnderShownByPlatform,
     held_row_gesture: HeldRowGesture,
+    platform_gestures: PlatformGestures,
     fingers_passed_on: Option<bool>,
     selection_drag: PlatformSelectionDrag,
     fingers_at: Point,
@@ -150,6 +154,7 @@ impl<A: App> TestHost<A> {
             segmented_controls_to_measure: Vec::new(),
             presses: PressesUnderShownByPlatform::default(),
             held_row_gesture: HeldRowGesture::default(),
+            platform_gestures: PlatformGestures::default(),
             fingers_passed_on: None,
             selection_drag: PlatformSelectionDrag::Ended,
             fingers_at: Point::new(0.0, 0.0),
@@ -213,7 +218,7 @@ impl<A: App> TestHost<A> {
             return EventOutcome::Handled;
         }
         self.follow_finger_on_a_row(&pointer);
-        self.deliver(HostEventKind::Pointer(pointer))
+        self.deliver_pointer_beside_platform_gestures(pointer)
     }
 
     /// Sends a key going down or up, unless a menu, an alert or a day picker of the platform's takes it, or drops a

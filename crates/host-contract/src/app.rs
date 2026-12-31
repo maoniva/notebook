@@ -2,7 +2,7 @@ use drawing::DisplayList;
 use geometry::{Point, Rect, Scale, Size};
 
 use crate::{
-    HeldRow, HeldRowId, HostEvent, HostRequest, HostTime, SheetFrame, TextInputDocument,
+    HeldRow, HeldRowId, HostEvent, HostRequest, HostTime, PointerId, SheetFrame, TextInputDocument,
     ThreadWaker, WindowPlace,
 };
 
@@ -80,6 +80,13 @@ pub trait App {
         None
     }
 
+    /// How the app's contest between gestures stands for a finger that is down, for a host whose platform runs gestures
+    /// of its own beside it (`docs/design/gestures.md`, "The platform's gestures"). By default the app has none, so the
+    /// finger is left to the platform.
+    fn contest_of_finger(&self, _finger: PointerId) -> ContestOfFinger {
+        ContestOfFinger::LeftToThePlatform
+    }
+
     /// Moves every request the app queued since the last drain onto the end of `requests`, oldest first.
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>);
 
@@ -146,6 +153,10 @@ impl<T: App + ?Sized> App for Box<T> {
         (**self).place_of_row(row)
     }
 
+    fn contest_of_finger(&self, finger: PointerId) -> ContestOfFinger {
+        (**self).contest_of_finger(finger)
+    }
+
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         (**self).drain_requests(requests);
     }
@@ -170,6 +181,20 @@ pub enum EventOutcome {
     Handled,
     /// The app did not use the event. An ignored key goes back to the platform, or is typed if it has text.
     Ignored,
+}
+
+/// How the app's contest between gestures stands for a finger that is down.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ContestOfFinger {
+    /// A gesture of the app's may still win. The pan of a platform scroller waits for it, and the platform's other
+    /// gestures do not: when one of them begins, the host cancels the finger ([`PointerPhase::Cancel`]).
+    ///
+    /// [`PointerPhase::Cancel`]: crate::PointerPhase::Cancel
+    Undecided,
+    /// A gesture of the app's won, and keeps the finger from the platform's until it lifts.
+    Won,
+    /// No gesture of the app's that takes part in a contest wants the finger.
+    LeftToThePlatform,
 }
 
 /// What lies under a point, for a host whose platform runs its own gestures over the text.

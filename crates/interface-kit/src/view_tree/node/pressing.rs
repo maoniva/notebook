@@ -35,9 +35,7 @@ impl<A: Clone + 'static> Node<A> {
         {
             return nearest.own_press(kind);
         }
-        self.children
-            .iter()
-            .rev()
+        self.children_down_to_a_gesture_at(point)
             .find_map(|child| child.press_at(point, kind))
             .or_else(|| self.own_press(kind))
     }

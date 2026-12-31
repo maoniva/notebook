@@ -69,7 +69,7 @@ impl Step {
             Self::DayPicker(step) => !step.is_expectation(),
             Self::On { step, .. } => step.only_the_test_host_takes(),
             Self::Touch(step) => match step {
-                TouchStep::Finger { .. } | TouchStep::Tap(_) => true,
+                TouchStep::Finger { .. } | TouchStep::Tap(_) | TouchStep::Contest(_) => true,
                 TouchStep::Pan { .. }
                 | TouchStep::ExpectHitKind(..)
                 | TouchStep::ExpectBarePaper(..)

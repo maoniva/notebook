@@ -36,6 +36,19 @@ pub const fn leave_of(pointer: &PointerEvent) -> PointerEvent {
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route(&mut self, event: &HostEvent) -> EventOutcome {
+        if self.contest_keeps(event) {
+            self.send_any_pointer(event);
+            return EventOutcome::Handled;
+        }
+        let outcome = self.route_the_older_way(event);
+        self.end_contests_the_older_routing_won();
+        if self.is_in_an_undecided_contest(event) {
+            return EventOutcome::Handled;
+        }
+        outcome
+    }
+
+    fn route_the_older_way(&mut self, event: &HostEvent) -> EventOutcome {
         self.leave_finger_to_the_platforms_selection_drag(event);
         let kept_by_leaf = self.leave_finger_to_the_leaf_that_keeps_it(event);
         if self.offer_finger_held_by_panes(event) {
@@ -63,6 +76,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             };
         }
         self.send_any_pointer(event);
+        if self.begin_contest(event) && self.contest_keeps_from_its_down(event) {
+            return EventOutcome::Handled;
+        }
         self.offer_finger_down_to_panes(event);
         let taken_by_scroller = !kept_by_leaf && self.offer_to_scrollers(event);
         if taken_by_scroller {
