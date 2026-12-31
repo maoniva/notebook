@@ -1,7 +1,6 @@
-# The settings pane's sliders and our own segmented controls have the colours of iOS's segmented control, read from
-# pictures of the simulator: the track, the chosen segment over it, and in the dark a slider's filled part. In the light
-# that part is a grey a step darker than the track, where the chosen segment is white. All change with Mode while the
-# pane is open.
+# In the settings pane the track of the sliders and of our own segmented controls, the chosen segment and, in the dark, a
+# slider's filled part have the colours of iOS's segmented control, read from pictures of the simulator. In the light a
+# slider's filled part is a grey a step darker than the track. All change with Mode while the pane is open.
 note
   body "Milk"
 host linux desktop

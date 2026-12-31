@@ -13,4 +13,5 @@ expect button "Wide" at 20 240, 300 by 28
 expect drawn in 103 384 252 by 1 rounded rect form control track 103 366 252 by 36 radius 18, rounded rect form control fill 189 368 80 by 32 radius 16
 expect menu button "Colour" at 291 414, 64 by 36
 expect menu button "Colour" reads "Green"
+expect drawn in 24 524 325 by 1 filled path form control track 20 506 335 by 36, filled path #7676802e 20 506 201 by 36
 expect frame like form-with-one-of-each-with-a-finger

@@ -63,8 +63,8 @@ pub struct Theme {
     /// The fill, over that track, of a form's chosen segment: on every platform the one iOS gives a chosen segment,
     /// see-through in the dark.
     pub form_control_fill: Colour,
-    /// The see-through fill, over that track, of a slider's bar from its leading side to its value: in the light a grey a
-    /// step darker than the track, in the dark [`Self::form_control_fill`].
+    /// The see-through fill, over that track, of a slider's bar from its leading side to its value: in the light a grey
+    /// a step darker than the track, in the dark [`Self::form_control_fill`].
     pub slider_fill: Colour,
     /// The ring around a focused control.
     pub focus_ring: Colour,

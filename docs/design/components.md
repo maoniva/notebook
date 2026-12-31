@@ -1922,9 +1922,9 @@ side and its value's words at the trailing side, `slider_side_room`, 10 / 12, in
   pass it stops at it. `SliderEvents` gives the words for an amount and the action for a `SliderChange`.
 - **Its drawing.** The bar is `form_control_track`, and the same outline in `slider_fill`, cut at the value's place,
   lies over it. In the light that is a grey a step darker than the track, since white nearly disappears on the light
-  pane (#1242). The words are in the ink of the theme, which reads over both, in the light at a contrast of 10.4 or more
-  over the track and 8.5 or more over the fill, and a label too long for the room is cut with an ellipsis before the
-  value is.
+  pane (#1242). The words are in the ink of the theme, which reads over both, in the light, on the iPhone's
+  sheet and the Mac's pane, at a contrast of 10.4 or more over the track and 8.5 or more over the fill. A label too long
+  for the room is cut with an ellipsis before the value is.
 - **What it sends.** One `SliderChange` for each value a drag gives it, `settled: false`, and the last once more,
   `settled: true`, as the drag ends, let go or cancelled. A press of the mouse is where its drag begins, so its change is
   settled as it is let go. A key, a double-click and a double tap send one settled change, and what would change nothing
