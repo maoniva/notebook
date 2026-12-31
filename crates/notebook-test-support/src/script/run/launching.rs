@@ -18,7 +18,7 @@ use crate::generated_library::write_library_file;
 use crate::script::recorded_storage::RecordedStorage;
 use crate::script::scene::system_font_stand_in::{place_stand_in, stand_in_files};
 use crate::script::scene::{
-    BlocksLaidOutInAFrame, DefaultTextSize, SidebarsAtFirstLaunch, SystemFont,
+    BlocksLaidOutInAFrame, DefaultTextSize, SettingsOnIos, SidebarsAtFirstLaunch, SystemFont,
 };
 use crate::script::scene::{HostKind, Scene};
 use crate::script::scripted_sync::ScriptedSync;
@@ -43,6 +43,7 @@ pub(super) struct AppSettings {
     pub blocks_laid_out_in_a_frame: BlocksLaidOutInAFrame,
     pub sidebars_at_first_launch: SidebarsAtFirstLaunch,
     pub system_font: SystemFont,
+    pub settings_on_ios: SettingsOnIos,
     pub launches_before: u64,
 }
 
@@ -58,6 +59,7 @@ impl AppSettings {
             blocks_laid_out_in_a_frame: scene.blocks_laid_out_in_a_frame,
             sidebars_at_first_launch: scene.sidebars_at_first_launch,
             system_font: scene.system_font,
+            settings_on_ios: scene.settings_on_ios,
             launches_before: 0,
         })
     }
@@ -134,6 +136,10 @@ pub(super) fn launched_app(
             .with_key_store_services(KeyStoreServices::of_tests()),
         None => app,
     };
+    Ok(started_as_the_scene_says(app, settings))
+}
+
+fn started_as_the_scene_says(app: NotebookApp, settings: &AppSettings) -> NotebookApp {
     let app = match settings.default_text_size {
         DefaultTextSize::Pixels(default_text_size) => app.with_default_text_size(default_text_size),
         DefaultTextSize::TheApps => app,
@@ -144,11 +150,15 @@ pub(super) fn launched_app(
         }
         SidebarsAtFirstLaunch::TheApps => app,
     };
-    Ok(match settings.blocks_laid_out_in_a_frame {
+    let app = match settings.settings_on_ios {
+        SettingsOnIos::OurPanel => app.with_settings_in_our_panel_on_ios(),
+        SettingsOnIos::TheApps => app,
+    };
+    match settings.blocks_laid_out_in_a_frame {
         BlocksLaidOutInAFrame::Every => app.with_blocks_laid_out_in_a_frame(usize::MAX),
         BlocksLaidOutInAFrame::Blocks(amount) => app.with_blocks_laid_out_in_a_frame(amount),
         BlocksLaidOutInAFrame::TheApps => app,
-    })
+    }
 }
 
 /// A device of a script of several devices: its seed, its key store until its host is given it, and its engine,

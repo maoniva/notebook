@@ -21,7 +21,7 @@ fn the_tick_that_closes_the_settings_pane_in_its_sheet_keeps_its_hairline() {
     host.refresh();
     type_key(&mut host, ",", Modifiers::NONE.with(ModifierKey::Command));
     host.refresh();
-    let tick = described_control(&host, "settings pane done");
+    let tick = described_control(&host, "sheet done");
     let frame = host.force_frame();
     let sheet = frame.sheet.as_ref().expect("the settings pane is drawn");
 

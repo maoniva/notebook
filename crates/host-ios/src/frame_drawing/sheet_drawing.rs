@@ -4,7 +4,7 @@ use host_apple::{AreaSurfaces, LayerDrawing};
 use host_contract::{Frame, SheetFrame};
 use host_shared::FrameLog;
 
-use super::FrameDrawing;
+use super::{FrameDrawing, sizes_of_segmented_controls};
 use crate::one_present_per_commit::OnePresentPerCommit;
 use crate::platform_sheet::SheetView;
 
@@ -44,7 +44,7 @@ impl SheetDrawing {
                         &format!(
                             "surfaces={} draw_ms={draw_ms:.3} segmented_controls={}",
                             drawn.surfaces,
-                            sizes_of_segmented_controls(sheet)
+                            sizes_of_segmented_controls(&sheet.display_list)
                         ),
                     );
                 }
@@ -70,17 +70,6 @@ impl SheetDrawing {
     pub fn forget_last_presented(&mut self) {
         self.last_presented = None;
     }
-}
-
-fn sizes_of_segmented_controls(sheet: &SheetFrame) -> String {
-    let sizes: Vec<String> = (sheet.display_list.slots().iter())
-        .filter_map(|laid| {
-            let content = laid.segmented_control_content()?;
-            let size = laid.place.rect.size;
-            Some(format!("{}:{}x{}", content.label, size.width, size.height))
-        })
-        .collect();
-    sizes.join(",")
 }
 
 impl FrameDrawing {

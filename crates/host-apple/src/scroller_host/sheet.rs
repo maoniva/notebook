@@ -126,7 +126,7 @@ impl<A: App> ScrollerHost<A> {
     }
 
     fn take_sheet_and_forget_its_slots(&mut self) -> Option<SheetUnderKeyboard> {
-        self.slots.forget_sheet();
+        self.slots.forget(super::SlotArea::Sheet);
         self.state.sheet = None;
         self.sheet.laid_out.take()
     }

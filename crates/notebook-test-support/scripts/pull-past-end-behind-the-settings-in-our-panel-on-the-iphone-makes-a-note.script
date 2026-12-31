@@ -1,0 +1,31 @@
+# With the settings in our panel on the iPhone, a pull of the notebook past its end works as under our panel elsewhere: it
+# plays its haptic as it arms and makes a note as it is let go.
+note
+  body "The oldest note."
+note
+  body "Milk"
+host ios
+app area 400 by 800
+launched at 2026-12-24 09:00:00
+settings in our panel
+
+refresh
+press keys for appearance
+wait 2000 ms
+refresh
+expect no sheet
+expect dialog "Appearance" at 0 0, 400 by 800
+
+wait 100 ms
+move scroller notebook by 80 dragging
+refresh
+wait 100 ms
+move scroller notebook by 90 dragging
+refresh
+expect bounce 170
+expect haptics armed at 2200 ms
+
+wait 100 ms
+move scroller notebook by -10 decelerating
+refresh
+expect note count 3

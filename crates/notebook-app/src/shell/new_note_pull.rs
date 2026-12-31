@@ -31,7 +31,7 @@ impl NotebookShell {
         if !self.new_note_pull.follows_fingers {
             return EventOutcome::Handled;
         }
-        if self.settings_pane_lies_in_a_sheet() {
+        if self.settings_pane_lies_in_the_platforms_sheet() {
             self.new_note_pull.pull = NewNotePull::default();
             return EventOutcome::Handled;
         }

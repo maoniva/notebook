@@ -1,0 +1,33 @@
+# Where the app wants our panel on the iPhone, the settings lie in it and no sheet of the platform's shows. Mode, Font
+# and Weight are still the platform's own segmented controls, now in the app area's list. They choose, scroll with the
+# panel's body and are cut where it is cut.
+note written 2026-12-01
+  body "Milk"
+host ios
+app area 390 by 500
+launched at 2026-12-24 09:00:00
+settings in our panel
+
+refresh
+press keys for appearance
+wait 2000 ms
+refresh
+expect no sheet
+expect dialog "Appearance" at 0 0, 390 by 500
+expect slots segmented control at 170 104 200 by 32, segmented control 2 at 170 152 200 by 32, segmented control 3 at 170 200 200 by 32
+
+platform segmented control "Mode" chooses "Dark"
+refresh
+expect setting appearance_mode "dark"
+
+finger pans 70 pixels up at 20 300
+refresh
+expect platform segmented control "Mode" at 170 34 200 by 32 showing "System", "Light", "Dark" chosen
+expect finger at 300 55 left to platform view
+expect finger at 300 40 taken by app
+
+tap button "Done"
+wait 1000 ms
+refresh
+expect no dialog "Appearance"
+expect slots selection views at 0 0 390 by 500
