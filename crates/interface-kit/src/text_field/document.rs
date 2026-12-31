@@ -39,10 +39,11 @@ impl TextField {
 
     pub(super) fn selection_ends_inside_the_text_room(&self) -> [Rect; 2] {
         let selected = self.line_rect_inside_the_text_room(self.selection.range());
+        let width = f32::from(self.theme.sizes.text_field_caret_width);
         let end_at = |x: f32| {
             Rect::new(
-                Point::new(x, selected.origin.y),
-                Size::new(0.0, selected.size.height),
+                Point::new(x - width / 2.0, selected.origin.y),
+                Size::new(width, selected.size.height),
             )
         };
         [

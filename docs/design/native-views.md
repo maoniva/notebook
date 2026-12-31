@@ -59,7 +59,8 @@ platform's on iOS and our calendar elsewhere, and `day_picker_wanting` takes ano
 
 The paste control is one button of the toolbar's, and the app's own is that button with its word. So the toolbar asks
 the kit which version shows, `paste_control_version_on` with the default `PASTE_CONTROL_VERSIONS`, and lays the
-platform's over a button without a word where that shows (#1172).
+platform's over a button without a word where that shows (#1172). `s68-toolbar-comes-and-goes.sh` films that it fades
+and grows as one with Copy beside it.
 
 ### Where the platform has no lookalike
 

@@ -358,11 +358,11 @@ impl TextField {
 
     fn platform_selection_handle_lies_at(&self, point: Point) -> bool {
         let InputRange { start, end } = self.selection.range();
-        let [start_edge, end_edge] = self.selection_ends_inside_the_text_room();
-        self.platform_runs_selection_gestures()
-            && self.focused
-            && start != end
-            && selection_handle_lies_at(point, Some(start_edge), Some(end_edge))
+        if !self.platform_runs_selection_gestures() || !self.focused || start == end {
+            return false;
+        }
+        let [start_caret, end_caret] = self.selection_ends_inside_the_text_room();
+        selection_handle_lies_at(point, Some(start_caret), Some(end_caret))
     }
 
     fn text_room(&self) -> Rect {

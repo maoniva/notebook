@@ -34,7 +34,7 @@ read_as() {
   echo "everylabel:$1 keyson:$1 shot:$1"
 }
 tick="tap:366,573"
-end="drag:0.05,0.4,0.2,90,830,90,570 sleep:1.5"
+end="$swipe_up_the_settings sleep:1.5"
 to_the_end="$end $end $end"
 custom="tap:270,633 sleep:1.5 everylabel:menu shot:menu label:Custom sleep:2 tap:250,680 sleep:2 soft:d sleep:1"
 drag_while_typing="timeddrag:0.1,0.3,0,300,430,300,700 sleep:1.5"

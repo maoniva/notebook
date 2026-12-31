@@ -1,11 +1,11 @@
 #!/bin/bash
 # iOS's Paste and our Copy beside it fade and grow as one as the toolbar comes and goes (#1164, #1172). The screen is
-# filmed while a double tap on the word "first" brings the toolbar, and while a tap on the paper takes it away. In every
-# frame the ink of Paste is as strong, beside its strength at rest, as Copy's is, and as far from Copy as Copy is from
-# Cut. A film in which Paste is a frame late fails: with SCENARIO_PASTE_LATE_BY=1 the check reads it so. Only the app
-# runs it, on a library made by `generate-library --text short-note.txt`, in the simulator of an iPhone 17 Pro, whose
-# places the taps and the measuring go by. It needs `ffmpeg`. The last line says whether every check is as expected. The
-# films are for looking at.
+# filmed while a double tap on the word "first" brings the toolbar, and while a tap on the paper takes it away. In
+# every frame the ink of Paste is as strong, beside its strength at rest, as Copy's is, and as far from Copy as Copy
+# is from Cut. A film fails in which Paste is missing at rest, or is a frame late: with SCENARIO_PASTE_LATE_BY=1 the
+# check reads it late. Only the app runs it, on a library made by `generate-library --text short-note.txt`, in the
+# simulator of an iPhone 17 Pro, whose places the taps and the measuring go by. It needs `ffmpeg`. The last line says
+# whether every check is as expected. The films are for looking at.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/env.sh"
@@ -15,9 +15,9 @@ mkdir -p "$out"
 printf 'pasted' | xcrun simctl pbcopy "$SCENARIO_UDID"
 bash "$here/scenario.sh" keyboards "en_US@sw=QWERTY;hw=Automatic" "emoji@sw=Emoji"
 launch_past_the_keyboards_tip
-for time in first second third; do
-  film "$out/$time-comes" "dtap:62,367"
-  film "$out/$time-goes" "tap:300,420"
+for turn in first second third; do
+  film "$out/$turn-comes" "dtap:62,367"
+  film "$out/$turn-goes" "tap:300,420"
 done
 xcrun simctl terminate "$SCENARIO_UDID" "$SCENARIO_BUNDLE" 2>/dev/null || true
 python3 -I - "$out" "${SCENARIO_PASTE_LATE_BY:-0}" <<'PY' | tee "$out/checks.txt"
@@ -29,6 +29,7 @@ LEFT, TOP, WIDTH, HEIGHT = 0, 298, 402, 40
 LABELS = 3
 GAP_BETWEEN_LABELS = 7 * PIXELS_TO_A_POINT
 FAINTEST = 20
+MIDDLE_OF_PASTE_AT_REST, PLACE_OFF_BY = 176, 3
 STRENGTH_OFF_BY, DISTANCE_OFF_BY = 0.15, 0.02
 FADING_FRAMES_OF_THREE_FILMS = 6
 
@@ -75,6 +76,10 @@ def check(name):
     if at_rest is None:
         print(f"FAIL: {name} (no toolbar in the frame at rest)")
         return False, 0
+    middle_of_third = at_rest[2][1]
+    if abs(middle_of_third - MIDDLE_OF_PASTE_AT_REST) > PLACE_OFF_BY:
+        print(f"FAIL: {name} (no Paste at rest: the third label's middle lies at {middle_of_third:.0f} across, Paste's at {MIDDLE_OF_PASTE_AT_REST})")
+        return False, 0
     shown = [(frame, late) for frame, late in zip(seen[late_by:], seen) if frame and late]
     moments = [moment(frame[0], frame[1], late[2], at_rest) for frame, late in shown]
     fading = sorted({found for found in moments if min(found[:2]) < 0.97})
@@ -85,7 +90,7 @@ def check(name):
 
 
 def check_all(way):
-    films = [check(f"{time}-{way}") for time in ("first", "second", "third")]
+    films = [check(f"{turn}-{way}") for turn in ("first", "second", "third")]
     frames = sum(count for _, count in films)
     enough = frames >= FADING_FRAMES_OF_THREE_FILMS
     print(f"{'pass' if enough else 'FAIL'}: {way}: the films show the fade in at least {FADING_FRAMES_OF_THREE_FILMS} frames ({frames})")

@@ -51,6 +51,11 @@ show_note_dates_in_a_copy_at() {
   export SCENARIO_LIBRARY="$1"
 }
 
+# In the settings' sheet on an iPhone 17 Pro: a drag that brings its end nearer, and the date format's button once three
+# of them brought the end. film_frames.py has that button's rectangle.
+swipe_up_the_settings="drag:0.05,0.4,0.2,90,830,90,570"
+date_format_button="270,626"
+
 # Restarts the simulator's input server, which passes on Shift, Control, Option and Command only to the first launch of
 # the app after it started, whatever holds the text input then. The keys themselves always arrive.
 hear_modifiers_again() {

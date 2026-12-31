@@ -33,15 +33,20 @@ fn selection(app: &mut FieldsApp) -> (InputOffset, InputOffset) {
 }
 
 fn with_pear_selected() -> FieldsApp {
+    with_selected("fig pear", START_OF_PEAR, END_OF_PEAR)
+}
+
+fn with_selected(text: &str, start: InputOffset, end: InputOffset) -> FieldsApp {
     let mut app = started_where_the_platform_runs_selection_gestures();
     finger(&mut app, 10, PointerPhase::Down, 30.0, 14.0);
     finger(&mut app, 20, PointerPhase::Up, 30.0, 14.0);
-    type_into_focused(&mut app, "fig pear");
+    type_into_focused(&mut app, text);
+    app.draw_frame(frame_at(25));
     app.text_input()
         .expect("the first field has the focus")
         .set_selection(InputSelection {
-            anchor: START_OF_PEAR,
-            head: END_OF_PEAR,
+            anchor: start,
+            head: end,
         });
     app.draw_frame(frame_at(30));
     app
@@ -108,19 +113,11 @@ fn the_ends_of_a_fields_selection_are_the_platforms_handles() {
 
 #[test]
 fn a_selection_wider_than_its_field_is_shown_to_the_platform_as_wide_as_the_fields_room() {
-    let mut app = started_where_the_platform_runs_selection_gestures();
-    finger(&mut app, 10, PointerPhase::Down, 30.0, 14.0);
-    finger(&mut app, 20, PointerPhase::Up, 30.0, 14.0);
-    type_into_focused(&mut app, "fig pear plum quince apple cherry");
-    app.draw_frame(frame_at(30));
-    app.text_input()
-        .expect("the first field has the focus")
-        .set_selection(InputSelection {
-            anchor: InputOffset(0),
-            head: InputOffset(33),
-        });
-    app.draw_frame(frame_at(40));
-
+    let mut app = with_selected(
+        "fig pear plum quince apple cherry",
+        InputOffset(0),
+        InputOffset(33),
+    );
     let shown = |app: &mut FieldsApp, start: usize, end: usize| {
         app.text_input()
             .expect("the first field has the focus")

@@ -1,7 +1,7 @@
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    EditMenu, Haptics, HostAbilities, KeyConventions, PasteControl, PointerKind, Scrolling, Sheets,
-    SpellChecker,
+    EditMenu, Haptics, HostAbilities, HostPlatform, KeyConventions, PasteControl, PointerKind,
+    Scrolling, Sheets, SpellChecker,
 };
 use interface_kit::Theme;
 use notebook_editor::{NamedAction, action_named};
@@ -12,8 +12,11 @@ use text_layout::Fonts;
 const ROOM: Rect = Rect::new(Point::new(0.0, 0.0), Size::new(800.0, 600.0));
 
 fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolbar, Fonts) {
-    let mut fonts = Fonts::bundled();
-    let abilities = HostAbilities {
+    toolbar_on(abilities_of(pointer, edit_menu), width)
+}
+
+const fn abilities_of(pointer: PointerKind, edit_menu: EditMenu) -> HostAbilities {
+    HostAbilities {
         primary_pointer: pointer,
         draws_caret: false,
         draws_selection: false,
@@ -36,7 +39,11 @@ fn toolbar_for(pointer: PointerKind, edit_menu: EditMenu, width: f32) -> (Toolba
         text_look_up: host_contract::TextLookUp::None,
         settings_platform: "linux",
         host_platform: host_contract::HostPlatform::Linux,
-    };
+    }
+}
+
+fn toolbar_on(abilities: HostAbilities, width: f32) -> (Toolbar, Fonts) {
+    let mut fonts = Fonts::bundled();
     let mut toolbar = Toolbar::new(&mut fonts, Theme::LIGHT, abilities);
     toolbar.arrange_within(width);
     toolbar.place_at(Point::new(10.0, 20.0), ROOM, 0.0);
@@ -148,6 +155,37 @@ fn a_finger_has_the_clipboard_words_while_they_apply_undo_redo_and_more() {
     );
     assert_eq!(&described(&toolbar)[..3], ["cut", "copy", "bold"]);
     assert!(!described(&toolbar).contains(&"select all".to_owned()));
+}
+
+#[test]
+fn paste_is_the_platforms_only_where_the_kit_picks_the_platforms_paste_control() {
+    let with_the_platforms = HostAbilities {
+        paste_control: PasteControl::Platform,
+        ..abilities_of(PointerKind::Finger, EditMenu::OnRequest("Open iOS Menu"))
+    };
+    let (mut on_linux, _) = toolbar_on(with_the_platforms, 700.0);
+    let (mut on_an_iphone, _) = toolbar_on(
+        HostAbilities {
+            host_platform: HostPlatform::Ios,
+            ..with_the_platforms
+        },
+        700.0,
+    );
+    let (mut on_an_iphone_without_one, _) = toolbar_on(
+        HostAbilities {
+            host_platform: HostPlatform::Ios,
+            paste_control: PasteControl::Drawn,
+            ..with_the_platforms
+        },
+        700.0,
+    );
+
+    assert_eq!(on_linux.press("paste"), Some(NamedAction::Paste));
+    assert_eq!(on_an_iphone.press("paste"), None);
+    assert_eq!(
+        on_an_iphone_without_one.press("paste"),
+        Some(NamedAction::Paste)
+    );
 }
 
 #[test]
