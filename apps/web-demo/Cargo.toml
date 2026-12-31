@@ -1,0 +1,25 @@
+[package]
+name = "notebook-web-demo"
+description = "PROTOTYPE, throwaway: the Notebook app in a desktop Chromium, over a made-up notebook in memory."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "notebook-web-demo"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+drawing = { path = "../../crates/drawing" }
+geometry = { path = "../../crates/geometry" }
+host-contract = { path = "../../crates/host-contract" }
+host-shared = { path = "../../crates/host-shared" }
+notebook-app = { path = "../../crates/notebook-app" }
+part-timing = { path = "../../crates/part-timing" }
+reactive-values = { path = "../../crates/reactive-values" }
+
+[target.'cfg(target_os = "emscripten")'.dependencies]
+drawing-skia = { path = "../../crates/drawing-skia", features = ["webgl"] }
+notebook-store-sqlite = { path = "../../crates/notebook-store-sqlite" }

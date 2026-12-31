@@ -66,8 +66,10 @@ mod text;
 mod timing_host;
 mod unchanged_frame_times;
 mod watched_app;
+mod web_demo_library;
 
 pub use animation_times::time_animation;
+pub use web_demo_library::make_web_demo_library;
 pub use content::notes_of_lines;
 pub use drawn_items::{
     DrawnFont, DrawnItem, DrawnShape, DrawnText, drawn_items, frames_show_the_same,

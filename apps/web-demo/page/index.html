@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Notebook, browser demo</title>
+<link rel="icon" href="data:,"><meta name="viewport" content="width=device-width">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#fff;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none}
+textarea{position:fixed;left:0;top:0;width:2px;height:20px;padding:0;border:0;outline:0;opacity:0;resize:none;font-size:16px;z-index:-1}
+#wait{position:fixed;inset:0;display:grid;place-items:center;font:14px system-ui;color:#777}
+@media (prefers-color-scheme:dark){html,body{background:#1c1c1e}}
+</style></head><body>
+<canvas id="canvas"></canvas><textarea id="typed" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Notebook"></textarea>
+<div id="wait">Loading…</div>
+<script src="notebook.js"></script><script src="page.js"></script>
+</body></html>

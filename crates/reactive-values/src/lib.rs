@@ -32,6 +32,6 @@ pub use graph::{offer_time_limit_clock, revision, set_time_limit_clock};
 pub use reactive::{Reactive, ValueData};
 pub use read::{Mapped, Readable};
 pub use worker::{
-    StopFlag, WorkRequest, Worker, WorkerState, set_interface_thread_wake, take_in_answers, worker,
+    StopFlag, WorkRequest, Worker, WorkerState, run_waiting_jobs, set_interface_thread_wake, take_in_answers, worker,
     worker_on,
 };

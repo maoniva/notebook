@@ -1,0 +1,16 @@
+import { createRequire } from "node:module"; const require = createRequire("/var/tmp/choreo/preview-keeps/node_modules/x.js"); const { chromium } = require("playwright-core");
+const out = "/var/tmp/notebook-rust/web-demo/mac-"; const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true, args: ["--enable-gpu", "--use-angle=gl-egl", "--ignore-gpu-blocklist"] });
+const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2, permissions: ["clipboard-read", "clipboard-write"] });
+await context.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }));
+const page = await context.newPage(); page.on("console", m => console.log("console", m.type(), m.text().slice(0, 600))); page.on("pageerror", e => console.log("pageerror", e.message));
+const started = Date.now(); await page.goto("https://thinker.tail54c718.ts.net:47446/"); await page.waitForFunction("window.demoReady", null, { timeout: 25000 }); console.log("ready", Date.now() - started, "secure", await page.evaluate("isSecureContext"));
+let n = 0; const shot = async name => { await page.waitForTimeout(700); await page.screenshot({ path: `${out}${++n}-${name}.png` }); };
+const times = async name => { const t = await page.evaluate(() => frameTimes.splice(0).sort((a, b) => a - b)); console.log(name, t.length, "frames, median", t[t.length >> 1]?.toFixed(1), "worst", t.at(-1)?.toFixed(1)); };
+await page.waitForTimeout(800); await times("open");
+await page.mouse.click(377, 417); await page.mouse.click(1254, 25); await shot("checked-and-info"); await times("info sidebar sliding");
+await page.mouse.move(368, 320); await page.mouse.down(); await page.mouse.move(700, 366, { steps: 12 }); await page.mouse.up(); await page.keyboard.press("Meta+b"); await shot("selected-bold");
+await page.keyboard.press("Meta+z"); await shot("undone"); await times("select, bold, undo");
+await page.mouse.move(640, 600); await page.waitForTimeout(500); await page.mouse.click(216, 832); await page.waitForTimeout(600); await page.keyboard.type("A new note"); await page.keyboard.press("Enter"); await page.keyboard.type("- a list item"); await shot("new-note");
+await page.mouse.move(700, 500); await page.waitForTimeout(600); await page.mouse.click(125, 832); await page.waitForTimeout(500); await page.mouse.click(110, 648); await shot("recipes"); await times("new note and switching");
+await page.keyboard.press("Meta+,"); await shot("settings");
+await browser.close();

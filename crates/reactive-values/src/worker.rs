@@ -363,6 +363,17 @@ impl<T> std::fmt::Debug for Worker<T> {
 
 type WorkerJob = Box<dyn FnOnce() + Send>;
 
+thread_local! {
+    static WAITING_JOBS: RefCell<Vec<WorkerJob>> = const { RefCell::new(Vec::new()) };
+}
+
+/// PROTOTYPE: runs the worker values' waiting work on the calling thread, where a platform has no threads.
+pub fn run_waiting_jobs() {
+    for job in WAITING_JOBS.take() {
+        job();
+    }
+}
+
 fn worker_thread() -> &'static Sender<WorkerJob> {
     static WORKER_THREAD: OnceLock<Sender<WorkerJob>> = OnceLock::new();
     WORKER_THREAD.get_or_init(|| {
@@ -428,10 +439,14 @@ where
     I: Clone + PartialEq + ValueData + 'static,
     T: PartialEq + ValueData + 'static,
 {
+    #[cfg(not(target_os = "emscripten"))]
     let jobs = worker_thread();
     let work = Arc::new(work);
     worker_on(name, inputs, move |request: WorkRequest<I, T>| {
         let work = Arc::clone(&work);
+        #[cfg(target_os = "emscripten")]
+        WAITING_JOBS.with_borrow_mut(|waiting| waiting.push(Box::new(move || work_on(request, &*work))));
+        #[cfg(not(target_os = "emscripten"))]
         jobs.send(Box::new(move || work_on(request, &*work)))
             .expect("the worker thread runs as long as the program, catching every panic");
     })

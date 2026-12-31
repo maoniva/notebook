@@ -55,6 +55,7 @@ pub use requests::{
     SavedWindowPlace, SearchHit, SearchRequest, StorageAnswer, StorageRequest,
     ViewportAnchorToSave,
 };
+pub use storage::storage_on_the_calling_thread;
 pub use storage::{
     ReplyWake, RequestNumber, Storage, StorageEnded, StorageLink, StorageReply, StorageServer,
     storage_link, storage_link_with_file_parts,

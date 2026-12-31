@@ -45,6 +45,12 @@ pub fn start_storage_thread_with_file_parts(
     Ok((storage, part_work))
 }
 
+/// PROTOTYPE: storage on the calling thread, where a platform has no threads.
+#[must_use]
+pub fn storage_on_the_calling_thread() -> Storage {
+    notebook_store::storage_on_the_calling_thread(SqliteDatabase::open)
+}
+
 const PREPARED_STATEMENTS_KEPT: usize = 256;
 
 #[derive(Debug)]

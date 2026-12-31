@@ -50,6 +50,10 @@ pub use graphics_card::{
     NotPresentedInARow, PreparationTimes, RendererPreparation, RendererSettings, SwapchainStatus,
     WindowHandles,
 };
+#[cfg(feature = "webgl")]
+mod webgl;
+#[cfg(feature = "webgl")]
+pub use webgl::WebGlRenderer;
 pub use image::{Image, ImageSize};
 #[cfg(feature = "metal")]
 pub use metal::{

@@ -59,7 +59,7 @@ pub fn open_library_file(database: &mut impl Database, path: &Path) -> Result<()
         _ => return Err(StoreError::NotALibrary),
     }
     database.set_pragma("foreign_keys", Value::Text("ON".to_owned()))?;
-    database.set_pragma("journal_mode", Value::Text("WAL".to_owned()))?;
+    database.set_pragma("journal_mode", Value::Text(if cfg!(target_os = "emscripten") { "MEMORY" } else { "WAL" }.to_owned()))?;
     database.set_pragma("synchronous", Value::Text("NORMAL".to_owned()))?;
     database.set_pragma("wal_autocheckpoint", Value::Integer(0))?;
     Ok(())

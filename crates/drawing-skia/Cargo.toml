@@ -19,6 +19,7 @@ path = "tests/main.rs"
 workspace = true
 
 [features]
+webgl = ["skia-safe/ganesh", "skia-safe/gl"]
 metal = ["skia-safe/ganesh", "metal-device"]
 vulkan = ["skia-safe/ganesh", "vulkan-device", "dep:raw-window-handle", "dep:skia-bindings"]
 # The build switch of the Graphite comparison (docs/open-questions/0013-graphite.md): Graphite in place of Ganesh, off

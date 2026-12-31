@@ -422,3 +422,58 @@ fn ready_to_write<D: Database>(
 fn open<D>(library: &mut Option<D>) -> Result<&mut D, StoreError> {
     library.as_mut().ok_or(StoreError::NotOpen)
 }
+
+/// PROTOTYPE: storage that answers each request on the calling thread as it is sent, where a platform has no threads.
+pub fn storage_on_the_calling_thread<D: Database + Send + 'static>(
+    open_database: impl FnMut(&Path, FileAccess) -> Result<D, DatabaseError> + Send + 'static,
+) -> Storage {
+    Storage::over(CallingThreadLink(Mutex::new(CallingThreadState {
+        library: None,
+        open_database: Box::new(open_database),
+        replies: std::collections::VecDeque::new(),
+        wake: None,
+    })))
+}
+
+type OpenDatabase<D> = Box<dyn FnMut(&Path, FileAccess) -> Result<D, DatabaseError> + Send>;
+
+struct CallingThreadState<D> {
+    library: Option<D>,
+    open_database: OpenDatabase<D>,
+    replies: std::collections::VecDeque<StorageReply>,
+    wake: Option<ReplyWake>,
+}
+
+struct CallingThreadLink<D>(Mutex<CallingThreadState<D>>);
+
+impl<D> fmt::Debug for CallingThreadLink<D> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("CallingThreadLink")
+    }
+}
+
+impl<D: Database + Send> StorageLink for CallingThreadLink<D> {
+    fn send(&self, request_number: RequestNumber, request: StorageRequest) -> Result<(), StorageEnded> {
+        let mut state = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let CallingThreadState { library, open_database, replies, wake } = &mut *state;
+        let answer = answer(library, open_database, &[], request);
+        replies.push_back(StorageReply { request_number, answer });
+        if let Some(wake) = wake {
+            wake.wake();
+        }
+        Ok(())
+    }
+
+    fn try_reply(&self) -> Option<StorageReply> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).replies.pop_front()
+    }
+
+    fn wait_for_reply(&self) -> Option<StorageReply> {
+        self.try_reply()
+    }
+
+    fn wake_on_reply(&self, wake: ReplyWake) {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).wake = Some(wake.clone());
+        wake.wake();
+    }
+}

@@ -1779,6 +1779,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "notebook-web-demo"
+version = "0.0.0"
+dependencies = [
+ "drawing",
+ "drawing-skia",
+ "geometry",
+ "host-contract",
+ "host-shared",
+ "notebook-app",
+ "notebook-store-sqlite",
+ "part-timing",
+ "reactive-values",
+]
+
+[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"

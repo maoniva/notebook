@@ -1,0 +1,30 @@
+import { createRequire } from "node:module"; const require = createRequire("/var/tmp/choreo/preview-keeps/node_modules/x.js"); const { chromium } = require("playwright-core");
+const out = "/var/tmp/notebook-rust/web-demo/"; const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", headless: true, args: ["--enable-gpu", "--use-angle=gl-egl", "--ignore-gpu-blocklist"] });
+const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, permissions: ["clipboard-read", "clipboard-write"] });
+const page = await context.newPage(); page.on("console", m => console.log("console", m.type(), m.text().slice(0, 600))); page.on("pageerror", e => console.log("pageerror", e.message, (e.stack ?? "").slice(0, 1500)));
+const started = Date.now(); await page.goto(process.argv[2] ?? "http://127.0.0.1:47490/");
+try { await page.waitForFunction("window.demoReady", null, { timeout: 25000 }); } catch { console.log("not ready"); }
+console.log("ready after", Date.now() - started, "ms"); await page.waitForTimeout(1200); await page.screenshot({ path: out + "1-open.png" });
+
+let n = 1; const shot = async name => { await page.waitForTimeout(450); await page.screenshot({ path: `${out}${++n}-${name}.png` }); console.log("shot", n, name); };
+await page.evaluate(() => { frameTimes.length = 0; });
+await page.mouse.move(640, 430); for (let i = 0; i < 40; i++) { await page.mouse.wheel(0, -37); await page.waitForTimeout(16); } await shot("scrolled");
+const t = await page.evaluate(() => [...frameTimes].sort((a, b) => a - b)); console.log("scroll frames", t.length, "median ms", t[t.length >> 1]?.toFixed(2), "p95", t[Math.floor(t.length * .95)]?.toFixed(2), "worst", t.at(-1)?.toFixed(2));
+for (let i = 0; i < 5; i++) await page.mouse.wheel(0, -120); await shot("notched");
+await page.mouse.click(100, 587); await shot("back-to-last");
+await page.mouse.click(850, 548); await page.keyboard.press("End"); await page.keyboard.press("Enter"); await page.evaluate(() => { frameTimes.length = 0; });
+await page.keyboard.type("Typed in Chrome, 😀 and ", { delay: 25 });
+const k = await page.evaluate(() => [...frameTimes].sort((a, b) => a - b)); console.log("typing frames", k.length, "median ms", k[k.length >> 1]?.toFixed(2), "worst", k.at(-1)?.toFixed(2));
+await page.evaluate(() => { const e = document.getElementById("typed"); const f = (t, d) => e.dispatchEvent(new CompositionEvent(t, { data: d, bubbles: true })); f("compositionstart", ""); f("compositionupdate", "e´"); f("compositionend", "café"); });
+await page.keyboard.press("Control+b"); await page.keyboard.type(" bold"); await shot("typed");
+await page.keyboard.press("Shift+Home"); await page.keyboard.press("Control+c"); await page.waitForTimeout(150); console.log("clipboard", JSON.stringify(await page.evaluate(() => navigator.clipboard.readText())));
+await page.keyboard.press("End"); await page.keyboard.press("Enter"); await page.keyboard.press("Control+v"); await shot("pasted");
+await page.evaluate(() => navigator.clipboard.writeText("from another app")); await page.keyboard.press("Enter"); await page.keyboard.press("Control+v"); await shot("pasted-from-outside");
+await page.mouse.click(1254, 25); await shot("info-sidebar");
+await page.mouse.click(125, 832); await shot("switcher");
+await page.keyboard.press("Escape"); await page.mouse.click(34, 832); await page.waitForTimeout(300); await page.keyboard.type("nora"); await shot("search");
+await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.mouse.click(700, 392, { button: "right" }); await shot("context-menu"); await page.keyboard.press("Escape");
+await page.mouse.click(26, 25); await shot("sidebar-closed"); await page.mouse.click(26, 25);
+await page.mouse.click(216, 832); await page.keyboard.type("A new note"); await shot("new-note");
+await page.emulateMedia({ colorScheme: "dark" }); await page.setViewportSize({ width: 1000, height: 700 }); await shot("dark-and-smaller");
+await browser.close();
