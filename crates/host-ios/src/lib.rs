@@ -152,9 +152,10 @@ pub const IOS_ABILITIES: HostAbilities = HostAbilities {
     host_platform: host_contract::HostPlatform::Ios,
 };
 
-/// The distances and times by which iOS tells a finger's gestures apart: where a scroll view's pan was measured to begin
-/// and how far apart it was measured to take two taps for a double tap (`docs/research/ios-native-views-and-gestures.md`),
-/// and the documented defaults of `UILongPressGestureRecognizer`.
+/// The distances and times by which iOS tells a finger's gestures apart.
+///
+/// The drag's and the double tap's are measured (`docs/research/ios-native-views-and-gestures.md`), and the hold's are the
+/// documented defaults of `UILongPressGestureRecognizer`.
 pub const IOS_GESTURE_VALUES: GestureValues = GestureValues {
     finger: PointerGestureValues {
         drag_distance: Some(10.0),

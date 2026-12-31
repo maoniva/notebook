@@ -63,7 +63,7 @@ impl GestureValueLine {
     }
 
     /// Puts the line's value in place of the one `host_values` holds.
-    pub fn put_in(self, host_values: &mut GestureValues) {
+    pub const fn put_in(self, host_values: &mut GestureValues) {
         let of_pointer: &mut PointerGestureValues = match self.pointer {
             Pointer::Finger => &mut host_values.finger,
             Pointer::Mouse => &mut host_values.mouse,

@@ -343,12 +343,7 @@ impl SceneLines {
             line,
             message: format!("the scene names no {what}"),
         };
-        if let Some(note_without_blocks) = self.notes.iter().find(|note| note.blocks.is_empty()) {
-            return Err(Failure {
-                line: note_without_blocks.line,
-                message: "a note holds at least one block".to_owned(),
-            });
-        }
+        check_every_note_holds_a_block(&self.notes)?;
         let written = WrittenNotebooks {
             names: self.notebooks,
             notes: self.notes,
@@ -401,6 +396,16 @@ impl SceneLines {
             counting_start: counting_start(self.instructions_counted_from_launch),
         })
     }
+}
+
+fn check_every_note_holds_a_block(notes: &[WrittenNote]) -> Result<(), Failure> {
+    let without_blocks = notes.iter().find(|note| note.blocks.is_empty());
+    without_blocks.map_or(Ok(()), |note| {
+        Err(Failure {
+            line: note.line,
+            message: "a note holds at least one block".to_owned(),
+        })
+    })
 }
 
 fn read_note_dates(values: &mut Values<'_>) -> Result<WrittenNoteDates, String> {
