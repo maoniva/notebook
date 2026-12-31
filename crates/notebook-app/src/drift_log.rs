@@ -4,7 +4,7 @@ use std::io::Write;
 use geometry::{Point, Rect};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind, HostEvent, HostRequest,
-    HostTime, TextInputDocument, ThreadWaker, WindowPlace,
+    HostTime, ScrollerName, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use interface_kit::DescribesControls;
 use notebook_sync_contract::SyncStatus;
@@ -206,6 +206,10 @@ impl App for DriftLog {
 
     fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
         self.app.place_of_row(row)
+    }
+
+    fn scroller_may_take_finger(&self, point: Point, scroller: ScrollerName) -> bool {
+        self.app.scroller_may_take_finger(point, scroller)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

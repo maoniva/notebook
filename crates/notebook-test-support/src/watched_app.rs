@@ -1,8 +1,8 @@
 use geometry::{Point, Rect};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HeldRows, HitKind, HostAbilities,
-    HostEvent, HostEventKind, HostRequest, HostState, HostTime, Menus, TextInputDocument,
-    ThreadWaker, WindowPlace,
+    HostEvent, HostEventKind, HostRequest, HostState, HostTime, Menus, ScrollerName,
+    TextInputDocument, ThreadWaker, WindowPlace,
 };
 use notebook_app::{DriftLog, NotebookApp};
 
@@ -129,6 +129,10 @@ impl<W: FrameWatch> App for WatchedApp<W> {
 
     fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
         self.running().place_of_row(row)
+    }
+
+    fn scroller_may_take_finger(&self, point: Point, scroller: ScrollerName) -> bool {
+        self.running().scroller_may_take_finger(point, scroller)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

@@ -27,10 +27,11 @@ impl HeldPress {
     }
 }
 
-/// A press that sends its action when let go over its view: the pointer holding it, and the view it holds, none once
-/// that view is disabled.
+/// A press that sends its action when let go over its view: the pointer holding it, the path of the view it went down on,
+/// which keeps it, and the view it holds, none once that view is disabled.
 pub struct ReleasePress<A> {
     pub(super) pointer: PointerId,
+    pub(super) kept_by: u64,
     pub(super) view: Option<HeldView<A>>,
 }
 
@@ -76,9 +77,10 @@ impl<A> HeldView<A> {
 }
 
 impl<A> ReleasePress<A> {
-    pub(super) const fn holding_nothing(pointer: PointerId) -> Self {
+    pub(super) const fn holding_nothing(pointer: PointerId, kept_by: u64) -> Self {
         Self {
             pointer,
+            kept_by,
             view: None,
         }
     }
@@ -144,12 +146,10 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         }
     }
 
-    pub(super) fn view_a_lift_presses(&self, pointer: &PointerEvent) -> Option<u64> {
-        let view = (self.release_press.as_ref())
-            .filter(|press| press.holds(pointer.pointer))?
-            .view
-            .as_ref()?;
-        (view.held.is_live() && self.is_over_held_view(view, pointer)).then_some(view.path)
+    pub(super) fn view_that_keeps_a_lift(&self, pointer: &PointerEvent) -> Option<u64> {
+        let press = (self.release_press.as_ref()).filter(|press| press.holds(pointer.pointer))?;
+        self.press_of_path_is_over(press.kept_by, pointer.position, pointer.kind)?
+            .then_some(press.kept_by)
     }
 
     pub(super) fn rest_on_a_menu_button(

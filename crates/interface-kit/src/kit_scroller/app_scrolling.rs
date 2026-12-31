@@ -71,6 +71,12 @@ impl KitScroller {
         if pointer.kind != PointerKind::Finger {
             return false;
         }
+        let follows_another = self
+            .finger
+            .is_some_and(|finger| finger.pointer != pointer.pointer);
+        if follows_another && pointer.phase != PointerPhase::Down {
+            return false;
+        }
         let at = self.axis.of_point(pointer.position);
         match pointer.phase {
             PointerPhase::Down => {
@@ -93,13 +99,6 @@ impl KitScroller {
                     self.let_go(time);
                 }
                 dragged
-            }
-            PointerPhase::Cancel
-                if self
-                    .finger
-                    .is_some_and(|finger| finger.pointer != pointer.pointer) =>
-            {
-                false
             }
             PointerPhase::Cancel => {
                 let dragged = self.finger.take().is_some_and(|finger| finger.dragging);

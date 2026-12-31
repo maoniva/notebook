@@ -1,3 +1,4 @@
+use geometry::Point;
 use host_contract::PointerPhase;
 use interface_kit::{DragDirection, Gesture, Length, Style, View, column};
 
@@ -53,4 +54,16 @@ fn panes_of_the_older_routing_keep_their_pan_from_a_view_around_them() {
     assert!(run.finger(PointerPhase::Move, 260.0, 20).pan_started());
 
     assert_eq!(run.model.borrow().presses, 0);
+}
+
+#[test]
+fn a_slanting_move_starts_no_pan_while_a_drag_declared_on_the_pane_may_still_win() {
+    let mut run = started_with(middle_pane_dragged_to_the_left);
+
+    run.finger_at(PointerPhase::Down, Point::new(200.0, 300.0), 0);
+    let slanting = run.finger_at(PointerPhase::Move, Point::new(191.0, 308.0), 10);
+    assert!(!slanting.pan_started());
+    run.finger_at(PointerPhase::Move, Point::new(180.0, 308.0), 20);
+
+    assert_eq!(run.model.borrow().presses, 1);
 }

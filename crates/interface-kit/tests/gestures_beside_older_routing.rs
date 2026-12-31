@@ -334,3 +334,75 @@ fn a_mouse_that_leaves_the_window_while_pressed_is_no_longer_over_a_view_around_
         [Action::Widen, Action::PressedInner]
     );
 }
+
+fn button_enabled_while(enabled: impl interface_kit::Property<bool>) -> View<Action> {
+    column((column(())
+        .named("button")
+        .style(sized(100.0, 20.0))
+        .on_release(Action::PressedInner)
+        .enabled_from(enabled),))
+    .named("card")
+    .style(sized(100.0, 60.0))
+    .gesture(Gesture::tap(Action::PressedOuter))
+}
+
+fn disabled_button_in_a_tapped_view(values: &Values) -> View<Action> {
+    column((
+        button_enabled_while(Reactive::new("enabled", false)),
+        presses(values),
+    ))
+}
+
+#[test]
+fn a_tap_on_a_disabled_button_is_not_one_on_the_view_around_it() {
+    let mut app = started(disabled_button_in_a_tapped_view);
+
+    finger(&mut app, 1, 10, PointerPhase::Down, Point::new(20.0, 10.0));
+    finger(&mut app, 1, 30, PointerPhase::Up, Point::new(20.0, 10.0));
+
+    assert_eq!(winner(&app).as_deref(), Some("button press"));
+    assert_eq!(presses_drawn(&mut app, 40), []);
+}
+
+fn button_that_another_disables(values: &Values) -> View<Action> {
+    column((
+        button_enabled_while(values.inner_shown),
+        column(())
+            .style(placed(0.0, 100.0, 100.0, 40.0))
+            .gesture(Gesture::tap(Action::HideInner)),
+        presses(values),
+    ))
+}
+
+#[test]
+fn a_tap_on_a_button_disabled_while_the_finger_is_down_is_not_one_on_the_view_around_it() {
+    let mut app = started(button_that_another_disables);
+
+    finger(&mut app, 1, 10, PointerPhase::Down, Point::new(20.0, 10.0));
+    finger(&mut app, 2, 20, PointerPhase::Down, Point::new(20.0, 120.0));
+    finger(&mut app, 2, 30, PointerPhase::Up, Point::new(20.0, 120.0));
+    finger(&mut app, 1, 40, PointerPhase::Up, Point::new(20.0, 10.0));
+
+    assert_eq!(presses_drawn(&mut app, 50), [Action::HideInner]);
+}
+
+#[test]
+fn a_finger_beside_the_page_does_not_scroll_it_while_another_holds_it() {
+    let mut app = started(tap_beside_a_scroller);
+
+    finger(&mut app, 1, 10, PointerPhase::Down, Point::new(20.0, 20.0));
+    finger(&mut app, 2, 20, PointerPhase::Down, Point::new(20.0, 150.0));
+    finger(&mut app, 1, 30, PointerPhase::Move, Point::new(20.0, 21.0));
+
+    assert_eq!(scrolled_by(&mut app, 40), []);
+}
+
+#[test]
+fn a_scroller_may_take_a_finger_beside_the_toolbar_and_not_from_it() {
+    let app = started(toolbar_over_a_page);
+    let page = ScrollerName("page");
+
+    assert!(!app.scroller_may_take_finger(Point::new(20.0, 60.0), page));
+    assert!(!app.scroller_may_take_finger(Point::new(150.0, 60.0), page));
+    assert!(app.scroller_may_take_finger(Point::new(20.0, 100.0), page));
+}

@@ -41,6 +41,9 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             self.let_panes_go_of_unpanned_touch(pointer.pointer);
             return false;
         }
+        if pointer.phase == PointerPhase::Move && self.is_in_an_undecided_contest(event) {
+            return false;
+        }
         if matches!(pointer.phase, PointerPhase::Up | PointerPhase::Cancel) {
             self.touched_panes = None;
         }

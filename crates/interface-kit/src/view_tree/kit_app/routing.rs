@@ -36,6 +36,7 @@ pub const fn leave_of(pointer: &PointerEvent) -> PointerEvent {
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route(&mut self, event: &HostEvent) -> EventOutcome {
+        self.note_touch_that_goes_down(event);
         if self.contest_keeps(event) {
             self.send_any_pointer(event);
             return EventOutcome::Handled;

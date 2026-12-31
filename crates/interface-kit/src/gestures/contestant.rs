@@ -10,7 +10,7 @@ use crate::gestures::{Gesture, GestureKind};
 
 /// A gesture of a view that still takes its touches by the kit's older routing.
 pub enum OlderGesture {
-    /// A press that acts as the finger lifts over the view.
+    /// A press that the view keeps as the finger lifts over it, and acts on unless it is disabled.
     Press,
     /// The press of a leaf, which keeps the finger it took until it lifts.
     LeafPress,
@@ -21,11 +21,11 @@ pub enum OlderGesture {
     Drag(&'static str, Box<dyn Fn(&PointerEvent) -> bool>),
 }
 
-/// What the older routing would do at the moment a contest is asked of: the view whose press would act if the finger
-/// lifted, whether a leaf holds the finger, and the view whose menu a rest that is over would open.
+/// What the older routing would do at the moment a contest is asked of: the view whose press would keep a finger that
+/// lifted, which acts on it unless it is disabled, whether a leaf holds the finger, and the view whose menu a rest that is over would open.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct OlderRouting {
-    pub pressed_by_the_lift: Option<u64>,
+    pub press_kept_by: Option<u64>,
     pub a_leaf_holds_it: bool,
     pub rest_is_over_on: Option<u64>,
 }
@@ -40,7 +40,7 @@ impl OlderGesture {
     ) -> RecognizerAnswer {
         let lifts = phase == TouchPhase::Lifted;
         let is_mine = match self {
-            Self::Press => lifts && older.pressed_by_the_lift == Some(view),
+            Self::Press => lifts && older.press_kept_by == Some(view),
             Self::LeafPress => lifts && older.a_leaf_holds_it,
             Self::Hold => older.rest_is_over_on == Some(view),
             Self::Drag(_, takes) => takes(event),

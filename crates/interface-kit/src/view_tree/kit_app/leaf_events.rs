@@ -162,7 +162,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.let_go_of_held_press();
         self.let_go_of_release_press();
         if !enabled {
-            self.release_press = Some(ReleasePress::holding_nothing(pointer.pointer));
+            self.release_press = Some(ReleasePress::holding_nothing(pointer.pointer, path));
             return true;
         }
         held.set(press_shows_held);
@@ -173,6 +173,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             });
             self.release_press = Some(ReleasePress {
                 pointer: pointer.pointer,
+                kept_by: path,
                 view: Some(HeldView {
                     action,
                     haptic,

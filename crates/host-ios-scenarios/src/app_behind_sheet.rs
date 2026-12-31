@@ -262,6 +262,10 @@ impl<A: App> App for AppBehindSheet<A> {
         self.behind.place_of_row(row)
     }
 
+    fn scroller_may_take_finger(&self, point: Point, scroller: ScrollerName) -> bool {
+        self.behind.scroller_may_take_finger(point, scroller)
+    }
+
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {
         let (mut of_behind, mut of_page) = (Vec::new(), Vec::new());
         self.behind.drain_requests(&mut of_behind);

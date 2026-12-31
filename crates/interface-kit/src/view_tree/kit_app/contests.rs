@@ -11,11 +11,12 @@ use crate::gestures::{
 use crate::view_tree::kit_app::KitApp;
 use crate::view_tree::kit_app::routing::{cancelled, ends_press};
 
-/// The contests of the touches that are down, one for each, the tap before, which a double tap follows, which pointer went
-/// down last, and how the contest of its touch ended.
+/// The contests of the touches that are down, one for each, the last touch when it was a tap, and the one before the touch
+/// that goes down now, which a double tap follows, which pointer went down last, and how the contest of its touch ended.
 pub struct TouchContests<A> {
     under_way: Vec<Contest<A>>,
     last_tap: Option<LastTap>,
+    tap_before: Option<LastTap>,
     went_down_last: Option<PointerId>,
     last_ended: Option<TouchOutcome>,
 }
@@ -24,6 +25,7 @@ impl<A> TouchContests<A> {
     pub const NONE: Self = Self {
         under_way: Vec::new(),
         last_tap: None,
+        tap_before: None,
         went_down_last: None,
         last_ended: None,
     };
@@ -34,6 +36,12 @@ const fn pointer_of(event: &HostEvent) -> Option<&PointerEvent> {
         HostEventKind::Pointer(pointer) => Some(pointer),
         _ => None,
     }
+}
+
+fn touch_going_down(event: &HostEvent) -> Option<&PointerEvent> {
+    pointer_of(event).filter(|pointer| {
+        pointer.phase == PointerPhase::Down && pointer.button == Some(PointerButton::Primary)
+    })
 }
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
@@ -94,18 +102,23 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.open_menu_under_a_resting_finger(event);
     }
 
-    pub(super) fn begin_contest(&mut self, event: &HostEvent) -> bool {
-        let Some(pointer) = pointer_of(event).filter(|pointer| {
-            pointer.phase == PointerPhase::Down && pointer.button == Some(PointerButton::Primary)
-        }) else {
-            return false;
+    pub(super) fn note_touch_that_goes_down(&mut self, event: &HostEvent) {
+        let Some(pointer) = touch_going_down(event) else {
+            return;
         };
         self.contests
             .under_way
             .retain(|contest| !contest.is_of(pointer.pointer));
         self.contests.last_ended = None;
         self.contests.went_down_last = Some(pointer.pointer);
-        let last_tap = self.contests.last_tap.take();
+        self.contests.tap_before = self.contests.last_tap.take();
+    }
+
+    pub(super) fn begin_contest(&mut self, event: &HostEvent) -> bool {
+        let Some(pointer) = touch_going_down(event) else {
+            return false;
+        };
+        let last_tap = self.contests.tap_before.take();
         let contestants =
             (self.views_at(pointer.position)).contestants_at(pointer.position, pointer.kind);
         if !contestants.iter().any(Contestant::is_declared) {
@@ -216,7 +229,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
 
     fn older_routing_at_the_lift(&self, pointer: &PointerEvent) -> OlderRouting {
         OlderRouting {
-            pressed_by_the_lift: (self.view_a_lift_presses(pointer))
+            press_kept_by: (self.view_that_keeps_a_lift(pointer))
                 .or_else(|| self.row_view_a_lift_presses(pointer)),
             a_leaf_holds_it: (self.leaf_hold.as_ref())
                 .is_some_and(|hold| hold.holds(pointer.pointer)),

@@ -26,7 +26,11 @@ page `controls gestures` of the kit's test app shows them. What the design leave
 - **The older routing** takes part beside it. What a view that has not moved would take is a contestant at that view's
   place: a press that the lift would act on, a rest that opens a menu, a drag, a row's swipe and the panes' pan. A press
   sent as the finger goes down, and a view that follows the pointer, take the finger there and then. A declared gesture
-  that wins cancels what the older routing had begun with that finger, and nothing of another finger's.
+  that wins cancels what the older routing had begun with that finger, and nothing of another finger's. A disabled
+  button keeps its press, so the view around it does not take the tap.
+- **A row's swipe and the panes' pan** win at the drag distance, so that a drag declared around them does not take the
+  finger first, and begin at 12 points as before. A finger that lifts in between leaves them the winner though neither
+  began, and a row's press still acts. That goes as they move to the contest (#1178, #1179).
 - **The gesture values** are the kit's own (`GestureValues`) until the host's are there. #1175 brings them, and #1176
   has the contest read them from `GestureValuesInEffect`.
 
