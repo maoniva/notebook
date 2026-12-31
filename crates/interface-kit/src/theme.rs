@@ -60,9 +60,12 @@ pub struct Theme {
     /// The see-through background of a form's segmented control and of a slider, on every platform the one iOS's
     /// segmented control has.
     pub form_control_track: Colour,
-    /// The fill, over that track, of a form's chosen segment and of a slider's bar from its leading side to its value:
-    /// on every platform the one iOS gives a chosen segment, see-through in the dark.
+    /// The fill, over that track, of a form's chosen segment: on every platform the one iOS gives a chosen segment,
+    /// see-through in the dark.
     pub form_control_fill: Colour,
+    /// The see-through fill, over that track, of a slider's bar from its leading side to its value: in the light a grey a
+    /// step darker than the track, in the dark [`Self::form_control_fill`].
+    pub slider_fill: Colour,
     /// The ring around a focused control.
     pub focus_ring: Colour,
     /// A label's glyphs and lines, and a picture's.
@@ -364,6 +367,7 @@ const LIGHT_INK: Colour = Colour::opaque(55, 52, 44);
 const DARK_INK: Colour = Colour::opaque(224, 224, 224);
 
 const IOS_CONTROL_GREY: Colour = Colour::opaque(118, 118, 128);
+const DARK_FORM_CONTROL_FILL: Colour = with_alpha(Colour::opaque(235, 235, 245), 76);
 
 const FLOATING_CONTROL_OPACITY: u8 = 250;
 
@@ -410,6 +414,7 @@ impl Theme {
         segment_on_fill: Colour::opaque(255, 254, 252),
         form_control_track: with_alpha(IOS_CONTROL_GREY, 31),
         form_control_fill: Colour::opaque(255, 255, 255),
+        slider_fill: with_alpha(IOS_CONTROL_GREY, 46),
         focus_ring: Colour::opaque(135, 133, 127),
         ink: LIGHT_INK,
         disabled_ink: Colour::opaque(185, 183, 179),
@@ -468,7 +473,8 @@ impl Theme {
         segment_track: Colour::opaque(43, 41, 38),
         segment_on_fill: Colour::opaque(74, 72, 68),
         form_control_track: with_alpha(IOS_CONTROL_GREY, 61),
-        form_control_fill: with_alpha(Colour::opaque(235, 235, 245), 76),
+        form_control_fill: DARK_FORM_CONTROL_FILL,
+        slider_fill: DARK_FORM_CONTROL_FILL,
         focus_ring: Colour::opaque(153, 151, 143),
         ink: DARK_INK,
         disabled_ink: Colour::opaque(101, 99, 94),
