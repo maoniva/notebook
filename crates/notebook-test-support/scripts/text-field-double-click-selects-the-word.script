@@ -1,0 +1,21 @@
+# Two presses soon after each other select the word under the mouse in the kit's text field where they are no further
+# than 4 pixels apart in a straight line. Two that are 3 across and 3 down from each other, so 4.2 apart, put the caret
+# there.
+controls field
+host linux desktop
+app area 400 by 300
+
+refresh
+type "Fresh figs"
+wait 600 ms
+click at 34 32
+wait 100 ms
+click at 37 35
+expect field selection 1 to 1
+
+wait 600 ms
+click at 34 35
+wait 100 ms
+click at 37 35
+expect field selection 0 to 5
+refresh
