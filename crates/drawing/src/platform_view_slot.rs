@@ -285,37 +285,6 @@ fn faded_twice(outer: u8, inner: u8) -> u8 {
     u8::try_from(faded).unwrap_or(u8::MAX)
 }
 
-/// A display list split at its platform view slots: the stretches between them, from back to front, one more than
-/// the slots, and the platform's views at the slots, as a host lays them.
-///
-/// Each stretch draws what the list draws between two slots, inside the same groups and clips as in the list, so
-/// that drawing the stretches one over another with each slot's view between them draws what the list draws. A
-/// stretch with nothing between its slots draws nothing.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct SplitAtSlots {
-    /// What is drawn before the first slot, between each two, and after the last, from back to front.
-    pub stretches: Vec<DisplayList>,
-    /// The platform's views at the slots, from back to front.
-    pub slots: Vec<LaidPlatformView>,
-}
-
-fn joined(stretches: &[DisplayList]) -> DisplayList {
-    let mut joined = DisplayList::new();
-    for stretch in stretches {
-        for item in stretch.items() {
-            joined.push(item.clone());
-        }
-    }
-    joined
-}
-
-enum Piece {
-    Items(DisplayList),
-    Split,
-}
-
-type SplitsAt = fn(&PlatformView) -> bool;
-
 impl DisplayList {
     /// The platform's views at the slots in the list, from back to front, each with what the groups and clips around its
     /// slot add up to, in the coordinates of the list's top level.
@@ -324,47 +293,6 @@ impl DisplayList {
         let mut laid = Vec::new();
         lay_slots(self, &AroundSlot::OUTSIDE_ALL, &mut laid);
         laid
-    }
-
-    /// The list split at its platform view slots.
-    #[must_use]
-    pub fn split_at_slots(&self) -> SplitAtSlots {
-        SplitAtSlots {
-            stretches: self.stretches_split_at(|_| true),
-            slots: self.slots(),
-        }
-    }
-
-    /// The list split around the slot for the platform's selection views, if it has one: the list drawn under the views
-    /// and the list drawn after them, for a test to look at each alone. A
-    /// slot for another view stays in the list it is in, so that what fades around it fades as one picture.
-    #[must_use]
-    pub fn around_selection_views(&self) -> Option<(Self, Self)> {
-        let stretches = self.stretches_split_at(|view| *view == PlatformView::SelectionViews);
-        match stretches.as_slice() {
-            [] | [_] => None,
-            [under, over @ ..] => Some((under.clone(), joined(over))),
-        }
-    }
-
-    fn stretches_split_at(&self, splits_at: SplitsAt) -> Vec<Self> {
-        if !self.holds_slot() {
-            return vec![self.clone()];
-        }
-        let mut stretches = Vec::new();
-        let mut stretch = Self::new();
-        for piece in pieces_split_at(self, splits_at) {
-            match piece {
-                Piece::Items(items) => {
-                    for item in items.into_items() {
-                        stretch.push(item);
-                    }
-                }
-                Piece::Split => stretches.push(std::mem::take(&mut stretch)),
-            }
-        }
-        stretches.push(stretch);
-        stretches
     }
 }
 
@@ -385,40 +313,6 @@ fn lay_slots(list: &DisplayList, around: &AroundSlot, laid: &mut Vec<LaidPlatfor
             _ => {}
         }
     }
-}
-
-fn pieces_split_at(list: &DisplayList, splits_at: SplitsAt) -> Vec<Piece> {
-    let mut pieces = Vec::new();
-    let mut current = DisplayList::new();
-    for item in list.items() {
-        if let DisplayItem::PlatformViewSlot(slot) = item
-            && splits_at(&slot.view)
-        {
-            split(&mut current, &mut pieces);
-            continue;
-        }
-        let Some(items) = item.held_items().filter(|items| items.holds_slot()) else {
-            current.push(item.clone());
-            continue;
-        };
-        for piece in pieces_split_at(items, splits_at) {
-            match piece {
-                Piece::Items(items) => current.push(item.holding(items)),
-                Piece::Split => split(&mut current, &mut pieces),
-            }
-        }
-    }
-    if !current.items().is_empty() {
-        pieces.push(Piece::Items(current));
-    }
-    pieces
-}
-
-fn split(current: &mut DisplayList, pieces: &mut Vec<Piece>) {
-    if !current.items().is_empty() {
-        pieces.push(Piece::Items(std::mem::take(current)));
-    }
-    pieces.push(Piece::Split);
 }
 
 pub struct SlotsHeld {

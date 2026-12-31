@@ -1,4 +1,5 @@
 use drawing::{Colour, DisplayItem, DisplayList, GlyphRun, Path, PathStep, RoundedRectShadow};
+use drawing_skia::SurfaceSplitter;
 use geometry::{Point, Rect, Size};
 use host_contract::{Frame, SheetArea};
 
@@ -105,26 +106,28 @@ fn list_drawn_items(list: &DisplayList, size: Size) -> Vec<DrawnItem> {
     items
 }
 
-/// Whether two frames show the same, as a host presents them.
+/// Whether two frames show the same, as a host presents them on its surfaces.
 ///
-/// They show the same with the same size and scale, the same platform view slots and the same items drawn in each
-/// stretch between them, whatever key or content number their layer groups carry.
+/// They show the same with the same size and scale, the same platform's views, and the same items drawn on each
+/// surface around them, whatever key or content number their layer groups carry.
 #[must_use]
 pub fn frames_show_the_same(first: &Frame, second: &Frame) -> bool {
-    let first_split = first.display_list.split_at_slots();
-    let second_split = second.display_list.split_at_slots();
+    let mut splitter = SurfaceSplitter::default();
+    let mut split = |frame: &Frame| splitter.split(&frame.display_list, frame.size, frame.scale);
+    let (first_split, second_split) = (split(first), split(second));
+    let same_items = |first_list: &DisplayList, second_list: &DisplayList| {
+        list_drawn_items(first_list, first.size) == list_drawn_items(second_list, second.size)
+    };
     first.size == second.size
         && first.scale == second.scale
-        && first_split.slots == second_split.slots
-        && first_split.stretches.len() == second_split.stretches.len()
-        && first_split
-            .stretches
-            .iter()
-            .zip(&second_split.stretches)
-            .all(|(first_stretch, second_stretch)| {
-                list_drawn_items(first_stretch, first.size)
-                    == list_drawn_items(second_stretch, second.size)
-            })
+        && first_split.views == second_split.views
+        && same_items(&first_split.main, &second_split.main)
+        && first_split.upper.len() == second_split.upper.len()
+        && (first_split.upper.iter().zip(&second_split.upper)).all(|(one, other)| {
+            one.views_under == other.views_under
+                && one.rect == other.rect
+                && same_items(&one.display_list, &other.display_list)
+        })
 }
 
 /// The rectangle each layer group of `frame`'s display list covers, placed in the app area, in drawing order.

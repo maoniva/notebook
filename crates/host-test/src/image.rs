@@ -1,4 +1,4 @@
-use drawing::{DisplayList, FrameRenderer};
+use drawing::{DisplayItem, DisplayList, FrameRenderer, PlatformView};
 use drawing_skia::{Image, ImageSize, ProcessorRenderer};
 use geometry::{Scale, whole_pixels_covering, whole_pixels_u16};
 use host_contract::Frame;
@@ -29,11 +29,26 @@ pub fn draw_device_image(frame: &Frame) -> Image {
 /// It is drawn at one image pixel per pixel.
 #[must_use]
 pub fn draw_over_selection_image(frame: &Frame) -> Image {
-    let over_selection = frame
-        .display_list
-        .around_selection_views()
-        .map_or_else(DisplayList::new, |(_, over)| over);
+    let over_selection = drawn_after_selection_views(&frame.display_list).unwrap_or_default();
     draw_list_at(frame, &over_selection, Scale(1.0))
+}
+
+fn drawn_after_selection_views(list: &DisplayList) -> Option<DisplayList> {
+    let is_selection_views = |item: &DisplayItem| matches!(item, DisplayItem::PlatformViewSlot(slot) if slot.view == PlatformView::SelectionViews);
+    let mut items = list.items().iter();
+    let mut after = items.find_map(|item| {
+        if is_selection_views(item) {
+            return Some(DisplayList::new());
+        }
+        let held = drawn_after_selection_views(item.held_items()?)?;
+        let mut rest_of_item = DisplayList::new();
+        rest_of_item.push(item.holding(held));
+        Some(rest_of_item)
+    })?;
+    for item in items {
+        after.push(item.clone());
+    }
+    Some(after)
 }
 
 fn draw_at(frame: &Frame, scale: Scale) -> Image {
