@@ -217,7 +217,7 @@ The rest stay as they are, but for the shared distances and the list item's hold
 | A double click on text | Two clicks, a drag that selects | The double click if near and soon enough, and a drag after it selects by words | `double-click-selects-word` |
 | A triple click on text | A double click, a drag that selects | The triple click if near and soon enough, and a drag after it selects by blocks | `triple-click-selects-block` |
 | A Shift-click on text | A click, a double click | The Shift-click, which extends the selection each time | `shift-click-extends` |
-| A click on a list marker | A drag of its list item | The drag, from 4 | `click-on-list-marker` |
+| A click on a list marker | A drag of its list item | The drag, from 4 | `click-on-list-marker`, and `drag-list-item` for the 4 |
 | A click on a checkbox | A drag of its list item | The drag, from 4, and nothing is checked | `a-mouse-dragged-from-a-checkbox-moves-its-item-and-checks-nothing` |
 | A click on a note date | A double click, a drag that selects | They do, and a single click does nothing | `note-date-dragged-and-double-clicked-is-selected-and-copied` |
 | A drag that selects | The other button | The drag | `a-right-click-during-a-selection-drag-leaves-the-drag-to-the-primary-button` |

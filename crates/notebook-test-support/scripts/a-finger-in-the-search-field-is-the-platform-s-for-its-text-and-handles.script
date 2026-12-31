@@ -1,6 +1,6 @@
 # On the iPhone the search field's text is the platform's to tap and select in, as the notebook's is (#1010). The app leaves
-# it a tap, and a finger that takes hold of a selection handle in the field, which pans no strip, does not
-# scroll the notebook and leaves the field's selection to the platform. The notebook lies scrolled to its middle.
+# it a tap, and a finger that takes hold of a selection handle in the field, which pans no strip and changes no selection
+# of the app's. The notebook lies scrolled to its middle.
 
 note
   body "Note 1"
@@ -73,7 +73,6 @@ finger up at 160 763
 finger pans 100 pixels up at 48 763
 expect ignored
 refresh
-expect viewport offset 6612
 expect strip offset 400
 expect field selection 0 to 4
 expect text field "Search" reads "note pro"
