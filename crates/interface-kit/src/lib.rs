@@ -142,7 +142,7 @@ pub use paste_control::{PASTE_CONTROL_VERSIONS, paste_control_version_on};
 pub use picked_version::{Version, VersionOnEachPlatform};
 pub use picture::{PICTURE_GRID, Picture, PictureStep};
 pub use room::uncovered_room;
-pub use second_press::PressAt;
+pub use second_press::PointerAt;
 pub use segmented_control::{
     FormSegment, SEGMENTED_CONTROL_VERSIONS, segmented_control, segmented_control_wanting,
 };

@@ -5,7 +5,7 @@ use host_contract::{
     HitKind, HostTime, InputOffset, InputSelection, PointerEvent, PointerKind, PointerPhase,
 };
 
-use crate::second_press::{CLICK_DISTANCE, PressAt};
+use crate::second_press::{CLICK_DISTANCE, PointerAt};
 
 use super::{
     Press, SelectingBy, TextField, TextFieldResponse, changed_by_the_field, editing, taken,
@@ -73,7 +73,7 @@ impl TextField {
         (time, double_click_interval): (HostTime, Duration),
         shift: bool,
     ) -> TextFieldResponse {
-        let at = PressAt { time, point };
+        let at = PointerAt { time, point };
         let follows = self
             .last_press
             .filter(|last| at.follows(last.at, double_click_interval, CLICK_DISTANCE));

@@ -9,7 +9,7 @@ use crate::gestures::contestant::{Contestant, OlderRouting};
 use crate::gestures::recognizer::{RecognizerAnswer, SecondFinger, Touch, TouchPhase};
 use crate::gestures::two_fingers::FingerBeside;
 use crate::gestures::{Gesture, GesturePhase};
-use crate::second_press::PressAt;
+use crate::second_press::PointerAt;
 use crate::view_tree::Sent;
 
 /// How the contest of the last touch stands, or how it ended, each gesture named by its view and itself, as `card tap`,
@@ -30,7 +30,7 @@ pub struct TouchOutcome {
 /// The touch before, when it was a tap: when and where it went down, and the views whose gestures took part in it.
 #[derive(Clone, Debug)]
 pub struct LastTap {
-    went_down: PressAt,
+    went_down: PointerAt,
     views: Vec<u64>,
 }
 
@@ -41,7 +41,7 @@ pub(super) struct Winner<A> {
 
 enum Standing<A> {
     Undecided,
-    WonBy(Winner<A>, Vec<Winner<A>>),
+    WonBy(Winner<A>, Option<Winner<A>>),
     WonByTheOlderRouting,
     TakenAway,
 }
@@ -60,8 +60,8 @@ pub struct Asked<A> {
     pub declared_gesture_won: bool,
     /// What those that won just now send.
     pub sent: Vec<Sent<A>>,
-    /// Those that won just now and take the second finger's touch too.
-    pub won_two_fingers: Vec<Rc<Gesture<A>>>,
+    /// Those that won just now and take the second finger's touch too, and whether each follows the two.
+    pub won_two_fingers: Vec<(Rc<Gesture<A>>, bool)>,
     /// The scrollers that are out of the contest since, by their views.
     pub scrollers_out: Vec<u64>,
 }
@@ -80,7 +80,7 @@ impl<A> Default for Asked<A> {
 /// The contest between the recognizers of one touch, from the innermost view's out.
 pub struct Contest<A> {
     values: GestureValuesInEffect,
-    went_down: PressAt,
+    went_down: PointerAt,
     last: TouchMoment,
     last_tap: Option<LastTap>,
     pub(super) finger_beside: Option<FingerBeside<A>>,
@@ -100,7 +100,7 @@ impl<A: Clone> Contest<A> {
         contestants: Vec<Contestant<A>>,
         values: GestureValuesInEffect,
     ) -> Self {
-        let went_down = PressAt {
+        let went_down = PointerAt {
             time,
             point: down.position,
         };
@@ -203,10 +203,11 @@ impl<A: Clone> Contest<A> {
             let losers: Vec<Contestant<A>> = losers.map(|(_, loser)| loser).collect();
             asked.scrollers_out.extend(self.cancel(&losers));
             asked.declared_gesture_won |= winner.is_declared();
+            let follows = winner.is_following() && !follows_another_touch(&winner);
+            let of_two_fingers = winner.gesture_of_two_fingers().cloned();
             asked
                 .won_two_fingers
-                .extend(winner.gesture_of_two_fingers().cloned());
-            let follows = winner.is_following() && !follows_another_touch(&winner);
+                .extend(of_two_fingers.map(|gesture| (gesture, follows)));
             if (follows || !winner.is_following()) && self.views.contains(&winner.view) {
                 asked
                     .sent
@@ -229,9 +230,9 @@ impl<A: Clone> Contest<A> {
             follows,
         };
         if let Standing::WonBy(_, beside) = &mut self.standing {
-            beside.push(winner);
+            *beside = Some(winner);
         } else {
-            self.standing = Standing::WonBy(winner, Vec::new());
+            self.standing = Standing::WonBy(winner, None);
         }
     }
 
@@ -243,16 +244,16 @@ impl<A: Clone> Contest<A> {
 
     pub(super) fn winners(&self) -> impl Iterator<Item = &Winner<A>> {
         let (first, beside) = match &self.standing {
-            Standing::WonBy(first, beside) => (Some(first), beside.as_slice()),
-            _ => (None, [].as_slice()),
+            Standing::WonBy(first, beside) => (Some(first), beside.as_ref()),
+            _ => (None, None),
         };
         first.into_iter().chain(beside)
     }
 
     pub(super) fn winners_mut(&mut self) -> impl Iterator<Item = &mut Winner<A>> {
         let (first, beside) = match &mut self.standing {
-            Standing::WonBy(first, beside) => (Some(first), beside.as_mut_slice()),
-            _ => (None, [].as_mut_slice()),
+            Standing::WonBy(first, beside) => (Some(first), beside.as_mut()),
+            _ => (None, None),
         };
         first.into_iter().chain(beside)
     }
@@ -269,7 +270,7 @@ impl<A: Clone> Contest<A> {
             kind: event.kind,
             phase,
             went_down: self.went_down,
-            now: PressAt {
+            now: PointerAt {
                 time,
                 point: event.position,
             },
@@ -306,7 +307,7 @@ impl<A: Clone> Contest<A> {
         self.cancel(&losers);
     }
 
-    /// The platform takes the touch away.
+    /// The platform or a modal overlay takes the touch away from every gesture that has not won it.
     pub fn take_away(&mut self) {
         if self.is_undecided() {
             self.standing = Standing::TakenAway;

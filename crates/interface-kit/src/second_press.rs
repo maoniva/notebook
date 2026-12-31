@@ -5,16 +5,16 @@ use host_contract::HostTime;
 
 pub const CLICK_DISTANCE: f32 = 4.0;
 
-/// A moment of a press or a touch.
+/// When and where a pointer was.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PressAt {
-    /// When it was.
+pub struct PointerAt {
+    /// The time.
     pub time: HostTime,
-    /// Where the pointer was then.
+    /// Where it was then.
     pub point: Point,
 }
 
-impl PressAt {
+impl PointerAt {
     pub(crate) fn follows(
         self,
         last: Self,

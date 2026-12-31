@@ -35,7 +35,8 @@ design leaves open is settled so:
 - **Of two that run together**, one that wins cancels the rest and leaves the other deciding. Both win at once where
   both claim at once.
 - **A view that goes** while its touch is undecided takes its gestures with it, and a modal overlay that opens over them
-  does the same.
+  does the same. Under the overlay a gesture that had won goes on to its end, and one that runs together with it wins no
+  more.
 - **The older routing** takes part beside it. What a view that has not moved would take is a contestant at that view's
   place: a press that the lift would act on, a rest that opens a menu, a drag, a row's swipe and the panes' pan. A press
   sent as the finger goes down, and a view that follows the pointer, take the finger there and then. A declared gesture
@@ -43,14 +44,18 @@ design leaves open is settled so:
   button keeps its press, so the view around it does not take the tap.
 - **A row's swipe and the panes' pan** win at the drag distance, so that a drag declared around them does not take the
   finger first, and begin at 12 points. The panes' pan is held back while a declared gesture may still win, so there it
-  can begin later than 12, as where the finger goes at a slant. A finger that lifts in between leaves them the winner
-  though neither began, and a row's press still acts. That goes as they move to the contest (#1178, #1179).
+  can begin later than 12, as where the finger goes at a slant. One for two fingers holds it back only until the finger
+  has gone the drag distance. A finger that lifts in between leaves them the winner though neither began, and a row's
+  press still acts. That goes as they move to the contest (#1178, #1179).
 - **The gesture values** are the host's, or the kit's own where it has none (`GestureValuesInEffect`). A scroller that
-  the kit scrolls is given no move while a declared gesture may still win.
+  the kit scrolls is given no move while a declared gesture may still win. One for two fingers keeps moves
+  from it only until the finger has gone the drag distance.
 
 A host reads `App::contest_of_finger`, which says whether a gesture of the app's may still win, has won, or leaves the
-finger to the platform, and `App::scroller_may_take_finger`, which says whether an overlay or the toolbar keeps a finger
-from a scroller. It takes a finger away with `PointerPhase::Cancel`, as before. So far only the test host asks.
+finger to the platform. A pinch leaves the finger to it once that has gone the drag distance, and can still win while
+the platform begins nothing. The host also reads `App::scroller_may_take_finger`, which says whether an overlay or the
+toolbar keeps a finger from a scroller. It takes a finger away with `PointerPhase::Cancel`, as before. So far only the
+test host asks.
 
 ## A recognizer
 

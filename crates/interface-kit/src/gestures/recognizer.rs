@@ -2,7 +2,7 @@ use geometry::Point;
 use host_contract::{HostTime, PointerKind, ScrollAxis};
 
 use crate::gesture_values::GestureValuesInEffect;
-use crate::second_press::PressAt;
+use crate::second_press::PointerAt;
 
 /// A way a drag goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,9 +50,9 @@ pub struct Touch {
     /// What it just did.
     pub phase: TouchPhase,
     /// When and where it went down.
-    pub went_down: PressAt,
+    pub went_down: PointerAt,
     /// The time, and where it is.
-    pub now: PressAt,
+    pub now: PointerAt,
     /// Whether the touch before it was a tap on the recognizer's view, near and soon enough.
     pub follows_a_tap: bool,
     /// The other finger, for a recognizer that waits for one, while the same gesture may take both.
@@ -94,8 +94,10 @@ pub enum RecognizerAnswer {
     NotMine,
 }
 
-/// What watches one touch for one gesture. It is asked as the touch goes down, moves and lifts and as time passes, until
-/// it says the touch is or is not its gesture or another wins.
+/// What watches one touch for one gesture.
+///
+/// It is asked as the touch goes down, moves and lifts and as time passes, until it says the touch is or is not its
+/// gesture or another wins. One declared to run together with the winner is asked on.
 ///
 /// The kit's own gestures are recognizers, and a view brings one of its own with
 /// [`Gesture::recognized_by`](crate::Gesture::recognized_by). `docs/design/gestures.md` says how to write one.

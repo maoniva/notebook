@@ -53,8 +53,9 @@ impl<A: Clone> Contest<A> {
         });
     }
 
-    /// `gesture`, which takes both fingers, claimed the other's touch, and so wins this one.
-    pub fn win_with_the_other_finger(&mut self, gesture: &Rc<Gesture<A>>) {
+    /// `gesture`, which takes both fingers, claimed the other's touch, and so wins this one. It `follows` this one
+    /// if it follows the other's.
+    pub fn win_with_the_other_finger(&mut self, gesture: &Rc<Gesture<A>>, follows: bool) {
         let Some(place) = self.deciding.iter().position(|one| one.is_of(gesture)) else {
             return;
         };
@@ -63,7 +64,7 @@ impl<A: Clone> Contest<A> {
             .deciding
             .extract_if(.., |one| !one.runs_together_with(&winner))
             .collect();
-        self.let_win(winner, true);
+        self.let_win(winner, follows);
         self.cancel(&losers);
     }
 

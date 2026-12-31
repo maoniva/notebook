@@ -8,7 +8,10 @@ use host_contract::{
     PointerKind, PointerPhase, TextInputRequest,
 };
 use host_shared::offer_thread_working_time_to_time_limit;
-use interface_kit::{DescribesControls, KitApp, KitParts, Theme};
+use interface_kit::{DescribesControls, KitApp, KitParts, Theme, View};
+
+use crate::bar_views::TestApp;
+use crate::view_tree::{Action, Values, at, frame_at, started_app};
 
 /// The props of a component that needs none.
 #[derive(Clone, Copy)]
@@ -308,4 +311,19 @@ pub fn gather_group_offsets(items: &DisplayList, offsets: &mut Vec<geometry::Vec
             _ => {}
         }
     }
+}
+
+/// An app of `root` in an app area of 200 by 200, whose first frame is drawn.
+pub fn started_and_drawn(root: fn(&Values) -> View<Action>) -> TestApp {
+    let mut app = started_app(root, Size::new(200.0, 200.0), 1.0);
+    app.draw_frame(frame_at(1));
+    app
+}
+
+/// Tells `app` what the finger `id` did at `point`, `millis` after the clock began.
+pub fn finger(app: &mut TestApp, id: u64, millis: u64, phase: PointerPhase, point: Point) {
+    app.handle_event(at(
+        millis,
+        HostEventKind::Pointer(finger_event_of(id, phase, point.x, point.y)),
+    ));
 }

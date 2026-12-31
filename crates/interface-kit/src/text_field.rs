@@ -7,7 +7,7 @@ use host_contract::{
 };
 use text_layout::{Fonts, Paragraph, ParagraphLayout, StyledRange, TextStyle};
 
-use crate::second_press::PressAt;
+use crate::second_press::PointerAt;
 use crate::selection_handles::selection_handle_lies_at;
 use crate::{ControlId, Picture, Theme};
 
@@ -120,7 +120,7 @@ enum SelectingBy {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Press {
-    at: PressAt,
+    at: PointerAt,
     selecting_by: SelectingBy,
 }
 

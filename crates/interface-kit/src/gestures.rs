@@ -36,7 +36,7 @@ pub enum GesturePhase {
     Cancelled,
 }
 
-/// One moment of a drag that won its touch, as its action is made from.
+/// One moment of a gesture that won its touch and follows it, such as a drag, as its action is made from.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GestureDrag {
     /// What it did.

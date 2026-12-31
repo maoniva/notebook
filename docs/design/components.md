@@ -1156,8 +1156,8 @@ platform view slot. Each is described here by the ticket that builds it.
     of the touch (#567). A row of a list, or a view that sends its action on the release, is held, not pressed, as
     the touch goes down, so a pan may start from it. A touch while the panes settle holds them, and a touch a press
     takes holds them only until the panes let go of it. A pan starts once the finger has gone 12 from where it went
-    down, further sideways than up or down, or later where a gesture that a view declares may still win the finger
-    (`docs/design/gestures.md`). A finger that leans into a list row's swipe before the pan starts is the
+    down, further sideways than up or down, or later where a gesture that a view declares holds it back
+    (`docs/design/gestures.md`, "What is built"). A finger that leans into a list row's swipe before the pan starts is the
     row's: the panes let go of its touch. A row on a pane the panes are leaving never swipes, so there the finger may
     pan (#1201). A finger is the row's too when it is held still on a row, or on a button that opens a menu, until
     the menu opens: the panes let go of its touch as the menu's action is sent, and its later moves pan nothing

@@ -150,11 +150,12 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         let Some(pointer) = pointer_of(event) else {
             return false;
         };
-        if pointer.kind == PointerKind::Mouse {
+        let keeps = pointer.kind == PointerKind::Mouse
+            || self.contest_standing_of(pointer.pointer) == ContestOfFinger::Won;
+        if keeps {
             self.let_press_move_the_focus(pointer, pointer.position, event.time);
-            return true;
         }
-        self.contest_standing_of(pointer.pointer) == ContestOfFinger::Won
+        keeps
     }
 
     pub(super) fn contest_keeps(&mut self, event: &HostEvent) -> bool {
@@ -276,20 +277,26 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         } else {
             self.let_go_of_scrollers(&scrollers_out, pointer, time);
         }
-        for gesture in &won_two_fingers {
-            self.win_the_finger_beside(place, gesture, time);
+        for (gesture, follows) in &won_two_fingers {
+            self.win_the_finger_beside(place, gesture, *follows, time);
         }
         for sent in sent {
             self.requests.send(sent);
         }
     }
 
-    fn win_the_finger_beside(&mut self, place: usize, gesture: &Rc<Gesture<A>>, time: HostTime) {
+    fn win_the_finger_beside(
+        &mut self,
+        place: usize,
+        gesture: &Rc<Gesture<A>>,
+        follows: bool,
+        time: HostTime,
+    ) {
         let Some(beside) = place_of_contest_beside(&self.contests.under_way, place) else {
             return;
         };
         let contest = &mut self.contests.under_way[beside];
-        contest.win_with_the_other_finger(gesture);
+        contest.win_with_the_other_finger(gesture, follows);
         let pointer = *contest.last_event();
         self.take_from_the_older_routing(&pointer, time);
     }
@@ -306,7 +313,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                 || (overlays.iter()).any(|overlay| overlay.holds_path_in_reach(view))
         };
         self.contests.under_way[place].drop_views_gone(is_there);
-        if self.a_modal_overlay_is_open() && self.contests.under_way[place].is_undecided() {
+        if self.a_modal_overlay_is_open() {
             self.contests.under_way[place].take_away();
         }
     }
