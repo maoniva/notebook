@@ -658,9 +658,9 @@ The stepper, the switch and the swatch of the November note are not built; the p
 ## The settings pane
 
 `notebook-settings-pane`, a screen crate under rule 27, on screen code, and rule 28, on blocking work, of
-`docs/architecture.md`: a set-up function that returns the kit's panel titled "Appearance", holding one form, and
-another that returns the same form for the iPhone's sheet. `notebook-app` sets it up in the root's scope, hands it the
-settings in effect, and applies the actions it names.
+`docs/architecture.md`: one function that returns a `Sheet` of the kit's titled "Appearance", holding one form, which
+the kit shows in its panel or in the iPhone's sheet (`docs/design/native-views.md`). `notebook-app` opens it with
+`View::sheet_wanting` from the root, hands it the settings in effect, and applies the actions it names.
 
 - **The page.** Four groups in the spec's order, Text, Paragraphs and lists, Between notes and Note date, with Reset
   Appearance at the end. #199 builds Text, with Mode and Font size, and Reset Appearance. #201 adds Weight, Line height
@@ -701,9 +701,8 @@ settings in effect, and applies the actions it names.
   the opacities of the divider and the note date, and 1% for the note date's size.
 - **It shows and writes the library's values**, whatever the current notebook holds, since no interface sets a
   notebook's yet. A row follows the library's value as it changes, from a remote change too.
-- **On the iPhone it lies in a sheet of the platform's** (#973, `settings_pane_in_sheet.rs`,
-  `docs/design/platform-sheet.md`), 300 pixels tall and with that about as tall as the keyboard, so the notebook above
-  it shows each change as the person makes it.
+- **On the iPhone it lies in a sheet of the platform's** (#973, `docs/design/platform-sheet.md`), 300 pixels tall and
+  with that about as tall as the keyboard, so the notebook above it shows each change as the person makes it.
   - Over it, 10 pixels from the sheet's top and trailing edges, floats a tick, a floating control described as the
     button "Done". It has a hairline, which the controls over the sidebars' feet do without
     (`docs/design/components.md`, "A floating control"). The page scrolls over the whole sheet, so its
@@ -727,8 +726,8 @@ settings in effect, and applies the actions it names.
   - The place kept as a setting changes the layout is the caret's block only where the caret shows above the sheet. A
     caret hidden under it is out of sight, so the viewport anchor's block is kept then ("What a saved note height is
     keyed by").
-  - `notebook-app` chooses by `HostAbilities::sheets` (`settings_pane_views.rs`), so a host without sheets shows the
-    kit's panel.
+  - The kit's `sheet` picks it by the host's abilities (`docs/design/native-views.md`), so a host without sheets shows
+    the kit's panel. So does the iPhone where a script or a scenario asks for it.
 
 **In the interface model**: whether the settings pane is open, and the text in the custom format's field, none until
 Custom is chosen or a text is typed there. The actions:

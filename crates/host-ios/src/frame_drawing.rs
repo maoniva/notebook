@@ -236,6 +236,7 @@ impl FrameDrawing {
                     frame_log.frame_presented(frame_started, frame_drawn);
                     frame_log.frame_surfaces(drawn.surfaces, drawn.splitting);
                     frame_log.frame_drawing_parts(drawn.parts);
+                    note_segmented_controls(&frame.display_list, frame_log);
                 }
                 Err(not_presented) => {
                     frame_log.happening("frame not presented", &not_presented.reason());
@@ -316,6 +317,24 @@ impl FrameDrawing {
                 .collect();
             tell_frame_watcher(|watcher| watcher.frames_finished(&drawing_times, reported.lost));
         }
+    }
+}
+
+fn sizes_of_segmented_controls(display_list: &DisplayList) -> String {
+    let sizes: Vec<String> = (display_list.slots().iter())
+        .filter_map(|laid| {
+            let content = laid.segmented_control_content()?;
+            let size = laid.place.rect.size;
+            Some(format!("{}:{}x{}", content.label, size.width, size.height))
+        })
+        .collect();
+    sizes.join(",")
+}
+
+fn note_segmented_controls(app_area: &DisplayList, frame_log: &FrameLog) {
+    let controls = sizes_of_segmented_controls(app_area);
+    if !controls.is_empty() {
+        frame_log.happening("app area drawn", &format!("segmented_controls={controls}"));
     }
 }
 

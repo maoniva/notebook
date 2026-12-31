@@ -395,6 +395,7 @@ fn overlay_opening_across<B: 'static, A: 'static>(
         shown_when: shown_when_across(opening.shown_when, map),
         close: opening.close.map(|close| map.sent(close)),
         sheet: opening.sheet,
+        host_abilities: opening.host_abilities,
     }
 }
 

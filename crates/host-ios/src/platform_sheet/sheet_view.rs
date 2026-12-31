@@ -3,20 +3,19 @@ use std::ptr::NonNull;
 
 use block2::RcBlock;
 use geometry::{Point, Size, pixels_from_f64};
-use host_contract::{HitKind, LaidPlatformView, PointerPhase, ScrollAxis, SheetArea};
+use host_contract::{HitKind, PointerPhase, ScrollAxis, SheetArea};
 use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_foundation::{NSObject, NSSet};
 use objc2_ui_kit::{
-    UIColor, UIEvent, UIGestureRecognizer, UIPanGestureRecognizer, UIResponder, UIScrollView,
-    UITouch, UIView, UIViewAutoresizing, UIViewController, UIViewControllerTransitionCoordinator,
+    UIColor, UIEvent, UIGestureRecognizer, UIPanGestureRecognizer, UIResponder, UITouch, UIView,
+    UIViewAutoresizing, UIViewController, UIViewControllerTransitionCoordinator,
     UIViewControllerTransitionCoordinatorContext,
 };
 
-use crate::frame_drawing::UpperSurfaceHolders;
+use crate::area_views::AreaViews;
 use crate::keyboard_following::KeyboardGuideView;
-use crate::platform_views_in_place::PlatformViewsInPlace;
 use crate::scroll_view::{HostScrollView, insets, is_pan_of_a_scroll_view, pan_is_across};
 use crate::sheet_fingers::SheetFingers;
 use crate::text_input_view::{TextInputView, finger_event, tell_watcher_of_touch, touch_id};
@@ -25,9 +24,7 @@ pub struct SheetViewIvars {
     scroll_view: Weak<HostScrollView>,
     fingers: RefCell<SheetFingers>,
     leaving: Cell<bool>,
-    text_input_view: OnceCell<Retained<TextInputView>>,
-    over_selection_view: Retained<UIView>,
-    views_in_place: OnceCell<PlatformViewsInPlace>,
+    area_views: AreaViews,
     keyboard_guide: OnceCell<KeyboardGuideView>,
     height_under_keyboard_as_told: Cell<f64>,
 }
@@ -84,28 +81,23 @@ define_class!(
     }
 );
 
-fn add_filling(sheet: &SheetView, view: &UIView) {
+fn fill(sheet: &SheetView, view: &UIView) {
     view.setFrame(sheet.bounds());
     view.setAutoresizingMask(
         UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight,
     );
-    sheet.addSubview(view);
 }
 
 impl SheetView {
     /// The view inside the platform sheet that `scroll_view`'s app draws in. Each of its layout passes tells the app
-    /// how large the sheet area is and how much of it the keyboard covers, and every finger on it is the app's. A text
-    /// input view covers it, for the text in the sheet. The scroll views of the sheet's scrollers lie over both, and
-    /// pass it their fingers. Over them lies a view for what the app draws over the platform's selection views, which
-    /// takes no finger, and then the platform's paste controls and segmented controls.
+    /// how large the sheet area is and how much of it the keyboard covers, and every finger on it is the app's. The
+    /// scroll views of the sheet's scrollers pass it their fingers.
     pub fn new(mtm: MainThreadMarker, scroll_view: &HostScrollView) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(SheetViewIvars {
             scroll_view: Weak::from(scroll_view),
             fingers: RefCell::new(SheetFingers::default()),
             leaving: Cell::new(false),
-            text_input_view: OnceCell::new(),
-            over_selection_view: UIView::new(mtm),
-            views_in_place: OnceCell::new(),
+            area_views: AreaViews::new(mtm),
             keyboard_guide: OnceCell::new(),
             height_under_keyboard_as_told: Cell::new(0.0),
         });
@@ -116,43 +108,22 @@ impl SheetView {
         }
         view.setMultipleTouchEnabled(true);
         let text_input_view = TextInputView::in_sheet(mtm, scroll_view, &view);
-        add_filling(&view, &text_input_view);
-        let over_selection_view = &view.ivars().over_selection_view;
-        over_selection_view.setUserInteractionEnabled(false);
-        add_filling(&view, over_selection_view);
-        let views_in_place = PlatformViewsInPlace::on(&view, &text_input_view, mtm);
-        let _ = view.ivars().views_in_place.set(views_in_place);
-        let _ = view.ivars().text_input_view.set(text_input_view);
+        let area_views = view.area_views();
+        fill(&view, &text_input_view);
+        fill(&view, area_views.over_selection());
+        area_views.lay_on(&view, &view, text_input_view);
         let _ = (view.ivars().keyboard_guide).set(KeyboardGuideView::install(&view));
         view
     }
 
     /// The text input view for the text in the sheet.
     pub fn text_input_view(&self) -> Option<&TextInputView> {
-        self.ivars().text_input_view.get().map(|view| &**view)
+        self.area_views().text_input_view()
     }
 
-    /// The views that hold the upper surfaces of what the app draws in the sheet.
-    pub fn upper_surface_holders(&self) -> UpperSurfaceHolders<'_> {
-        let ivars = self.ivars();
-        UpperSurfaceHolders {
-            over_selection: &ivars.over_selection_view,
-            in_place: ivars.views_in_place.get(),
-        }
-    }
-
-    /// Puts `scroll_view`, of a scroller of the sheet's, over the text input view and under what goes over the
-    /// selection views. This view has its pan, which so hears of a finger on a segmented control over it too.
-    pub fn hold_scroll_view(&self, scroll_view: &UIScrollView) {
-        self.insertSubview_belowSubview(scroll_view, &self.ivars().over_selection_view);
-        self.addGestureRecognizer(&scroll_view.panGestureRecognizer());
-    }
-
-    /// Lays the platform's paste controls and segmented controls in the sheet as `laid` says, from back to front.
-    pub fn place_views_in_place(&self, laid: &[LaidPlatformView]) {
-        if let Some(in_place) = self.ivars().views_in_place.get() {
-            in_place.place(laid);
-        }
+    /// The views of the area inside the sheet.
+    pub fn area_views(&self) -> &AreaViews {
+        &self.ivars().area_views
     }
 
     /// Whether the sheet is gone, or goes because the app closed it.

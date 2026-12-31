@@ -76,3 +76,6 @@ settings pane lies in it on the iPhone (#973). The prototypes both were built fr
   the platform's.
 - **30 December 2026: so may a use ask for the kit's calendar in place of the day picker** (#1170, ADR 0026). The kit now
   picks, by the owner's choice above: the platform's on the iPhone and the calendar on the Mac.
+- **30 December 2026: so may a use ask for the kit's panel in place of the sheet** (#1171, ADR 0026). The kit picks the
+  platform's on the iPhone and the panel on the Mac and on Linux. The app leaves it at that, and only a script or a
+  scenario asks for the panel on the iPhone.

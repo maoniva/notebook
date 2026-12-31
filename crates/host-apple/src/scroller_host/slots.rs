@@ -22,27 +22,32 @@ pub struct SlotInArea {
 
 #[derive(Debug, Default)]
 pub(super) struct SlotsFollowing {
-    in_app_area: Vec<LaidPlatformView>,
-    in_sheet: Vec<LaidPlatformView>,
+    by_area: Vec<(SlotArea, Vec<LaidPlatformView>)>,
 }
 
 impl SlotsFollowing {
     pub(super) fn follow(&mut self, frame: &Frame) {
-        self.in_app_area = frame.display_list.slots();
+        self.set(SlotArea::App, frame.display_list.slots());
         if let Some(sheet) = &frame.sheet {
-            self.in_sheet = sheet.display_list.slots();
+            self.set(SlotArea::Sheet, sheet.display_list.slots());
         }
     }
 
-    pub(super) fn forget_sheet(&mut self) {
-        self.in_sheet.clear();
+    pub(super) fn forget(&mut self, area: SlotArea) {
+        self.by_area.retain(|(known, _)| *known != area);
+    }
+
+    fn set(&mut self, area: SlotArea, slots: Vec<LaidPlatformView>) {
+        match self.by_area.iter_mut().find(|(known, _)| *known == area) {
+            Some((_, laid)) => *laid = slots,
+            None => self.by_area.push((area, slots)),
+        }
     }
 
     fn in_area(&self, area: SlotArea) -> &[LaidPlatformView] {
-        match area {
-            SlotArea::App => &self.in_app_area,
-            SlotArea::Sheet => &self.in_sheet,
-        }
+        (self.by_area.iter())
+            .find(|(known, _)| *known == area)
+            .map_or(&[], |(_, slots)| slots)
     }
 }
 
@@ -51,16 +56,22 @@ impl<A: App> ScrollerHost<A> {
     /// to front, then the sheet's. A frame that drew no sheet leaves the sheet its slots, as it leaves it its picture,
     /// until the app is told that the sheet is gone.
     pub fn slots(&self) -> Vec<SlotInArea> {
-        [SlotArea::App, SlotArea::Sheet]
-            .into_iter()
-            .flat_map(|area| {
-                let slots = self.slots.in_area(area).iter();
-                slots.map(move |slot| SlotInArea {
-                    area,
+        (self.slots.by_area.iter())
+            .flat_map(|(area, slots)| {
+                slots.iter().map(|slot| SlotInArea {
+                    area: *area,
                     slot: slot.clone(),
                 })
             })
             .collect()
+    }
+
+    /// Whether `area` shows, which the app area always does.
+    pub const fn shows_area(&self, area: SlotArea) -> bool {
+        match area {
+            SlotArea::App => true,
+            SlotArea::Sheet => self.state().sheet.is_some(),
+        }
     }
 
     /// The platform's views the host lays by their slots in `area`, among [`Self::slots`], from back to front: all but the

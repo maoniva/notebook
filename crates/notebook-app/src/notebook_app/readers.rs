@@ -291,6 +291,14 @@ impl NotebookApp {
         self.changed(|shell| shell.with_sidebars_at_first_launch(open))
     }
 
+    /// The same app, showing the settings pane in the kit's panel on an iPhone too, in place of the platform's sheet.
+    ///
+    /// The app wants the platform's there, so this is how a script and a scenario see the kit's.
+    #[must_use]
+    pub fn with_settings_in_our_panel_on_ios(self) -> Self {
+        self.changed(NotebookShell::with_settings_in_our_panel_on_ios)
+    }
+
     /// The app, syncing through `engine`: it tells the engine of its lifecycle and of each save, takes in each remote
     /// change the engine sends as another device's change to the library, and keeps the newest sync status.
     #[must_use]

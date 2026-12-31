@@ -565,6 +565,16 @@ fn a_scene_asks_for_reduced_motion_once() {
 }
 
 #[test]
+fn a_scene_asks_for_the_settings_in_our_panel_once() {
+    let text = format!("{SCENE}settings in our panel\nsettings in our panel\nrefresh\n");
+
+    assert_eq!(
+        failure_of("settings-in-our-panel-twice", &text),
+        "6: the scene names settings in our panel already"
+    );
+}
+
+#[test]
 fn a_time_zone_with_no_zone_file_fails_the_script_and_names_the_zone() {
     let in_the_scene = format!("{SCENE}time zone Mars/Olympus_Mons\nrefresh\n");
     let in_a_step = format!("{SCENE}refresh\ntime zone Mars/Olympus_Mons\n");

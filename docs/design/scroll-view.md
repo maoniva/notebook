@@ -125,13 +125,19 @@ What the prototype ran is in `docs/research/scroll-view-prototype.md`. Each poin
   scrolls up and down, so such a finger does not scroll the notebook under the child either.
 - **The platform's paste control** keeps following the slot for it in the frame's display list, which the frame drawn in
   the same layout pass places, so it moves with the row in the same commit. It lies over every scroll view, on the root
-  view, so a finger on it reaches no scroll view's pan, and it pastes when the finger lifts, however far it moved
-  (#1000). So the pan of a scroller that scrolls sideways is attached to the root view: it takes a finger within the
-  scroller's region, on its scroll view or on a view over them all. The scroll view answers yes to
-  `touchesShouldCancelInContentView:`, since `UIScrollView` lets no pan begin on a `UIControl`, which a `UIPasteControl`
-  is. The pan of a scroller that scrolls up and down stays on its own scroll view: the paste control is the one view the
-  host lays over the scroll views that takes touches, and only the toolbar's row holds it. An up-and-down pan from the
-  control does nothing: a pan of the control's own takes it. `s12-toolbar-row-pan` in `tools/ios-scenarios/` shows both.
+  view, so a finger on it reaches no scroll view, and it pastes when the finger lifts, however far it moved (#1000).
+  iOS's segmented controls lie there too. So the pan of every child scroller is attached to the root view of its area
+  (`AreaViews::hold_scroll_view`, #1171), and takes a finger within the scroller's region:
+  - one on its own scroll view;
+  - one on a segmented control, for the frontmost scroller there of those that scroll the same way, so that a drag up or
+    down from a control scrolls the settings (`docs/design/native-views.md`, "What the prototype showed");
+  - for a scroller that scrolls sideways, one on any view over every scroll view, as the paste control is over the
+    toolbar's row.
+
+  The scroll view answers yes to `touchesShouldCancelInContentView:`, since `UIScrollView` lets no pan begin on a
+  `UIControl`, which both are. An up-and-down pan from the paste control does nothing: a pan of the control's own takes
+  it. `s12-toolbar-row-pan` in `tools/ios-scenarios/` shows both ways from the paste control, and
+  `s66-settings-in-our-panel` a drag from a segmented control.
 
 ### macOS
 

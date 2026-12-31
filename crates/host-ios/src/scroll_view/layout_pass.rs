@@ -6,10 +6,10 @@ use objc2::DefinedClass;
 use super::HostScrollView;
 use super::child_scroll_views::UiKitChildScrollViews;
 use super::text_input_answering::place_of_text_input;
-use crate::frame_drawing::{FrameDrawing, UpperSurfaceHolders};
+use crate::area_views::AreaViews;
+use crate::frame_drawing::FrameDrawing;
 use crate::frame_watcher::tell_frame_watcher;
 use crate::layout_pass_work::LayoutPassWork;
-use crate::platform_sheet::SheetView;
 use crate::text_input_place::TextInputPlace;
 
 struct AfterLayout {
@@ -158,38 +158,33 @@ impl HostScrollView {
         })
     }
 
+    fn with_views_of_each_area(&self, mut call: impl FnMut(SlotArea, &AreaViews)) {
+        call(SlotArea::App, self.area_views());
+        if let Some(sheet) = self.sheet_view() {
+            call(SlotArea::Sheet, sheet.area_views());
+        }
+    }
+
     fn place_views_in_place(&self, host: &ScrollerHost<Box<dyn App>>) {
-        if let Some(in_place) = self.ivars().views_in_place.get() {
-            in_place.place(&host.views_in_place(SlotArea::App));
-        }
-        if host.state().sheet.is_some()
-            && let Some(sheet) = self.sheet_view()
-        {
-            sheet.place_views_in_place(&host.views_in_place(SlotArea::Sheet));
-        }
+        self.with_views_of_each_area(|area, views| {
+            if host.shows_area(area) {
+                views.place_in_place(&host.views_in_place(area));
+            }
+        });
     }
 
     fn hold_upper_surfaces(&self, drawing: &FrameDrawing) {
-        let ivars = self.ivars();
-        drawing.hold_upper_surfaces(&UpperSurfaceHolders {
-            over_selection: &ivars.over_selection_view,
-            in_place: ivars.views_in_place.get(),
+        self.with_views_of_each_area(|area, views| {
+            drawing.hold_upper_surfaces(area, &views.upper_surface_holders());
         });
-        if let Some(sheet) = self.sheet_view() {
-            drawing.hold_upper_surfaces_in_sheet(&sheet.upper_surface_holders());
-        }
     }
 
     fn accept_pasted_formats(&self, formats: &[String]) {
-        if let Some(in_notebook) = self.text_input_view() {
-            in_notebook.accept_pasted_formats(formats);
-        }
-        if let Some(in_sheet) = (self.sheet_view())
-            .as_deref()
-            .and_then(SheetView::text_input_view)
-        {
-            in_sheet.accept_pasted_formats(formats);
-        }
+        self.with_views_of_each_area(|_, views| {
+            if let Some(text_input_view) = views.text_input_view() {
+                text_input_view.accept_pasted_formats(formats);
+            }
+        });
     }
 
     fn apply_scroller_changes(
@@ -204,7 +199,7 @@ impl HostScrollView {
         self.ivars()
             .children
             .borrow()
-            .place(self.contentOffset(), self.sheet_view().as_deref());
+            .place(self, self.sheet_view().as_deref());
         notebook_scroller_set
     }
 
