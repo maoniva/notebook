@@ -71,8 +71,8 @@ pub enum OverlayPanelContents {
     /// The same, the text field "Word" beside its Close button, and the platform's paste control on a host that lays
     /// one, which the handle drags over.
     WithField,
-    /// The same with the field, and in place of the handle and the paste control a menu button "Fruit" and a button "Rename…" that opens a
-    /// dialog.
+    /// The same with the field, and in place of the handle and the paste control a menu button "Fruit" and a button
+    /// "Rename…" that opens a dialog.
     WithFieldMenuAndDialog,
 }
 

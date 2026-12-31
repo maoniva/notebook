@@ -264,21 +264,17 @@ fn a_slot_inside_a_clipped_layer_group_is_refused() {
 }
 
 #[test]
-fn a_list_without_slots_is_one_stretch_of_itself() {
+fn a_list_without_slots_has_no_views() {
     let frame = list(vec![
         fill(0.0, 0.0),
         DisplayItem::Group(Group::new(list(vec![fill(1.0, 1.0)])).faded(100)),
     ]);
 
-    let split = frame.split_at_slots();
-
-    assert_eq!(split.slots, Vec::new());
     assert_eq!(frame.slots(), Vec::new());
-    assert_eq!(split.stretches, vec![frame]);
 }
 
 #[test]
-fn slots_split_the_list_into_the_stretches_between_them_each_slot_in_the_app_area() {
+fn the_views_are_listed_from_back_to_front_each_in_the_app_area() {
     let pane = Group::new(list(vec![
         fill(1.0, 1.0),
         selection_views(5.0, 6.0),
@@ -292,32 +288,12 @@ fn slots_split_the_list_into_the_stretches_between_them_each_slot_in_the_app_are
         paste_control(30.0, 40.0),
     ]))
     .layered(layer(1));
-    let frame = list(vec![DisplayItem::Group(root)]);
 
-    let split = frame.split_at_slots();
-
-    assert_eq!(frame.slots(), split.slots);
     assert_eq!(
-        split.slots,
+        list(vec![DisplayItem::Group(root)]).slots(),
         vec![
             laid(PlatformView::SelectionViews, 15.0, 26.0),
             laid_paste_control(30.0, 40.0),
-        ]
-    );
-    let first_pane = Group::new(list(vec![fill(1.0, 1.0)])).moved(Vector::new(10.0, 20.0));
-    let second_pane = Group::new(list(vec![fill(2.0, 2.0)])).moved(Vector::new(10.0, 20.0));
-    assert_eq!(
-        split.stretches,
-        vec![
-            list(vec![DisplayItem::Group(
-                Group::new(list(vec![fill(0.0, 0.0), DisplayItem::Group(first_pane)]))
-                    .layered(layer(1))
-            )]),
-            list(vec![DisplayItem::Group(
-                Group::new(list(vec![DisplayItem::Group(second_pane), fill(3.0, 3.0)]))
-                    .layered(layer(1))
-            )]),
-            DisplayList::new(),
         ]
     );
 }
@@ -328,35 +304,4 @@ fn a_moved_slot_moves_its_place() {
         paste_control(30.0, 40.0).moved_by(Vector::new(-20.0, 5.0)),
         paste_control(10.0, 45.0)
     );
-}
-
-#[test]
-fn a_list_split_around_the_selection_views_alone_keeps_a_fading_group_that_holds_another_view_whole()
- {
-    let toolbar = Group::new(list(vec![
-        fill(1.0, 1.0),
-        paste_control(30.0, 40.0),
-        fill(2.0, 2.0),
-    ]))
-    .faded(100);
-    let frame = list(vec![
-        fill(0.0, 0.0),
-        selection_views(0.0, 0.0),
-        DisplayItem::Group(toolbar.clone()),
-    ]);
-
-    assert_eq!(
-        frame.around_selection_views(),
-        Some((
-            list(vec![fill(0.0, 0.0)]),
-            list(vec![DisplayItem::Group(toolbar)])
-        ))
-    );
-}
-
-#[test]
-fn a_list_with_no_selection_views_slot_has_nothing_around_one() {
-    let frame = list(vec![fill(0.0, 0.0), paste_control(30.0, 40.0)]);
-
-    assert_eq!(frame.around_selection_views(), None);
 }

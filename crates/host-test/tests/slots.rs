@@ -1,12 +1,12 @@
 use drawing::{Colour, DisplayItem, DisplayList, Group};
 use drawing_skia::SplitOntoSurfaces;
-use geometry::{Point, Rect, Scaling, Size};
+use geometry::{Point, Rect, Scale, Scaling, Size};
 use host_contract::{
     App, ClippedPlace, EventOutcome, Frame, FrameRequest, HitKind, HostEvent, HostEventKind,
     HostRequest, HostState, LaidPlatformView, PasteControl, PasteControlColours, PlatformView,
     PlatformViewSlot, SheetFrame, SlotKey, TextInputDocument,
 };
-use host_test::{TestHost, ios_state, linux_desktop_state};
+use host_test::{TestHost, draw_over_selection_image, ios_state, linux_desktop_state};
 
 const RECT: Rect = Rect::new(Point::new(0.0, 40.0), Size::new(100.0, 60.0));
 
@@ -245,4 +245,37 @@ fn a_sheet_opened_again_with_no_frame_between_counts_its_slots_anew() {
 
     let slots = host.last_numbered_slots_in_sheet();
     assert_eq!((slots[0].laid.key, slots[0].number), (SlotKey(3), 1));
+}
+
+#[test]
+fn the_image_over_the_selection_holds_only_what_is_drawn_after_the_selection_views() {
+    let fill = |left: f32, colour| DisplayItem::FillRect {
+        rect: Rect::new(Point::new(left, 0.0), Size::new(10.0, 10.0)),
+        colour,
+    };
+    let list = |items: Vec<DisplayItem>| {
+        let mut list = DisplayList::new();
+        for item in items {
+            list.push(item);
+        }
+        list
+    };
+    let pane = DisplayItem::Group(Group::new(list(vec![
+        fill(0.0, Colour::WHITE),
+        slot(1, PlatformView::SelectionViews),
+        fill(10.0, Colour::WHITE),
+    ])));
+    let frame = Frame {
+        size: Size::new(30.0, 10.0),
+        scale: Scale(1.0),
+        display_list: list(vec![pane, fill(20.0, Colour::BLACK)]),
+        sheet: None,
+    };
+
+    let image = draw_over_selection_image(&frame);
+
+    let pixel_at = |x: usize| image.premultiplied_rgba()[x * 4..x * 4 + 4].to_vec();
+    assert_eq!(pixel_at(5), [0, 0, 0, 0]);
+    assert_eq!(pixel_at(15), [255, 255, 255, 255]);
+    assert_eq!(pixel_at(25), [0, 0, 0, 255]);
 }

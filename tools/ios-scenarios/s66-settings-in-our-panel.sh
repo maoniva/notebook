@@ -32,19 +32,18 @@ close="tap:363,88 sleep:1.5"
 run chosen $(read_as opened) tap:350,182 sleep:1 $(read_as dark) timeddrag:0.05,0.5,0.2,336,278,190,278 sleep:1 $(read_as light-weight) \
   timeddrag:0.05,0.4,0.4,266,278,266,208 sleep:1 $(read_as from-a-control) timeddrag:0.05,0.4,0.4,266,208,266,278 sleep:1 $(read_as back) $close
 run under $(read_as opened) timeddrag:0.05,0.4,0.4,266,278,266,193 sleep:1 $(read_as under) tap:300,100 sleep:1 $close $(read_as closed)
-python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
-import json, os, re, subprocess, sys
+python3 -I - "$here" "$out" <<'PY' | tee "$out/checks.txt"
+import os, re, sys
 
-out = sys.argv[1]
-WIDTH, HEIGHT = 402, 874
+here, out = sys.argv[1:]
+sys.path.insert(0, here)
+from settings_results import SettingsResults, differing
+
+results = SettingsResults(out)
+labelled, grey, settings = results.labelled, results.grey, results.settings
 CONTROLS = ("Mode", "Font", "Weight")
 IOS_SIZES = "Mode:195x32,Font:206x32,Weight:231x32"
 HEADER = (187, 76, 380, 111)
-
-
-def labelled(moment, name):
-    with open(os.path.join(out, moment, f"app-every-label-{name}.txt")) as file:
-        return json.load(file)
 
 
 def places(moment, name):
@@ -53,22 +52,6 @@ def places(moment, name):
 
 def notebook(moment, name):
     return [round(frame["y"]) for label, kind, frame in labelled(moment, name) if label is None and kind == "TextArea" and frame["x"] == 0]
-
-
-def grey(moment, name):
-    return subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(out, moment, f"app-{name}.png"), "-vf",
-                           f"scale={WIDTH}:{HEIGHT}:flags=area,format=gray", "-f", "rawvideo", "-"],
-                          capture_output=True, check=True).stdout
-
-
-def differing(one, other, area, by=24):
-    left, top, right, bottom = area
-    return sum(abs(one[y * WIDTH + x] - other[y * WIDTH + x]) > by for y in range(top, bottom) for x in range(left, right))
-
-
-def settings(moment):
-    with open(os.path.join(out, moment, "settings.txt")) as file:
-        return dict(line.split("|") for line in file.read().splitlines())
 
 
 checks = []

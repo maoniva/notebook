@@ -46,23 +46,21 @@ sqlite3 "$SCENARIO_LIBRARY" "INSERT INTO synced_settings (notebook_row, setting,
 on="chord:tab wait:0.2"
 run field $on $on $on $on $on $on $on $on $on $on $on $on $on $on $on hw:d $(read_as field) $on $on $on $(read_as space-below) \
   chord:right sleep:0.5
-python3 -I - "$out" <<'PY' | tee "$out/checks.txt"
-import json, os, sqlite3, subprocess, sys
+python3 -I - "$here" "$out" <<'PY' | tee "$out/checks.txt"
+import os, sqlite3, sys
 
-out = sys.argv[1]
-WIDTH, HEIGHT = 402, 874
+here, out = sys.argv[1:]
+sys.path.insert(0, here)
+from film_frames import WIDTH
+from settings_results import SettingsResults
+
+results = SettingsResults(out)
+labelled, grey, settings = results.labelled, results.grey, results.settings
 CONTROLS = ("Mode", "Font", "Weight")
 
 
 def places(moment, name):
-    with open(os.path.join(out, moment, f"app-every-label-{name}.txt")) as file:
-        return {label: frame for label, _, frame in json.load(file) if label}
-
-
-def grey(moment, name):
-    return subprocess.run(["ffmpeg", "-v", "error", "-i", os.path.join(out, moment, f"app-{name}.png"), "-vf",
-                           f"scale={WIDTH}:{HEIGHT}:flags=area,format=gray", "-f", "rawvideo", "-"],
-                          capture_output=True, check=True).stdout
+    return {label: frame for label, _, frame in labelled(moment, name) if label}
 
 
 def ringed(moment, name, control):
@@ -82,11 +80,6 @@ def ringed(moment, name, control):
 def blocks(library):
     with sqlite3.connect(f"file:{library}?mode=ro", uri=True) as opened:
         return opened.execute("SELECT note_row, order_key, text FROM blocks ORDER BY note_row, order_key").fetchall()
-
-
-def settings(moment):
-    with open(os.path.join(out, moment, "settings.txt")) as file:
-        return dict(line.split("|") for line in file.read().splitlines())
 
 
 checks = []

@@ -348,12 +348,12 @@ ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f
 ```
 
 - **A frame is one display list.** Where a view of the platform's goes over the app's drawing, the list holds a
-  **platform view slot**: it names the view, the host's own, and the rectangle it takes, and its place in the list
-  is its depth. What the list draws before a slot lies under the view, and what it draws after it over the view. A
-  renderer draws nothing for a slot. A host that lays views of the platform's splits the list
-  onto the surfaces it needs around them (`SurfaceSplitter` in `drawing-skia`, `docs/design/native-views.md`,
-  "Surfaces"); a host that lays none draws the whole list onto one. The slots and these types live in `drawing`, beside the list that
-  holds them, and `host-contract` names them from there.
+  **platform view slot**: it names the view, the host's own, and the rectangle it takes, and its place in the list is
+  its depth. What the list draws before a slot lies under the view, and what it draws after it over the view. A renderer
+  draws nothing for a slot. A host that lays views of the platform's splits the list onto the surfaces it needs around
+  them (`SurfaceSplitter` in `drawing-skia`, `docs/design/native-views.md`, "Surfaces"); a host that lays none draws the
+  whole list onto one. The slots and these types live in `drawing`, beside the list that holds them, and `host-contract`
+  names them from there.
 - **A slot is moved, clipped, scaled and faded by the groups and clips it lies in**, as what they draw is.
   `DisplayList::slots` works out what they add up to for the host, in the coordinates of the list's top level: the app
   area's, or for the sheet's list those of the sheet from its own corner (`docs/design/platform-sheet.md`). `place` is
@@ -363,28 +363,28 @@ ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f
   clips.
 - **A slot's key** (`SlotKey`) is the same from frame to frame and unique among the slots of a list, so a host with
   several controls of one kind in an area follows each by it, also once one before it has scrolled out of sight and has
-  no slot. The kit makes it from the view's place in the tree, so a view that is taken down and set up again in its place
-  has the key it had. The test host fails a frame that gives two slots of a list one key.
+  no slot. The kit makes it from the view's place in the tree, so a view that is taken down and set up again in its
+  place has the key it had. The test host fails a frame that gives two slots of a list one key.
 - **Where a slot may sit.** Anywhere but inside a group that is turned, since a host lays its view unturned, or inside a
   layer group below the top level, the root's, which a renderer that keeps layers keeps per stretch. The display list
   refuses both in debug builds, as an item is pushed. A fading group around the selection views' slot is drawn in
   parts, one on each side of the slot, so where the parts overlap the one behind shows through.
-- **Only a host with the view is given its slot.** The app emits a slot only where `HostAbilities` say the host has
-  the view: the selection views where `draws_selection` is `true`, and the paste control where `paste_control` is
-  `Platform`, and a segmented control where `segmented_controls` is. On the Mac and Linux a frame holds no slot, and the host draws it onto one surface. The test host fails
-  a frame that gives it a slot for a view it does not have.
+- **Only a host with the view is given its slot.** The app emits a slot only where `HostAbilities` say the host has the
+  view: the selection views where `draws_selection` is `true`, and the paste control where `paste_control` is
+  `Platform`, and a segmented control where `segmented_controls` is. On the Mac and Linux a frame holds no slot, and the
+  host draws it onto one surface. The test host fails a frame that gives it a slot for a view it does not have.
 - **The selection views' slot** comes right after the view whose leaf holds the platform's text input, the notebook
-  view's content or a focused text field, with that view's whole rectangle, clipped by the clips around it as any slot is. The host's
-  highlight, handles, caret and loupe lie at that depth in the list, so what is drawn after the slot, the toolbar among
-  it, lies over the selection as it lies over the app's own drawing (`docs/design/toolbar.md`). The iOS host takes only the slot's depth: UIKit
-  places its selection views itself, from the geometry the text input reports, and the slot's place waits for a host
-  that lays them by it.
+  view's content or a focused text field, with that view's whole rectangle, clipped by the clips around it as any slot
+  is. The host's highlight, handles, caret and loupe lie at that depth in the list, so what is drawn after the slot, the
+  toolbar among it, lies over the selection as it lies over the app's own drawing (`docs/design/toolbar.md`). The iOS
+  host takes only the slot's depth: UIKit places its selection views itself, from the geometry the text input reports,
+  and the slot's place waits for a host that lays them by it.
 - **The paste control's slot** comes right after the view it lies over, in that view's group, on a host whose
   `paste_control` is `Platform`. The toolbar's lies over its Paste button, so it scrolls with the row, is clipped to the
-  bar, and fades and scales with the toolbar, by the groups around it. `ink` and `fill` are the colours the app draws its
-  own words in and behind, `fill` opaque, so the platform's control follows the app's appearance rather than resolving
-  the platform's colours itself. The frame holds no such slot when there is no control to lay or none of it would show.
-  An area may hold several.
+  bar, and fades and scales with the toolbar, by the groups around it. `ink` and `fill` are the colours the app draws
+  its own words in and behind, `fill` opaque, so the platform's control follows the app's appearance rather than
+  resolving the platform's colours itself. The frame holds no such slot when there is no control to lay or none of it
+  would show. An area may hold several.
 - **A segmented control's slot** lies where the kit's platform version of the control does, on a host whose
   `segmented_controls` is `Platform`. It says the control's label, for a screen reader, the words of its segments and
   which is chosen, which the control shows whatever the person last did in it. A choice comes back as
@@ -400,8 +400,8 @@ ClippedPlace { rect: Rect, clips: Vec<RoundedClip { rect: Rect, corner_radius: f
   where it would without the view. Where it is `true`, the host asks `App::leaves_finger_to_platform_view` as a finger
   goes down on its view. The app says no where a view of its own that takes a finger lies over it; one that only draws
   leaves the finger to the platform's view. The host asks only at a view in place, so not of the selection views, and
-  elsewhere the answer means nothing: the kit's app says the finger is the app's. A press on the paste control comes back as
-  `HostEventKind::PlatformPasteControlPressed`.
+  elsewhere the answer means nothing: the kit's app says the finger is the app's. A press on the paste control comes
+  back as `HostEventKind::PlatformPasteControlPressed`.
 - `FrameRequest::time` is when the frame is expected to reach the screen, as well as the host can tell; the host's
   current time if it cannot. Animations compute their state from it.
 - `Frame::size` and `Frame::scale` repeat the `AppArea` the app drew for. A host that is in the middle of a resize
@@ -432,17 +432,16 @@ target:
   host made from its winit window, on X11 or Wayland, through Vulkan, and presents each frame when it is drawn; where
   the graphics card cannot present to the window it draws with the software driver through the same Vulkan code
   (`docs/design/drawing-on-linux.md`).
-- `drawing-skia`'s Metal target, Skia's Ganesh engine, draws on the Mac and the iPhone onto a Metal texture: the
-  texture of the next drawable of a `CAMetalLayer` that `host-apple` holds, with `framebufferOnly` off, which Skia's
-  blend modes need. The adapter holds a Metal device, a command queue and one Skia context made from them; for each
-  frame it wraps the texture as a Skia surface, draws, and hands Skia's commands to the queue. Glyphs are drawn by
-  Core Text, and a font mapped from a file, such as Apple Color Emoji, is opened from its file. Skia never sees the
-  drawable's presenting: the macOS and iOS hosts draw in their scroll view's layout pass, inside a Core Animation
-  transaction, and `host-apple` then commits a command buffer after Skia's, waits until it is scheduled and
-  presents the drawable, whose layer presents with the transaction, so the frame reaches the screen in the same
-  commit as the scroll view's move (ADR 0010, ADR 0015). A frame goes onto a main surface
-  and as many see-through upper ones as it needs over the iPhone's selection views and paste controls, all presented
-  with the same commit (`docs/design/native-views.md`, "Surfaces").
+- `drawing-skia`'s Metal target, Skia's Ganesh engine, draws on the Mac and the iPhone onto a Metal texture: the texture
+  of the next drawable of a `CAMetalLayer` that `host-apple` holds, with `framebufferOnly` off, which Skia's blend modes
+  need. The adapter holds a Metal device, a command queue and one Skia context made from them; for each frame it wraps
+  the texture as a Skia surface, draws, and hands Skia's commands to the queue. Glyphs are drawn by Core Text, and a
+  font mapped from a file, such as Apple Color Emoji, is opened from its file. Skia never sees the drawable's
+  presenting: the macOS and iOS hosts draw in their scroll view's layout pass, inside a Core Animation transaction, and
+  `host-apple` then commits a command buffer after Skia's, waits until it is scheduled and presents the drawable, whose
+  layer presents with the transaction, so the frame reaches the screen in the same commit as the scroll view's move (ADR
+  0010, ADR 0015). A frame goes onto a main surface and as many see-through upper ones as it needs over the iPhone's
+  selection views and paste controls, all presented with the same commit (`docs/design/native-views.md`, "Surfaces").
 - `drawing-skia`'s processor target, Skia's, draws onto an `Image` in memory, on the calling thread. No app draws
   with it: the test host draws this way only when a test asks for an image, and the Linux host only when
   `livetree task end-to-end` asks for each frame drawn again for its stored images.
@@ -1589,21 +1588,20 @@ code units with the platforms' way of placing inserted and marked text, and the 
   as the caret is not drawn: UIKit places the caret and raises the keyboard
   (`tools/ios-scenarios/s35-dismissed-keyboard-ends-the-selection.sh`).
 - **Hardware keys.** The text input view sees each press first. While text is composed, and for a key that types or
-  deletes with no ⌘ or ⌃ held, it hands the press to UIKit, so that autocorrection, capitals and the input methods
-  see it as they see the on-screen keyboard, and the text arrives through `insertText:` and `deleteBackward`. Every
-  other press, such as an arrow, Tab, Escape or a ⌘ shortcut, goes to the app as a `KeyEvent` first, and to UIKit
-  when the app ignores it; its release follows it to the app. The app moves the caret with its own arrow keys, and
-  tells UIKit with `Changed`. An arrow with ⇧ and no other modifier is the exception, settled by ticket #55: it goes
-  to UIKit, which extends the selection through `positionFromPosition:inDirection:offset:` and
-  `setSelectedTextRange:`, as in `UITextView`. When the app extended a selection backwards itself, UIKit set it to a
-  caret straight after the app's `selectionDidChange:`, while ⇧ was held, as the frame log shows ("selection set by
-  the platform" 10 ms after "change told to the platform"); with UIKit extending it, both directions are kept. ⌘V
-  is the other: it goes to UIKit, which sends `paste:`, so that reading the pasteboard asks the person nothing
-  (under "Settled by the iOS editor").
-  While a platform sheet shows with nothing of the platform's open over it, and no text input view is first responder,
-  `UIKit` hands the presses to the window (`HostWindow`), which offers the app every key, also Return, Space and
-  letters, since no text input is there to take them. So Tab and the arrows work among the sheet's controls (#1167).
-  Without a sheet, from when the host dismisses it for the app, or under a menu or an alert, the app gets none of them.
+  deletes with no ⌘ or ⌃ held, it hands the press to UIKit, so that autocorrection, capitals and the input methods see
+  it as they see the on-screen keyboard, and the text arrives through `insertText:` and `deleteBackward`. Every other
+  press, such as an arrow, Tab, Escape or a ⌘ shortcut, goes to the app as a `KeyEvent` first, and to UIKit when the app
+  ignores it; its release follows it to the app. The app moves the caret with its own arrow keys, and tells UIKit with
+  `Changed`. An arrow with ⇧ and no other modifier is the exception, settled by ticket #55: it goes to UIKit, which
+  extends the selection through `positionFromPosition:inDirection:offset:` and `setSelectedTextRange:`, as in
+  `UITextView`. When the app extended a selection backwards itself, UIKit set it to a caret straight after the app's
+  `selectionDidChange:`, while ⇧ was held, as the frame log shows ("selection set by the platform" 10 ms after "change
+  told to the platform"); with UIKit extending it, both directions are kept. ⌘V is the other: it goes to UIKit, which
+  sends `paste:`, so that reading the pasteboard asks the person nothing (under "Settled by the iOS editor"). While a
+  platform sheet shows with nothing of the platform's open over it, and no text input view is first responder, `UIKit`
+  hands the presses to the window (`HostWindow`), which offers the app every key, also Return, Space and letters, since
+  no text input is there to take them. So Tab and the arrows work among the sheet's controls (#1167). Without a sheet,
+  from when the host dismisses it for the app, or under a menu or an alert, the app gets none of them.
 - **The caret under a space bar drag.** The keyboard moves the selection itself while its space bar is held and
   dragged, by `closestPositionToPoint:` and `setSelectedTextRange:`, one character at a time, as for `UITextView`
   (`docs/research/ios-space-bar-caret.md`). A text input that answers `beginFloatingCursorAtPoint:`,
@@ -1639,15 +1637,15 @@ code units with the platforms' way of placing inserted and marked text, and the 
 Ticket #55 built the rest of the iOS host to this contract and ran it in the simulator, with no change to the
 contract's types but `Preferences::body_text_size` (under "`Preferences`"):
 
-- **Drawing.** The host draws every frame on the graphics card with `apple::LayerDrawing`, whose main
-  `CAMetalLayer` is a sublayer of the view under the scroll view, kept as large as it, and presents inside the scroll view's commit, as
+- **Drawing.** The host draws every frame on the graphics card with `apple::LayerDrawing`, whose main `CAMetalLayer` is
+  a sublayer of the view under the scroll view, kept as large as it, and presents inside the scroll view's commit, as
   the macOS host does. The graphics card is made ready on a thread of its own from the start of `run`, while UIKit
   launches, and the scene's view draws once both are ready. The simulator's Metal device runs Skia's Ganesh as it does
   the Mac's. A frame equal to the last one presented is not drawn again, and stands for its commit's frame: a pass in
   the same commit that wants another waits for the next refresh, where laying out again at once would run thousands of
-  passes in one commit and keep the keyboard's display link from the main thread (#507). Between
-  `Lifecycle(Background)` and `Lifecycle(Foreground)` the host draws nothing: a frame the app asks for then is owed,
-  and drawn once at the first layout pass after the scene is back, as is one the graphics card gave no drawable for.
+  passes in one commit and keep the keyboard's display link from the main thread (#507). Between `Lifecycle(Background)`
+  and `Lifecycle(Foreground)` the host draws nothing: a frame the app asks for then is owed, and drawn once at the first
+  layout pass after the scene is back, as is one the graphics card gave no drawable for.
 - **The keyboard.** A hidden view in the root view reaches from the top of the root's `keyboardLayoutGuide`, with
   `usesBottomSafeArea` off, to the root's bottom. From `UIKeyboardWillChangeFrameNotification`, and from the moment the
   person starts to drag the scroll view, a `CADisplayLink` works out at each refresh where that view will be once the
@@ -1865,9 +1863,9 @@ tested on Linux:
 - `ScrollerHost`, the contract's rules for an app in a host that owns its scroller, without the scroller. Each host
   gives it its own abilities and calls it from its own layout pass. It is what the iOS host had alone in Phase 0,
   with closing added for macOS: iOS never asks to close.
-- `LayerDrawing`, the app's frames drawn on the graphics card onto a `CAMetalLayer` for each surface, which
-  present with Core Animation's transaction, so a frame drawn in a scroll view's layout pass reaches the screen with the scroll view's
-  move, built for Apple only.
+- `LayerDrawing`, the app's frames drawn on the graphics card onto a `CAMetalLayer` for each surface, which present with
+  Core Animation's transaction, so a frame drawn in a scroll view's layout pass reaches the screen with the scroll
+  view's move, built for Apple only.
 - The data folder under `~/Library/Application Support`.
 
 Each host keeps only what talks to its own kit, and what it can say about its kit without the kit: the iOS host its
