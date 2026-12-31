@@ -28,7 +28,7 @@ the Mac and Linux. `docs/design/native-views.md` has the design, and says what o
 
 - **The host chooses**, by saying it lacks a view the app does not want. The host would then hold a decision about
   Notebook's look, and one screen could not differ from another.
-- **Each screen chooses**, as it does today for the day picker and the sheet. Every screen would repeat the choice.
+- **Each screen chooses**, as it did for the day picker and the sheet before. Every screen would repeat the choice.
 - **One drawn look everywhere**, as ADR 0009 chose. It is the least work, and it is what the owner moved away from in
   ADR 0024.
 

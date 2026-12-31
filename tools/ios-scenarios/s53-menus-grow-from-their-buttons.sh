@@ -44,7 +44,7 @@ film "$out/filter-while-switcher-closes" "$outside_switcher" wait:0.1 "$filter"
 steps "$outside_filter" wait:1.5 "drag:0.05,0.4,0.2,390,450,60,450" wait:1.5 "$info_sidebar_from_note" wait:1.5
 film "$out/actions-after-filter" "tap:380,96"
 steps "tap:200,560" wait:1.5 "tap:315,803" wait:2 "$swipe_up_the_settings" wait:1.5 "$swipe_up_the_settings" wait:1.5 "$swipe_up_the_settings" wait:3
-film "$out/format-after-actions" "tap:270,583"
+film "$out/format-after-actions" "tap:270,626"
 xcrun simctl terminate "$SCENARIO_UDID" "$SCENARIO_BUNDLE" 2>/dev/null || true
 python3 -I - "$here" "$out" <<'PY' | tee "$out/checks.txt"
 import os, sys

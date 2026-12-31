@@ -7,8 +7,8 @@ checks in #890. Phase 3.3, frame layers (#307), was built and measured on a bran
 Phase 4 has six approved specs, of which the first, Phase 4.1, is done. The three specs under "Interface changes" are
 done: the interface fixes (#938), the sidebars' new layout (#939), and native menus and sheets (#940). What only a
 person can judge of them on the devices waits in #990 and #1218, and the Mac's scrolling is to be measured again in
-#1047. The current work is native views (#1158). Gestures (#1159) follow it, and the rest of Phase 4 comes after them,
-or before the gestures if the owner so decides.
+#1047. Native views (#1158) is done, with what only a person can judge of it in #1233. The current work is gestures
+(#1159). The rest of Phase 4 comes after it, or before it if the owner so decides.
 Everything after that is a list of intentions, not a plan.
 `docs/architecture.md` holds the crates and rules this refers to.
 
@@ -143,7 +143,7 @@ second or transcription is next.
 
 | Spec | Issue | Result |
 |---|---|---|
-| Native views and ours behind one component | #1158 | iOS's own segmented controls in the iPhone's settings, and one structure for every component a platform also has (ADR 0026) |
+| Native views and ours behind one component, done | #1158 | iOS's own segmented controls in the iPhone's settings, and one structure for every component a platform also has (ADR 0026) |
 | One contest decides which gesture wins | #1159 | Views declare their gestures, and a quick drag from a list marker scrolls (ADR 0027) |
 
 The specs of Phase 4 that touch the sidebars, #187 and #193, are revised for the new layout before they

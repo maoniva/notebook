@@ -64,7 +64,7 @@ bash "$here/drive.sh" "$out" app sleep:1 $settings_pane $ask_for_a_reset alert:l
   alert:away everylabel:away shot:away "soft:jam" sleep:1 dump:away >/dev/null
 (
   show_note_dates_in_a_copy_at "$out/note-dates-shown.sqlite"
-  bash "$here/drive.sh" "$out" app sleep:1 $settings_pane $end $end $end "tap:270,583" sleep:1.5 \
+  bash "$here/drive.sh" "$out" app sleep:1 $settings_pane $end $end $end "tap:270,626" sleep:1.5 \
     everylabel:menu-left shot:menu-left awayfor:301 sleep:1 everylabel:menu-away shot:menu-away "soft:jam" sleep:1 dump:menu-away >/dev/null
 )
 bash "$here/drive.sh" "$out" app sleep:1 "$open_notes" sleep:2 "$swipe_a_row" sleep:1.5 \
