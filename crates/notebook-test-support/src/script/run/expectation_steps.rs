@@ -60,6 +60,7 @@ const fn touch_step_is_expectation(step: &TouchStep) -> bool {
         TouchStep::ExpectHitKind(..)
         | TouchStep::ExpectBarePaper(..)
         | TouchStep::ExpectTextInputRequests(_) => true,
+        TouchStep::Contest(step) => step.is_expectation(),
         TouchStep::Finger { .. } | TouchStep::Tap(_) | TouchStep::Pan { .. } => false,
     }
 }

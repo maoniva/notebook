@@ -20,13 +20,7 @@ impl<A: Clone + 'static> Node<A> {
     }
 
     fn node_of_panned_panes_at(&self, point: Point) -> Option<&Self> {
-        if self.reach.is_out_of_reach() || !self.rect.contains(point) {
-            return None;
-        }
-        self.children
-            .iter()
-            .rev()
-            .find_map(|child| child.node_of_panned_panes_at(point))
-            .or_else(|| self.panes.is_some().then_some(self))
+        self.search_topmost_at(point, &|view: &Self| view.panes.is_some().then_some(view))
+            .found()
     }
 }

@@ -6,6 +6,7 @@ use host_contract::{HitKind, HostTime, KeyEvent, PointerEvent};
 use reactive_values::{Derived, Reactive, ScopeId, ScopeOwner, current_scope_id};
 
 use crate::describing::{ControlId, ControlStates, Role};
+use crate::gestures::DeclaredGestures;
 use crate::theme::Theme;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{GroupNumbers, LayerKind, MovingGroupNumbers};
@@ -22,6 +23,7 @@ pub use component_views::{
 };
 pub use describing_views::DescribedFocus;
 mod following_views;
+mod gesture_views;
 mod key_views;
 mod motion_views;
 mod overlay_views;
@@ -120,6 +122,7 @@ pub struct View<A> {
     pub(crate) looks: Vec<Look>,
     pub(crate) press: Option<ViewPressParts<A>>,
     pub(crate) press_taking: PressTaking,
+    pub(crate) gestures: Option<Box<DeclaredGestures<A>>>,
     pub(crate) on_key: Option<OnKey<A>>,
     pub(crate) on_pointer: Option<OnPointer<A>>,
     pub(crate) on_any_pointer: Option<fn(PointerEvent, HostTime) -> A>,
@@ -174,6 +177,7 @@ impl<A> View<A> {
             looks: Vec::new(),
             press: None,
             press_taking: PressTaking::PLAIN,
+            gestures: None,
             on_key: None,
             on_pointer: None,
             on_any_pointer: None,

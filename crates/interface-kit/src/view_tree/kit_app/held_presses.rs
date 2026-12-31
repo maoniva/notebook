@@ -27,10 +27,11 @@ impl HeldPress {
     }
 }
 
-/// A press that sends its action when let go over its view: the pointer holding it, and the view it holds, none once
-/// that view is disabled.
+/// A press that sends its action when let go over its view: the pointer holding it, the path of the view it went down on,
+/// which keeps it, and the view it holds, none once that view is disabled.
 pub struct ReleasePress<A> {
     pub(super) pointer: PointerId,
+    pub(super) kept_by: u64,
     pub(super) view: Option<HeldView<A>>,
 }
 
@@ -42,6 +43,13 @@ pub struct HeldView<A> {
     pub(super) held: Reactive<bool>,
     pub(super) path: u64,
     pub(super) finger_still: Option<FingerHeldStill>,
+}
+
+/// A finger's rest on a view, whose menu opens when it is over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RestOnAView {
+    pub view: u64,
+    pub is_over_at: HostTime,
 }
 
 /// A finger held still since it went down, on a list's row or a menu's button, whose menu opens under it: where it went
@@ -69,9 +77,10 @@ impl<A> HeldView<A> {
 }
 
 impl<A> ReleasePress<A> {
-    pub(super) const fn holding_nothing(pointer: PointerId) -> Self {
+    pub(super) const fn holding_nothing(pointer: PointerId, kept_by: u64) -> Self {
         Self {
             pointer,
+            kept_by,
             view: None,
         }
     }
@@ -135,6 +144,31 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if let Some(view) = (self.release_press.as_mut()).and_then(|press| press.view.as_mut()) {
             view.finger_still = view.finger_if_over_view_and_still_at(position, over);
         }
+    }
+
+    pub(super) fn view_that_keeps_a_lift(&self, pointer: &PointerEvent) -> Option<u64> {
+        let press = (self.release_press.as_ref()).filter(|press| press.holds(pointer.pointer))?;
+        self.press_of_path_is_over(press.kept_by, pointer.position, pointer.kind)?
+            .then_some(press.kept_by)
+    }
+
+    pub(super) fn rest_on_a_menu_button(
+        &self,
+        pointer: PointerId,
+        event: &HostEvent,
+    ) -> Option<RestOnAView> {
+        let view = (self.release_press.as_ref())
+            .filter(|press| press.holds(pointer))?
+            .view
+            .as_ref()
+            .filter(|view| view.held.is_live())?;
+        let finger = view
+            .finger_still
+            .filter(|_| !self.resting_finger_leaves_by(event))?;
+        Some(RestOnAView {
+            view: view.path,
+            is_over_at: finger.opens_menu_at,
+        })
     }
 
     pub(super) fn finger_resting_on_a_menu_button(&self) -> Option<FingerHeldStill> {

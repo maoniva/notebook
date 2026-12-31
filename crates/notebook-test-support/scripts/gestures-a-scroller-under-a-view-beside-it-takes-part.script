@@ -1,0 +1,22 @@
+# On the gestures page, a view that takes a tap lies over the lines, beside their scroll view in the tree. A finger that
+# goes up on it scrolls the lines, and one that lifts taps it.
+controls gestures
+host linux desktop
+app area 400 by 300
+
+refresh
+finger down at 140 210
+expect touch undecided between "badge tap", "page drag", "lines scroll"
+finger moves to 140 170
+expect touch won by "lines scroll" cancelling "badge tap", "page drag"
+wait 200 ms
+finger up at 140 170
+finger down at 60 120
+finger moves to 60 130
+expect touch won by "lines scroll" cancelling "pull drag", "page drag"
+finger cancelled at 60 130
+finger down at 140 210
+finger up at 140 210
+expect touch won by "badge tap" cancelling "page drag", "lines scroll"
+refresh
+expect actions applied "app: Gesture(BadgeTap)"

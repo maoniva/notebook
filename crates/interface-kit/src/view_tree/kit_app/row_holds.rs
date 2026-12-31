@@ -8,7 +8,7 @@ use host_contract::{
 use reactive_values::Reactive;
 
 use crate::view_tree::kit_app::KitApp;
-use crate::view_tree::kit_app::held_presses::{FingerHeldStill, show_held};
+use crate::view_tree::kit_app::held_presses::{FingerHeldStill, RestOnAView, show_held};
 use crate::view_tree::kit_app::routing::{cancelled, ends_press};
 use crate::view_tree::row_swipe::RowSwiping;
 
@@ -195,6 +195,32 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.row_hold?
             .finger_still
             .filter(|_| !self.platform_lifts_held_rows())
+    }
+
+    pub(super) fn rest_on_a_row(
+        &self,
+        pointer: PointerId,
+        event: &HostEvent,
+    ) -> Option<RestOnAView> {
+        let hold = self.row_hold.filter(|hold| hold.holds(pointer))?;
+        if matches!(event.kind, HostEventKind::HeldRowLifted { .. }) {
+            return Some(RestOnAView {
+                view: hold.list,
+                is_over_at: hold.finger_still?.opens_menu_at.min(event.time),
+            });
+        }
+        let finger = self.finger_waiting_for_a_row_s_menu()?;
+        self.row_under_a_still_finger()?;
+        Some(RestOnAView {
+            view: hold.list,
+            is_over_at: finger.opens_menu_at,
+        })
+    }
+
+    pub(super) fn row_view_a_lift_presses(&self, pointer: &PointerEvent) -> Option<u64> {
+        let hold = (self.row_hold).filter(|hold| hold.over && hold.holds(pointer.pointer))?;
+        let target = self.tree.press_target_at(pointer.position)?;
+        (Some(target.path) == hold.target).then_some(target.path)
     }
 
     pub(super) fn row_under_a_still_finger(&self) -> Option<HeldRowId> {

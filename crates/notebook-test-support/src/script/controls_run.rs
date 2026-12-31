@@ -16,6 +16,7 @@ use reactive_values::{CheckSwitch, set_check_switch, set_time_limit_clock};
 use stored_images::{DrawnOn, StoredImages};
 
 use crate::script::clipboard_steps::ClipboardStep;
+use crate::script::contest_steps::take_contest_step;
 use crate::script::day_picker_steps::take_day_picker_step;
 use crate::script::drawn_in_steps::check_drawn_in;
 use crate::script::frame_checks::{
@@ -122,6 +123,9 @@ impl ControlsRun {
                 check_host_owns_scrollers(self.host.state().abilities.scrolling)?;
                 self.last_outcome = Some(self.host.pan_platform_finger(*at, *movement));
                 Ok(())
+            }
+            Step::Touch(TouchStep::Contest(contest_step)) => {
+                take_contest_step(&mut self.host, contest_step)
             }
             Step::Touch(TouchStep::ExpectTextInputRequests(expected)) => {
                 self.text_input_requests.check(expected)

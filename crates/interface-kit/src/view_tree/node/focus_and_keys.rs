@@ -6,6 +6,7 @@ use crate::keyboard_focus::presses_button;
 use crate::theme::Theme;
 use crate::view_tree::leaf_context::{KitRequests, LeafContext};
 use crate::view_tree::node::Node;
+use crate::view_tree::node::pointer_takers::PointerTakers;
 use crate::view_tree::node::scrolling::NodeScroller;
 use crate::view_tree::view::DescribedFocus;
 
@@ -69,18 +70,8 @@ impl<A: Clone + 'static> Node<A> {
     /// view under `point` that takes the pointer is a leaf that takes the focus; none when a view over it, with a
     /// press or a hit kind, takes the pointer there.
     pub fn focus_taker_at(&self, point: Point) -> Option<ControlId> {
-        if !self.rect.contains(point) {
-            return None;
-        }
-        if let Some(topmost) = self
-            .children
-            .iter()
-            .rev()
-            .find(|child| child.takes_pointer_at(point))
-        {
-            return topmost.focus_taker_at(point);
-        }
-        self.control_of_leaf_that_takes_focus()
+        self.topmost_taker_at(point, PointerTakers::WithPointerLeaves)?
+            .control_of_leaf_that_takes_focus()
     }
 
     pub(super) fn control_of_leaf_that_takes_focus(&self) -> Option<ControlId> {

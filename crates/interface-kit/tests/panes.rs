@@ -18,6 +18,7 @@ use crate::view_tree::{at, frame_at, never_kept, state};
 
 mod fingers;
 mod flicks_faster_than_the_settle;
+mod gestures_on_a_pane;
 mod values_worked_out;
 
 const SHARES: [f64; 3] = [1.0, 1.0, 0.6];

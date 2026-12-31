@@ -1,0 +1,37 @@
+# On the gestures page, a tap on the card acts as the finger lifts, and a second one soon after and near is a double tap
+# in place of a second tap. A third begins anew, as does one too late, too far off or on another view.
+controls gestures
+host linux desktop
+app area 400 by 300
+
+refresh
+finger down at 60 40
+finger up at 60 40
+force frame
+expect actions applied "app: Gesture(CardTap)"
+wait 300 ms
+finger down at 100 40
+expect touch undecided between "card double tap", "card tap", "card hold", "card drag", "page drag"
+finger up at 100 40
+force frame
+expect touch won by "card double tap" cancelling "card tap", "card hold", "card drag", "page drag"
+expect actions applied "app: Gesture(CardDoubleTap)"
+finger down at 100 40
+finger up at 100 40
+force frame
+expect actions applied "app: Gesture(CardTap)"
+wait 501 ms
+finger down at 100 40
+finger up at 100 40
+force frame
+expect actions applied "app: Gesture(CardTap)"
+finger down at 160 40
+finger up at 160 40
+force frame
+expect actions applied "app: Gesture(CardTap)"
+finger down at 210 110
+finger up at 210 110
+finger down at 160 40
+finger up at 160 40
+force frame
+expect actions applied "app: Gesture(TileTap)", "app: Gesture(CardTap)"

@@ -5,7 +5,7 @@ use std::rc::Rc;
 use geometry::{Point, Rect};
 use host_contract::{
     App, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostTime, TextInputDocument, ThreadWaker, WindowPlace,
+    HostRequest, HostTime, ScrollerName, TextInputDocument, ThreadWaker, WindowPlace,
 };
 use interface_kit::{
     ControlDescriptions, DescribesControls, KitApp, KitParts, Length, MenuEvents, RowGlide,
@@ -459,6 +459,10 @@ impl App for NotebookApp {
 
     fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
         self.kit.place_of_row(row)
+    }
+
+    fn scroller_may_take_finger(&self, point: Point, scroller: ScrollerName) -> bool {
+        self.kit.scroller_may_take_finger(point, scroller)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

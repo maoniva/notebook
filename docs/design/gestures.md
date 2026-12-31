@@ -1,9 +1,42 @@
 # Gestures: one contest for every touch
 
 How a view says which gestures it takes and how one of them wins (ADR 0027). Settled with the owner on #1074, for the
-spec #1159. **Only the gesture values are built** ("Gesture values"): `docs/design/host-contract.md`, "What lies under a
-point", and `docs/design/components.md`, "Events and the focus", say what the code does now. `docs/architecture.md`
-defines the words.
+spec #1159. **The contest is built and Notebook does not use it yet** (#1174). "What is built" says how far it goes. For
+the gestures of Notebook, `docs/design/host-contract.md`, "What lies under a point", and `docs/design/components.md`,
+"Events and the focus", say what the code does now. `docs/architecture.md` defines the words.
+
+## What is built
+
+A view declares its gestures with `View::gesture`: `Gesture::tap`, `double_tap`, `hold` and `drag`, whose `only_while`
+names a condition and `goes_first` an exception with its reason. `crates/interface-kit/src/gestures/` holds the
+recognizers and the contest, and `KitApp` runs one for each touch that goes down where a view declares a gesture. The
+page `controls gestures` of the kit's test app shows them. What the design leaves open is settled so:
+
+- **A tap is soon enough** while the hold's time has not passed, and near enough while the finger has not gone the drag
+  distance.
+- **A double tap** follows the tap before it by the time between their going down. The two need only a view in common
+  whose gestures took part in both. A third tap begins anew.
+- **A drag's direction** is the one the finger has gone farthest in once it has gone the drag distance that way. It is
+  decided once.
+- **A condition** is read as the gesture would win. One that does not hold then puts the gesture out of the contest.
+- **One that goes first** wins over the others that would win at the same moment. It holds none of them up.
+- **A mouse** holds nothing, and its tap has no time limit.
+- **A view that goes** while its touch is undecided takes its gestures with it, and a modal overlay that opens over them
+  does the same.
+- **The older routing** takes part beside it. What a view that has not moved would take is a contestant at that view's
+  place: a press that the lift would act on, a rest that opens a menu, a drag, a row's swipe and the panes' pan. A press
+  sent as the finger goes down, and a view that follows the pointer, take the finger there and then. A declared gesture
+  that wins cancels what the older routing had begun with that finger, and nothing of another finger's. A disabled
+  button keeps its press, so the view around it does not take the tap.
+- **A row's swipe and the panes' pan** win at the drag distance, so that a drag declared around them does not take the
+  finger first, and begin at 12 points as before. A finger that lifts in between leaves them the winner though neither
+  began, and a row's press still acts. That goes as they move to the contest (#1178, #1179).
+- **The gesture values** are the host's, or the kit's own where it has none (`GestureValuesInEffect`). A scroller that the
+  kit scrolls is given no move while a declared gesture may still win.
+
+A host reads `App::contest_of_finger`, which says whether a gesture of the app's may still win, has won, or leaves the
+finger to the platform, and `App::scroller_may_take_finger`, which says whether an overlay or the toolbar keeps a finger
+from a scroller. It takes a finger away with `PointerPhase::Cancel`, as before. So far only the test host asks.
 
 ## A recognizer
 
@@ -89,8 +122,8 @@ The host provides them, since they are part of how a platform feels. The kit has
 | Double tap's distance | 45 points, as measured: iOS takes two taps that far apart, and not 50 |
 
 `HostState::gesture_values` holds them for a finger and for a mouse (`docs/design/host-contract.md`, "`GestureValues`"),
-and the kit's `GestureValuesInEffect` puts its own in for each that the host lacks. A slider's double tap takes them
-already. The other gestures take them as each moves to the contest.
+and the kit's `GestureValuesInEffect` puts its own in for each that the host lacks. The contest
+and a slider's double tap take them. The gestures of the older routing take them as each moves to the contest.
 
 A view that needs another value says why. The distances of 6, 8, 10 and 12 points that the code has for a finger become
 the one, and the hold on a list item goes from 0.4 seconds to the platform's.
@@ -103,7 +136,9 @@ is.
 
 ## Testing
 
-The test host has stand-ins for the platform's gestures, and a script can expect who won a touch and who was cancelled.
+The test host has stand-ins for the platform's gestures: a scroller's pan, which waits for the app's contest, and a hold
+and a sideways drag, which do not. A script can expect who won a touch and who was cancelled, which are all that were
+still in the contest as the winning moment came (`docs/design/scripts.md`, `expect touch won by`).
 Only UIKit's side of the contest needs the simulator.
 
 ## What each gesture does today

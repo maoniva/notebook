@@ -117,21 +117,17 @@ impl<A: Clone + 'static> Node<A> {
     /// The topmost view under `point` that takes a press: its path, its action, the haptic it plays with it,
     /// whether it is a list's row itself, and its held value.
     pub fn press_target_at(&self, point: Point) -> Option<PressTarget<'_, A>> {
-        if self.reach.is_out_of_reach() || !self.rect.contains(point) {
-            return None;
-        }
-        self.children
-            .iter()
-            .rev()
-            .find_map(|child| child.press_target_at(point))
-            .or_else(|| {
-                self.press.as_ref().map(|press| PressTarget {
-                    path: self.path,
-                    action: &press.action,
-                    haptic: self.press_taking.haptic,
-                    is_row: self.row_key.is_some(),
-                    held: self.held,
-                })
-            })
+        self.search_topmost_at(point, &Self::own_press_target)
+            .found()
+    }
+
+    fn own_press_target(&self) -> Option<PressTarget<'_, A>> {
+        self.press.as_ref().map(|press| PressTarget {
+            path: self.path,
+            action: &press.action,
+            haptic: self.press_taking.haptic,
+            is_row: self.row_key.is_some(),
+            held: self.held,
+        })
     }
 }

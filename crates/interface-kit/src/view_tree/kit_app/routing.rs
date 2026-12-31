@@ -36,6 +36,20 @@ pub const fn leave_of(pointer: &PointerEvent) -> PointerEvent {
 
 impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     pub(super) fn route(&mut self, event: &HostEvent) -> EventOutcome {
+        self.note_touch_that_goes_down(event);
+        if self.contest_keeps(event) {
+            self.send_any_pointer(event);
+            return EventOutcome::Handled;
+        }
+        let outcome = self.route_the_older_way(event);
+        self.end_contests_the_older_routing_won();
+        if self.is_in_an_undecided_contest(event) {
+            return EventOutcome::Handled;
+        }
+        outcome
+    }
+
+    fn route_the_older_way(&mut self, event: &HostEvent) -> EventOutcome {
         self.leave_finger_to_the_platforms_selection_drag(event);
         let kept_by_leaf = self.leave_finger_to_the_leaf_that_keeps_it(event);
         if self.offer_finger_held_by_panes(event) {
@@ -63,8 +77,13 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             };
         }
         self.send_any_pointer(event);
+        let contested = self.begin_contest(event);
+        if contested && self.contest_keeps_from_its_down(event) {
+            return EventOutcome::Handled;
+        }
         self.offer_finger_down_to_panes(event);
-        let taken_by_scroller = !kept_by_leaf && self.offer_to_scrollers(event);
+        let undecided = contested || self.is_in_an_undecided_contest(event);
+        let taken_by_scroller = !kept_by_leaf && !undecided && self.offer_to_scrollers(event);
         if taken_by_scroller {
             self.follow_pull_of_a_scroller(event);
         }
@@ -91,10 +110,20 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
     }
 
     pub(super) fn cancel_what_the_pointer_began(&mut self, pointer: &PointerEvent, time: HostTime) {
-        let cancel = cancelled(pointer);
-        let _ = self.route_pointer(&cancel, time);
+        self.cancel_touch_and_no_other(pointer, time);
         self.cancel_leaf_hold(time);
         self.pointer_with_taken_press = None;
+    }
+
+    pub(super) fn cancel_touch_and_no_other(&mut self, pointer: &PointerEvent, time: HostTime) {
+        let cancel = cancelled(pointer);
+        let _ = self.route_pointer(&cancel, time);
+        if (self.leaf_hold.as_ref()).is_some_and(|hold| hold.holds(pointer.pointer)) {
+            self.cancel_leaf_hold(time);
+        }
+        self.pointer_with_taken_press = self
+            .pointer_with_taken_press
+            .filter(|pressed| *pressed != pointer.pointer);
         let cancel_event = HostEvent {
             time,
             kind: HostEventKind::Pointer(cancel),

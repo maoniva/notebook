@@ -12,6 +12,7 @@ use taffy::{NodeId, TaffyTree};
 
 use crate::animation::AnimatedState;
 use crate::describing::moved_from_place;
+use crate::gestures::SharedGestures;
 use crate::view_tree::keyed::KeyedParts;
 use crate::view_tree::layer::{MovingGroupNumbers, child_path};
 use crate::view_tree::leaf::{DrawContext, FrameValues, Leaf};
@@ -23,6 +24,7 @@ use crate::view_tree::view::{
     VisitTiming,
 };
 
+mod contestants;
 mod described_controls;
 mod drag_handles;
 mod focus_and_keys;
@@ -52,6 +54,7 @@ pub use scrolling_to_focus::ScrollOutcome;
 mod scrolling;
 pub use scrolling::{NodeScroller, reaches_every_scroll_view};
 mod still_looks;
+mod topmost_search;
 mod views_followers;
 mod views_held;
 
@@ -103,6 +106,7 @@ pub struct Node<A> {
     layering: NodeLayering,
     press: Option<ViewPressParts<A>>,
     press_taking: PressTaking,
+    gestures: Option<Box<SharedGestures<A>>>,
     on_key: Option<OnKey<A>>,
     on_pointer: Option<OnPointer<A>>,
     on_secondary_press: Option<OnSecondaryPress<A>>,
@@ -148,6 +152,7 @@ struct LastWalk {
 }
 
 struct NodeValues {
+    looks: Rc<Vec<Look>>,
     size: Reactive<Size>,
     held: Option<Reactive<bool>>,
     focused: Reactive<bool>,
@@ -164,24 +169,19 @@ struct ValuesOf<'view, A> {
     name: &'static str,
     leaf: Option<&'view Rc<dyn Leaf<A>>>,
     rows: Option<&'view NodeRows<A>>,
-    drawn_looks: Rc<Vec<Look>>,
+    looks: Rc<Vec<Look>>,
     takes_press: bool,
     style_from: Option<Box<dyn Fn() -> Style>>,
     group_numbers: Option<Box<dyn Fn() -> MovingGroupNumbers>>,
 }
 
 impl<'view, A> ValuesOf<'view, A> {
-    fn of(
-        view: &'view mut View<A>,
-        frame: FrameValues,
-        rows: Option<&'view NodeRows<A>>,
-        looks: &Rc<Vec<Look>>,
-    ) -> Self {
+    fn of(view: &'view mut View<A>, frame: FrameValues, rows: Option<&'view NodeRows<A>>) -> Self {
         Self {
             scope: view.scope,
             frame,
             name: view.name,
-            drawn_looks: Rc::clone(looks),
+            looks: Rc::new(std::mem::take(&mut view.looks)),
             takes_press: view.press.is_some(),
             style_from: view.style_from.take(),
             group_numbers: with_glide(view.group_numbers.take(), view.motion.glide),
@@ -202,7 +202,7 @@ impl NodeValues {
             name,
             leaf,
             rows,
-            drawn_looks,
+            looks,
             takes_press,
             style_from,
             group_numbers,
@@ -220,6 +220,7 @@ impl NodeValues {
                     .map(|rows| derived_for_kit(name, move || rows.content_size()))
             });
         let drawn_leaf = leaf.cloned();
+        let drawn_looks = Rc::clone(&looks);
         let drawing = derived_for_kit(name, move || {
             let context = DrawContext {
                 size: size.get(),
@@ -235,6 +236,7 @@ impl NodeValues {
             )
         });
         Self {
+            looks,
             size,
             held,
             focused,
@@ -271,8 +273,7 @@ impl<A: Clone + 'static> Node<A> {
     fn mount_after_check(mut view: View<A>, frame: FrameValues, path: u64) -> Self {
         let (keeps_branch, holds) = (keeps_branch(&view, path), ViewsHeld::of(&view));
         let rows = view.rows.take().map(NodeRows::new);
-        let looks = Rc::new(std::mem::take(&mut view.looks));
-        let values = NodeValues::in_scope(ValuesOf::of(&mut view, frame, rows.as_ref(), &looks));
+        let values = NodeValues::in_scope(ValuesOf::of(&mut view, frame, rows.as_ref()));
         let children = Self::mount_children(view.children, frame, path);
         Self {
             name: view.name,
@@ -282,7 +283,7 @@ impl<A: Clone + 'static> Node<A> {
             children,
             measured: values.measured,
             leaf: view.leaf,
-            looks,
+            looks: values.looks,
             drawing: values.drawing,
             size: values.size,
             held: values.held,
@@ -294,6 +295,7 @@ impl<A: Clone + 'static> Node<A> {
             layering: NodeLayering::new(view.layer, view.layer_while, values.group_numbers),
             press: view.press,
             press_taking: view.press_taking,
+            gestures: view.gestures.map(|declared| Box::new(declared.shared())),
             on_key: view.on_key,
             on_pointer: view.on_pointer,
             on_secondary_press: view.on_secondary_press,

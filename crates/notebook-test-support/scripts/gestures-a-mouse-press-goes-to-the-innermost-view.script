@@ -1,0 +1,38 @@
+# On the gestures page, a mouse takes the same gestures by its own distance. Its press goes to the innermost view alone,
+# so a drag to the left on the card is not the page's and one on the badge scrolls nothing. It holds nothing, so a long
+# press clicks, and the second click of two acts as it goes down.
+controls gestures
+host linux desktop
+app area 400 by 300
+
+refresh
+press at 100 40
+expect touch undecided between "card tap", "card drag"
+wait 800 ms
+release at 100 40
+refresh
+expect actions applied "app: Gesture(CardTap)"
+wait 1000 ms
+press at 100 40
+move pointer to 104 40
+expect touch won by "card drag" cancelling "card tap"
+release at 104 40
+press at 100 40
+move pointer to 60 40
+expect touch won by none
+release at 60 40
+press at 140 210
+move pointer to 140 170
+expect touch won by none
+release at 140 170
+refresh
+expect actions applied "app: Gesture(CardDrag(Began))", "app: Gesture(CardDrag(Ended))"
+click at 100 40
+wait 300 ms
+press at 100 40
+refresh
+expect touch won by "card double tap" cancelling "card tap", "card hold", "card drag"
+expect actions applied "app: Gesture(CardTap)", "app: Gesture(CardDoubleTap)"
+release at 100 40
+force frame
+expect no actions applied

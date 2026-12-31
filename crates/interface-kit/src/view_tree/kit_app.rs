@@ -3,8 +3,9 @@ use std::rc::Rc;
 
 use geometry::{Point, Rect, Size};
 use host_contract::{
-    App, AppArea, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind, HostEvent,
-    HostEventKind, HostRequest, HostTime, PointerEvent, PointerId, TextInputDocument, ThreadWaker,
+    App, AppArea, ContestOfFinger, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind,
+    HostEvent, HostEventKind, HostRequest, HostTime, PointerEvent, PointerId, ScrollerName,
+    TextInputDocument, ThreadWaker,
 };
 use part_timing::{time_part, time_part_and_its_steps, time_step};
 use reactive_values::{ScopeOwner, revision, scope, set_interface_thread_wake, take_in_answers};
@@ -26,6 +27,7 @@ use crate::view_tree::view::View;
 use crate::view_tree::views_seen::FocusSeen;
 
 mod applying;
+mod contests;
 mod described_controls;
 mod drag_events;
 mod draining;
@@ -164,6 +166,7 @@ pub struct KitApp<M, V, A> {
     drawn_again: Vec<String>,
     dragging: Option<BegunDrag<A>>,
     row_hold: Option<row_holds::RowHold>,
+    contests: contests::TouchContests<A>,
     lifted_row: Option<HeldRowId>,
     pointer_with_taken_press: Option<PointerId>,
     touched_panes: Option<PanesParts<A>>,
@@ -241,6 +244,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             drawn_again: Vec::new(),
             dragging: None,
             row_hold: None,
+            contests: contests::TouchContests::NONE,
             lifted_row: None,
             pointer_with_taken_press: None,
             touched_panes: None,
@@ -298,8 +302,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         };
         self.take_written_text_input();
         self.requests.wakes_asked.follow_wake(event);
-        self.take_finger_held(event.time);
-        self.open_menu_under_a_resting_finger(event);
+        self.let_time_pass_for_fingers(event);
         self.follow_window_focus(event);
         if let HostEventKind::Started(state) | HostEventKind::StateChanged(state) = &event.kind {
             self.follow_host_state(state);
@@ -409,6 +412,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> App for KitApp<M, 
 
     fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
         self.tree.place_of_row(row)
+    }
+
+    fn scroller_may_take_finger(&self, point: Point, scroller: ScrollerName) -> bool {
+        self.topmost_views_leave_finger_to_scroller(point, scroller)
+    }
+
+    fn contest_of_finger(&self, finger: PointerId) -> ContestOfFinger {
+        self.contest_standing_of(finger)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

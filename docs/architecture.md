@@ -100,7 +100,7 @@ These are words for how the code is built. They are defined here and kept out of
   area, and an **upper surface** lies over a platform view (`docs/design/native-views.md`). It is no layer, which is a
   part of the display list.
 - **Recognizer**: what watches a touch for one gesture and answers "still deciding", "mine" or "not mine"
-  (`docs/design/gestures.md`). No code follows this word or the next two yet.
+  (`docs/design/gestures.md`).
 - **Gesture claim**: a recognizer's "mine". It is no generation run's claim, which the glossary has.
 - **Gesture contest**: how one recognizer wins among those a finger may be for (ADR 0027).
 - **Gesture values**: the distances and times by which gestures are told apart, which a host provides.

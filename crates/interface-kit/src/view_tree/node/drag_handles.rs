@@ -19,17 +19,13 @@ impl<A: Clone + 'static> Node<A> {
     /// The drag of the topmost view under `point` that is a handle for one a pointer can begin now: the children from
     /// the last, then this view.
     pub fn drag_at(&self, point: Point) -> Option<&Drag<A>> {
-        if self.reach.is_out_of_reach() || !self.rect.contains(point) {
-            return None;
-        }
-        self.children
-            .iter()
-            .rev()
-            .find_map(|child| child.drag_at(point))
-            .or_else(|| (self.motion.drag.as_ref()).filter(|drag| self.lets_a_pointer_begin(drag)))
+        self.search_topmost_at(point, &|view: &Self| {
+            (view.motion.drag.as_ref()).filter(|drag| view.lets_a_pointer_begin(drag))
+        })
+        .found()
     }
 
-    fn lets_a_pointer_begin(&self, drag: &Drag<A>) -> bool {
+    pub(super) fn lets_a_pointer_begin(&self, drag: &Drag<A>) -> bool {
         let lies_ready =
             (self.scroller.as_ref()).is_some_and(NodeScroller::is_at_start_of_app_scrolling);
         (!drag.start.is_pull() || lies_ready) && drag.can_be_dragged_now()

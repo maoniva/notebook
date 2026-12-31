@@ -5,12 +5,20 @@ use crate::view_tree::view::{LeafWork, View};
 ///
 /// A plain view neither scrolls, lists, opens an overlay, shows views that come and go, has the focus at the start nor
 /// holds a leaf that does more than draw, and a plain view that describes nothing is not focusable. Rows and keyed
-/// views are mounted later, so a view that holds them may come to hold one focused at the start.
+/// views are mounted later, so a view that holds them may come to hold one focused at the start or one that declares a
+/// gesture, as a view that shows another only while a value says so may come to hold the latter.
 #[derive(Clone, Copy)]
 pub struct ViewsHeld {
     pub only_plain_views: bool,
     pub focusable_views: bool,
-    pub views_perhaps_focused_at_start: bool,
+    pub perhaps: PerhapsHeld,
+}
+
+/// What a view may be, or come to hold, that a walk looks for.
+#[derive(Clone, Copy)]
+pub struct PerhapsHeld {
+    pub focused_at_start: bool,
+    pub gestures: bool,
 }
 
 impl ViewsHeld {
@@ -23,12 +31,14 @@ impl ViewsHeld {
             && view.overlays.is_empty()
             && !view.focused_at_start
             && (view.leaf.is_none() || view.leaf_work == LeafWork::OnlyDraws);
+        let mounts_rows = view.rows.is_some() || view.keyed.is_some();
         Self {
             only_plain_views: plain,
             focusable_views: !plain || view.description.is_some(),
-            views_perhaps_focused_at_start: view.focused_at_start
-                || view.rows.is_some()
-                || view.keyed.is_some(),
+            perhaps: PerhapsHeld {
+                focused_at_start: view.focused_at_start || mounts_rows,
+                gestures: view.gestures.is_some() || mounts_rows || view.shown_when.is_some(),
+            },
         }
     }
 
@@ -36,8 +46,10 @@ impl ViewsHeld {
         inside.fold(self, |held, inside| Self {
             only_plain_views: held.only_plain_views && inside.only_plain_views,
             focusable_views: held.focusable_views || inside.focusable_views,
-            views_perhaps_focused_at_start: held.views_perhaps_focused_at_start
-                || inside.views_perhaps_focused_at_start,
+            perhaps: PerhapsHeld {
+                focused_at_start: held.perhaps.focused_at_start || inside.perhaps.focused_at_start,
+                gestures: held.perhaps.gestures || inside.perhaps.gestures,
+            },
         })
     }
 }

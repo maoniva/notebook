@@ -1,0 +1,24 @@
+# On the gestures page, the card drags to the right and the page around it to the left and the right. To the right both
+# would win at once and the card's, the innermost, does. To the left only the page's does. Up, neither does, nor once the
+# finger turns to the right after that.
+controls gestures
+host linux desktop
+app area 400 by 300
+
+refresh
+finger down at 100 40
+finger moves to 140 40
+expect touch won by "card drag" cancelling "card tap", "card hold", "page drag"
+finger up at 140 40
+finger down at 100 40
+finger moves to 60 40
+expect touch won by "page drag" cancelling "card tap", "card hold", "card drag"
+finger up at 60 40
+finger down at 100 60
+finger moves to 100 40
+finger moves to 160 40
+expect touch won by none
+finger up at 160 40
+refresh
+expect touch won by none
+expect actions applied "app: Gesture(CardDrag(Began))", "app: Gesture(CardDrag(Ended))", "app: Gesture(PageDrag(Began))", "app: Gesture(PageDrag(Ended))"

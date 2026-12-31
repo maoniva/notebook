@@ -51,6 +51,7 @@ mod fade;
 mod floating_control;
 mod form;
 mod gesture_values;
+mod gestures;
 mod header_band;
 mod header_button;
 mod host_follower;
@@ -117,6 +118,7 @@ pub use form::{
     FormWordsKind, form, form_button, form_group, form_lines, form_row, form_row_across, form_words,
 };
 pub use gesture_values::GestureValuesInEffect;
+pub use gestures::{DragDirection, DragPhase, Gesture, GestureDrag, TouchOutcome};
 pub use header_band::header_band;
 pub use header_button::{HeaderButtonDrawing, HeaderButtonLook, ShownHeaderButton};
 pub use keyboard_focus::{FocusCause, opens_menu, presses_button};

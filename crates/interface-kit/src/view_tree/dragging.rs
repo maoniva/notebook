@@ -63,6 +63,11 @@ impl<A> BegunDrag<A> {
         matches!(self.press().follows, DragFollows::Pointer { pointer: followed, .. } if followed == pointer)
     }
 
+    /// Whether it holds its value for `pointer`.
+    pub fn is_held_by(&self, pointer: PointerId) -> bool {
+        matches!(self, Self::Holding(_)) && self.is_followed(pointer)
+    }
+
     /// Whether a pull of the host's scroller `scroller` began the drag.
     pub fn is_pull_of(&self, scroller: ScrollerName) -> bool {
         self.press().follows == DragFollows::HostScroller(scroller)

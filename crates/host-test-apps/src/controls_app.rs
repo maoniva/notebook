@@ -1,7 +1,7 @@
 use geometry::{Point, Rect};
 use host_contract::{
-    App, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind, HostEvent, HostEventKind,
-    HostRequest, HostTime, TextInputDocument,
+    App, ContestOfFinger, EventOutcome, Frame, FrameRequest, HeldRow, HeldRowId, HitKind,
+    HostEvent, HostEventKind, HostRequest, HostTime, PointerId, ScrollerName, TextInputDocument,
 };
 use interface_kit::{
     CalendarDay, ControlDescriptions, DescribesControls, DialogAnswer, FieldEnd, KitApp, KitParts,
@@ -17,9 +17,11 @@ use crate::controls_page::ControlsPage;
 use crate::dialog_page::{Asking, DialogAsked, DialogPageValues, dialog_page};
 use crate::field_page::{field_page, finish_words_for};
 use crate::form_page::{FormPageModel, FormPageValues, form_page};
+use crate::gestures_page::{GestureAction, GesturesPageModel, GesturesPageValues, gestures_page};
 use crate::list_page::{ListPageRow, ListPageRowAction, list_page, list_page_rows};
 use crate::menu_page::{MenuPageValues, OpenMenu, chosen_words, menu_page};
 mod applying_overlay_pages;
+mod touches;
 
 use crate::overlay_page::{
     MenuAndDialogValues, OverlayAction, OverlayPageModel, OverlayPageValues, overlay_page,
@@ -105,6 +107,8 @@ pub enum ControlsAction {
     Panel(PanelAction),
     /// Something on the sheet page.
     Sheet(SheetAction),
+    /// A gesture of the gestures page won, or moved on.
+    Gesture(GestureAction),
     /// The app area is this tall.
     AreaSized(f32),
     /// The store page's form was done with this name and step, as its store sent up.
@@ -141,6 +145,7 @@ struct ControlsModel {
     panel: PanelPageModel,
     sheet: SheetPageModel,
     form: FormPageModel,
+    gestures: GesturesPageModel,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -164,6 +169,7 @@ struct ControlsValues {
     panel: PanelPageValues,
     sheet: SheetPageValues,
     form: FormPageValues,
+    gestures: GesturesPageValues,
 }
 
 fn pane_offset(model: &ControlsModel) -> f32 {
@@ -204,6 +210,7 @@ fn make_values(model: &ControlsModel) -> ControlsValues {
         panel: PanelPageValues::new(model.panel),
         sheet: SheetPageValues::new(model.sheet),
         form: FormPageValues::new(&model.form),
+        gestures: GesturesPageValues::new(model.gestures),
     }
 }
 
@@ -255,6 +262,7 @@ fn stamp_values(model: &ControlsModel, values: &ControlsValues) {
             values.marked_row.set(model.marked_row);
         }
         ControlsPage::Form => values.form.stamp(&model.form),
+        ControlsPage::Gestures => values.gestures.stamp(model.gestures),
     }
 }
 
@@ -299,6 +307,7 @@ fn apply(mut model: ControlsModel, action: ControlsAction) -> ControlsModel {
         ControlsAction::SizeChosen(index) => model.form.size_chosen = index,
         ControlsAction::AmountSet(change) => model.form.amount = change.value,
         ControlsAction::ColourChosen(index) => model.form.colour_chosen = index,
+        ControlsAction::Gesture(action) => model.gestures = model.gestures.apply(action),
         ControlsAction::FormDone { name, step } => {
             model.form_done_words = format!("Done {name} at step {step}");
         }
@@ -346,6 +355,7 @@ fn root(values: &ControlsValues) -> View<ControlsAction> {
         ControlsPage::Panel => panel_page(values.panel, values.rows, values.marked_row),
         ControlsPage::Sheet => sheet_page(values.sheet, values.rows, values.marked_row),
         ControlsPage::Form => form_page(values.form),
+        ControlsPage::Gestures => gestures_page(values.gestures),
     }
 }
 
@@ -390,6 +400,7 @@ impl ControlsApp {
                     panel: PanelPageModel::default(),
                     sheet: SheetPageModel::default(),
                     form: FormPageModel::default(),
+                    gestures: GesturesPageModel::default(),
                 },
                 make_values,
                 stamp_values,
@@ -462,6 +473,14 @@ impl App for ControlsApp {
 
     fn place_of_row(&self, row: HeldRowId) -> Option<Rect> {
         self.kit.place_of_row(row)
+    }
+
+    fn scroller_may_take_finger(&self, point: Point, scroller: ScrollerName) -> bool {
+        self.kit.scroller_may_take_finger(point, scroller)
+    }
+
+    fn contest_of_finger(&self, finger: PointerId) -> ContestOfFinger {
+        self.kit.contest_of_finger(finger)
     }
 
     fn drain_requests(&mut self, requests: &mut Vec<HostRequest>) {

@@ -26,7 +26,7 @@ mod time_zone_offsets;
 mod utf16;
 mod window_place;
 
-pub use app::{App, EventOutcome, Frame, FrameRequest, HitKind};
+pub use app::{App, ContestOfFinger, EventOutcome, Frame, FrameRequest, HitKind};
 pub use clipboard_content::{ClipboardContent, ClipboardRepresentation, PLAIN_TEXT_FORMAT};
 pub use drawing::{
     ClippedPlace, LaidPlatformView, PasteControlColours, PlatformView, PlatformViewSlot,

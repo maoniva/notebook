@@ -1,6 +1,6 @@
 use geometry::{Point, Rect, Size, pixels_from_f64};
 use host_contract::{
-    HostEvent, HostEventKind, HostRequest, HostTime, ScrollAxis, ScrollBar, Scroller,
+    HostEvent, HostEventKind, HostRequest, HostTime, PointerId, ScrollAxis, ScrollBar, Scroller,
     ScrollerMotion, ScrollerMove, ScrollerName, Scrolling,
 };
 
@@ -142,6 +142,7 @@ enum Gesture {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct FingerDrag {
+    pointer: PointerId,
     pressed_at: f32,
     offset_before: f64,
     dragging: bool,
@@ -416,6 +417,10 @@ impl KitScroller {
         }
         self.told = Some(scroller);
         requests.push(HostRequest::SetScroller(scroller));
+    }
+
+    pub(crate) fn is_scrolled_by_the_app(&self) -> bool {
+        self.makes_momentum()
     }
 
     pub(crate) fn is_at_start_of_app_scrolling(&self) -> bool {

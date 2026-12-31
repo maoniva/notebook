@@ -55,6 +55,7 @@ impl ScriptRun {
                     at.x, at.y
                 ));
             }
+            TouchStep::Contest(_) => return Err(only_on_a_page_of_controls()),
             TouchStep::ExpectTextInputRequests(ref expected) => {
                 return self.text_input_requests.check(expected);
             }
@@ -62,6 +63,10 @@ impl ScriptRun {
         self.last_outcome = Some(outcome);
         Ok(())
     }
+}
+
+fn only_on_a_page_of_controls() -> String {
+    "only a page of controls takes a step about a contest: the notebook has none yet".to_owned()
 }
 
 const fn hit_kind_words(kind: HitKind) -> &'static str {

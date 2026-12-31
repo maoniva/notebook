@@ -1,0 +1,183 @@
+use geometry::Point;
+use host_contract::{HostTime, PointerKind, ScrollAxis};
+
+use crate::gesture_values::GestureValuesInEffect;
+use crate::second_press::PressAt;
+
+/// A way a drag goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DragDirection {
+    /// Up the screen.
+    Up,
+    /// Down the screen.
+    Down,
+    /// To the left.
+    Left,
+    /// To the right.
+    Right,
+}
+
+/// What a touch just did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TouchPhase {
+    WentDown,
+    Moved,
+    TimePassed,
+    Lifted,
+}
+
+/// A touch as a recognizer is given it: what it just did, where and when, where and when it went down, and whether the
+/// touch before it was a tap on the recognizer's view, near and soon enough.
+#[derive(Clone, Copy, Debug)]
+pub struct Touch {
+    pub kind: PointerKind,
+    pub phase: TouchPhase,
+    pub went_down: PressAt,
+    pub now: PressAt,
+    pub follows_a_tap: bool,
+    pub values: GestureValuesInEffect,
+}
+
+impl Touch {
+    fn has_gone(&self) -> f32 {
+        self.went_down.point.distance_to(self.now.point)
+    }
+
+    /// Whether it is a tap so far, or one as it lifts.
+    pub fn may_be_a_tap(&self) -> bool {
+        self.has_gone() < self.values.drag_distance && !self.has_lasted_a_hold()
+    }
+
+    fn may_hold(&self) -> bool {
+        self.kind != PointerKind::Mouse
+    }
+
+    fn has_lasted_a_hold(&self) -> bool {
+        self.may_hold() && self.now.time.0 >= self.went_down.time.0 + self.values.hold_time
+    }
+}
+
+/// What a recognizer makes of a touch so far.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecognizerAnswer {
+    StillDeciding,
+    /// Its gesture claim: the touch is its gesture.
+    Mine,
+    /// It hears no more of the touch.
+    NotMine,
+}
+
+/// What watches one touch for one gesture. It is asked as the touch goes down, moves and lifts and as time passes, until
+/// it says the touch is or is not its gesture or another wins.
+pub trait Recognizer {
+    fn answer(&mut self, touch: &Touch) -> RecognizerAnswer;
+
+    /// When it wants to be asked again though the touch does nothing.
+    fn asks_again_at(
+        &self,
+        _went_down: HostTime,
+        _values: &GestureValuesInEffect,
+    ) -> Option<HostTime> {
+        None
+    }
+}
+
+const fn mine_as_it_lifts(phase: TouchPhase) -> RecognizerAnswer {
+    match phase {
+        TouchPhase::Lifted => RecognizerAnswer::Mine,
+        TouchPhase::WentDown | TouchPhase::Moved | TouchPhase::TimePassed => {
+            RecognizerAnswer::StillDeciding
+        }
+    }
+}
+
+pub struct TapRecognizer;
+
+impl Recognizer for TapRecognizer {
+    fn answer(&mut self, touch: &Touch) -> RecognizerAnswer {
+        if touch.may_be_a_tap() {
+            mine_as_it_lifts(touch.phase)
+        } else {
+            RecognizerAnswer::NotMine
+        }
+    }
+}
+
+pub struct DoubleTapRecognizer;
+
+impl Recognizer for DoubleTapRecognizer {
+    fn answer(&mut self, touch: &Touch) -> RecognizerAnswer {
+        if !touch.follows_a_tap || !touch.may_be_a_tap() {
+            RecognizerAnswer::NotMine
+        } else if touch.kind == PointerKind::Mouse {
+            RecognizerAnswer::Mine
+        } else {
+            mine_as_it_lifts(touch.phase)
+        }
+    }
+}
+
+pub struct HoldRecognizer;
+
+impl Recognizer for HoldRecognizer {
+    fn answer(&mut self, touch: &Touch) -> RecognizerAnswer {
+        if !touch.may_hold() || touch.has_gone() >= touch.values.hold_movement {
+            RecognizerAnswer::NotMine
+        } else if touch.has_lasted_a_hold() {
+            RecognizerAnswer::Mine
+        } else {
+            RecognizerAnswer::StillDeciding
+        }
+    }
+
+    fn asks_again_at(
+        &self,
+        went_down: HostTime,
+        values: &GestureValuesInEffect,
+    ) -> Option<HostTime> {
+        Some(HostTime(went_down.0 + values.hold_time))
+    }
+}
+
+pub struct DragRecognizer {
+    pub directions: &'static [DragDirection],
+}
+
+impl DragRecognizer {
+    /// The drag that scrolls a scroller along `axis`.
+    pub const fn along(axis: ScrollAxis) -> Self {
+        Self {
+            directions: match axis {
+                ScrollAxis::Vertical => &[DragDirection::Up, DragDirection::Down],
+                ScrollAxis::Horizontal => &[DragDirection::Left, DragDirection::Right],
+            },
+        }
+    }
+}
+
+fn direction_gone(from: Point, to: Point, distance: f32) -> Option<DragDirection> {
+    let (right, down) = (to.x - from.x, to.y - from.y);
+    if right.abs().max(down.abs()) < distance {
+        return None;
+    }
+    Some(match (right.abs() > down.abs(), right > 0.0, down > 0.0) {
+        (true, true, _) => DragDirection::Right,
+        (true, false, _) => DragDirection::Left,
+        (false, _, true) => DragDirection::Down,
+        (false, _, false) => DragDirection::Up,
+    })
+}
+
+impl Recognizer for DragRecognizer {
+    fn answer(&mut self, touch: &Touch) -> RecognizerAnswer {
+        match direction_gone(
+            touch.went_down.point,
+            touch.now.point,
+            touch.values.drag_distance,
+        ) {
+            None => RecognizerAnswer::StillDeciding,
+            Some(direction) if self.directions.contains(&direction) => RecognizerAnswer::Mine,
+            Some(_) => RecognizerAnswer::NotMine,
+        }
+    }
+}

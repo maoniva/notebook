@@ -66,13 +66,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
                     && (self.secondary_press_to_leaf(pointer, time)
                         || self.mouse_press_taken_at(pointer)));
         };
-        self.end_leaf_hold_for_press(pointer, point, time);
-        self.focus.pointer_pressed();
-        if let Some(control) = self.views_at(point).focus_taker_at(point) {
-            self.focus.move_to(control, FocusCause::Pointer);
-            self.follow_text_input();
-            self.note_press_on_field_without_keyboard(control, pointer);
-        }
+        self.let_press_move_the_focus(pointer, point, time);
         let drag = self.begin_drag(pointer, time);
         if drag == Some(DragStart::OnPress) {
             return true;
@@ -89,6 +83,21 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.press_view_at(pointer, point, time)
             || self.mouse_press_taken_at(pointer)
             || drag.is_some()
+    }
+
+    pub(super) fn let_press_move_the_focus(
+        &mut self,
+        pointer: &PointerEvent,
+        point: Point,
+        time: HostTime,
+    ) {
+        self.end_leaf_hold_for_press(pointer, point, time);
+        self.focus.pointer_pressed();
+        if let Some(control) = self.views_at(point).focus_taker_at(point) {
+            self.focus.move_to(control, FocusCause::Pointer);
+            self.follow_text_input();
+            self.note_press_on_field_without_keyboard(control, pointer);
+        }
     }
 
     fn press_leaf_at(&mut self, pointer: &PointerEvent, point: Point, time: HostTime) -> bool {
@@ -153,7 +162,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         self.let_go_of_held_press();
         self.let_go_of_release_press();
         if !enabled {
-            self.release_press = Some(ReleasePress::holding_nothing(pointer.pointer));
+            self.release_press = Some(ReleasePress::holding_nothing(pointer.pointer, path));
             return true;
         }
         held.set(press_shows_held);
@@ -164,6 +173,7 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             });
             self.release_press = Some(ReleasePress {
                 pointer: pointer.pointer,
+                kept_by: path,
                 view: Some(HeldView {
                     action,
                     haptic,

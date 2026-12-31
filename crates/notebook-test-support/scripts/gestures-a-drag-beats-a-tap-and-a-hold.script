@@ -1,0 +1,18 @@
+# On the gestures page, a finger that goes ten pixels to the right on the card is the card's drag, over its tap and its
+# hold, and it keeps the finger until it lifts, wherever that goes and however long it rests.
+controls gestures
+host linux desktop
+app area 400 by 300
+
+refresh
+finger down at 100 40
+finger moves to 109 40
+expect touch undecided between "card tap", "card hold", "card drag", "page drag"
+finger moves to 110 40
+expect touch won by "card drag" cancelling "card tap", "card hold", "page drag"
+wait 600 ms
+finger moves to 60 290
+finger up at 60 290
+refresh
+expect touch won by "card drag" cancelling "card tap", "card hold", "page drag"
+expect actions applied "app: Gesture(CardDrag(Began))", "app: Gesture(CardDrag(Moved))", "app: Gesture(CardDrag(Ended))"

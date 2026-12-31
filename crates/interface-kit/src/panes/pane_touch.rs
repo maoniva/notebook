@@ -2,7 +2,10 @@ use std::collections::VecDeque;
 use std::time::Duration;
 
 use geometry::Point;
-use host_contract::{HostTime, PointerId};
+use host_contract::{HostTime, PointerEvent, PointerId};
+
+use super::PanesPlace;
+use crate::kit_scroller::FINGER_DRAG_DISTANCE;
 
 const PAN_STARTS_AFTER: f32 = 12.0;
 const SPEED_MEASURED_OVER: Duration = Duration::from_millis(54);
@@ -63,6 +66,16 @@ impl PaneTouch {
         }
         self.may_pan = false;
         travel.x.abs() > travel.y.abs()
+    }
+}
+
+impl PanesPlace {
+    pub(crate) fn finger_leans_into_pan(self, finger: &PointerEvent) -> bool {
+        self.touch_of(finger.pointer).is_some_and(|touch| {
+            let across = (finger.position.x - touch.down_at.x).abs();
+            let along = (finger.position.y - touch.down_at.y).abs();
+            touch.may_pan && across >= FINGER_DRAG_DISTANCE && across > along
+        })
     }
 }
 

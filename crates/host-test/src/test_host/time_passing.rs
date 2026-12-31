@@ -19,7 +19,15 @@ impl<A: App> TestHost<A> {
             self.wake_until(lifts_at);
             self.lift_held_row();
         }
+        if let Some(begins_at) = self
+            .platform_hold_begins_at()
+            .filter(|time| *time <= target)
+        {
+            self.wake_until(begins_at);
+            self.begin_platform_hold();
+        }
         self.wake_until(target);
+        self.cancel_platform_gestures_the_app_beat();
     }
 
     fn wake_until(&mut self, target: HostTime) {
