@@ -1,13 +1,8 @@
-use std::time::Duration;
-
 use geometry::Point;
 use host_contract::{HostTime, PointerKind, ScrollAxis};
 
-use crate::kit_scroller::FINGER_DRAG_DISTANCE;
-use crate::second_press::{CLICK_DISTANCE, PressAt};
-
-const HOLD_TIME: Duration = Duration::from_millis(500);
-const DOUBLE_TAP_DISTANCE: f32 = 45.0;
+use crate::gesture_values::GestureValuesInEffect;
+use crate::second_press::PressAt;
 
 /// A way a drag goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,38 +15,6 @@ pub enum DragDirection {
     Left,
     /// To the right.
     Right,
-}
-
-/// The distances and times by which gestures are told apart. A mouse has no time for a hold, since it holds nothing.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct GestureValues {
-    pub drag_distance: f32,
-    pub hold_time: Option<Duration>,
-    pub hold_movement: f32,
-    pub double_tap_distance: f32,
-}
-
-impl GestureValues {
-    const FINGER: Self = Self {
-        drag_distance: FINGER_DRAG_DISTANCE,
-        hold_time: Some(HOLD_TIME),
-        hold_movement: FINGER_DRAG_DISTANCE,
-        double_tap_distance: DOUBLE_TAP_DISTANCE,
-    };
-    const MOUSE: Self = Self {
-        drag_distance: CLICK_DISTANCE,
-        hold_time: None,
-        hold_movement: CLICK_DISTANCE,
-        double_tap_distance: CLICK_DISTANCE,
-    };
-
-    /// The kit's own values for a pointer of `kind`.
-    pub const fn of(kind: PointerKind) -> Self {
-        match kind {
-            PointerKind::Mouse => Self::MOUSE,
-            PointerKind::Finger | PointerKind::Pen => Self::FINGER,
-        }
-    }
 }
 
 /// What a touch just did.
@@ -72,7 +35,7 @@ pub struct Touch {
     pub went_down: PressAt,
     pub now: PressAt,
     pub follows_a_tap: bool,
-    pub values: GestureValues,
+    pub values: GestureValuesInEffect,
 }
 
 impl Touch {
@@ -85,10 +48,12 @@ impl Touch {
         self.has_gone() < self.values.drag_distance && !self.has_lasted_a_hold()
     }
 
+    fn may_hold(&self) -> bool {
+        self.kind != PointerKind::Mouse
+    }
+
     fn has_lasted_a_hold(&self) -> bool {
-        self.values
-            .hold_time
-            .is_some_and(|hold| self.now.time.0 >= self.went_down.time.0 + hold)
+        self.may_hold() && self.now.time.0 >= self.went_down.time.0 + self.values.hold_time
     }
 }
 
@@ -108,7 +73,11 @@ pub trait Recognizer {
     fn answer(&mut self, touch: &Touch) -> RecognizerAnswer;
 
     /// When it wants to be asked again though the touch does nothing.
-    fn asks_again_at(&self, _went_down: HostTime, _values: &GestureValues) -> Option<HostTime> {
+    fn asks_again_at(
+        &self,
+        _went_down: HostTime,
+        _values: &GestureValuesInEffect,
+    ) -> Option<HostTime> {
         None
     }
 }
@@ -152,7 +121,7 @@ pub struct HoldRecognizer;
 
 impl Recognizer for HoldRecognizer {
     fn answer(&mut self, touch: &Touch) -> RecognizerAnswer {
-        if touch.values.hold_time.is_none() || touch.has_gone() >= touch.values.hold_movement {
+        if !touch.may_hold() || touch.has_gone() >= touch.values.hold_movement {
             RecognizerAnswer::NotMine
         } else if touch.has_lasted_a_hold() {
             RecognizerAnswer::Mine
@@ -161,8 +130,12 @@ impl Recognizer for HoldRecognizer {
         }
     }
 
-    fn asks_again_at(&self, went_down: HostTime, values: &GestureValues) -> Option<HostTime> {
-        values.hold_time.map(|hold| HostTime(went_down.0 + hold))
+    fn asks_again_at(
+        &self,
+        went_down: HostTime,
+        values: &GestureValuesInEffect,
+    ) -> Option<HostTime> {
+        Some(HostTime(went_down.0 + values.hold_time))
     }
 }
 

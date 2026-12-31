@@ -34,6 +34,7 @@ mod focused_with_window;
 mod followed_focus_requests;
 mod followed_text_field;
 mod gesture_contests;
+mod gesture_values;
 mod gestures_around_rows;
 mod gestures_beside_older_routing;
 mod held_leaf_keys;

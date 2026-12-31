@@ -2,9 +2,10 @@ use std::rc::Rc;
 
 use host_contract::{HostTime, PointerEvent, ScrollAxis};
 
+use crate::gesture_values::GestureValuesInEffect;
 use crate::gestures::recognizer::{
-    DoubleTapRecognizer, DragRecognizer, GestureValues, HoldRecognizer, Recognizer,
-    RecognizerAnswer, TapRecognizer, Touch, TouchPhase,
+    DoubleTapRecognizer, DragRecognizer, HoldRecognizer, Recognizer, RecognizerAnswer,
+    TapRecognizer, Touch, TouchPhase,
 };
 use crate::gestures::{Gesture, GestureKind};
 
@@ -127,7 +128,11 @@ impl<A> Contestant<A> {
         matches!(&self.kind, ContestantKind::Declared(gesture, _) if gesture.goes_first)
     }
 
-    pub fn asks_again_at(&self, went_down: HostTime, values: &GestureValues) -> Option<HostTime> {
+    pub fn asks_again_at(
+        &self,
+        went_down: HostTime,
+        values: &GestureValuesInEffect,
+    ) -> Option<HostTime> {
         match &self.kind {
             ContestantKind::Declared(_, recognizer) => recognizer.asks_again_at(went_down, values),
             ContestantKind::Scroller(_) | ContestantKind::Older(_) => None,

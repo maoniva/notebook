@@ -46,6 +46,7 @@ pub fn starting_on_a_phone() -> StartingState {
         },
         abilities: IOS_ABILITIES,
         preferences: fallback_preferences(host_contract::Appearance::Light),
+        gesture_values: host_ios::IOS_GESTURE_VALUES,
         window_focused: false,
     }
 }

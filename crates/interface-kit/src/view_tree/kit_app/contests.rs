@@ -4,6 +4,7 @@ use host_contract::{
     PointerId, PointerKind, PointerPhase, ScrollerName,
 };
 
+use crate::gesture_values::GestureValuesInEffect;
 use crate::gestures::{
     Asked, Contest, Contestant, DragPhase, LastTap, OlderRouting, TouchMoment, TouchOutcome,
     TouchPhase,
@@ -124,17 +125,14 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
         if !contestants.iter().any(Contestant::is_declared) {
             return false;
         }
-        let double_click_interval = (self.host_state.state())
-            .map(|state| state.preferences.double_click_interval)
-            .unwrap_or_default();
+        let Some(state) = self.host_state.state() else {
+            return false;
+        };
         let time = pointer.done_at(event.time);
-        self.contests.under_way.push(Contest::new(
-            pointer,
-            time,
-            contestants,
-            last_tap,
-            double_click_interval,
-        ));
+        let values = GestureValuesInEffect::of(state.gesture_values, pointer.kind);
+        let contest = Contest::new(pointer, time, contestants, values)
+            .after(last_tap, state.preferences.double_click_interval);
+        self.contests.under_way.push(contest);
         let place = self.contests.under_way.len() - 1;
         let went_down = TouchMoment {
             phase: TouchPhase::WentDown,

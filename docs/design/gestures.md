@@ -31,8 +31,8 @@ page `controls gestures` of the kit's test app shows them. What the design leave
 - **A row's swipe and the panes' pan** win at the drag distance, so that a drag declared around them does not take the
   finger first, and begin at 12 points as before. A finger that lifts in between leaves them the winner though neither
   began, and a row's press still acts. That goes as they move to the contest (#1178, #1179).
-- **The gesture values** are the kit's own (`GestureValues`) until the host's are there. #1175 brings them, and #1176
-  has the contest read them from `GestureValuesInEffect`.
+- **The gesture values** are the host's, or the kit's own where it has none (`GestureValuesInEffect`). A scroller that the
+  kit scrolls is given no move while a declared gesture may still win.
 
 A host reads `App::contest_of_finger`, which says whether a gesture of the app's may still win, has won, or leaves the
 finger to the platform, and `App::scroller_may_take_finger`, which says whether an overlay or the toolbar keeps a finger
@@ -112,8 +112,7 @@ without the contest, and holds that waited for it did not begin until the finger
 
 ## Gesture values
 
-The host is to provide them, since they are part of how a platform feels (#1175). The kit has a value for each that a
-platform lacks.
+The host provides them, since they are part of how a platform feels. The kit has a value for each that a platform lacks.
 
 | Value | iOS |
 |---|---|
@@ -121,6 +120,10 @@ platform lacks.
 | Hold's time, and how far the finger may move | 0.5 seconds and 10 points, the defaults of `UILongPressGestureRecognizer` |
 | Double tap's time | `Preferences::double_click_interval`, which the host gives already and which stays where it is |
 | Double tap's distance | 45 points, as measured: iOS takes two taps that far apart, and not 50 |
+
+`HostState::gesture_values` holds them for a finger and for a mouse (`docs/design/host-contract.md`, "`GestureValues`"),
+and the kit's `GestureValuesInEffect` puts its own in for each that the host lacks. The contest
+and a slider's double tap take them. The gestures of the older routing take them as each moves to the contest.
 
 A view that needs another value says why. The distances of 6, 8, 10 and 12 points that the code has for a finger become
 the one, and the hold on a list item goes from 0.4 seconds to the platform's.

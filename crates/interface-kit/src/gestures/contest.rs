@@ -2,8 +2,9 @@ use std::time::Duration;
 
 use host_contract::{HostTime, PointerEvent, PointerId};
 
+use crate::gesture_values::GestureValuesInEffect;
 use crate::gestures::contestant::{Contestant, ContestantKind, OlderRouting};
-use crate::gestures::recognizer::{GestureValues, RecognizerAnswer, Touch, TouchPhase};
+use crate::gestures::recognizer::{RecognizerAnswer, Touch, TouchPhase};
 use crate::gestures::{DragPhase, GestureDrag, GestureKind};
 use crate::second_press::PressAt;
 use crate::view_tree::Sent;
@@ -53,6 +54,7 @@ pub struct Asked {
 
 /// The contest between the recognizers of one touch, from the innermost view's out.
 pub struct Contest<A> {
+    values: GestureValuesInEffect,
     went_down: PressAt,
     last_event: PointerEvent,
     last_tap: Option<LastTap>,
@@ -64,33 +66,39 @@ pub struct Contest<A> {
 }
 
 impl<A: Clone> Contest<A> {
-    /// The contest of the touch `down` that went down at `time`, after the tap `last_tap`, unless that lies too long
-    /// before, by `double_click_interval`, or too far off.
+    /// The contest of the touch `down` that went down at `time`, whose gestures are told apart by `values`.
     pub fn new(
         down: &PointerEvent,
         time: HostTime,
         contestants: Vec<Contestant<A>>,
-        last_tap: Option<LastTap>,
-        double_click_interval: Duration,
+        values: GestureValuesInEffect,
     ) -> Self {
         let went_down = PressAt {
             time,
             point: down.position,
         };
-        let distance = GestureValues::of(down.kind).double_tap_distance;
         let mut views: Vec<u64> = contestants.iter().map(|one| one.view).collect();
         views.dedup();
         Self {
+            values,
             went_down,
             last_event: *down,
-            last_tap: last_tap
-                .filter(|tap| went_down.follows(tap.went_down, double_click_interval, distance)),
+            last_tap: None,
             views,
             is_a_tap_so_far: true,
             deciding: contestants,
             cancelled: Vec::new(),
             standing: Standing::Undecided,
         }
+    }
+
+    /// The contest after the tap `last_tap`, which a double tap follows unless it lies longer before than
+    /// `double_click_interval`, or too far off.
+    pub fn after(mut self, last_tap: Option<LastTap>, double_click_interval: Duration) -> Self {
+        let distance = self.values.double_tap_distance;
+        self.last_tap = last_tap
+            .filter(|tap| (self.went_down).follows(tap.went_down, double_click_interval, distance));
+        self
     }
 
     pub fn is_of(&self, pointer: PointerId) -> bool {
@@ -119,10 +127,9 @@ impl<A: Clone> Contest<A> {
         if !self.is_undecided() {
             return None;
         }
-        let values = GestureValues::of(self.last_event.kind);
         self.deciding
             .iter()
-            .filter_map(|one| one.asks_again_at(self.went_down.time, &values))
+            .filter_map(|one| one.asks_again_at(self.went_down.time, &self.values))
             .min()
     }
 
@@ -178,7 +185,7 @@ impl<A: Clone> Contest<A> {
                 point: event.position,
             },
             follows_a_tap: false,
-            values: GestureValues::of(event.kind),
+            values: self.values,
         }
     }
 

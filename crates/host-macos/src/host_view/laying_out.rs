@@ -72,6 +72,7 @@ impl HostContentView {
                             ..macos_abilities(signed_for_keychain())
                         },
                         preferences,
+                        gesture_values: host_contract::GestureValues::LEFT_TO_THE_KIT,
                         window_focused: self.ivars().window_focused.get(),
                     },
                     now,

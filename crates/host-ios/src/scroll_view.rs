@@ -451,6 +451,7 @@ impl HostScrollView {
                         view,
                         abilities: IOS_ABILITIES,
                         preferences,
+                        gesture_values: super::IOS_GESTURE_VALUES,
                         window_focused: false,
                     },
                     now,

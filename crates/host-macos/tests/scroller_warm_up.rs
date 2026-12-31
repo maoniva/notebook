@@ -66,6 +66,7 @@ fn host() -> ScrollerHost<ViewsApp> {
                 caret_blink_interval: None,
                 ..preferences()
             },
+            gesture_values: host_contract::GestureValues::LEFT_TO_THE_KIT,
             window_focused: true,
         },
         AT_START,

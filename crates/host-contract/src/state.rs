@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use geometry::{Insets, Rect, Scale, Size};
 
-use crate::{SheetArea, Sheets, TimeZoneOffsets};
+use crate::{GestureValues, SheetArea, Sheets, TimeZoneOffsets};
 
 /// Everything the host reports about the room the app has, what the host does itself, and what the person chose.
 ///
@@ -16,6 +16,8 @@ pub struct HostState {
     pub abilities: HostAbilities,
     /// Settings the person chose on the platform.
     pub preferences: Preferences,
+    /// The distances and times by which the platform tells gestures apart.
+    pub gesture_values: GestureValues,
     /// The inside of the platform sheet, or `None` while none shows.
     pub sheet: Option<SheetArea>,
 }

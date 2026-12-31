@@ -27,6 +27,7 @@ fn asking(
             view: WINDOW,
             abilities: MACOS_ABILITIES,
             preferences: preferences(),
+            gesture_values: host_contract::GestureValues::LEFT_TO_THE_KIT,
             window_focused: false,
         },
         AT_START,
@@ -84,6 +85,7 @@ fn starts_the_app_with_the_macos_state_for_the_window() {
                 host_platform: host_contract::HostPlatform::Macos,
             },
             preferences: preferences(),
+            gesture_values: host_contract::GestureValues::LEFT_TO_THE_KIT,
             sheet: None,
         })]
     );
@@ -168,6 +170,7 @@ fn a_window_that_has_the_keyboard_s_focus_before_the_app_starts_tells_the_app_as
             view: WINDOW,
             abilities: MACOS_ABILITIES,
             preferences: preferences(),
+            gesture_values: host_contract::GestureValues::LEFT_TO_THE_KIT,
             window_focused: true,
         },
         AT_START,

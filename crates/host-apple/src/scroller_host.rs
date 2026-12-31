@@ -3,9 +3,9 @@ use std::sync::Arc;
 use drawing::FrameSize;
 use geometry::{Insets, Rect, Scale, Size, device_pixels_nearest, pixels_from_f64};
 use host_contract::{
-    App, AppArea, EventOutcome, Frame, FrameRequest, HostAbilities, HostEvent, HostEventKind,
-    HostRequest, HostState, HostTime, Lifecycle, Preferences, Scroller, ScrollerMotion,
-    ScrollerName,
+    App, AppArea, EventOutcome, Frame, FrameRequest, GestureValues, HostAbilities, HostEvent,
+    HostEventKind, HostRequest, HostState, HostTime, Lifecycle, Preferences, Scroller,
+    ScrollerMotion, ScrollerName,
 };
 use host_shared::{ThreadWakes, offer_thread_working_time_to_time_limit};
 
@@ -90,6 +90,8 @@ pub struct StartingState {
     pub abilities: HostAbilities,
     /// The preferences the platform is set to.
     pub preferences: Preferences,
+    /// The distances and times by which the platform tells gestures apart.
+    pub gesture_values: GestureValues,
     /// Whether the window already has the keyboard's focus, which a platform can report before the app starts.
     pub window_focused: bool,
 }
@@ -151,12 +153,14 @@ impl<A: App> ScrollerHost<A> {
             view,
             abilities,
             preferences,
+            gesture_values,
             window_focused,
         } = starting;
         let state = HostState {
             area: app_area(view),
             abilities,
             preferences,
+            gesture_values,
             sheet: None,
         };
         let mut host = Self {

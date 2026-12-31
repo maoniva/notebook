@@ -28,6 +28,7 @@ fn host_of<A: App>(app: A) -> ScrollerHost<A> {
             view: WINDOW,
             abilities: MACOS_ABILITIES,
             preferences: preferences(),
+            gesture_values: host_contract::GestureValues::LEFT_TO_THE_KIT,
             window_focused: true,
         },
         AT_START,

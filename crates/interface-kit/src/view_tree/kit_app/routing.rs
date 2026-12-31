@@ -82,7 +82,8 @@ impl<M, V: Copy, A: Clone + Send + std::fmt::Debug + 'static> KitApp<M, V, A> {
             return EventOutcome::Handled;
         }
         self.offer_finger_down_to_panes(event);
-        let taken_by_scroller = !kept_by_leaf && !contested && self.offer_to_scrollers(event);
+        let undecided = contested || self.is_in_an_undecided_contest(event);
+        let taken_by_scroller = !kept_by_leaf && !undecided && self.offer_to_scrollers(event);
         if taken_by_scroller {
             self.follow_pull_of_a_scroller(event);
         }

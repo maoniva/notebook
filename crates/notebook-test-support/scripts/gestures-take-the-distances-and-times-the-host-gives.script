@@ -1,0 +1,47 @@
+# On the gestures page, the contest tells gestures apart by the values the host gives, here a drag of 20 pixels, a hold of
+# 300 ms in which the finger may move 4, and a double tap 15 across. The lines, which would scroll after 10 pixels, wait
+# with the others until the finger has gone 20.
+controls gestures
+host linux desktop
+gesture value finger drag distance 20
+gesture value finger hold time 300 ms
+gesture value finger hold movement 4
+gesture value finger double tap distance 15
+app area 400 by 300
+
+refresh
+finger down at 100 40
+finger moves to 119 40
+expect touch undecided between "card tap", "card drag", "page drag"
+finger moves to 120 40
+expect touch won by "card drag" cancelling "card tap", "page drag"
+finger up at 120 40
+wait 1000 ms
+finger down at 100 40
+wait 299 ms
+expect touch undecided between "card tap", "card hold", "card drag", "page drag"
+wait 1 ms
+expect touch won by "card hold" cancelling "card tap", "card drag", "page drag"
+finger up at 100 40
+wait 1000 ms
+finger down at 60 40
+finger up at 60 40
+finger down at 76 40
+finger up at 76 40
+expect touch won by "card tap" cancelling "card hold", "card drag", "page drag"
+finger down at 91 40
+finger up at 91 40
+expect touch won by "card double tap" cancelling "card tap", "card hold", "card drag", "page drag"
+finger down at 60 200
+finger moves to 60 181
+expect touch undecided between "lines scroll", "pull drag", "page drag"
+finger up at 60 181
+finger down at 60 120
+finger moves to 60 140
+expect touch won by "pull drag" cancelling "lines scroll", "page drag"
+finger up at 60 140
+finger down at 60 200
+finger moves to 60 180
+expect touch won by "lines scroll" cancelling "pull drag", "page drag"
+finger cancelled at 60 180
+refresh

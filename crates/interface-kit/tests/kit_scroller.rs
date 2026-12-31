@@ -59,6 +59,7 @@ fn state(scrolling: Scrolling) -> HostState {
             replaces_misspelled_words: false,
             capitalizes_sentences: false,
         },
+        gesture_values: host_contract::GestureValues::LEFT_TO_THE_KIT,
         sheet: None,
     }
 }

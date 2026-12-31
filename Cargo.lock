@@ -914,6 +914,7 @@ dependencies = [
  "host-apple",
  "host-contract",
  "host-shared",
+ "host-test",
  "host-test-apps",
  "objc2",
  "objc2-core-foundation",
