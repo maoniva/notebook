@@ -1,0 +1,36 @@
+# On the iPhone a finger that goes down on a list marker and moves up or down at once scrolls nothing, though one from
+# the item's text does: the app takes the finger for the item's drag as it goes down, and the platform's pan then never
+# begins (#1041). The finger has left the marker before the hold is up, so no item lifts either. This is how it is and
+# not how it should be: #1041 is to be changed, so that such a drag scrolls (docs/design/gestures.md, "The contest").
+
+note
+  body "The first note."
+note
+  bullet "Apples"
+  checkbox unchecked "Bread"
+  body "The end."
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect viewport offset 845
+expect hit kind at 38 343 control
+finger pans 100 pixels down at 38 343
+refresh
+expect viewport offset 845
+expect hit kind at 38 377 control
+finger pans 100 pixels down at 38 377
+refresh
+expect viewport offset 845
+expect strip offset 0
+wait 1000 ms
+refresh
+expect no lifted item
+expect note 2 blocks bullet "Apples", checkbox unchecked "Bread", body "The end."
+
+# From the item's text the same drag scrolls.
+expect hit kind at 200 343 text
+finger pans 100 pixels down at 200 343
+refresh
+expect viewport offset 745

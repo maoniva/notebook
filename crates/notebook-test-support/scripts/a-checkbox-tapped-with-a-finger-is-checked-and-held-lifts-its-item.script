@@ -1,0 +1,21 @@
+# On the iPhone a tap on a checkbox checks it. A finger held on one for 400 ms lifts its list item instead, and lifting the
+# finger then checks nothing.
+
+note
+  bullet "Apples"
+  checkbox unchecked "Cheese"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect block tops 350 384
+tap at 38 397
+expect note 1 blocks bullet "Apples", checkbox checked "Cheese"
+finger down at 38 397
+wait 400 ms
+refresh
+expect lifted item drawn at 24 384
+finger up at 38 397
+repeat until no frame, wait 100 ms, refresh
+expect note 1 blocks bullet "Apples", checkbox checked "Cheese"

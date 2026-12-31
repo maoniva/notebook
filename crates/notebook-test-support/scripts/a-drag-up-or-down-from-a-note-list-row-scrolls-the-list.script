@@ -1,0 +1,68 @@
+# On the iPhone a drag up or down that starts on a row of the note list scrolls the list, opens no note and pans no strip.
+# A finger the platform's scrolling takes from a row ends the row's hold, so no menu opens. A finger that goes further
+# down than to the right swipes no row and deletes no note, however far to the right it goes later.
+
+note
+  body "Note 1"
+note
+  body "Note 2"
+note
+  body "Note 3"
+note
+  body "Note 4"
+note
+  body "Note 5"
+note
+  body "Note 6"
+note
+  body "Note 7"
+note
+  body "Note 8"
+note
+  body "Note 9"
+note
+  body "Note 10"
+note
+  body "Note 11"
+note
+  body "Note 12"
+note
+  body "Note 13"
+host ios
+app area 400 by 800
+launched at 2026-11-22 09:00:00
+
+refresh
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+expect scroller "note list" at 242 of 1042
+finger pans 100 pixels down at 100 300
+refresh
+expect scroller "note list" at 142 of 1042
+expect strip offset 400
+expect caret at note 13 block 1 offset 7
+
+# The platform takes the finger from the row as its scrolling begins.
+finger down at 100 300
+finger moves to 100 308
+finger cancelled at 100 308
+wait 1000 ms
+refresh
+expect no menu "Note 6"
+expect list row 6 at 12 262, 376 by 64
+expect strip offset 400
+expect caret at note 13 block 1 offset 7
+
+# Further down than to the right, the finger swipes no row.
+finger down at 200 300
+finger moves to 210 315
+finger moves to 330 330
+refresh
+expect list row 6 at 12 262, 376 by 64
+expect no text "Delete Note"
+expect strip offset 400
+finger up at 330 330
+refresh
+expect note count 13

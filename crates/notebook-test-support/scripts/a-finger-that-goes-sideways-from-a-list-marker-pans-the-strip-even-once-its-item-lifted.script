@@ -1,0 +1,58 @@
+# On the iPhone a finger on a list marker that moves sideways before its 400 ms are up pans the strip of sidebars and lifts
+# nothing. Once the hold has lifted the item, a finger that goes up or down first keeps it, and may then go sideways to
+# change its indent; one that goes sideways first pans the strip still, and the item goes back. That last is how it is and
+# not how it should be (#1249): the winner is to keep the finger (docs/design/gestures.md, "The contest").
+
+note
+  bullet "Apples"
+  bullet "Bread"
+  checkbox unchecked "Cheese"
+host ios
+app area 390 by 844
+launched at 2026-11-19 09:00:00
+
+refresh
+expect block tops 336 370 404
+
+# Sooner than the hold, the strip follows from the 12 a pan starts after.
+finger down at 38 383
+finger moves to 50 383
+finger moves to 138 383
+expect strip offset 88
+wait 500 ms
+refresh
+expect no lifted item
+finger cancelled at 138 383
+wait 1000 ms
+refresh
+expect strip offset 0
+
+# Lifted and moved down first, the item keeps the finger, which then takes it an indent in.
+finger down at 38 383
+wait 400 ms
+refresh
+expect lifted item drawn at 24 370
+finger moves to 38 396
+finger moves to 78 384
+refresh
+expect strip offset 0
+expect lifted item drawn at 52 371
+finger up at 78 384
+repeat until no frame, wait 100 ms, refresh
+expect strip offset 0
+expect note 1 blocks bullet "Apples", bullet indent 1 "Bread", checkbox unchecked "Cheese"
+
+# Lifted and moved sideways first, the item goes back and the strip has the finger.
+finger down at 38 349
+wait 400 ms
+refresh
+expect lifted item drawn at 24 336
+finger moves to 50 349
+finger moves to 138 349
+refresh
+expect no lifted item
+expect strip offset 88
+finger cancelled at 138 349
+repeat until no frame, wait 100 ms, refresh
+expect strip offset 0
+expect note 1 blocks bullet "Apples", bullet indent 1 "Bread", checkbox unchecked "Cheese"

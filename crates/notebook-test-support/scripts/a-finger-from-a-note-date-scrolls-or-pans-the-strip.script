@@ -1,0 +1,48 @@
+# On the iPhone a drag from a note date is no hold of it: up or down it scrolls the notebook view, and sideways it pans
+# the strip of sidebars, and neither selects the date. Once a finger held for half a second has selected the date, the
+# same finger moved sideways still pans the strip.
+
+note
+  body "The first note."
+note written 2026-12-01
+  body "Milk"
+host ios
+app area 390 by 844
+launched at 2026-12-24 09:00:00
+setting note_date_shown "written"
+
+refresh
+expect viewport offset 845
+expect hit kind at 60 357 background
+expect drawn in 20 345 200 by 20 text #37342c99 25.49 349.47 144.28 by 15.51 "Inter Regular" size 17 baseline 362
+finger pans 100 pixels down at 60 357
+refresh
+expect viewport offset 745
+expect no selection drawn
+finger pans 100 pixels up at 60 457
+refresh
+expect viewport offset 845
+
+finger down at 60 357
+finger moves to 72 357
+finger moves to 160 357
+expect strip offset 88
+wait 600 ms
+refresh
+expect no selection drawn
+finger cancelled at 160 357
+wait 1000 ms
+refresh
+expect strip offset 0
+
+finger down at 60 357
+wait 500 ms
+refresh
+expect toolbar controls copy
+finger moves to 72 357
+finger moves to 160 357
+expect strip offset 88
+finger cancelled at 160 357
+wait 1000 ms
+refresh
+expect strip offset 0

@@ -42,6 +42,19 @@ wait 1000 ms
 refresh
 expect strip offset 400
 
+# A finger that lifts before the 500 ms are up is a tap, which goes to the note and opens no menu.
+finger down at 200 86
+wait 400 ms
+finger up at 200 86
+wait 1000 ms
+refresh
+expect no menu "Monday"
+expect strip offset 0
+finger pans 300 pixels right at 50 400
+wait 1000 ms
+refresh
+expect strip offset 400
+
 # A finger that moves more than 10 before the 500 ms are up is not held still, and opens no menu.
 finger down at 200 86
 wait 100 ms
