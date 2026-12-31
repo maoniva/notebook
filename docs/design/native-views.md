@@ -150,9 +150,9 @@ answers, and its frame would have the drawn version's sizes. In our panel on the
 log's "app area drawn" has iOS's sizes from the first frame that lays the controls, which `s66` checks (#1171). The
 appearance is the one the app shows in: the app puts the mode the person chose in the state its views follow.
 
-On the narrowest iPhone, 375 wide, iOS's Font control fits beside its label. It is 206 by 32, as the frame log's
-"sheet drawn" said in the simulator of an iPhone 17 Pro, and in the test host's layout at that width it would
-start at 149, where the label ends at 56. This is worked out: no simulator of that width was run.
+On the narrowest iPhone, 375 wide, iOS's controls fit beside their labels. In the simulator of an iPhone SE (3rd
+generation) on iOS 26.5, Font starts at 151 where its label ends at 61, and Weight, the widest, starts at 127 where its
+label ends at 79 (#1172).
 
 ## Surfaces
 
